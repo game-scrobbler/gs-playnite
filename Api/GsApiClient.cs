@@ -515,10 +515,8 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            string url = $"{_apiBaseUrl}/api/playnite/v2/achievements/sync-diff";
-            return await _circuitBreaker.ExecuteAsync(async () => {
-                return await PostJsonAsync<AsyncQueuedResponse>(url, req, true);
-            }, maxRetries: 1, isFailure: r => r == null);
+            return await PostSyncRequestAsync<AsyncQueuedResponse>(
+                $"{_apiBaseUrl}/api/playnite/v2/achievements/sync-diff", req, nameof(SyncAchievementsDiff));
         }
 
         public async Task<V4SyncBeginRes> SyncAchievementsFullBegin(AchievementsV4FullSyncBeginReq req) {
@@ -554,7 +552,7 @@ namespace GsPlugin.Api {
             !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
 
         /// <summary>
-        /// Shared library diff and v4 begin/chunk/commit POST. Business rejections (success=false) are NOT circuit
+        /// Shared diff and v4 begin/chunk/commit POST. Business rejections (success=false) are NOT circuit
         /// failures — only transport failures (null) are, so a server rejecting a stale sync session
         /// cannot trip the shared breaker and starve unrelated scrobble/diff calls. The service layer
         /// inspects success/status itself.

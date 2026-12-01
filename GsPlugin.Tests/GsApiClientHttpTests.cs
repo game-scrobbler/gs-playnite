@@ -989,8 +989,10 @@ namespace GsPlugin.Tests {
             }
         }
 
-        [Fact]
-        public async Task LibraryDiffPermanentRejection_PreservesNonAdmissionResponse() {
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task DiffPermanentRejection_PreservesNonAdmissionResponse(bool isLibrary) {
             using (var temp = TempPluginDir.CreateWithDataManager("valid-token")) {
                 var handler = new MockHttpHandler {
                     StatusCode = HttpStatusCode.Forbidden,
@@ -998,7 +1000,9 @@ namespace GsPlugin.Tests {
                 };
                 var client = new GsApiClient(new HttpClient(handler));
 
-                var result = await client.SyncLibraryDiff(new LibraryDiffSyncReq());
+                var result = isLibrary
+                    ? await client.SyncLibraryDiff(new LibraryDiffSyncReq())
+                    : await client.SyncAchievementsDiff(new AchievementsDiffSyncReq());
 
                 Assert.False(result.success);
                 Assert.Equal("fail", result.status);

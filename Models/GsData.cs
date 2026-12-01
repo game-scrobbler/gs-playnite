@@ -131,6 +131,10 @@ namespace GsPlugin.Models {
         // UTC time until which the server has asked us not to send library diffs.
         public DateTime? LibraryDiffSyncCooldownExpiresAt { get; set; } = null;
 
+        // Server cooldown or the fallback delay between full achievement repair attempts.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTime? AchievementSyncCooldownExpiresAt { get; set; }
+
         // Hash of last-synced integration accounts (e.g. Steam UserId).
         // Forces a sync when a user links/switches accounts even if the library is unchanged.
         public string LastIntegrationAccountsHash { get; set; } = null;
@@ -267,6 +271,7 @@ namespace GsPlugin.Models {
             LastSyncGameCount = null;
             SyncCooldownExpiresAt = null;
             LibraryDiffSyncCooldownExpiresAt = null;
+            AchievementSyncCooldownExpiresAt = null;
             LastIntegrationAccountsHash = null;
 
             if ((scope & IdentityClearScope.InstallToken) != 0) {

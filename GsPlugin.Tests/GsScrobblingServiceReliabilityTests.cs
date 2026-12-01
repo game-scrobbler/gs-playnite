@@ -504,9 +504,11 @@ namespace GsPlugin.Tests {
         }
 
         [Theory]
-        [InlineData("force-full-sync")]
-        [InlineData("skipped")]
-        public async Task UnadmittedAchievementUpload_ClearsNewIntent(string status) {
+        [InlineData(false, "force-full-sync")]
+        [InlineData(false, "skipped")]
+        [InlineData(true, "fail")]
+        [InlineData(true, "skipped")]
+        public async Task UnadmittedAchievementUpload_ClearsNewIntent(bool isDiff, string status) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 var api = new FakeApi { AchievementResponse = new AsyncQueuedResponse {
                     success = status == "skipped", status = status
@@ -514,9 +516,58 @@ namespace GsPlugin.Tests {
                 var provider = new Provider { Result = AchievementReadResult.Available(
                     new List<AchievementItem> { new AchievementItem { Name = "new" } }) };
 
-                Assert.Equal(SyncLibraryResult.Error, await Service(api, provider).SyncAchievementsFullAsync(new[] { Game() }));
-                Assert.Single(api.AchievementChunkItems);
+                var service = Service(api, provider);
+                var games = new[] { Game() };
+                Assert.Equal(SyncLibraryResult.Error, isDiff
+                    ? await service.SyncAchievementsDiffAsync(games)
+                    : await service.SyncAchievementsFullAsync(games));
+                Assert.Equal(1, api.AchievementUploads);
                 Assert.Null(ReloadSaved(temp).PendingAchievementSync);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task AchievementRepair_RespectsBackoffAcrossRestart(bool serverCooldown) {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                var provider = new Provider { Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "new" } }) };
+                var expiry = DateTime.UtcNow.AddHours(2);
+                var api = new FakeApi { AchievementResponse = new AsyncQueuedResponse {
+                    success = serverCooldown,
+                    status = serverCooldown ? "skipped" : "fail",
+                    reason = serverCooldown ? "cooldown_achievements" : null,
+                    cooldownExpiresAt = serverCooldown ? expiry.ToString("O") : null
+                } };
+                var games = new[] { Game() };
+                GsDataManager.MutateAndSave(d => d.PendingAchievementSync = new PendingSyncJob(null, false, null));
+                var result = await Service(api, provider).SyncAchievementsDiffAsync(games);
+                Assert.Equal(serverCooldown ? SyncLibraryResult.Cooldown : SyncLibraryResult.Error, result);
+                Assert.Equal(1, api.AchievementFullUploads);
+                var saved = ReloadSaved(temp);
+                Assert.NotNull(saved.PendingAchievementSync);
+                if (serverCooldown) {
+                    Assert.Equal(expiry, saved.AchievementSyncCooldownExpiresAt);
+                }
+                else {
+                    Assert.True(saved.AchievementSyncCooldownExpiresAt > DateTime.UtcNow.AddMinutes(5));
+                }
+
+                GsDataManager.Initialize(temp.Path, null);
+                GsSyncHashIndex.Initialize(temp.Path);
+                var reopenedApi = new FakeApi();
+                var service = Service(reopenedApi, provider);
+                Assert.Equal(SyncLibraryResult.Cooldown, await service.SyncAchievementsDiffAsync(games));
+                Assert.Equal(SyncLibraryResult.Cooldown, await service.SyncAchievementsFullAsync(games));
+                Assert.Equal(0, reopenedApi.AchievementUploads);
+
+                GsDataManager.MutateAndSave(d => d.AchievementSyncCooldownExpiresAt = DateTime.UtcNow.AddMinutes(-1));
+                Assert.Equal(SyncLibraryResult.Success, await service.SyncAchievementsDiffAsync(games));
+                Assert.Equal(1, reopenedApi.AchievementFullUploads);
+                saved = ReloadSaved(temp);
+                Assert.Null(saved.PendingAchievementSync);
+                Assert.Null(saved.AchievementSyncCooldownExpiresAt);
             }
         }
 
@@ -906,7 +957,11 @@ namespace GsPlugin.Tests {
             }
             public Task SyncLibraryFullAbort(string syncId) => Task.CompletedTask;
             public Task<AsyncQueuedResponse> SyncAchievementsFull(AchievementsFullSyncReq req) => throw new NotSupportedException();
-            public Task<AsyncQueuedResponse> SyncAchievementsDiff(AchievementsDiffSyncReq req) { AchievementUploads++; AchievementDiff = req; return Task.FromResult(Queued()); }
+            public Task<AsyncQueuedResponse> SyncAchievementsDiff(AchievementsDiffSyncReq req) {
+                AchievementUploads++;
+                AchievementDiff = req;
+                return Task.FromResult(AchievementResponse ?? Queued());
+            }
             public Task<V4SyncBeginRes> SyncAchievementsFullBegin(AchievementsV4FullSyncBeginReq req) {
                 AchievementUploads++;
                 AchievementFullUploads++;

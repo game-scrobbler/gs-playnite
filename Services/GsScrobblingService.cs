@@ -21,6 +21,7 @@ namespace GsPlugin.Services {
     /// </summary>
     public class GsScrobblingService {
         private static readonly ILogger _logger = LogManager.GetLogger();
+        private static readonly TimeSpan AchievementRepairBackoff = TimeSpan.FromMinutes(30);
         private readonly IGsApiClient _apiClient;
         private readonly IAchievementProvider _achievementHelper;
         private readonly GsIntegrationAccountReader _integrationAccountReader;
@@ -1012,7 +1013,7 @@ namespace GsPlugin.Services {
                 }
 
                 if (response.status == "skipped" || response.status == "fail") {
-                    return FinishUnadmittedLibraryUpload(response, installId, generation, intent, retryFull, isDiffSync: false);
+                    return FinishUnadmittedUpload(response, installId, generation, intent, isLibrary: true, retryFull);
                 }
 
                 if (response.success && response.status == "queued") {
@@ -1195,7 +1196,7 @@ namespace GsPlugin.Services {
                 }
 
                 if (response.status == "skipped" || response.status == "fail") {
-                    return FinishUnadmittedLibraryUpload(response, installId, generation, intent, retryFull: false, isDiffSync: true);
+                    return FinishUnadmittedUpload(response, installId, generation, intent, isLibrary: true, isDiffSync: true);
                 }
 
                 if (response.success && response.status == "queued") {
@@ -1273,6 +1274,9 @@ namespace GsPlugin.Services {
                 if (jobState == SyncJobState.Pending) return SyncLibraryResult.Pending;
                 if (jobState == SyncJobState.Error) return SyncLibraryResult.Error;
                 var retryFull = jobState == SyncJobState.RetryFull;
+                if (!bypassCooldown && GsDataManager.Data.AchievementSyncCooldownExpiresAt > DateTime.UtcNow) {
+                    return SyncLibraryResult.Cooldown;
+                }
 
                 _logger.Info("Starting full achievements sync (v4 chunked)");
                 var allGames = SnapshotGames(playniteDatabaseGames);
@@ -1358,6 +1362,12 @@ namespace GsPlugin.Services {
 
                 if (GsDataManager.IsTrackingPaused) return SyncLibraryResult.Skipped;
 
+                // Space out full repairs, including attempts interrupted during begin or staging.
+                if (retryFull && !GsDataManager.TryMutateIfActiveIdentity(installId, generation,
+                    d => d.AchievementSyncCooldownExpiresAt = DateTime.UtcNow + AchievementRepairBackoff)) {
+                    return SyncLibraryResult.Error;
+                }
+
                 var (response, intent) = await UploadAchievementsFullChunkedAsync(games, achHash,
                     () => PrepareSyncUpload(isLibrary: false, installId, generation));
 
@@ -1370,14 +1380,8 @@ namespace GsPlugin.Services {
                     return SyncLibraryResult.Error;
                 }
 
-                if (response.status == "force-full-sync") {
-                    if (!retryFull) TryReplacePendingSyncJob(isLibrary: false, installId, generation, intent, null);
-                    _logger.Error($"Achievements v4 commit requested force-full-sync (reason: {response.reason})");
-                    return SyncLibraryResult.Error;
-                }
-
-                if (!retryFull && (response.status == "skipped" || response.status == "fail")) {
-                    TryReplacePendingSyncJob(isLibrary: false, installId, generation, intent, null);
+                if (response.status == "force-full-sync" || response.status == "skipped" || response.status == "fail") {
+                    return FinishUnadmittedUpload(response, installId, generation, intent, isLibrary: false, retryFull);
                 }
 
                 if (response.success && response.status == "queued") {
@@ -1385,7 +1389,10 @@ namespace GsPlugin.Services {
                         "Full achievements sync", isLibrary: false,
                         response.queueId, installId, generation, intent,
                         () => GsSyncHashIndex.ReplaceAchievementIndex(BuildAchievementFingerprints(games)),
-                        d => d.LastAchievementHash = achHash);
+                        d => {
+                            d.LastAchievementHash = achHash;
+                            d.AchievementSyncCooldownExpiresAt = null;
+                        });
                 }
 
                 _logger.Error($"Unexpected response from full achievements sync: status={response.status}");
@@ -1420,6 +1427,9 @@ namespace GsPlugin.Services {
                 var jobState = await ReconcilePendingSyncAsync(isLibrary: false, installId, generation);
                 if (jobState == SyncJobState.Pending) return SyncLibraryResult.Pending;
                 if (jobState == SyncJobState.Error) return SyncLibraryResult.Error;
+                if (GsDataManager.Data.AchievementSyncCooldownExpiresAt > DateTime.UtcNow) {
+                    return SyncLibraryResult.Cooldown;
+                }
                 if (jobState == SyncJobState.RetryFull) return await SyncAchievementsFullAsync(playniteDatabaseGames);
 
                 _logger.Info("Starting diff achievements sync (v2)");
@@ -1626,6 +1636,10 @@ namespace GsPlugin.Services {
                     return await SyncAchievementsFullAsync(playniteDatabaseGames, bypassCooldown: true);
                 }
 
+                if (response.status == "skipped" || response.status == "fail") {
+                    return FinishUnadmittedUpload(response, installId, generation, intent, isLibrary: false);
+                }
+
                 if (response.success && response.status == "queued") {
                     return await CommitSyncBaselineAsync(
                         "Achievement diff sync", isLibrary: false,
@@ -1648,8 +1662,8 @@ namespace GsPlugin.Services {
         /// Releases the upload intent when the server confirms no admission. An existing repair
         /// stays scheduled and observes the server's cooldown before trying again.
         /// </summary>
-        private static SyncLibraryResult FinishUnadmittedLibraryUpload(AsyncQueuedResponse response, string installId,
-            int generation, PendingSyncJob intent, bool retryFull, bool isDiffSync) {
+        private static SyncLibraryResult FinishUnadmittedUpload(AsyncQueuedResponse response, string installId,
+            int generation, PendingSyncJob intent, bool isLibrary, bool retryFull = false, bool isDiffSync = false) {
             var hasCooldown = response.status == "skipped" && response.reason?.StartsWith("cooldown_", StringComparison.Ordinal) == true;
             DateTime? expiresAt = null;
             if (hasCooldown && !string.IsNullOrEmpty(response.cooldownExpiresAt)
@@ -1660,10 +1674,11 @@ namespace GsPlugin.Services {
 
             var updated = false;
             var saved = GsDataManager.TryMutateIfActiveIdentity(installId, generation, d => {
-                if (!ReferenceEquals(d.PendingLibrarySync, intent)) return;
-                if (!retryFull) d.PendingLibrarySync = null;
+                if (!ReferenceEquals(GetPendingSyncJob(d, isLibrary), intent)) return;
+                if (!retryFull) SetPendingSyncJob(d, isLibrary, null);
                 if (expiresAt.HasValue) {
-                    if (isDiffSync) d.LibraryDiffSyncCooldownExpiresAt = expiresAt;
+                    if (!isLibrary) d.AchievementSyncCooldownExpiresAt = expiresAt;
+                    else if (isDiffSync) d.LibraryDiffSyncCooldownExpiresAt = expiresAt;
                     else d.SyncCooldownExpiresAt = expiresAt;
                 }
                 updated = true;
@@ -1675,7 +1690,7 @@ namespace GsPlugin.Services {
                 return SyncLibraryResult.Cooldown;
             }
 
-            _logger.Warn($"Library sync was not admitted: status={response.status}, reason={response.reason}");
+            _logger.Warn($"{(isLibrary ? "Library" : "Achievement")} sync was not admitted: status={response.status}, reason={response.reason}");
             return SyncLibraryResult.Error;
         }
 
