@@ -569,7 +569,7 @@ namespace GsPlugin.Tests {
                     })
                     .ToList();
 
-                var res = await svc.UploadLibraryFullChunkedAsync(items, "hash", new List<IntegrationAccountDto>());
+                var (res, _) = await svc.UploadLibraryFullChunkedAsync(items, "hash", new List<IntegrationAccountDto>());
 
                 Assert.NotNull(res);
                 Assert.Equal("queued", res.status);
@@ -600,7 +600,7 @@ namespace GsPlugin.Tests {
                     })
                     .ToList();
 
-                var res = await svc.UploadLibraryFullChunkedAsync(items, "hash", new List<IntegrationAccountDto>());
+                var (res, _) = await svc.UploadLibraryFullChunkedAsync(items, "hash", new List<IntegrationAccountDto>());
 
                 Assert.Null(res);
                 Assert.Equal(new[] {
@@ -614,10 +614,26 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task UploadLibraryFullChunked_UnsavedIntentAbortsBeforeCommit() {
+            using (TempPluginDir.CreateWithDataManager()) {
+                var mock = new TrackingMockApiClient();
+                var (response, intent) = await CreateService(mock).UploadLibraryFullChunkedAsync(
+                    new List<GameSyncDto> { new GameSyncDto { playnite_id = "g" } },
+                    "hash",
+                    new List<IntegrationAccountDto>(),
+                    () => null);
+
+                Assert.Null(response);
+                Assert.Null(intent);
+                Assert.Equal(new[] { "begin", "chunk:0:1", "abort:sync-1" }, mock.Calls);
+            }
+        }
+
+        [Fact]
         public async Task UploadLibraryFullChunked_FailedCommit_Aborts() {
             using (var temp = TempPluginDir.CreateWithDataManager()) {
                 var mock = new TrackingMockApiClient { FailLibraryCommit = true };
-                var res = await CreateService(mock).UploadLibraryFullChunkedAsync(
+                var (res, _) = await CreateService(mock).UploadLibraryFullChunkedAsync(
                     new List<GameSyncDto> { new GameSyncDto { playnite_id = "g" } },
                     "hash",
                     new List<IntegrationAccountDto>());
@@ -733,7 +749,7 @@ namespace GsPlugin.Tests {
                 }
             };
 
-            var res = await CreateService(mock).UploadAchievementsFullChunkedAsync(items, "hash");
+            var (res, _) = await CreateService(mock).UploadAchievementsFullChunkedAsync(items, "hash");
 
             Assert.Null(res);
             Assert.Equal(new[] { "ach-begin", "ach-abort:ach-1" }, mock.Calls);
@@ -742,7 +758,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task UploadAchievementsFullChunked_RejectedCommit_Aborts() {
             var mock = new TrackingMockApiClient { FailAchievementsCommit = true };
-            var res = await CreateService(mock).UploadAchievementsFullChunkedAsync(
+            var (res, _) = await CreateService(mock).UploadAchievementsFullChunkedAsync(
                 new List<GameAchievementsDto> { new GameAchievementsDto { playnite_id = "g" } },
                 "hash");
 

@@ -468,10 +468,8 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            string url = $"{_apiBaseUrl}/api/playnite/v3/library/sync-diff";
-            return await _circuitBreaker.ExecuteAsync(async () => {
-                return await PostJsonAsync<AsyncQueuedResponse>(url, req, true);
-            }, maxRetries: 1, isFailure: r => r == null);
+            return await PostQueuedDiffAsync(
+                $"{_apiBaseUrl}/api/playnite/v3/library/sync-diff", req, nameof(SyncLibraryDiff));
         }
 
         public async Task<V4SyncBeginRes> SyncLibraryFullBegin(LibraryV4FullSyncBeginReq req) {
@@ -480,17 +478,17 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            return await PostV4Async<V4SyncBeginRes>(
+            return await PostSyncRequestAsync<V4SyncBeginRes>(
                 $"{_apiBaseUrl}/api/playnite/v4/library/sync-full/begin", req, nameof(SyncLibraryFullBegin));
         }
 
         public async Task<V4SyncChunkRes> SyncLibraryFullChunk(LibraryV4ChunkReq req) {
-            return await PostV4Async<V4SyncChunkRes>(
+            return await PostSyncRequestAsync<V4SyncChunkRes>(
                 $"{_apiBaseUrl}/api/playnite/v4/library/sync-full/chunk", req, nameof(SyncLibraryFullChunk));
         }
 
         public async Task<AsyncQueuedResponse> SyncLibraryFullCommit(LibraryV4CommitReq req) {
-            return await PostV4Async<AsyncQueuedResponse>(
+            return await PostSyncRequestAsync<AsyncQueuedResponse>(
                 $"{_apiBaseUrl}/api/playnite/v4/library/sync-full/commit", req, nameof(SyncLibraryFullCommit));
         }
 
@@ -517,10 +515,8 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            string url = $"{_apiBaseUrl}/api/playnite/v2/achievements/sync-diff";
-            return await _circuitBreaker.ExecuteAsync(async () => {
-                return await PostJsonAsync<AsyncQueuedResponse>(url, req, true);
-            }, maxRetries: 1, isFailure: r => r == null);
+            return await PostQueuedDiffAsync(
+                $"{_apiBaseUrl}/api/playnite/v2/achievements/sync-diff", req, nameof(SyncAchievementsDiff));
         }
 
         public async Task<V4SyncBeginRes> SyncAchievementsFullBegin(AchievementsV4FullSyncBeginReq req) {
@@ -529,17 +525,17 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            return await PostV4Async<V4SyncBeginRes>(
+            return await PostSyncRequestAsync<V4SyncBeginRes>(
                 $"{_apiBaseUrl}/api/playnite/v4/achievements/sync-full/begin", req, nameof(SyncAchievementsFullBegin));
         }
 
         public async Task<V4SyncChunkRes> SyncAchievementsFullChunk(AchievementsV4ChunkReq req) {
-            return await PostV4Async<V4SyncChunkRes>(
+            return await PostSyncRequestAsync<V4SyncChunkRes>(
                 $"{_apiBaseUrl}/api/playnite/v4/achievements/sync-full/chunk", req, nameof(SyncAchievementsFullChunk));
         }
 
         public async Task<AsyncQueuedResponse> SyncAchievementsFullCommit(AchievementsV4CommitReq req) {
-            return await PostV4Async<AsyncQueuedResponse>(
+            return await PostSyncRequestAsync<AsyncQueuedResponse>(
                 $"{_apiBaseUrl}/api/playnite/v4/achievements/sync-full/commit", req, nameof(SyncAchievementsFullCommit));
         }
 
@@ -556,12 +552,45 @@ namespace GsPlugin.Api {
             !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
 
         /// <summary>
-        /// Shared v4 begin/chunk/commit POST. Business rejections (success=false) are NOT circuit
+        /// Posts a diff upload. Null means the server may have admitted the upload, which the caller
+        /// can only repair with a full sync, so two failures that prove otherwise are told apart:
+        /// one the circuit breaker produced without sending anything comes back as
+        /// <see cref="AsyncQueuedResponse.NotSent"/>, and a permanent 4xx rejection that names no
+        /// status comes back as status <c>fail</c>, the same as a rejection the server explained.
+        /// </summary>
+        private async Task<AsyncQueuedResponse> PostQueuedDiffAsync(string url, object req, string logName) {
+            var attemptStatuses = new List<int>(2);
+            var response = await PostSyncRequestAsync<AsyncQueuedResponse>(url, req, logName, attemptStatuses.Add);
+            if (attemptStatuses.Count == 0) {
+                return new AsyncQueuedResponse { NotSent = true };
+            }
+
+            var lastStatus = attemptStatuses[attemptStatuses.Count - 1];
+            // An error body such as {"error":"Unauthorized"} parses with no status, which the caller
+            // would otherwise treat as an unexpected answer and repair with a full upload.
+            if (IsPermanentRejection(lastStatus)) {
+                // A rejection on retry says nothing about the first request's admission.
+                if (attemptStatuses.Count > 1) {
+                    return null;
+                }
+
+                if (string.IsNullOrEmpty(response?.status)) {
+                    return new AsyncQueuedResponse { success = false, status = "fail", reason = $"http_{lastStatus}" };
+                }
+            }
+
+            return response;
+        }
+
+        /// <summary>
+        /// Shared diff and v4 begin/chunk/commit POST. Business rejections (success=false) are NOT circuit
         /// failures — only transport failures (null) are, so a server rejecting a stale sync session
         /// cannot trip the shared breaker and starve unrelated scrobble/diff calls. The service layer
-        /// inspects success/status itself.
+        /// inspects success/status itself. <paramref name="onAttempt"/> receives each attempt's HTTP
+        /// status after it completes, 0 when no response arrived.
         /// </summary>
-        private async Task<TRes> PostV4Async<TRes>(string url, object req, string logName) where TRes : class {
+        private async Task<TRes> PostSyncRequestAsync<TRes>(string url, object req, string logName,
+            Action<int> onAttempt = null) where TRes : class {
             if (!RequireRequest(req, logName)) {
                 return null;
             }
@@ -571,8 +600,13 @@ namespace GsPlugin.Api {
             return await _circuitBreaker.ExecuteAsync(
                 async () => {
                     lastStatus = 0;
-                    return await PostJsonAsync<TRes>(url, req, true, status => lastStatus = status,
-                        parseErrorBody: true);
+                    try {
+                        return await PostJsonAsync<TRes>(url, req, true, status => lastStatus = status,
+                            parseErrorBody: true);
+                    }
+                    finally {
+                        onAttempt?.Invoke(lastStatus);
+                    }
                 },
                 maxRetries: 1,
                 isFailure: r => r == null,
@@ -723,7 +757,25 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            return await GetJsonAsync<QueueStatusRes>($"{_apiBaseUrl}/api/playnite/queue/status/{queueId}");
+            // Abandoning a job schedules a full re-upload, so only a 404 that says the job is gone
+            // counts. The server also answers 404 when the queue lookup itself failed;
+            // reading that as absence would upload again while the original job is still queued.
+            return await GetJsonAsync(
+                $"{_apiBaseUrl}/api/playnite/queue/status/{Uri.EscapeDataString(queueId)}",
+                notFoundBody => IsConfirmedMissingJob(notFoundBody) ? new QueueStatusRes { JobNotFound = true } : null);
+        }
+
+        private bool IsConfirmedMissingJob(string body) {
+            if (string.IsNullOrWhiteSpace(body)) {
+                return false;
+            }
+
+            try {
+                return JsonSerializer.Deserialize<QueueStatusRes>(body, _jsonOptions)?.code == QueueStatusRes.JobNotFoundCode;
+            }
+            catch (JsonException) {
+                return false;
+            }
         }
 
         #endregion
@@ -1019,7 +1071,7 @@ namespace GsPlugin.Api {
             GsSentry.CaptureMessage(message, level, fingerprint, extras);
         }
 
-        private async Task<TResponse> GetJsonAsync<TResponse>(string url) where TResponse : class {
+        private async Task<TResponse> GetJsonAsync<TResponse>(string url, Func<string, TResponse> onNotFound = null) where TResponse : class {
             try {
                 var response = await _httpClient.GetAsync(url).ConfigureAwait(false);
                 var responseBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -1030,7 +1082,7 @@ namespace GsPlugin.Api {
 
                 if (!response.IsSuccessStatusCode) {
                     _logger.Warn($"GET {url} returned {(int)response.StatusCode} ({response.StatusCode})");
-                    return null;
+                    return response.StatusCode == HttpStatusCode.NotFound ? onNotFound?.Invoke(responseBody) : null;
                 }
 
                 if (string.IsNullOrWhiteSpace(responseBody)) {
