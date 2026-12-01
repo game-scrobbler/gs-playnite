@@ -42,19 +42,44 @@ namespace GsPlugin.Tests {
         }
 
         [Theory]
-        [InlineData(HttpStatusCode.NotFound)]
-        [InlineData(HttpStatusCode.ServiceUnavailable)]
-        public async Task GetQueueStatus_DistinguishesMissingJobsFromTemporaryFailures(HttpStatusCode status) {
-            var handler = new MockHttpHandler { StatusCode = status };
+        [InlineData(HttpStatusCode.NotFound, "{\"success\":false,\"code\":\"QUEUE_JOB_NOT_FOUND\"}", true)]
+        // The server's old answer to both a missing job and a failed Redis lookup.
+        [InlineData(HttpStatusCode.NotFound, "{\"success\":false,\"error\":\"Queue item not found\"}", false)]
+        [InlineData(HttpStatusCode.NotFound, "<html>not found</html>", false)]
+        [InlineData(HttpStatusCode.NotFound, "", false)]
+        [InlineData(HttpStatusCode.ServiceUnavailable, "{\"success\":false,\"code\":\"QUEUE_LOOKUP_UNAVAILABLE\"}", false)]
+        public async Task GetQueueStatus_TreatsOnlyAConfirmedMissingJobAsGone(HttpStatusCode status, string body, bool missing) {
+            var handler = new MockHttpHandler { StatusCode = status, ResponseBody = body };
             var client = new GsApiClient(new HttpClient(handler));
 
             var result = await client.GetQueueStatus("job-1");
 
-            if (status == HttpStatusCode.NotFound) {
+            if (missing) {
                 Assert.True(result.JobNotFound);
             }
             else {
                 Assert.Null(result);
+            }
+        }
+
+        [Fact]
+        public async Task SyncDiff_RefusedByOpenCircuit_ReportsNotSent() {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                var handler = new MockHttpHandler { StatusCode = HttpStatusCode.InternalServerError };
+                var breaker = new GsCircuitBreaker(failureThreshold: 1, timeout: TimeSpan.FromMinutes(2));
+                var client = new GsApiClient(new HttpClient(handler), breaker);
+
+                // A request that went out and failed may have been admitted, so it is not "not sent".
+                Assert.Null(await client.SyncLibraryDiff(new LibraryDiffSyncReq { user_id = "user-1" }));
+                Assert.Equal(GsCircuitBreaker.CircuitState.Open, breaker.State);
+                var calls = handler.CallCount;
+
+                var library = await client.SyncLibraryDiff(new LibraryDiffSyncReq { user_id = "user-1" });
+                var achievements = await client.SyncAchievementsDiff(new AchievementsDiffSyncReq { user_id = "user-1" });
+
+                Assert.True(library.NotSent);
+                Assert.True(achievements.NotSent);
+                Assert.Equal(calls, handler.CallCount);
             }
         }
 

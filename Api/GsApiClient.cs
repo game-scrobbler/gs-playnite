@@ -468,7 +468,7 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            return await PostSyncRequestAsync<AsyncQueuedResponse>(
+            return await PostQueuedDiffAsync(
                 $"{_apiBaseUrl}/api/playnite/v3/library/sync-diff", req, nameof(SyncLibraryDiff));
         }
 
@@ -515,7 +515,7 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            return await PostSyncRequestAsync<AsyncQueuedResponse>(
+            return await PostQueuedDiffAsync(
                 $"{_apiBaseUrl}/api/playnite/v2/achievements/sync-diff", req, nameof(SyncAchievementsDiff));
         }
 
@@ -557,7 +557,19 @@ namespace GsPlugin.Api {
         /// cannot trip the shared breaker and starve unrelated scrobble/diff calls. The service layer
         /// inspects success/status itself.
         /// </summary>
-        private async Task<TRes> PostSyncRequestAsync<TRes>(string url, object req, string logName) where TRes : class {
+        /// <summary>
+        /// Posts a diff upload. A failure the circuit breaker produced without sending anything is
+        /// returned as <see cref="AsyncQueuedResponse.NotSent"/> rather than null: null means the
+        /// server may have admitted the upload, which the caller can only repair with a full sync.
+        /// </summary>
+        private async Task<AsyncQueuedResponse> PostQueuedDiffAsync(string url, object req, string logName) {
+            var attempted = false;
+            var response = await PostSyncRequestAsync<AsyncQueuedResponse>(url, req, logName, () => attempted = true);
+            return response ?? (attempted ? null : new AsyncQueuedResponse { NotSent = true });
+        }
+
+        private async Task<TRes> PostSyncRequestAsync<TRes>(string url, object req, string logName,
+            Action onAttempt = null) where TRes : class {
             if (!RequireRequest(req, logName)) {
                 return null;
             }
@@ -566,6 +578,7 @@ namespace GsPlugin.Api {
             var lastStatus = 0;
             return await _circuitBreaker.ExecuteAsync(
                 async () => {
+                    onAttempt?.Invoke();
                     lastStatus = 0;
                     return await PostJsonAsync<TRes>(url, req, true, status => lastStatus = status,
                         parseErrorBody: true);
@@ -719,9 +732,25 @@ namespace GsPlugin.Api {
                 return null;
             }
 
+            // Abandoning a job schedules a full re-upload, so only a 404 that says the job is gone
+            // counts. The server also answers 404 when the queue lookup itself failed;
+            // reading that as absence would upload again while the original job is still queued.
             return await GetJsonAsync(
                 $"{_apiBaseUrl}/api/playnite/queue/status/{Uri.EscapeDataString(queueId)}",
-                () => new QueueStatusRes { JobNotFound = true });
+                notFoundBody => IsConfirmedMissingJob(notFoundBody) ? new QueueStatusRes { JobNotFound = true } : null);
+        }
+
+        private bool IsConfirmedMissingJob(string body) {
+            if (string.IsNullOrWhiteSpace(body)) {
+                return false;
+            }
+
+            try {
+                return JsonSerializer.Deserialize<QueueStatusRes>(body, _jsonOptions)?.code == QueueStatusRes.JobNotFoundCode;
+            }
+            catch (JsonException) {
+                return false;
+            }
         }
 
         #endregion
@@ -1017,7 +1046,7 @@ namespace GsPlugin.Api {
             GsSentry.CaptureMessage(message, level, fingerprint, extras);
         }
 
-        private async Task<TResponse> GetJsonAsync<TResponse>(string url, Func<TResponse> onNotFound = null) where TResponse : class {
+        private async Task<TResponse> GetJsonAsync<TResponse>(string url, Func<string, TResponse> onNotFound = null) where TResponse : class {
             try {
                 var response = await _httpClient.GetAsync(url).ConfigureAwait(false);
                 var responseBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -1028,7 +1057,7 @@ namespace GsPlugin.Api {
 
                 if (!response.IsSuccessStatusCode) {
                     _logger.Warn($"GET {url} returned {(int)response.StatusCode} ({response.StatusCode})");
-                    return response.StatusCode == HttpStatusCode.NotFound ? onNotFound?.Invoke() : null;
+                    return response.StatusCode == HttpStatusCode.NotFound ? onNotFound?.Invoke(responseBody) : null;
                 }
 
                 if (string.IsNullOrWhiteSpace(responseBody)) {

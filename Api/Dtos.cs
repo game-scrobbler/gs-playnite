@@ -81,6 +81,13 @@ namespace GsPlugin.Api {
         public string reason { get; set; }
         public string cooldownExpiresAt { get; set; }
         public string lastSyncAt { get; set; }
+
+        /// <summary>
+        /// Set by the client, never by the server: the circuit breaker refused the request before
+        /// it was sent, so the server cannot have admitted it.
+        /// </summary>
+        [JsonIgnore]
+        internal bool NotSent { get; set; }
     }
 
     /// <summary>
@@ -89,8 +96,15 @@ namespace GsPlugin.Api {
     /// (completed/failed) instead of treating queue admission as completion.
     /// </summary>
     public class QueueStatusRes {
+        /// <summary>
+        /// The <see cref="code"/> on a 404 that confirms the job does not exist. Any other 404, such
+        /// as one from a server that cannot tell a missing job from a failed lookup, proves nothing.
+        /// </summary>
+        internal const string JobNotFoundCode = "QUEUE_JOB_NOT_FOUND";
+
         public bool success { get; set; }
         public QueueStatusData data { get; set; }
+        public string code { get; set; }
         [JsonIgnore]
         internal bool JobNotFound { get; set; }
     }

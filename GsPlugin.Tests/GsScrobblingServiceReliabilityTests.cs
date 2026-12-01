@@ -487,7 +487,7 @@ namespace GsPlugin.Tests {
         [InlineData(true, "skipped", "unchanged", SyncLibraryResult.Error)]
         [InlineData(false, "skipped", "cooldown_library", SyncLibraryResult.Cooldown)]
         [InlineData(true, "skipped", "cooldown_library", SyncLibraryResult.Cooldown)]
-        public async Task UnadmittedLibraryUpload_ClearsNewIntent(bool isDiff, string status, string reason, SyncLibraryResult expected) {
+        public async Task UnadmittedLibraryUpload_ReleasesOrDefersNewIntent(bool isDiff, string status, string reason, SyncLibraryResult expected) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 var expires = DateTime.UtcNow.AddHours(1);
                 var api = new FakeApi { LibraryResponse = new AsyncQueuedResponse {
@@ -497,9 +497,164 @@ namespace GsPlugin.Tests {
                 var games = new[] { Game() };
                 Assert.Equal(expected, isDiff ? await service.SyncLibraryDiffAsync(games) : await service.SyncLibraryFullAsync(games));
                 var saved = ReloadSaved(temp);
-                Assert.Null(saved.PendingLibrarySync);
+                if (expected == SyncLibraryResult.Cooldown) {
+                    // Postponed, not rejected: the changes stay scheduled without becoming a repair.
+                    Assert.True(saved.PendingLibrarySync.Deferred);
+                    Assert.Null(saved.PendingLibrarySync.QueueId);
+                }
+                else {
+                    Assert.Null(saved.PendingLibrarySync);
+                }
                 Assert.Equal(expected == SyncLibraryResult.Cooldown ? (DateTime?)expires : null,
                     isDiff ? saved.LibraryDiffSyncCooldownExpiresAt : saved.SyncCooldownExpiresAt);
+            }
+        }
+
+        [Fact]
+        public async Task DiffDeferredByCooldownAfterConfirmedJob_RunsOnceTheCooldownEnds() {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                var games = new[] { Game() };
+                Assert.Equal(SyncLibraryResult.Success, await Service(new FakeApi()).SyncLibraryFullAsync(games));
+                GsDataManager.MutateAndSave(d => d.PendingLibrarySync = new PendingSyncJob("pending-job", true, DateTime.UtcNow));
+                games[0].Name = "Edited while the job was pending";
+
+                var api = new FakeApi { QueueId = "diff-job", LibraryResponse = new AsyncQueuedResponse {
+                    success = true, status = "skipped", reason = "cooldown_library",
+                    cooldownExpiresAt = DateTime.UtcNow.AddHours(1).ToString("O")
+                } };
+                var service = Service(api);
+                var coordinator = new GsLibrarySyncCoordinator(() => service.SyncLibraryDiffAsync(games),
+                    () => Task.CompletedTask, _ => { });
+
+                // The timer confirms the pending job, then the follow-up diff meets a cooldown.
+                await coordinator.RetryPendingSyncsAsync();
+                Assert.Equal(1, api.LibraryUploads);
+                Assert.True(ReloadSaved(temp).PendingLibrarySync.Deferred);
+
+                // Still cooling down: the marker keeps the timer coming back without sending.
+                await coordinator.RetryPendingSyncsAsync();
+                Assert.Equal(1, api.LibraryUploads);
+
+                GsDataManager.MutateAndSave(d => d.LibraryDiffSyncCooldownExpiresAt = DateTime.UtcNow.AddMinutes(-1));
+                api.LibraryResponse = null;
+                await coordinator.RetryPendingSyncsAsync();
+                Assert.Equal(2, api.LibraryUploads);
+                Assert.Equal(0, api.LibraryFullUploads);
+                Assert.Equal("Edited while the job was pending", Assert.Single(api.LibraryDiff.updated).game_name);
+                Assert.Null(ReloadSaved(temp).PendingLibrarySync);
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task DiffRefusedByOpenCircuit_RetriesAsADiffAgainstTheSameBaseline(bool isLibrary) {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                var games = new[] { Game() };
+                var provider = new Provider { Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "first" } }) };
+                Assert.Equal(SyncLibraryResult.Success, isLibrary
+                    ? await Service(new FakeApi(), provider).SyncLibraryFullAsync(games)
+                    : await Service(new FakeApi(), provider).SyncAchievementsFullAsync(games));
+                var baseline = ReloadSaved(temp);
+                games[0].Name = "Renamed";
+                provider.Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "first" }, new AchievementItem { Name = "second" } });
+
+                var notSent = new AsyncQueuedResponse { NotSent = true };
+                var api = new FakeApi { LibraryResponse = notSent, AchievementResponse = notSent };
+                var service = Service(api, provider);
+                Assert.Equal(SyncLibraryResult.Error, isLibrary
+                    ? await service.SyncLibraryDiffAsync(games)
+                    : await service.SyncAchievementsDiffAsync(games));
+                var saved = ReloadSaved(temp);
+                var pending = isLibrary ? saved.PendingLibrarySync : saved.PendingAchievementSync;
+                Assert.True(pending.Deferred);
+                Assert.Equal(baseline.LastLibraryHash, saved.LastLibraryHash);
+                Assert.Equal(baseline.LastAchievementHash, saved.LastAchievementHash);
+
+                var retryApi = new FakeApi();
+                var retry = Service(retryApi, provider);
+                Assert.Equal(SyncLibraryResult.Success, isLibrary
+                    ? await retry.SyncLibraryDiffAsync(games)
+                    : await retry.SyncAchievementsDiffAsync(games));
+                if (isLibrary) {
+                    Assert.Equal(baseline.LastLibraryHash, retryApi.LibraryDiff.base_snapshot_hash);
+                    Assert.Equal(0, retryApi.LibraryFullUploads);
+                }
+                else {
+                    Assert.Equal(baseline.LastAchievementHash, retryApi.AchievementDiff.base_snapshot_hash);
+                    Assert.Equal(0, retryApi.AchievementFullUploads);
+                }
+                saved = ReloadSaved(temp);
+                Assert.Null(isLibrary ? saved.PendingLibrarySync : saved.PendingAchievementSync);
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task DeferredUpload_IsReleasedWhenNothingIsLeftToSend(bool isLibrary) {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                var games = new[] { Game() };
+                var provider = new Provider { Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "first" } }) };
+                var api = new FakeApi();
+                var service = Service(api, provider);
+                Assert.Equal(SyncLibraryResult.Success, isLibrary
+                    ? await service.SyncLibraryFullAsync(games)
+                    : await service.SyncAchievementsFullAsync(games));
+                GsDataManager.MutateAndSave(d => {
+                    if (isLibrary) d.PendingLibrarySync = PendingSyncJob.CreateDeferred();
+                    else d.PendingAchievementSync = PendingSyncJob.CreateDeferred();
+                });
+
+                Assert.Equal(SyncLibraryResult.Skipped, isLibrary
+                    ? await service.SyncLibraryDiffAsync(games)
+                    : await service.SyncAchievementsDiffAsync(games));
+                var saved = ReloadSaved(temp);
+                Assert.Null(isLibrary ? saved.PendingLibrarySync : saved.PendingAchievementSync);
+                Assert.Equal(1, isLibrary ? api.LibraryUploads : api.AchievementUploads);
+            }
+        }
+
+        [Theory]
+        [InlineData(true, 0)]
+        [InlineData(false, 0)]
+        [InlineData(false, 1)]
+        public async Task AchievementUpload_WaitsWhenTheLibraryMovesDuringTheScan(bool isDiff, int settledChecks) {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                var games = new[] { Game() };
+                var provider = new Provider { Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "first" } }) };
+                var api = new FakeApi();
+                var service = Service(api, provider);
+                if (isDiff) {
+                    Assert.Equal(SyncLibraryResult.Success, await service.SyncAchievementsFullAsync(games));
+                    provider.Result = AchievementReadResult.Available(
+                        new List<AchievementItem> { new AchievementItem { Name = "first" }, new AchievementItem { Name = "second" } });
+                }
+                var hashBefore = ReloadSaved(temp).LastAchievementHash;
+                var uploadsBefore = api.AchievementUploads;
+
+                // settledChecks: how many checks pass before a library sync starts. One lets the
+                // full upload stage its chunks, so the library moves before the commit instead.
+                var checks = 0;
+                service.BeginAchievementScan = () => () => checks++ < settledChecks;
+                Assert.Equal(SyncLibraryResult.InFlight, isDiff
+                    ? await service.SyncAchievementsDiffAsync(games)
+                    : await service.SyncAchievementsFullAsync(games));
+
+                Assert.Equal(uploadsBefore + settledChecks, api.AchievementUploads);
+                var saved = ReloadSaved(temp);
+                Assert.True(saved.PendingAchievementSync.Deferred);
+                Assert.Equal(hashBefore, saved.LastAchievementHash);
+
+                service.BeginAchievementScan = () => () => true;
+                Assert.Equal(SyncLibraryResult.Success, isDiff
+                    ? await service.SyncAchievementsDiffAsync(games)
+                    : await service.SyncAchievementsFullAsync(games));
+                Assert.Null(ReloadSaved(temp).PendingAchievementSync);
             }
         }
 

@@ -61,6 +61,35 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task AchievementScanCheck_FailsOnceALibrarySyncStartsOrAwaitsConfirmation() {
+            using (TempPluginDir.CreateWithDataManager()) {
+                var response = new TaskCompletionSource<SyncLibraryResult>();
+                var coordinator = new GsLibrarySyncCoordinator(() => response.Task,
+                    () => Task.CompletedTask, _ => { });
+
+                var untouched = coordinator.BeginAchievementScan();
+                Assert.True(untouched());
+
+                var startedDuringScan = coordinator.BeginAchievementScan();
+                var library = coordinator.SyncLibraryAsync();
+                Assert.False(startedDuringScan());
+                Assert.False(coordinator.BeginAchievementScan()());
+
+                response.SetResult(SyncLibraryResult.Success);
+                await library;
+                // The library finished, but this scan may still hold games it was adding.
+                Assert.False(startedDuringScan());
+                Assert.True(coordinator.BeginAchievementScan()());
+
+                var scan = coordinator.BeginAchievementScan();
+                GsDataManager.Data.PendingLibrarySync = PendingSyncJob.CreateDeferred();
+                Assert.False(scan());
+                GsDataManager.Data.PendingLibrarySync = null;
+                Assert.True(scan());
+            }
+        }
+
+        [Fact]
         public async Task RetryRunsAchievementOnlyWorkAndHonorsTrackingPause() {
             using (TempPluginDir.CreateWithDataManager()) {
                 var achievementSyncs = 0;

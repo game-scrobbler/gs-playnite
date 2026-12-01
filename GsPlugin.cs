@@ -206,6 +206,7 @@ namespace GsPlugin {
                     : _scrobblingService.SyncLibraryFullAsync(PlayniteApi.Database.Games),
                 () => _disposed ? Task.CompletedTask : SyncAchievementsWithDiffAsync(),
                 SetPendingLibrarySyncNotification);
+            _scrobblingService.BeginAchievementScan = _librarySyncCoordinator.BeginAchievementScan;
 
             // Initialize and register URI handler for automatic account linking
             _uriHandler = new GsUriHandler(api, _linkingService);

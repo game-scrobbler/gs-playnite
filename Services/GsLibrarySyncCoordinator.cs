@@ -10,6 +10,7 @@ namespace GsPlugin.Services {
         private readonly Func<Task> _syncAchievements;
         private readonly Action<bool> _setPendingNotification;
         private int _librarySyncInFlight;
+        private long _librarySyncStarts;
 
         public GsLibrarySyncCoordinator(Func<Task<SyncLibraryResult>> syncLibrary, Func<Task> syncAchievements,
             Action<bool> setPendingNotification) {
@@ -27,6 +28,7 @@ namespace GsPlugin.Services {
                 return SyncLibraryResult.InFlight;
             }
 
+            Interlocked.Increment(ref _librarySyncStarts);
             try {
                 var result = await _syncLibrary();
                 var queueId = GsDataManager.DataOrNull?.PendingLibrarySync?.QueueId;
@@ -47,7 +49,22 @@ namespace GsPlugin.Services {
         public bool CanSyncAchievements(SyncLibraryResult libraryResult) =>
             libraryResult != SyncLibraryResult.Error && libraryResult != SyncLibraryResult.Pending
             && libraryResult != SyncLibraryResult.InFlight
-            && Volatile.Read(ref _librarySyncInFlight) == 0
+            && IsLibrarySettled();
+
+        /// <summary>
+        /// Called when an achievement scan starts. The returned check, made just before the upload,
+        /// is true only if no library sync has started since, none is running, and no library
+        /// upload is unconfirmed or still owed. A library sync that starts mid-scan can be adding
+        /// games the scan already read, and their achievements must not reach the server ahead of
+        /// the library job that creates them.
+        /// </summary>
+        public Func<bool> BeginAchievementScan() {
+            var starts = Interlocked.Read(ref _librarySyncStarts);
+            return () => Interlocked.Read(ref _librarySyncStarts) == starts && IsLibrarySettled();
+        }
+
+        private bool IsLibrarySettled() =>
+            Volatile.Read(ref _librarySyncInFlight) == 0
             && GsDataManager.DataOrNull?.PendingLibrarySync == null;
 
         public async Task RetryPendingSyncsAsync() {

@@ -26,18 +26,32 @@ namespace GsPlugin.Models {
         public int FlushAttempts { get; set; }
     }
 
-    /// <summary>Tracks an admitted sync. A missing queue ID means a full upload is required.</summary>
+    /// <summary>
+    /// Tracks an admitted sync. A missing queue ID means a full upload is required, unless the
+    /// job is <see cref="Deferred"/>.
+    /// </summary>
     public sealed class PendingSyncJob {
         [JsonConstructor]
-        public PendingSyncJob(string queueId, bool baselineSaved, DateTime? queuedAt) {
+        public PendingSyncJob(string queueId, bool baselineSaved, DateTime? queuedAt, bool deferred = false) {
             QueueId = queueId;
             BaselineSaved = baselineSaved;
             QueuedAt = queuedAt;
+            Deferred = deferred;
         }
 
         public string QueueId { get; }
         public bool BaselineSaved { get; }
         public DateTime? QueuedAt { get; }
+
+        /// <summary>
+        /// Changes are waiting to be sent, and the server definitely admitted nothing for them:
+        /// a cooldown turned the upload away, or the circuit breaker never let it out. The saved
+        /// baseline still matches the server, so the retry is an ordinary sync, not a repair.
+        /// The marker exists so the periodic timer retries instead of waiting for a library event.
+        /// </summary>
+        public bool Deferred { get; }
+
+        internal static PendingSyncJob CreateDeferred() => new PendingSyncJob(null, false, null, deferred: true);
     }
 
     /// <summary>
