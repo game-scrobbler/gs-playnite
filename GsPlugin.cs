@@ -99,6 +99,7 @@ namespace GsPlugin {
         private GsAccountLinkingService _linkingService;
         private GsUriHandler _uriHandler;
         private GsScrobblingService _scrobblingService;
+        private readonly GsLibrarySyncCoordinator _librarySyncCoordinator;
         private GsAchievementAggregator _achievementHelper;
         private GsUpdateChecker _updateChecker;
         private GsNotificationService _notificationService;
@@ -111,7 +112,6 @@ namespace GsPlugin {
         /// when data is unavailable and so cannot stand in for this.
         /// </summary>
         private readonly bool _dataUnavailable;
-        private int _librarySyncInFlight;
         private int _achievementSyncInFlight;
         private Timer _pendingFlushTimer;
 
@@ -200,6 +200,12 @@ namespace GsPlugin {
             // Initialize scrobbling services
             var integrationAccountReader = new GsIntegrationAccountReader(api);
             _scrobblingService = new GsScrobblingService(_apiClient, _achievementHelper, integrationAccountReader);
+            _librarySyncCoordinator = new GsLibrarySyncCoordinator(
+                () => GsSyncHashIndex.HasLibraryBaseline
+                    ? _scrobblingService.SyncLibraryDiffAsync(PlayniteApi.Database.Games)
+                    : _scrobblingService.SyncLibraryFullAsync(PlayniteApi.Database.Games),
+                () => _disposed ? Task.CompletedTask : SyncAchievementsWithDiffAsync(),
+                SetPendingLibrarySyncNotification);
 
             // Initialize and register URI handler for automatic account linking
             _uriHandler = new GsUriHandler(api, _linkingService);
@@ -357,7 +363,9 @@ namespace GsPlugin {
                                 var data = GsDataManager.DataOrNull;
                                 if (data?.PendingLibrarySync != null || data?.PendingAchievementSync != null) {
                                     _ = Application.Current?.Dispatcher.InvokeAsync(() => {
-                                        _ = RetryPendingSyncsAsync().LogFaults("Periodic sync reconciliation failed");
+                                        if (!_disposed) {
+                                            _ = _librarySyncCoordinator.RetryPendingSyncsAsync().LogFaults("Periodic sync reconciliation failed");
+                                        }
                                     });
                                 }
                             }
@@ -368,7 +376,7 @@ namespace GsPlugin {
                     }
                 }
 
-                var startupSyncResult = await SyncLibraryWithDiffAsync(notifyWhenPending: true);
+                var startupSyncResult = await _librarySyncCoordinator.SyncLibraryAsync(notifyWhenPending: true);
                 if (startupSyncResult == SyncLibraryResult.Cooldown) {
                     _logger.Info("Startup library sync skipped: sync cooldown is still active.");
                 }
@@ -390,7 +398,7 @@ namespace GsPlugin {
                 }
 
                 // Wait for the library job before syncing achievements that reference its games.
-                if (CanSyncAchievements(startupSyncResult)) {
+                if (_librarySyncCoordinator.CanSyncAchievements(startupSyncResult)) {
                     _ = SyncAchievementsWithDiffAsync().LogFaults("Startup achievement sync failed");
                 }
 
@@ -433,12 +441,12 @@ namespace GsPlugin {
                 GsPostHog.Capture("library_synced", new Dictionary<string, object> {
                     { "game_count", PlayniteApi.Database.Games?.Count ?? 0 }
                 });
-                var librarySyncResult = await SyncLibraryWithDiffAsync();
+                var librarySyncResult = await _librarySyncCoordinator.SyncLibraryAsync();
                 if (librarySyncResult == SyncLibraryResult.Cooldown) {
                     _logger.Info("Library updated sync skipped: sync cooldown is still active.");
                 }
 
-                if (CanSyncAchievements(librarySyncResult)) {
+                if (_librarySyncCoordinator.CanSyncAchievements(librarySyncResult)) {
                     _ = SyncAchievementsWithDiffAsync().LogFaults("Library-update achievement sync failed");
                 }
             });
@@ -545,7 +553,7 @@ namespace GsPlugin {
                 MenuSection = "@Game Scrobbler",
                 Action = async menuArgs => {
                     try {
-                        var result = await SyncLibraryWithDiffAsync();
+                        var result = await _librarySyncCoordinator.SyncLibraryAsync();
                         string message;
                         if (result == SyncLibraryResult.Success) {
                             message = GsLocalization.Get("LOCGsPluginSyncCompleted", "Library sync completed.");
@@ -575,7 +583,7 @@ namespace GsPlugin {
                             message = GsLocalization.Get("LOCGsPluginSyncFailed", "Library sync failed. Check logs for details.");
                         }
 
-                        if (CanSyncAchievements(result)) {
+                        if (_librarySyncCoordinator.CanSyncAchievements(result)) {
                             _ = SyncAchievementsWithDiffAsync().LogFaults("Manual achievement sync failed");
                         }
 
@@ -758,60 +766,16 @@ namespace GsPlugin {
             }
         }
 
-        /// <summary>
-        /// Runs a library sync using full or diff based on whether a snapshot baseline exists.
-        /// Guarded against concurrent execution — overlapping calls (startup + library-update + manual)
-        /// are skipped rather than allowed to interleave and corrupt snapshots.
-        /// </summary>
-        private async Task<SyncLibraryResult> SyncLibraryWithDiffAsync(bool notifyWhenPending = false) {
-            if (GsDataManager.IsTrackingPaused) {
-                return SyncLibraryResult.Skipped;
-            }
-
-            if (Interlocked.CompareExchange(ref _librarySyncInFlight, 1, 0) != 0) {
-                _logger.Info("Library sync already in flight — skipping.");
-                return SyncLibraryResult.InFlight;
-            }
-
-            try {
-                var result = GsSyncHashIndex.HasLibraryBaseline
-                    ? await _scrobblingService.SyncLibraryDiffAsync(PlayniteApi.Database.Games)
-                    : await _scrobblingService.SyncLibraryFullAsync(PlayniteApi.Database.Games);
-                var queueId = GsDataManager.DataOrNull?.PendingLibrarySync?.QueueId;
-                if (string.IsNullOrEmpty(queueId)) {
-                    PlayniteApi.Notifications.Remove("gs-library-sync-pending");
-                }
-                else if (notifyWhenPending && result == SyncLibraryResult.Pending) {
-                    PlayniteApi.Notifications.Add(new NotificationMessage(
-                        "gs-library-sync-pending", GetPendingLibrarySyncMessage(), NotificationType.Info));
-                }
-
-                return result;
-            }
-            finally {
-                Interlocked.Exchange(ref _librarySyncInFlight, 0);
-            }
-        }
-
         private static string GetPendingLibrarySyncMessage() =>
             GsLocalization.Get("LOCGsPluginSyncPending", "Your library sync is awaiting confirmation from GameScrobbler.");
 
-        private bool CanSyncAchievements(SyncLibraryResult libraryResult) =>
-            libraryResult != SyncLibraryResult.Error && libraryResult != SyncLibraryResult.Pending
-            && libraryResult != SyncLibraryResult.InFlight
-            && Volatile.Read(ref _librarySyncInFlight) == 0
-            && GsDataManager.DataOrNull?.PendingLibrarySync == null;
-
-        private async Task RetryPendingSyncsAsync() {
-            if (_disposed || GsDataManager.IsTrackingPaused) return;
-            var data = GsDataManager.DataOrNull;
-            if (data?.PendingLibrarySync == null && data?.PendingAchievementSync == null) return;
-
-            var result = data.PendingLibrarySync != null
-                ? await SyncLibraryWithDiffAsync()
-                : SyncLibraryResult.Skipped;
-            if (!_disposed && CanSyncAchievements(result)) {
-                await SyncAchievementsWithDiffAsync();
+        private void SetPendingLibrarySyncNotification(bool isPending) {
+            if (isPending) {
+                PlayniteApi.Notifications.Add(new NotificationMessage(
+                    "gs-library-sync-pending", GetPendingLibrarySyncMessage(), NotificationType.Info));
+            }
+            else {
+                PlayniteApi.Notifications.Remove("gs-library-sync-pending");
             }
         }
 

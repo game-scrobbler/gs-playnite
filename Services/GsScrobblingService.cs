@@ -617,14 +617,14 @@ namespace GsPlugin.Services {
         /// until the abandoned session's TTL lapses. Never updates any local baseline itself —
         /// the caller commits baselines only after a "queued" response.
         /// </summary>
-        private static async Task<AsyncQueuedResponse> UploadFullChunkedAsync<TItem>(
+        private static async Task<(AsyncQueuedResponse Response, PendingSyncJob Intent)> UploadFullChunkedAsync<TItem>(
             string label,
             List<TItem> items,
             Func<int, Task<V4SyncBeginRes>> beginAsync,
             Func<string, int, List<TItem>, Task<V4SyncChunkRes>> chunkAsync,
             Func<string, int, Task<AsyncQueuedResponse>> commitAsync,
             Func<string, Task> abortAsync,
-            Func<bool> prepareCommit = null) {
+            Func<PendingSyncJob> prepareCommit = null) {
             string syncId = null;
             try {
                 var begin = await beginAsync(items.Count);
@@ -632,7 +632,7 @@ namespace GsPlugin.Services {
                     || string.IsNullOrEmpty(begin.sync_id)) {
                     _logger.Error($"{label} v4 begin failed: "
                         + DescribeV4Failure(begin != null, begin?.status, begin?.error, begin?.message, begin?.reason));
-                    return null;
+                    return (null, null);
                 }
 
                 syncId = begin.sync_id;
@@ -643,7 +643,7 @@ namespace GsPlugin.Services {
                 catch (InvalidOperationException ex) {
                     _logger.Error(ex, $"{label} v4 payload cannot be split within the server limit");
                     await abortAsync(syncId);
-                    return null;
+                    return (null, null);
                 }
 
                 var chunkCount = chunks.Count;
@@ -654,13 +654,14 @@ namespace GsPlugin.Services {
                         _logger.Error($"{label} v4 chunk {i + 1}/{chunkCount} failed: "
                             + DescribeV4Failure(chunkRes != null, chunkRes?.status, chunkRes?.error, chunkRes?.message, null));
                         await abortAsync(syncId);
-                        return null;
+                        return (null, null);
                     }
                 }
 
-                if (prepareCommit != null && !prepareCommit()) {
+                var intent = prepareCommit?.Invoke();
+                if (prepareCommit != null && intent == null) {
                     await abortAsync(syncId);
-                    return null;
+                    return (null, null);
                 }
 
                 var commit = await commitAsync(syncId, chunkCount);
@@ -683,10 +684,10 @@ namespace GsPlugin.Services {
                     }
 
                     await abortAsync(syncId);
-                    return isForceFullSync || commit?.status == "fail" ? commit : null;
+                    return (isForceFullSync || commit?.status == "fail" ? commit : null, intent);
                 }
 
-                return commit;
+                return (commit, intent);
             }
             catch (Exception ex) {
                 _logger.Error(ex, $"UploadFullChunkedAsync({label}) failed");
@@ -702,11 +703,11 @@ namespace GsPlugin.Services {
         /// Uploads a full library via v4 begin→chunk→commit. Aborts a failed session without
         /// changing the local hash index or LastLibraryHash.
         /// </summary>
-        internal async Task<AsyncQueuedResponse> UploadLibraryFullChunkedAsync(
+        internal async Task<(AsyncQueuedResponse Response, PendingSyncJob Intent)> UploadLibraryFullChunkedAsync(
             List<GameSyncDto> library,
             string libraryHash,
             List<IntegrationAccountDto> integrationAccounts,
-            Func<bool> prepareCommit = null) {
+            Func<PendingSyncJob> prepareCommit = null) {
             return await UploadFullChunkedAsync(
                 "Library",
                 library,
@@ -730,10 +731,10 @@ namespace GsPlugin.Services {
                 syncId => _apiClient.SyncLibraryFullAbort(syncId), prepareCommit);
         }
 
-        internal async Task<AsyncQueuedResponse> UploadAchievementsFullChunkedAsync(
+        internal async Task<(AsyncQueuedResponse Response, PendingSyncJob Intent)> UploadAchievementsFullChunkedAsync(
             List<GameAchievementsDto> games,
             string achievementHash,
-            Func<bool> prepareCommit = null) {
+            Func<PendingSyncJob> prepareCommit = null) {
             return await UploadFullChunkedAsync(
                 "Achievements",
                 games,
@@ -992,9 +993,8 @@ namespace GsPlugin.Services {
 
                 if (GsDataManager.IsTrackingPaused) return SyncLibraryResult.Skipped;
 
-                PendingSyncJob intent = null;
-                var response = await UploadLibraryFullChunkedAsync(library, libraryHash, integrationAccounts,
-                    () => (intent = PrepareSyncUpload(isLibrary: true, installId, generation)) != null);
+                var (response, intent) = await UploadLibraryFullChunkedAsync(library, libraryHash, integrationAccounts,
+                    () => PrepareSyncUpload(isLibrary: true, installId, generation));
 
                 if (intent == null || !IsCurrentIdentity(installId, generation) ||
                     !ReferenceEquals(GetPendingSyncJob(GsDataManager.Data, isLibrary: true), intent)) {
@@ -1358,9 +1358,8 @@ namespace GsPlugin.Services {
 
                 if (GsDataManager.IsTrackingPaused) return SyncLibraryResult.Skipped;
 
-                PendingSyncJob intent = null;
-                var response = await UploadAchievementsFullChunkedAsync(games, achHash,
-                    () => (intent = PrepareSyncUpload(isLibrary: false, installId, generation)) != null);
+                var (response, intent) = await UploadAchievementsFullChunkedAsync(games, achHash,
+                    () => PrepareSyncUpload(isLibrary: false, installId, generation));
 
                 if (intent == null || !IsCurrentIdentity(installId, generation) ||
                     !ReferenceEquals(GetPendingSyncJob(GsDataManager.Data, isLibrary: false), intent)) {
