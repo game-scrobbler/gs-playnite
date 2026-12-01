@@ -29,13 +29,15 @@ namespace GsPlugin.Models {
     /// <summary>Tracks an admitted sync. A missing queue ID means a full upload is required.</summary>
     public sealed class PendingSyncJob {
         [JsonConstructor]
-        public PendingSyncJob(string queueId, bool baselineSaved) {
+        public PendingSyncJob(string queueId, bool baselineSaved, DateTime? queuedAt) {
             QueueId = queueId;
             BaselineSaved = baselineSaved;
+            QueuedAt = queuedAt;
         }
 
         public string QueueId { get; }
         public bool BaselineSaved { get; }
+        public DateTime? QueuedAt { get; }
     }
 
     /// <summary>

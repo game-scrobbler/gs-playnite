@@ -137,7 +137,7 @@ Link your GameScrobbler account to connect data from other platforms (Steam, Xbo
 - Full library and achievement uploads are divided into chunks, preventing large Playnite libraries from producing oversized requests.
 - Later syncs compare compact local fingerprints and send only added, changed, or removed entries.
 - Failed chunked uploads are aborted without replacing the last known-good local baseline, so the next sync can retry safely.
-- The plugin saves the queue job ID before checking its status. If the job is still pending, the next sync checks it again, including after a restart. Completed jobs reuse the saved baseline. Failed, partially applied, or expired jobs trigger a full upload to repair it.
+- Before uploading, the plugin saves a recovery marker. It records the queue job ID on admission and rechecks pending jobs every five minutes while Playnite is open, including after a restart. Completed jobs reuse the saved baseline. A full upload repairs failed, partial, or missing jobs, jobs still unconfirmed after 24 hours, and uploads whose queue ID could not be saved.
 - Session starts and stops are saved before network requests, and shutdown saves all active sessions before waiting on the server.
 - Achievement read failures postpone the upload instead of clearing previously synced achievements.
 - Existing installations migrate their legacy local sync snapshot automatically. This migration affects only plugin state on your computer and does not delete library or achievement data.

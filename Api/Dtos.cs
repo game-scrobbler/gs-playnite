@@ -91,6 +91,7 @@ namespace GsPlugin.Api {
     public class QueueStatusRes {
         public bool success { get; set; }
         public QueueStatusData data { get; set; }
+        [JsonIgnore]
         internal bool JobNotFound { get; set; }
     }
 
