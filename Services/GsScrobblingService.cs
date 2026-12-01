@@ -1434,17 +1434,16 @@ namespace GsPlugin.Services {
 
                 // Staging the chunks takes long enough for a library sync to start, so check again
                 // right before the commit that admits the upload.
-                var deferredForLibrary = false;
-                var (response, intent) = await UploadAchievementsFullChunkedAsync(games, achHash, () => {
-                    if (LibraryMovedDuringScan(librarySettled, installId, generation)) {
-                        deferredForLibrary = true;
-                        return null;
-                    }
+                var (response, intent) = await UploadAchievementsFullChunkedAsync(games, achHash, () =>
+                    LibraryMovedDuringScan(librarySettled, installId, generation)
+                        ? null
+                        : PrepareSyncUpload(isLibrary: false, installId, generation));
 
-                    return PrepareSyncUpload(isLibrary: false, installId, generation);
-                });
-
-                if (deferredForLibrary) return SyncLibraryResult.InFlight;
+                // The check only ever turns false (a started library sync stays counted), so asking
+                // again identifies an upload that was abandoned for the library rather than failed.
+                if (intent == null && librarySettled != null && !librarySettled()) {
+                    return SyncLibraryResult.InFlight;
+                }
                 if (intent == null || !IsCurrentIdentity(installId, generation) ||
                     !ReferenceEquals(GetPendingSyncJob(GsDataManager.Data, isLibrary: false), intent)) {
                     return SyncLibraryResult.Error;
