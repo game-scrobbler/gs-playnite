@@ -195,6 +195,7 @@ Voulez-vous associer un autre compte ?</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCompleted">Synchronisation de la bibliothèque terminée.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncUpToDate">La bibliothèque est déjà à jour.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncPending">La synchronisation de votre bibliothèque est en attente de confirmation par GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginSyncInFlight">Une synchronisation de votre bibliothèque est déjà en cours.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCooldownFormat">La bibliothèque a été synchronisée récemment. Réessayez dans {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCooldownGeneric">La bibliothèque a été synchronisée récemment. Veuillez réessayer plus tard.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncFailed">Échec de la synchronisation. Consultez les logs.</sys:String>

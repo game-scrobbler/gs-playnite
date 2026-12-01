@@ -467,6 +467,62 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task FullLibraryStagingFailure_LeavesNoQueueIntent() {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                var api = new FakeApi { FailLibraryChunk = true };
+                Assert.Equal(SyncLibraryResult.Error, await Service(api).SyncLibraryFullAsync(new[] { Game() }));
+                Assert.Single(api.LibraryChunkItems);
+                Assert.Equal(0, api.LibraryCommits);
+                Assert.Null(ReloadSaved(temp).PendingLibrarySync);
+            }
+        }
+
+        [Theory]
+        [InlineData(false, "fail", null, SyncLibraryResult.Error)]
+        [InlineData(true, "skipped", "unchanged", SyncLibraryResult.Error)]
+        [InlineData(false, "skipped", "cooldown_library", SyncLibraryResult.Cooldown)]
+        [InlineData(true, "skipped", "cooldown_library", SyncLibraryResult.Cooldown)]
+        public async Task UnadmittedLibraryUpload_ClearsNewIntent(bool isDiff, string status, string reason, SyncLibraryResult expected) {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                var expires = DateTime.UtcNow.AddHours(1);
+                var api = new FakeApi { LibraryResponse = new AsyncQueuedResponse {
+                    success = status == "skipped", status = status, reason = reason, cooldownExpiresAt = expires.ToString("O")
+                } };
+                var service = Service(api);
+                var games = new[] { Game() };
+                Assert.Equal(expected, isDiff ? await service.SyncLibraryDiffAsync(games) : await service.SyncLibraryFullAsync(games));
+                var saved = ReloadSaved(temp);
+                Assert.Null(saved.PendingLibrarySync);
+                Assert.Equal(expected == SyncLibraryResult.Cooldown ? (DateTime?)expires : null,
+                    isDiff ? saved.LibraryDiffSyncCooldownExpiresAt : saved.SyncCooldownExpiresAt);
+            }
+        }
+
+        [Fact]
+        public async Task ExistingLibraryRepair_ResumesAfterCooldown() {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                GsDataManager.MutateAndSave(d => d.PendingLibrarySync = new PendingSyncJob(null, false, null));
+                var api = new FakeApi { LibraryResponse = new AsyncQueuedResponse {
+                    success = true, status = "skipped", reason = "cooldown_library",
+                    cooldownExpiresAt = DateTime.UtcNow.AddHours(1).ToString("O")
+                } };
+                var service = Service(api);
+                var games = new[] { Game() };
+
+                Assert.Equal(SyncLibraryResult.Cooldown, await service.SyncLibraryDiffAsync(games));
+                Assert.NotNull(ReloadSaved(temp).PendingLibrarySync);
+                Assert.Equal(SyncLibraryResult.Cooldown, await service.SyncLibraryDiffAsync(games));
+                Assert.Equal(1, api.LibraryCommits);
+
+                GsDataManager.MutateAndSave(d => d.SyncCooldownExpiresAt = DateTime.UtcNow.AddMinutes(-1));
+                api.LibraryResponse = null;
+                Assert.Equal(SyncLibraryResult.Success, await service.SyncLibraryDiffAsync(games));
+                Assert.Equal(2, api.LibraryCommits);
+                Assert.Null(ReloadSaved(temp).PendingLibrarySync);
+            }
+        }
+
+        [Fact]
         public async Task QueueJobStillPendingAfterConfirmationWindow_RepairsOnNextSync() {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 var games = new[] { Game() };
@@ -769,6 +825,9 @@ namespace GsPlugin.Tests {
             public List<string> QueueLookups = new List<string>();
             public int LibraryUploads;
             public int LibraryFullUploads;
+            public int LibraryCommits;
+            public bool FailLibraryChunk;
+            public AsyncQueuedResponse LibraryResponse;
             public LibraryDiffSyncReq LibraryDiff;
             public Action OnLibraryDiff;
             public List<GameSyncDto> LibraryChunkItems = new List<GameSyncDto>();
@@ -787,7 +846,7 @@ namespace GsPlugin.Tests {
                 LibraryUploads++;
                 LibraryDiff = req;
                 OnLibraryDiff?.Invoke();
-                return Task.FromResult(Queued());
+                return Task.FromResult(LibraryResponse ?? Queued());
             }
             public Task<V4SyncBeginRes> SyncLibraryFullBegin(LibraryV4FullSyncBeginReq req) {
                 LibraryUploads++;
@@ -796,9 +855,14 @@ namespace GsPlugin.Tests {
             }
             public Task<V4SyncChunkRes> SyncLibraryFullChunk(LibraryV4ChunkReq req) {
                 LibraryChunkItems.AddRange(req.items);
-                return Task.FromResult(new V4SyncChunkRes { success = true, status = "accepted", sync_id = "sync", chunk_index = req.chunk_index });
+                return Task.FromResult(FailLibraryChunk ? null : new V4SyncChunkRes {
+                    success = true, status = "accepted", sync_id = "sync", chunk_index = req.chunk_index
+                });
             }
-            public Task<AsyncQueuedResponse> SyncLibraryFullCommit(LibraryV4CommitReq req) => Task.FromResult(Queued());
+            public Task<AsyncQueuedResponse> SyncLibraryFullCommit(LibraryV4CommitReq req) {
+                LibraryCommits++;
+                return Task.FromResult(LibraryResponse ?? Queued());
+            }
             public Task SyncLibraryFullAbort(string syncId) => Task.CompletedTask;
             public Task<AsyncQueuedResponse> SyncAchievementsFull(AchievementsFullSyncReq req) => throw new NotSupportedException();
             public Task<AsyncQueuedResponse> SyncAchievementsDiff(AchievementsDiffSyncReq req) { AchievementUploads++; AchievementDiff = req; return Task.FromResult(Queued()); }

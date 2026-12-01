@@ -368,13 +368,9 @@ namespace GsPlugin {
                     }
                 }
 
-                var startupSyncResult = await SyncLibraryWithDiffAsync();
+                var startupSyncResult = await SyncLibraryWithDiffAsync(notifyWhenPending: true);
                 if (startupSyncResult == SyncLibraryResult.Cooldown) {
                     _logger.Info("Startup library sync skipped: sync cooldown is still active.");
-                }
-                else if (startupSyncResult == SyncLibraryResult.Pending) {
-                    PlayniteApi.Notifications.Add(new NotificationMessage(
-                        "gs-library-sync-pending", GetPendingLibrarySyncMessage(), NotificationType.Info));
                 }
 
                 if (isFirstRun) {
@@ -559,6 +555,9 @@ namespace GsPlugin {
                         }
                         else if (result == SyncLibraryResult.Pending) {
                             message = GetPendingLibrarySyncMessage();
+                        }
+                        else if (result == SyncLibraryResult.InFlight) {
+                            message = GsLocalization.Get("LOCGsPluginSyncInFlight", "A library sync is already running.");
                         }
                         else if (result == SyncLibraryResult.Cooldown) {
                             var expiry = GsDataManager.Data.SyncCooldownExpiresAt
@@ -764,22 +763,27 @@ namespace GsPlugin {
         /// Guarded against concurrent execution — overlapping calls (startup + library-update + manual)
         /// are skipped rather than allowed to interleave and corrupt snapshots.
         /// </summary>
-        private async Task<SyncLibraryResult> SyncLibraryWithDiffAsync() {
+        private async Task<SyncLibraryResult> SyncLibraryWithDiffAsync(bool notifyWhenPending = false) {
             if (GsDataManager.IsTrackingPaused) {
                 return SyncLibraryResult.Skipped;
             }
 
             if (Interlocked.CompareExchange(ref _librarySyncInFlight, 1, 0) != 0) {
                 _logger.Info("Library sync already in flight — skipping.");
-                return SyncLibraryResult.Pending;
+                return SyncLibraryResult.InFlight;
             }
 
             try {
                 var result = GsSyncHashIndex.HasLibraryBaseline
                     ? await _scrobblingService.SyncLibraryDiffAsync(PlayniteApi.Database.Games)
                     : await _scrobblingService.SyncLibraryFullAsync(PlayniteApi.Database.Games);
-                if (result != SyncLibraryResult.Pending && GsDataManager.DataOrNull?.PendingLibrarySync == null) {
+                var queueId = GsDataManager.DataOrNull?.PendingLibrarySync?.QueueId;
+                if (string.IsNullOrEmpty(queueId)) {
                     PlayniteApi.Notifications.Remove("gs-library-sync-pending");
+                }
+                else if (notifyWhenPending && result == SyncLibraryResult.Pending) {
+                    PlayniteApi.Notifications.Add(new NotificationMessage(
+                        "gs-library-sync-pending", GetPendingLibrarySyncMessage(), NotificationType.Info));
                 }
 
                 return result;
@@ -794,6 +798,7 @@ namespace GsPlugin {
 
         private bool CanSyncAchievements(SyncLibraryResult libraryResult) =>
             libraryResult != SyncLibraryResult.Error && libraryResult != SyncLibraryResult.Pending
+            && libraryResult != SyncLibraryResult.InFlight
             && Volatile.Read(ref _librarySyncInFlight) == 0
             && GsDataManager.DataOrNull?.PendingLibrarySync == null;
 

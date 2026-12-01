@@ -4,6 +4,7 @@ namespace GsPlugin.Services {
         Cooldown,
         Skipped,
         Error,
-        Pending
+        Pending,
+        InFlight
     }
 }

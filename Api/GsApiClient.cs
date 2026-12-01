@@ -468,10 +468,8 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            string url = $"{_apiBaseUrl}/api/playnite/v3/library/sync-diff";
-            return await _circuitBreaker.ExecuteAsync(async () => {
-                return await PostJsonAsync<AsyncQueuedResponse>(url, req, true);
-            }, maxRetries: 1, isFailure: r => r == null);
+            return await PostSyncRequestAsync<AsyncQueuedResponse>(
+                $"{_apiBaseUrl}/api/playnite/v3/library/sync-diff", req, nameof(SyncLibraryDiff));
         }
 
         public async Task<V4SyncBeginRes> SyncLibraryFullBegin(LibraryV4FullSyncBeginReq req) {
@@ -480,17 +478,17 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            return await PostV4Async<V4SyncBeginRes>(
+            return await PostSyncRequestAsync<V4SyncBeginRes>(
                 $"{_apiBaseUrl}/api/playnite/v4/library/sync-full/begin", req, nameof(SyncLibraryFullBegin));
         }
 
         public async Task<V4SyncChunkRes> SyncLibraryFullChunk(LibraryV4ChunkReq req) {
-            return await PostV4Async<V4SyncChunkRes>(
+            return await PostSyncRequestAsync<V4SyncChunkRes>(
                 $"{_apiBaseUrl}/api/playnite/v4/library/sync-full/chunk", req, nameof(SyncLibraryFullChunk));
         }
 
         public async Task<AsyncQueuedResponse> SyncLibraryFullCommit(LibraryV4CommitReq req) {
-            return await PostV4Async<AsyncQueuedResponse>(
+            return await PostSyncRequestAsync<AsyncQueuedResponse>(
                 $"{_apiBaseUrl}/api/playnite/v4/library/sync-full/commit", req, nameof(SyncLibraryFullCommit));
         }
 
@@ -529,17 +527,17 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            return await PostV4Async<V4SyncBeginRes>(
+            return await PostSyncRequestAsync<V4SyncBeginRes>(
                 $"{_apiBaseUrl}/api/playnite/v4/achievements/sync-full/begin", req, nameof(SyncAchievementsFullBegin));
         }
 
         public async Task<V4SyncChunkRes> SyncAchievementsFullChunk(AchievementsV4ChunkReq req) {
-            return await PostV4Async<V4SyncChunkRes>(
+            return await PostSyncRequestAsync<V4SyncChunkRes>(
                 $"{_apiBaseUrl}/api/playnite/v4/achievements/sync-full/chunk", req, nameof(SyncAchievementsFullChunk));
         }
 
         public async Task<AsyncQueuedResponse> SyncAchievementsFullCommit(AchievementsV4CommitReq req) {
-            return await PostV4Async<AsyncQueuedResponse>(
+            return await PostSyncRequestAsync<AsyncQueuedResponse>(
                 $"{_apiBaseUrl}/api/playnite/v4/achievements/sync-full/commit", req, nameof(SyncAchievementsFullCommit));
         }
 
@@ -556,12 +554,12 @@ namespace GsPlugin.Api {
             !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
 
         /// <summary>
-        /// Shared v4 begin/chunk/commit POST. Business rejections (success=false) are NOT circuit
+        /// Shared library diff and v4 begin/chunk/commit POST. Business rejections (success=false) are NOT circuit
         /// failures — only transport failures (null) are, so a server rejecting a stale sync session
         /// cannot trip the shared breaker and starve unrelated scrobble/diff calls. The service layer
         /// inspects success/status itself.
         /// </summary>
-        private async Task<TRes> PostV4Async<TRes>(string url, object req, string logName) where TRes : class {
+        private async Task<TRes> PostSyncRequestAsync<TRes>(string url, object req, string logName) where TRes : class {
             if (!RequireRequest(req, logName)) {
                 return null;
             }

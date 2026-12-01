@@ -990,6 +990,23 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task LibraryDiffPermanentRejection_PreservesNonAdmissionResponse() {
+            using (var temp = TempPluginDir.CreateWithDataManager("valid-token")) {
+                var handler = new MockHttpHandler {
+                    StatusCode = HttpStatusCode.Forbidden,
+                    ResponseBody = "{\"success\":false,\"status\":\"fail\"}"
+                };
+                var client = new GsApiClient(new HttpClient(handler));
+
+                var result = await client.SyncLibraryDiff(new LibraryDiffSyncReq());
+
+                Assert.False(result.success);
+                Assert.Equal("fail", result.status);
+                Assert.Equal(1, handler.CallCount);
+            }
+        }
+
+        [Fact]
         public async Task V4PermanentBusinessRejection_PreservesOutcomeWithoutRetryOrCircuitFailure() {
             using (var temp = TempPluginDir.CreateWithDataManager("valid-token")) {
                 var handler = new MockHttpHandler {
