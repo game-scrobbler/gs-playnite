@@ -1408,6 +1408,8 @@ namespace GsPlugin.Services {
                 var hasPriorBaseline = GsSyncHashIndex.HasAchievementsBaseline
                     || !string.IsNullOrEmpty(GsDataManager.Data.LastAchievementHash);
                 if (!retryFull && games.Count == 0 && !hasPriorBaseline) {
+                    if (LibraryMovedDuringScan(librarySettled, installId, generation)) return SyncLibraryResult.InFlight;
+
                     _logger.Info("No games with achievements found; setting empty baseline locally.");
                     var baselineSaved = false;
                     var committed = GsDataManager.TryMutateIfActiveIdentity(installId, generation, d => {
@@ -1424,6 +1426,8 @@ namespace GsPlugin.Services {
                 }
 
                 if (!retryFull && achHash == GsDataManager.Data.LastAchievementHash && GsSyncHashIndex.HasAchievementsBaseline) {
+                    if (LibraryMovedDuringScan(librarySettled, installId, generation)) return SyncLibraryResult.InFlight;
+
                     return ReleaseDeferredUnlessFailed(SkipOrRepairIndex(
                         "Full achievements sync",
                         GsSyncHashIndex.AchievementEntryCount,
@@ -1454,6 +1458,7 @@ namespace GsPlugin.Services {
                 // The check only ever turns false (a started library sync stays counted), so asking
                 // again identifies an upload that was abandoned for the library rather than failed.
                 if (intent == null && librarySettled != null && !librarySettled()) {
+                    DeferSyncUpload(isLibrary: false, installId, generation);
                     // Nothing was rejected, so the repair should run as soon as the library settles.
                     if (retryFull) {
                         GsDataManager.TryMutateIfActiveIdentity(installId, generation,
@@ -1679,6 +1684,8 @@ namespace GsPlugin.Services {
                 }
 
                 if (changed.Count == 0 && clearedIds.Count == 0) {
+                    if (LibraryMovedDuringScan(librarySettled, installId, generation)) return SyncLibraryResult.InFlight;
+
                     _logger.Info("Achievement diff is empty — skipping.");
                     ReleaseDeferredSyncUpload(isLibrary: false, installId, generation);
                     return SyncLibraryResult.Skipped;

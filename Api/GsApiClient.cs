@@ -559,23 +559,18 @@ namespace GsPlugin.Api {
         /// status comes back as status <c>fail</c>, the same as a rejection the server explained.
         /// </summary>
         private async Task<AsyncQueuedResponse> PostQueuedDiffAsync(string url, object req, string logName) {
-            var attempted = false;
-            var retried = false;
-            var lastStatus = 0;
-            var response = await PostSyncRequestAsync<AsyncQueuedResponse>(url, req, logName, status => {
-                retried = attempted;
-                attempted = true;
-                lastStatus = status;
-            });
-            if (!attempted) {
+            var attemptStatuses = new List<int>(2);
+            var response = await PostSyncRequestAsync<AsyncQueuedResponse>(url, req, logName, attemptStatuses.Add);
+            if (attemptStatuses.Count == 0) {
                 return new AsyncQueuedResponse { NotSent = true };
             }
 
+            var lastStatus = attemptStatuses[attemptStatuses.Count - 1];
             // An error body such as {"error":"Unauthorized"} parses with no status, which the caller
             // would otherwise treat as an unexpected answer and repair with a full upload.
             if (IsPermanentRejection(lastStatus)) {
                 // A rejection on retry says nothing about the first request's admission.
-                if (retried) {
+                if (attemptStatuses.Count > 1) {
                     return null;
                 }
 
