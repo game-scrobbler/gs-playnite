@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -746,73 +747,77 @@ namespace GsPlugin.Services {
                 syncId => _apiClient.SyncAchievementsFullAbort(syncId));
         }
 
-        /// <summary>Polling cadence for <see cref="TryConfirmQueueCompletionAsync"/>.</summary>
+        private enum SyncJobState {
+            Ready,
+            Pending,
+            RetryFull,
+            Error
+        }
+
+        /// <summary>Polling cadence after a sync is admitted to the queue.</summary>
         internal TimeSpan QueueStatusPollInterval { get; set; } = TimeSpan.FromSeconds(1.5);
 
-        /// <summary>
-        /// Total time budget for <see cref="TryConfirmQueueCompletionAsync"/>. Matches the server's
-        /// documented "1-5 seconds" typical processing time with margin, so a poll never meaningfully
-        /// delays startup/library-updated callbacks that await these sync methods.
-        /// </summary>
+        /// <summary>Polling budget after admission. Later syncs check the saved job once.</summary>
         internal TimeSpan QueueStatusPollBudget { get; set; } = TimeSpan.FromSeconds(8);
 
-        /// <summary>
-        /// Best-effort check of a queued sync job's terminal status via GET /queue/status/:queueId.
-        /// A "queued" admission only means the request was accepted onto the async queue, not that
-        /// the server applied it — see gs-playnite#83, where a job that failed after admission left
-        /// the client believing it had synced. That issue is a job the server *rejected*, which
-        /// this reports as false and the caller treats as fatal.
-        ///
-        /// A null is a different answer and must not be conflated with it: the job was admitted
-        /// and simply has not finished inside the budget. Treating that as failure meant a library
-        /// whose server-side job routinely runs longer than the budget never advanced its baseline,
-        /// so every launch re-uploaded the whole library and LastSyncAt never moved: the
-        /// force-full-sync loop this whole path exists to avoid, and strictly worse than trusting
-        /// an admission the server has not disowned.
-        /// </summary>
-        /// <returns>true if the job completed successfully; false if the server disowned it
-        /// (failed/partial) or never gave a job id to poll; null if it was admitted and simply
-        /// had not finished within the budget.</returns>
-        private async Task<bool?> TryConfirmQueueCompletionAsync(string label, string queueId) {
-            if (string.IsNullOrEmpty(queueId)) {
-                // false, not null. "Admitted but still working" is a job we can come back to;
-                // an admission carrying no job id can never be confirmed at all, which is a
-                // malformed response rather than a slow one. Report it as a failure so the
-                // baseline is held back.
-                _logger.Error($"{label}: server accepted the sync but returned no job id; not committing the baseline.");
-                return false;
+        private async Task<SyncJobState> GetSyncJobStateAsync(string label, string queueId) {
+            QueueStatusRes response;
+            try {
+                response = await _apiClient.GetQueueStatus(queueId);
+            }
+            catch (Exception ex) {
+                _logger.Warn(ex, $"{label}: queue status lookup failed for {queueId}");
+                return SyncJobState.Pending;
             }
 
-            var deadline = DateTime.UtcNow + QueueStatusPollBudget;
-            do {
-                await Task.Delay(QueueStatusPollInterval);
+            var status = response?.data?.status;
+            if (response?.JobNotFound == true || status == "failed" || status == "partial") {
+                _logger.Warn($"{label}: queue job {queueId} returned {status ?? "not found"}: {response.data?.errorMessage}");
+                return SyncJobState.RetryFull;
+            }
 
-                QueueStatusRes res;
-                try {
-                    res = await _apiClient.GetQueueStatus(queueId);
-                }
-                catch (Exception ex) {
-                    _logger.Warn(ex, $"{label}: queue status poll failed for {queueId}");
-                    continue;
-                }
+            return response?.success == true && status == "completed" ? SyncJobState.Ready : SyncJobState.Pending;
+        }
 
-                switch (res?.data?.status) {
-                    case "completed":
-                        return true;
-                    case "partial":
-                    case "failed":
-                        _logger.Error($"{label}: server job {queueId} ended with status={res.data.status}" +
-                            (string.IsNullOrEmpty(res.data.errorMessage) ? "" : $" ({res.data.errorMessage})"));
-                        return false;
-                    default:
-                        // pending / processing / retrying / no response yet — keep waiting.
-                        break;
-                }
-            } while (DateTime.UtcNow < deadline);
+        private static PendingSyncJob GetPendingSyncJob(GsData data, bool isLibrary) =>
+            isLibrary ? data.PendingLibrarySync : data.PendingAchievementSync;
 
-            _logger.Info($"{label}: no confirmed completion for job {queueId} after {QueueStatusPollBudget.TotalSeconds:F0}s — " +
-                "the job was admitted and is still processing; committing the baseline optimistically.");
-            return null;
+        private static void SetPendingSyncJob(GsData data, bool isLibrary, PendingSyncJob job) {
+            if (isLibrary) {
+                data.PendingLibrarySync = job;
+            }
+            else {
+                data.PendingAchievementSync = job;
+            }
+        }
+
+        private async Task<SyncJobState> ReconcilePendingSyncAsync(bool isLibrary, string installId, int generation) {
+            var pending = GetPendingSyncJob(GsDataManager.Data, isLibrary);
+            if (pending == null) return SyncJobState.Ready;
+            if (string.IsNullOrEmpty(pending.QueueId)) return SyncJobState.RetryFull;
+
+            var label = isLibrary ? "Library sync" : "Achievement sync";
+            var state = await GetSyncJobStateAsync(label, pending.QueueId);
+            if (!IsCurrentIdentity(installId, generation) ||
+                !ReferenceEquals(GetPendingSyncJob(GsDataManager.Data, isLibrary), pending)) {
+                return SyncJobState.Error;
+            }
+
+            if (state == SyncJobState.Pending) return state;
+
+            // A shutdown between admission and the baseline writes can leave the submitted
+            // fingerprints unavailable. A full upload repairs both local and server state.
+            var retryFull = state == SyncJobState.RetryFull || !pending.BaselineSaved;
+            var replacement = retryFull ? new PendingSyncJob(null, false) : null;
+            var updated = false;
+            var saved = GsDataManager.TryMutateIfActiveIdentity(installId, generation, d => {
+                if (!ReferenceEquals(GetPendingSyncJob(d, isLibrary), pending)) return;
+                SetPendingSyncJob(d, isLibrary, replacement);
+                updated = true;
+            });
+            if (!saved || !updated) return SyncJobState.Error;
+
+            return retryFull ? SyncJobState.RetryFull : SyncJobState.Ready;
         }
 
         /// <summary>
@@ -847,53 +852,66 @@ namespace GsPlugin.Services {
         }
 
         /// <summary>
-        /// Commits local sync baselines after the server accepted a job onto its async queue.
-        /// This is the single place the baseline-ordering invariant is enforced, for every sync path:
-        /// <list type="number">
-        /// <item>confirm the queued job actually completed (a "queued" admission is not success),</item>
-        /// <item>persist the per-item hash index for ALL items,</item>
-        /// <item>only then write the global Last*Hash and the rest of the sync bookkeeping.</item>
-        /// </list>
-        /// Any step failing returns <see cref="SyncLibraryResult.Error"/> without touching the
-        /// steps after it, so a mid-failure leaves the previous good baseline intact and the next
-        /// run re-syncs rather than trusting a baseline that was never durably written.
+        /// Records admission before polling or writing a baseline. On timeout the saved baseline
+        /// stays provisional until a later sync verifies the job. A failure schedules a full sync.
         /// </summary>
-        /// <param name="label">Sync path name used to prefix log lines.</param>
-        /// <param name="queueId">Server queue job id from the "queued" response.</param>
-        /// <param name="persistIndex">Writes the per-item hash index; returns false if the save failed.</param>
-        /// <param name="persistHashes">Writes the global hash and sync bookkeeping into <see cref="GsData"/>.</param>
-        /// <param name="queuedDetail">Optional detail appended to the "queued successfully" log line.</param>
         private async Task<SyncLibraryResult> CommitSyncBaselineAsync(
             string label,
+            bool isLibrary,
             string queueId,
             string expectedInstallId,
             int expectedGeneration,
             Func<bool> persistIndex,
-            Action<GsData> persistHashes,
-            string queuedDetail = null) {
-            // == false, not != true. Only a status the server actually disowned (failed/partial)
-            // blocks the baseline; an unconfirmed-but-admitted job keeps it, because refusing to
-            // advance on a slow job is a permanent full re-upload every launch.
-            if (await TryConfirmQueueCompletionAsync(label, queueId) == false) {
+            Action<GsData> persistHashes) {
+            if (string.IsNullOrEmpty(queueId)) {
+                _logger.Error($"{label}: server accepted the sync but returned no job ID.");
                 return SyncLibraryResult.Error;
             }
 
-            _logger.Info(string.IsNullOrEmpty(queuedDetail)
-                ? $"{label} queued successfully."
-                : $"{label} queued successfully ({queuedDetail}).");
+            var pending = new PendingSyncJob(queueId, false);
+            if (!GsDataManager.TryMutateIfActiveIdentity(expectedInstallId, expectedGeneration,
+                d => SetPendingSyncJob(d, isLibrary, pending))) {
+                _logger.Error($"{label}: could not save admitted queue job {queueId}.");
+                return SyncLibraryResult.Error;
+            }
+
+            var elapsed = Stopwatch.StartNew();
+            SyncJobState state;
+            do {
+                await Task.Delay(QueueStatusPollInterval);
+                if (!IsCurrentIdentity(expectedInstallId, expectedGeneration) ||
+                    !ReferenceEquals(GetPendingSyncJob(GsDataManager.Data, isLibrary), pending)) {
+                    return SyncLibraryResult.Error;
+                }
+
+                state = await GetSyncJobStateAsync(label, queueId);
+            } while (state == SyncJobState.Pending && elapsed.Elapsed < QueueStatusPollBudget);
 
             var indexSaved = false;
-
-            // The data lock also fences the index write. Index stores read DataOrNull
-            // without taking this lock, so this does not invert their lock order.
+            // The data lock fences the index write as well as the pending job and global hash.
+            // Index stores read DataOrNull without taking this lock.
             var saved = GsDataManager.TryMutateIfActiveIdentity(expectedInstallId, expectedGeneration, d => {
+                if (!ReferenceEquals(GetPendingSyncJob(d, isLibrary), pending)) return;
+                if (state == SyncJobState.RetryFull) {
+                    SetPendingSyncJob(d, isLibrary, new PendingSyncJob(null, false));
+                    return;
+                }
+
                 indexSaved = persistIndex();
-                if (indexSaved) persistHashes(d);
+                if (!indexSaved) return;
+                persistHashes(d);
+                SetPendingSyncJob(d, isLibrary,
+                    state == SyncJobState.Pending ? new PendingSyncJob(queueId, true) : null);
             });
+            if (state == SyncJobState.RetryFull) return SyncLibraryResult.Error;
             if (!saved || !indexSaved) {
-                _logger.Error($"{label} queued but local hash index save failed — " +
-                    "or the installation changed; will retry next run.");
+                _logger.Error($"{label}: could not commit the local baseline for queue job {queueId}.");
                 return SyncLibraryResult.Error;
+            }
+
+            if (state == SyncJobState.Pending) {
+                _logger.Info($"{label}: queue job {queueId} is awaiting confirmation.");
+                return SyncLibraryResult.Pending;
             }
 
             return SyncLibraryResult.Success;
@@ -911,6 +929,11 @@ namespace GsPlugin.Services {
                 var installId = GsDataManager.Data.InstallID;
                 var generation = GsDataManager.Data.IdentityGeneration;
 
+                var jobState = await ReconcilePendingSyncAsync(isLibrary: true, installId, generation);
+                if (jobState == SyncJobState.Pending) return SyncLibraryResult.Pending;
+                if (jobState == SyncJobState.Error) return SyncLibraryResult.Error;
+                var retryFull = jobState == SyncJobState.RetryFull;
+
                 if (!bypassCooldown) {
                     var cooldownExpiry = GsDataManager.Data.SyncCooldownExpiresAt;
                     if (cooldownExpiry.HasValue && DateTime.UtcNow < cooldownExpiry.Value) {
@@ -927,7 +950,8 @@ namespace GsPlugin.Services {
                 var accountsHash = GsHashUtils.ComputeIntegrationAccountsHash(integrationAccounts);
                 var accountsChanged = accountsHash != (GsDataManager.Data.LastIntegrationAccountsHash ?? "");
 
-                if (libraryHash == GsDataManager.Data.LastLibraryHash && GsSyncHashIndex.HasLibraryBaseline && !accountsChanged) {
+                if (!retryFull && libraryHash == GsDataManager.Data.LastLibraryHash
+                    && GsSyncHashIndex.HasLibraryBaseline && !accountsChanged) {
                     return SkipOrRepairIndex(
                         "Full library sync",
                         GsSyncHashIndex.LibraryEntryCount,
@@ -958,7 +982,7 @@ namespace GsPlugin.Services {
                 if (response.success && response.status == "queued") {
                     var libCount = library.Count;
                     return await CommitSyncBaselineAsync(
-                        "Full library sync",
+                        "Full library sync", isLibrary: true,
                         response.queueId, installId, generation,
                         () => GsSyncHashIndex.ReplaceLibraryIndex(BuildLibraryFingerprints(library)),
                         d => {
@@ -967,8 +991,7 @@ namespace GsPlugin.Services {
                             d.LastLibraryHash = libraryHash;
                             d.LastIntegrationAccountsHash = accountsHash;
                             d.SyncCooldownExpiresAt = null;
-                        },
-                        queuedDetail: $"{libCount} games");
+                        });
                 }
 
                 _logger.Error($"Unexpected response from full library sync: status={response.status}");
@@ -1051,6 +1074,11 @@ namespace GsPlugin.Services {
                 var installId = GsDataManager.Data.InstallID;
                 var generation = GsDataManager.Data.IdentityGeneration;
 
+                var jobState = await ReconcilePendingSyncAsync(isLibrary: true, installId, generation);
+                if (jobState == SyncJobState.Pending) return SyncLibraryResult.Pending;
+                if (jobState == SyncJobState.Error) return SyncLibraryResult.Error;
+                if (jobState == SyncJobState.RetryFull) return await SyncLibraryFullAsync(playniteDatabaseGames);
+
                 var cooldownExpiry = GsDataManager.Data.LibraryDiffSyncCooldownExpiresAt;
                 if (cooldownExpiry.HasValue && DateTime.UtcNow < cooldownExpiry.Value) {
                     _logger.Info($"Library diff sync skipped: cooldown active until {cooldownExpiry.Value:O}");
@@ -1132,7 +1160,7 @@ namespace GsPlugin.Services {
                 if (response.success && response.status == "queued") {
                     var libCount = library.Count;
                     return await CommitSyncBaselineAsync(
-                        "Library diff sync",
+                        "Library diff sync", isLibrary: true,
                         response.queueId, installId, generation,
                         () => GsSyncHashIndex.ApplyLibraryDiff(
                             added.Concat(updated).ToDictionary(
@@ -1200,6 +1228,11 @@ namespace GsPlugin.Services {
                     return SyncLibraryResult.Skipped;
                 }
 
+                var jobState = await ReconcilePendingSyncAsync(isLibrary: false, installId, generation);
+                if (jobState == SyncJobState.Pending) return SyncLibraryResult.Pending;
+                if (jobState == SyncJobState.Error) return SyncLibraryResult.Error;
+                var retryFull = jobState == SyncJobState.RetryFull;
+
                 _logger.Info("Starting full achievements sync (v4 chunked)");
                 var allGames = SnapshotGames(playniteDatabaseGames);
 
@@ -1257,7 +1290,7 @@ namespace GsPlugin.Services {
                 // be acknowledged, which the normal path below does.
                 var hasPriorBaseline = GsSyncHashIndex.HasAchievementsBaseline
                     || !string.IsNullOrEmpty(GsDataManager.Data.LastAchievementHash);
-                if (games.Count == 0 && !hasPriorBaseline) {
+                if (!retryFull && games.Count == 0 && !hasPriorBaseline) {
                     _logger.Info("No games with achievements found; setting empty baseline locally.");
                     var baselineSaved = false;
                     var committed = GsDataManager.TryMutateIfActiveIdentity(installId, generation, d => {
@@ -1272,7 +1305,7 @@ namespace GsPlugin.Services {
                     return SyncLibraryResult.Skipped;
                 }
 
-                if (achHash == GsDataManager.Data.LastAchievementHash && GsSyncHashIndex.HasAchievementsBaseline) {
+                if (!retryFull && achHash == GsDataManager.Data.LastAchievementHash && GsSyncHashIndex.HasAchievementsBaseline) {
                     return SkipOrRepairIndex(
                         "Full achievements sync",
                         GsSyncHashIndex.AchievementEntryCount,
@@ -1299,7 +1332,7 @@ namespace GsPlugin.Services {
 
                 if (response.success && response.status == "queued") {
                     return await CommitSyncBaselineAsync(
-                        "Full achievements sync",
+                        "Full achievements sync", isLibrary: false,
                         response.queueId, installId, generation,
                         () => GsSyncHashIndex.ReplaceAchievementIndex(BuildAchievementFingerprints(games)),
                         d => d.LastAchievementHash = achHash);
@@ -1333,6 +1366,11 @@ namespace GsPlugin.Services {
                 if (AchievementSyncDisabled("Achievement diff sync skipped: disabled or no achievement provider installed.")) {
                     return SyncLibraryResult.Skipped;
                 }
+
+                var jobState = await ReconcilePendingSyncAsync(isLibrary: false, installId, generation);
+                if (jobState == SyncJobState.Pending) return SyncLibraryResult.Pending;
+                if (jobState == SyncJobState.Error) return SyncLibraryResult.Error;
+                if (jobState == SyncJobState.RetryFull) return await SyncAchievementsFullAsync(playniteDatabaseGames);
 
                 _logger.Info("Starting diff achievements sync (v2)");
                 var allGames = SnapshotGames(playniteDatabaseGames);
@@ -1534,7 +1572,7 @@ namespace GsPlugin.Services {
 
                 if (response.success && response.status == "queued") {
                     return await CommitSyncBaselineAsync(
-                        "Achievement diff sync",
+                        "Achievement diff sync", isLibrary: false,
                         response.queueId, installId, generation,
                         () => GsSyncHashIndex.ApplyAchievementDiff(upsertedFingerprints, allCleared),
                         d => d.LastAchievementHash = resultAchievementHash);

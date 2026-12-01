@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
@@ -23,6 +24,18 @@ namespace GsPlugin.Models {
         /// Items are permanently dropped once this reaches the max flush attempts threshold.
         /// </summary>
         public int FlushAttempts { get; set; }
+    }
+
+    /// <summary>Tracks an admitted sync. A missing queue ID means a full upload is required.</summary>
+    public sealed class PendingSyncJob {
+        [JsonConstructor]
+        public PendingSyncJob(string queueId, bool baselineSaved) {
+            QueueId = queueId;
+            BaselineSaved = baselineSaved;
+        }
+
+        public string QueueId { get; }
+        public bool BaselineSaved { get; }
     }
 
     /// <summary>
@@ -106,6 +119,12 @@ namespace GsPlugin.Models {
 
         // SHA-256 hex hash of the last achievement payload sent to the server.
         public string LastAchievementHash { get; set; } = null;
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PendingSyncJob PendingLibrarySync { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PendingSyncJob PendingAchievementSync { get; set; }
 
         // UTC time until which the server has asked us not to send library diffs.
         public DateTime? LibraryDiffSyncCooldownExpiresAt { get; set; } = null;
@@ -240,6 +259,8 @@ namespace GsPlugin.Models {
             PendingScrobbles.Clear();
             LastLibraryHash = null;
             LastAchievementHash = null;
+            PendingLibrarySync = null;
+            PendingAchievementSync = null;
             LastSyncAt = null;
             LastSyncGameCount = null;
             SyncCooldownExpiresAt = null;

@@ -194,6 +194,7 @@
     <!-- ── Library Sync Messages ── -->
     <sys:String x:Key="LOCGsPluginSyncCompleted">库同步完成。</sys:String>
     <sys:String x:Key="LOCGsPluginSyncUpToDate">库已是最新状态。</sys:String>
+    <sys:String x:Key="LOCGsPluginSyncPending">你的游戏库同步正在等待 GameScrobbler 确认。</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCooldownFormat">库最近已同步。请在 {0} 后重试。</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCooldownGeneric">库最近已同步。请稍后重试。</sys:String>
     <sys:String x:Key="LOCGsPluginSyncFailed">库同步失败。请查看日志。</sys:String>

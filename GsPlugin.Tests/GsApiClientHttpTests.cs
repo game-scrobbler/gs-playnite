@@ -41,6 +41,23 @@ namespace GsPlugin.Tests {
             }
         }
 
+        [Theory]
+        [InlineData(HttpStatusCode.NotFound)]
+        [InlineData(HttpStatusCode.ServiceUnavailable)]
+        public async Task GetQueueStatus_DistinguishesMissingJobsFromTemporaryFailures(HttpStatusCode status) {
+            var handler = new MockHttpHandler { StatusCode = status };
+            var client = new GsApiClient(new HttpClient(handler));
+
+            var result = await client.GetQueueStatus("job-1");
+
+            if (status == HttpStatusCode.NotFound) {
+                Assert.True(result.JobNotFound);
+            }
+            else {
+                Assert.Null(result);
+            }
+        }
+
         // --- StartGameSession Tests ---
 
         [Fact]

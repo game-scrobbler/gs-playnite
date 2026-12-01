@@ -3,6 +3,7 @@ namespace GsPlugin.Services {
         Success,
         Cooldown,
         Skipped,
-        Error
+        Error,
+        Pending
     }
 }

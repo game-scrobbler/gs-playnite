@@ -194,6 +194,7 @@ ID пользователя: {0}</sys:String>
     <!-- ── Library Sync Messages ── -->
     <sys:String x:Key="LOCGsPluginSyncCompleted">Синхронизация библиотеки завершена.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncUpToDate">Библиотека уже актуальна.</sys:String>
+    <sys:String x:Key="LOCGsPluginSyncPending">Синхронизация библиотеки ожидает подтверждения от GameScrobbler.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCooldownFormat">Библиотека недавно синхронизировалась. Повторите через {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCooldownGeneric">Библиотека недавно синхронизировалась. Попробуйте позже.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncFailed">Ошибка синхронизации библиотеки. Подробности в логах.</sys:String>

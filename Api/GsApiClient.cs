@@ -723,7 +723,9 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            return await GetJsonAsync<QueueStatusRes>($"{_apiBaseUrl}/api/playnite/queue/status/{queueId}");
+            return await GetJsonAsync(
+                $"{_apiBaseUrl}/api/playnite/queue/status/{Uri.EscapeDataString(queueId)}",
+                () => new QueueStatusRes { JobNotFound = true });
         }
 
         #endregion
@@ -1019,7 +1021,7 @@ namespace GsPlugin.Api {
             GsSentry.CaptureMessage(message, level, fingerprint, extras);
         }
 
-        private async Task<TResponse> GetJsonAsync<TResponse>(string url) where TResponse : class {
+        private async Task<TResponse> GetJsonAsync<TResponse>(string url, Func<TResponse> onNotFound = null) where TResponse : class {
             try {
                 var response = await _httpClient.GetAsync(url).ConfigureAwait(false);
                 var responseBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -1030,7 +1032,7 @@ namespace GsPlugin.Api {
 
                 if (!response.IsSuccessStatusCode) {
                     _logger.Warn($"GET {url} returned {(int)response.StatusCode} ({response.StatusCode})");
-                    return null;
+                    return response.StatusCode == HttpStatusCode.NotFound ? onNotFound?.Invoke() : null;
                 }
 
                 if (string.IsNullOrWhiteSpace(responseBody)) {

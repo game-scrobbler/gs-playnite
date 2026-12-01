@@ -382,10 +382,8 @@ namespace GsPlugin {
                     }
                 }
 
-                // Run achievement sync unless library sync errored.
-                // Cooldown/Skipped mean library items already exist in the DB,
-                // so achievement FK references are valid.
-                if (startupSyncResult != SyncLibraryResult.Error) {
+                // Wait for the library job before syncing achievements that reference its games.
+                if (CanSyncAchievements(startupSyncResult)) {
                     _ = SyncAchievementsWithDiffAsync().LogFaults("Startup achievement sync failed");
                 }
 
@@ -433,7 +431,7 @@ namespace GsPlugin {
                     _logger.Info("Library updated sync skipped: sync cooldown is still active.");
                 }
 
-                if (librarySyncResult != SyncLibraryResult.Error) {
+                if (CanSyncAchievements(librarySyncResult)) {
                     _ = SyncAchievementsWithDiffAsync().LogFaults("Library-update achievement sync failed");
                 }
             });
@@ -548,6 +546,9 @@ namespace GsPlugin {
                         else if (result == SyncLibraryResult.Skipped) {
                             message = GsLocalization.Get("LOCGsPluginSyncUpToDate", "Library is already up to date.");
                         }
+                        else if (result == SyncLibraryResult.Pending) {
+                            message = GsLocalization.Get("LOCGsPluginSyncPending", "Your library sync is awaiting confirmation from GameScrobbler.");
+                        }
                         else if (result == SyncLibraryResult.Cooldown) {
                             var expiry = GsDataManager.Data.SyncCooldownExpiresAt
                                 ?? GsDataManager.Data.LibraryDiffSyncCooldownExpiresAt;
@@ -564,7 +565,7 @@ namespace GsPlugin {
                             message = GsLocalization.Get("LOCGsPluginSyncFailed", "Library sync failed. Check logs for details.");
                         }
 
-                        if (result != SyncLibraryResult.Error) {
+                        if (CanSyncAchievements(result)) {
                             _ = SyncAchievementsWithDiffAsync().LogFaults("Manual achievement sync failed");
                         }
 
@@ -773,6 +774,10 @@ namespace GsPlugin {
                 Interlocked.Exchange(ref _librarySyncInFlight, 0);
             }
         }
+
+        private static bool CanSyncAchievements(SyncLibraryResult libraryResult) =>
+            libraryResult != SyncLibraryResult.Error && libraryResult != SyncLibraryResult.Pending
+            && GsDataManager.DataOrNull?.PendingLibrarySync == null;
 
         /// <summary>
         /// Runs an achievements sync using full or diff based on whether a snapshot baseline exists.

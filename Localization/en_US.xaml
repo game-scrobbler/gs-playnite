@@ -194,6 +194,7 @@ Do you want to link to a different account?</sys:String>
     <!-- ── Library Sync Messages ── -->
     <sys:String x:Key="LOCGsPluginSyncCompleted">Library sync completed.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncUpToDate">Library is already up to date.</sys:String>
+    <sys:String x:Key="LOCGsPluginSyncPending">Your library sync is awaiting confirmation from GameScrobbler.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCooldownFormat">Library was already synced recently. Try again in {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCooldownGeneric">Library was already synced recently. Please try again later.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncFailed">Library sync failed. Check logs for details.</sys:String>
