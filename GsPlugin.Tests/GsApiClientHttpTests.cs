@@ -1007,6 +1007,23 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task V4StagingAndAchievementCommit_UseTheExpectedEndpoints() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                var handler = new MockHttpHandler();
+                var client = new GsApiClient(new HttpClient(handler));
+
+                Assert.NotNull(await client.SyncLibraryFullChunk(new LibraryV4ChunkReq()));
+                Assert.EndsWith("/api/playnite/v4/library/sync-full/chunk", handler.LastRequest.RequestUri.AbsolutePath);
+                Assert.NotNull(await client.SyncAchievementsFullBegin(new AchievementsV4FullSyncBeginReq()));
+                Assert.EndsWith("/api/playnite/v4/achievements/sync-full/begin", handler.LastRequest.RequestUri.AbsolutePath);
+                Assert.NotNull(await client.SyncAchievementsFullChunk(new AchievementsV4ChunkReq()));
+                Assert.EndsWith("/api/playnite/v4/achievements/sync-full/chunk", handler.LastRequest.RequestUri.AbsolutePath);
+                Assert.NotNull(await client.SyncAchievementsFullCommit(new AchievementsV4CommitReq()));
+                Assert.EndsWith("/api/playnite/v4/achievements/sync-full/commit", handler.LastRequest.RequestUri.AbsolutePath);
+            }
+        }
+
+        [Fact]
         public async Task V4PermanentBusinessRejection_PreservesOutcomeWithoutRetryOrCircuitFailure() {
             using (var temp = TempPluginDir.CreateWithDataManager("valid-token")) {
                 var handler = new MockHttpHandler {

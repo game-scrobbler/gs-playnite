@@ -318,7 +318,9 @@ namespace GsPlugin.Tests {
 
                 GsDataManager.Initialize(temp.Path, null);
                 GsSyncHashIndex.Initialize(temp.Path);
-                var reopenedApi = new FakeApi { OnQueueStatus = () => Task.FromResult<QueueStatusRes>(null) };
+                var reopenedApi = new FakeApi {
+                    OnQueueStatus = () => Task.FromException<QueueStatusRes>(new IOException("Queue status unavailable."))
+                };
                 var reopened = Service(reopenedApi, provider);
                 Func<Task<SyncLibraryResult>> sync = () => isLibrary
                     ? reopened.SyncLibraryDiffAsync(new[] { game })
@@ -466,12 +468,14 @@ namespace GsPlugin.Tests {
             }
         }
 
-        [Fact]
-        public async Task FullLibraryStagingFailure_LeavesNoQueueIntent() {
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task FullLibraryStagingFailure_LeavesNoQueueIntent(bool failBegin) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
-                var api = new FakeApi { FailLibraryChunk = true };
+                var api = new FakeApi { FailLibraryBegin = failBegin, FailLibraryChunk = !failBegin };
                 Assert.Equal(SyncLibraryResult.Error, await Service(api).SyncLibraryFullAsync(new[] { Game() }));
-                Assert.Single(api.LibraryChunkItems);
+                Assert.Equal(failBegin ? 0 : 1, api.LibraryChunkItems.Count);
                 Assert.Equal(0, api.LibraryCommits);
                 Assert.Null(ReloadSaved(temp).PendingLibrarySync);
             }
@@ -479,6 +483,7 @@ namespace GsPlugin.Tests {
 
         [Theory]
         [InlineData(false, "fail", null, SyncLibraryResult.Error)]
+        [InlineData(false, "force-full-sync", "hash_mismatch", SyncLibraryResult.Error)]
         [InlineData(true, "skipped", "unchanged", SyncLibraryResult.Error)]
         [InlineData(false, "skipped", "cooldown_library", SyncLibraryResult.Cooldown)]
         [InlineData(true, "skipped", "cooldown_library", SyncLibraryResult.Cooldown)]
@@ -495,6 +500,38 @@ namespace GsPlugin.Tests {
                 Assert.Null(saved.PendingLibrarySync);
                 Assert.Equal(expected == SyncLibraryResult.Cooldown ? (DateTime?)expires : null,
                     isDiff ? saved.LibraryDiffSyncCooldownExpiresAt : saved.SyncCooldownExpiresAt);
+            }
+        }
+
+        [Theory]
+        [InlineData("force-full-sync")]
+        [InlineData("skipped")]
+        public async Task UnadmittedAchievementUpload_ClearsNewIntent(string status) {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                var api = new FakeApi { AchievementResponse = new AsyncQueuedResponse {
+                    success = status == "skipped", status = status
+                } };
+                var provider = new Provider { Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "new" } }) };
+
+                Assert.Equal(SyncLibraryResult.Error, await Service(api, provider).SyncAchievementsFullAsync(new[] { Game() }));
+                Assert.Single(api.AchievementChunkItems);
+                Assert.Null(ReloadSaved(temp).PendingAchievementSync);
+            }
+        }
+
+        [Fact]
+        public async Task QueueReconciliation_DiscardsResponseAfterOptOut() {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                GsDataManager.MutateAndSave(d => d.PendingLibrarySync = new PendingSyncJob("old-job", true, DateTime.UtcNow));
+                var api = new FakeApi { OnQueueStatus = () => {
+                    GsDataManager.PerformOptOut();
+                    return Task.FromResult(new QueueStatusRes { success = true, data = new QueueStatusData { status = "failed" } });
+                } };
+
+                Assert.Equal(SyncLibraryResult.Error, await Service(api).SyncLibraryDiffAsync(new[] { Game() }));
+                Assert.Null(ReloadSaved(temp).PendingLibrarySync);
+                Assert.Equal(0, api.LibraryUploads);
             }
         }
 
@@ -826,6 +863,7 @@ namespace GsPlugin.Tests {
             public int LibraryUploads;
             public int LibraryFullUploads;
             public int LibraryCommits;
+            public bool FailLibraryBegin;
             public bool FailLibraryChunk;
             public AsyncQueuedResponse LibraryResponse;
             public LibraryDiffSyncReq LibraryDiff;
@@ -834,6 +872,7 @@ namespace GsPlugin.Tests {
             public List<GameAchievementsDto> AchievementChunkItems = new List<GameAchievementsDto>();
             public int AchievementUploads;
             public int AchievementFullUploads;
+            public AsyncQueuedResponse AchievementResponse;
             public AchievementsDiffSyncReq AchievementDiff;
             public string QueueId = "job";
             public string QueueStatus = "completed";
@@ -851,7 +890,9 @@ namespace GsPlugin.Tests {
             public Task<V4SyncBeginRes> SyncLibraryFullBegin(LibraryV4FullSyncBeginReq req) {
                 LibraryUploads++;
                 LibraryFullUploads++;
-                return Task.FromResult(new V4SyncBeginRes { success = true, status = "started", sync_id = "sync", max_chunk_items = 500 });
+                return Task.FromResult(FailLibraryBegin ? null : new V4SyncBeginRes {
+                    success = true, status = "started", sync_id = "sync", max_chunk_items = 500
+                });
             }
             public Task<V4SyncChunkRes> SyncLibraryFullChunk(LibraryV4ChunkReq req) {
                 LibraryChunkItems.AddRange(req.items);
@@ -875,7 +916,8 @@ namespace GsPlugin.Tests {
                 AchievementChunkItems.AddRange(req.items);
                 return Task.FromResult(new V4SyncChunkRes { success = true, status = "accepted", sync_id = "sync", chunk_index = req.chunk_index });
             }
-            public Task<AsyncQueuedResponse> SyncAchievementsFullCommit(AchievementsV4CommitReq req) => Task.FromResult(Queued());
+            public Task<AsyncQueuedResponse> SyncAchievementsFullCommit(AchievementsV4CommitReq req) =>
+                Task.FromResult(AchievementResponse ?? Queued());
             public Task SyncAchievementsFullAbort(string syncId) => Task.CompletedTask;
             public Task<QueueStatusRes> GetQueueStatus(string queueId) {
                 QueueLookups.Add(queueId);
