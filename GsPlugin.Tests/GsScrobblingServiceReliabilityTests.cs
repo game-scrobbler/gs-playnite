@@ -170,11 +170,19 @@ namespace GsPlugin.Tests {
                 GsDataManager.MutateAndSave(d => d.LastAchievementHash = "old-global");
                 var api = new FakeApi();
                 var provider = new Provider { Result = AchievementReadResult.Unavailable("unreadable") };
-                var result = await Service(api, provider).SyncAchievementsDiffAsync(new[] { game });
+                var service = Service(api, provider);
+                var result = await service.SyncAchievementsDiffAsync(new[] { game });
                 Assert.Equal(SyncLibraryResult.Skipped, result);
                 Assert.Equal(0, api.AchievementUploads);
                 Assert.Equal("old-global", GsDataManager.Data.LastAchievementHash);
                 Assert.Equal("old-item", GsSyncHashIndex.GetAchievementFingerprints()[game.Id.ToString()]);
+                Assert.True(ReloadSaved(temp).PendingAchievementSync.Deferred);
+
+                provider.Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "changed" } });
+                Assert.Equal(SyncLibraryResult.Success, await service.SyncAchievementsDiffAsync(new[] { game }));
+                Assert.Single(api.AchievementDiff.changed);
+                Assert.Null(ReloadSaved(temp).PendingAchievementSync);
             }
         }
 
@@ -195,13 +203,24 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task DisabledAchievementSync_SkipsFullAndDiffWithoutUploading() {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
-                GsDataManager.MutateAndSave(d => d.SyncAchievements = false);
+                GsDataManager.MutateAndSave(d => {
+                    d.SyncAchievements = false;
+                    d.PendingAchievementSync = PendingSyncJob.CreateDeferred();
+                });
                 var api = new FakeApi();
                 var service = Service(api);
 
                 Assert.Equal(SyncLibraryResult.Skipped, await service.SyncAchievementsFullAsync(new[] { Game() }));
                 Assert.Equal(SyncLibraryResult.Skipped, await service.SyncAchievementsDiffAsync(new[] { Game() }));
                 Assert.Equal(0, api.AchievementUploads);
+                // With sync off a deferral would only keep the timer busy.
+                Assert.Null(ReloadSaved(temp).PendingAchievementSync);
+
+                // An admitted job still needs confirming if sync is turned back on.
+                var admitted = new PendingSyncJob("job", true, DateTime.UtcNow);
+                GsDataManager.MutateAndSave(d => d.PendingAchievementSync = admitted);
+                Assert.Equal(SyncLibraryResult.Skipped, await service.SyncAchievementsDiffAsync(new[] { Game() }));
+                Assert.Equal("job", ReloadSaved(temp).PendingAchievementSync.QueueId);
             }
         }
 
@@ -741,19 +760,25 @@ namespace GsPlugin.Tests {
             }
         }
 
-        [Fact]
-        public async Task ExistingLibraryRepair_ResumesAfterCooldown() {
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task ExistingLibraryRepair_ResumesAfterCooldown(bool serverCooldown) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 GsDataManager.MutateAndSave(d => d.PendingLibrarySync = new PendingSyncJob(null, false, null));
                 var api = new FakeApi { LibraryResponse = new AsyncQueuedResponse {
-                    success = true, status = "skipped", reason = "cooldown_library",
+                    success = serverCooldown, status = serverCooldown ? "skipped" : "fail",
+                    reason = serverCooldown ? "cooldown_library" : null,
                     cooldownExpiresAt = DateTime.UtcNow.AddHours(1).ToString("O")
                 } };
                 var service = Service(api);
                 var games = new[] { Game() };
 
-                Assert.Equal(SyncLibraryResult.Cooldown, await service.SyncLibraryDiffAsync(games));
-                Assert.NotNull(ReloadSaved(temp).PendingLibrarySync);
+                Assert.Equal(serverCooldown ? SyncLibraryResult.Cooldown : SyncLibraryResult.Error,
+                    await service.SyncLibraryDiffAsync(games));
+                var saved = ReloadSaved(temp);
+                Assert.NotNull(saved.PendingLibrarySync);
+                Assert.True(saved.SyncCooldownExpiresAt > DateTime.UtcNow.AddMinutes(5));
                 Assert.Equal(SyncLibraryResult.Cooldown, await service.SyncLibraryDiffAsync(games));
                 Assert.Equal(1, api.LibraryCommits);
 
@@ -762,6 +787,29 @@ namespace GsPlugin.Tests {
                 Assert.Equal(SyncLibraryResult.Success, await service.SyncLibraryDiffAsync(games));
                 Assert.Equal(2, api.LibraryCommits);
                 Assert.Null(ReloadSaved(temp).PendingLibrarySync);
+            }
+        }
+
+        [Fact]
+        public async Task AchievementRepair_DeferredDuringStaging_DoesNotConsumeBackoff() {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                GsDataManager.MutateAndSave(d => d.PendingAchievementSync = new PendingSyncJob(null, false, null));
+                var provider = new Provider { Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "new" } }) };
+                var api = new FakeApi();
+                var service = Service(api, provider);
+                var checks = 0;
+                service.BeginAchievementScan = () => () => checks++ == 0;
+
+                Assert.Equal(SyncLibraryResult.InFlight, await service.SyncAchievementsFullAsync(new[] { Game() }));
+                var saved = ReloadSaved(temp);
+                Assert.NotNull(saved.PendingAchievementSync);
+                Assert.False(saved.PendingAchievementSync.Deferred);
+                Assert.Null(saved.AchievementSyncCooldownExpiresAt);
+
+                service.BeginAchievementScan = () => () => true;
+                Assert.Equal(SyncLibraryResult.Success, await service.SyncAchievementsFullAsync(new[] { Game() }));
+                Assert.Null(ReloadSaved(temp).PendingAchievementSync);
             }
         }
 
@@ -944,6 +992,8 @@ namespace GsPlugin.Tests {
                 var fps = GsSyncHashIndex.GetAchievementFingerprints();
                 Assert.Equal("old-readable", fps[readable.Id.ToString()]);
                 Assert.Equal("old-unreadable", fps[unreadable.Id.ToString()]);
+                // Re-read the entire snapshot once the file becomes available.
+                Assert.True(ReloadSaved(temp).PendingAchievementSync.Deferred);
             }
         }
 

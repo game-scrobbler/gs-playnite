@@ -1,5 +1,4 @@
 using System;
-using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Models;
 
@@ -9,8 +8,10 @@ namespace GsPlugin.Services {
         private readonly Func<Task<SyncLibraryResult>> _syncLibrary;
         private readonly Func<Task> _syncAchievements;
         private readonly Action<bool> _setPendingNotification;
-        private int _librarySyncInFlight;
+        private readonly object _librarySyncLock = new object();
+        private bool _librarySyncInFlight;
         private long _librarySyncStarts;
+        private bool _rerunRequested;
 
         public GsLibrarySyncCoordinator(Func<Task<SyncLibraryResult>> syncLibrary, Func<Task> syncAchievements,
             Action<bool> setPendingNotification) {
@@ -24,32 +25,67 @@ namespace GsPlugin.Services {
                 return SyncLibraryResult.Skipped;
             }
 
-            if (Interlocked.CompareExchange(ref _librarySyncInFlight, 1, 0) != 0) {
-                return SyncLibraryResult.InFlight;
+            bool retrying;
+            lock (_librarySyncLock) {
+                if (_librarySyncInFlight) {
+                    _rerunRequested = true;
+                    return SyncLibraryResult.InFlight;
+                }
+
+                _librarySyncInFlight = true;
+                retrying = _rerunRequested;
+                _rerunRequested = false;
+                _librarySyncStarts++;
             }
 
-            Interlocked.Increment(ref _librarySyncStarts);
+            var released = false;
             try {
-                var result = await _syncLibrary();
-                var queueId = GsDataManager.DataOrNull?.PendingLibrarySync?.QueueId;
-                if (string.IsNullOrEmpty(queueId)) {
-                    _setPendingNotification(false);
-                }
-                else if (notifyWhenPending && result == SyncLibraryResult.Pending) {
-                    _setPendingNotification(true);
-                }
+                while (true) {
+                    var result = await RunLibrarySyncAsync(notifyWhenPending);
+                    lock (_librarySyncLock) {
+                        if (_rerunRequested && !GsDataManager.IsTrackingPaused
+                            && (result == SyncLibraryResult.Success || result == SyncLibraryResult.Skipped)) {
+                            retrying = true;
+                            _rerunRequested = false;
+                            _librarySyncStarts++;
+                            continue;
+                        }
 
-                return result;
+                        // Pending jobs already drive the timer. Retain an overlap through a cooldown
+                        // even when the upload never reached the point of saving a pending record.
+                        _rerunRequested = result == SyncLibraryResult.Cooldown && (retrying || _rerunRequested);
+                        _librarySyncInFlight = false;
+                        released = true;
+                        return result;
+                    }
+                }
             }
             finally {
-                Interlocked.Exchange(ref _librarySyncInFlight, 0);
+                if (!released) {
+                    lock (_librarySyncLock) {
+                        _librarySyncInFlight = false;
+                    }
+                }
             }
+        }
+
+        private async Task<SyncLibraryResult> RunLibrarySyncAsync(bool notifyWhenPending) {
+            var result = await _syncLibrary();
+            var queueId = GsDataManager.DataOrNull?.PendingLibrarySync?.QueueId;
+            if (string.IsNullOrEmpty(queueId)) {
+                _setPendingNotification(false);
+            }
+            else if (notifyWhenPending && result == SyncLibraryResult.Pending) {
+                _setPendingNotification(true);
+            }
+
+            return result;
         }
 
         public bool CanSyncAchievements(SyncLibraryResult libraryResult) =>
             libraryResult != SyncLibraryResult.Error && libraryResult != SyncLibraryResult.Pending
             && libraryResult != SyncLibraryResult.InFlight
-            && IsLibrarySettled();
+            && IsLibrarySettled(null);
 
         /// <summary>
         /// Called when an achievement scan starts. The returned check, made just before the upload,
@@ -59,25 +95,44 @@ namespace GsPlugin.Services {
         /// the library job that creates them.
         /// </summary>
         public Func<bool> BeginAchievementScan() {
-            var starts = Interlocked.Read(ref _librarySyncStarts);
-            return () => Interlocked.Read(ref _librarySyncStarts) == starts && IsLibrarySettled();
+            lock (_librarySyncLock) {
+                var starts = _librarySyncStarts;
+                return () => IsLibrarySettled(starts);
+            }
         }
 
-        private bool IsLibrarySettled() =>
-            Volatile.Read(ref _librarySyncInFlight) == 0
-            && GsDataManager.DataOrNull?.PendingLibrarySync == null;
+        private bool IsLibrarySettled(long? starts) {
+            lock (_librarySyncLock) {
+                return (!starts.HasValue || starts.Value == _librarySyncStarts)
+                    && !_librarySyncInFlight && !_rerunRequested
+                    && GsDataManager.DataOrNull?.PendingLibrarySync == null;
+            }
+        }
+
+        private bool HasPendingLibrarySync() {
+            lock (_librarySyncLock) {
+                return _rerunRequested || GsDataManager.DataOrNull?.PendingLibrarySync != null;
+            }
+        }
+
+        private static bool HasPendingAchievementSync() {
+            var data = GsDataManager.DataOrNull;
+            return data?.SyncAchievements == true && data.PendingAchievementSync != null;
+        }
+
+        public bool HasPendingSyncs() => HasPendingLibrarySync() || HasPendingAchievementSync();
 
         public async Task RetryPendingSyncsAsync() {
             if (GsDataManager.IsTrackingPaused) {
                 return;
             }
 
-            var data = GsDataManager.DataOrNull;
-            if (data?.PendingLibrarySync == null && data?.PendingAchievementSync == null) {
+            var retryLibrary = HasPendingLibrarySync();
+            if (!retryLibrary && !HasPendingAchievementSync()) {
                 return;
             }
 
-            var result = data.PendingLibrarySync != null
+            var result = retryLibrary
                 ? await SyncLibraryAsync()
                 : SyncLibraryResult.Skipped;
             if (CanSyncAchievements(result)) {

@@ -26,9 +26,41 @@ namespace GsPlugin.Tests {
 
                 response.SetResult(SyncLibraryResult.Success);
                 Assert.Equal(SyncLibraryResult.Success, await manual);
-                Assert.Equal(new[] { false }, notifications);
+                Assert.Equal(new[] { false, false }, notifications);
                 Assert.True(coordinator.CanSyncAchievements(SyncLibraryResult.Success));
                 Assert.False(coordinator.CanSyncAchievements(SyncLibraryResult.Error));
+            }
+        }
+
+        [Fact]
+        public async Task OverlappingLibraryChange_RemainsScheduledThroughACooldown() {
+            using (TempPluginDir.CreateWithDataManager()) {
+                var response = new TaskCompletionSource<SyncLibraryResult>();
+                var calls = 0;
+                var nextResult = SyncLibraryResult.Cooldown;
+                var achievementCalls = 0;
+                var coordinator = new GsLibrarySyncCoordinator(
+                    () => ++calls == 1 ? response.Task : Task.FromResult(nextResult),
+                    () => {
+                        achievementCalls++;
+                        return Task.CompletedTask;
+                    }, _ => { });
+
+                var initial = coordinator.SyncLibraryAsync();
+                Assert.Equal(SyncLibraryResult.InFlight, await coordinator.SyncLibraryAsync());
+                response.SetResult(SyncLibraryResult.Cooldown);
+                Assert.Equal(SyncLibraryResult.Cooldown, await initial);
+                Assert.True(coordinator.HasPendingSyncs());
+
+                await coordinator.RetryPendingSyncsAsync();
+                Assert.Equal(2, calls);
+                Assert.Equal(0, achievementCalls);
+
+                nextResult = SyncLibraryResult.Success;
+                await coordinator.RetryPendingSyncsAsync();
+                Assert.Equal(3, calls);
+                Assert.Equal(1, achievementCalls);
+                Assert.False(coordinator.HasPendingSyncs());
             }
         }
 
@@ -107,6 +139,12 @@ namespace GsPlugin.Tests {
                 GsDataManager.Data.PendingAchievementSync = new PendingSyncJob("achievement-job", true, DateTime.UtcNow);
                 await coordinator.RetryPendingSyncsAsync();
                 Assert.Equal(1, achievementSyncs);
+
+                GsDataManager.Data.SyncAchievements = false;
+                Assert.False(coordinator.HasPendingSyncs());
+                await coordinator.RetryPendingSyncsAsync();
+                Assert.Equal(1, achievementSyncs);
+                Assert.NotNull(GsDataManager.Data.PendingAchievementSync);
 
                 GsDataManager.PerformOptOut();
                 await coordinator.RetryPendingSyncsAsync();

@@ -342,13 +342,9 @@ namespace GsPlugin {
                 // The periodic timer below catches any items not flushed by the time it fires.
                 _ = _apiClient.FlushPendingScrobblesAsync().LogFaults("Startup flush failed");
 
-                await tokenTask;
-                if (GsDataManager.IsTrackingPaused) {
-                    _logger.Info("Startup tracking work skipped: waiting for Playnite restart.");
-                    return;
-                }
-
                 // Every five minutes, retry queued scrobbles and reconcile outstanding sync jobs.
+                // Started before awaiting the install token, so a failed registration cannot leave
+                // the session without retries; the first tick is five minutes away.
                 // Guarded by _timerLock so a Dispose() racing this (e.g. plugin unloaded or
                 // Playnite closed shortly after startup) can't create a timer after shutdown
                 // already ran, which would otherwise leak an un-disposed Timer for the life
@@ -361,8 +357,7 @@ namespace GsPlugin {
                             if (api == null || GsDataManager.IsTrackingPaused) return;
                             try {
                                 _ = api.FlushPendingScrobblesAsync().LogFaults("Periodic pending flush failed");
-                                var data = GsDataManager.DataOrNull;
-                                if (data?.PendingLibrarySync != null || data?.PendingAchievementSync != null) {
+                                if (_librarySyncCoordinator.HasPendingSyncs()) {
                                     _ = Application.Current?.Dispatcher.InvokeAsync(() => {
                                         if (!_disposed) {
                                             _ = _librarySyncCoordinator.RetryPendingSyncsAsync().LogFaults("Periodic sync reconciliation failed");
@@ -375,6 +370,12 @@ namespace GsPlugin {
                             }
                         }, null, (int)TimeSpan.FromMinutes(5).TotalMilliseconds, (int)TimeSpan.FromMinutes(5).TotalMilliseconds);
                     }
+                }
+
+                await tokenTask;
+                if (GsDataManager.IsTrackingPaused) {
+                    _logger.Info("Startup tracking work skipped: waiting for Playnite restart.");
+                    return;
                 }
 
                 var startupSyncResult = await _librarySyncCoordinator.SyncLibraryAsync(notifyWhenPending: true);

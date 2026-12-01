@@ -552,24 +552,50 @@ namespace GsPlugin.Api {
             !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
 
         /// <summary>
-        /// Shared diff and v4 begin/chunk/commit POST. Business rejections (success=false) are NOT circuit
-        /// failures — only transport failures (null) are, so a server rejecting a stale sync session
-        /// cannot trip the shared breaker and starve unrelated scrobble/diff calls. The service layer
-        /// inspects success/status itself.
-        /// </summary>
-        /// <summary>
-        /// Posts a diff upload. A failure the circuit breaker produced without sending anything is
-        /// returned as <see cref="AsyncQueuedResponse.NotSent"/> rather than null: null means the
-        /// server may have admitted the upload, which the caller can only repair with a full sync.
+        /// Posts a diff upload. Null means the server may have admitted the upload, which the caller
+        /// can only repair with a full sync, so two failures that prove otherwise are told apart:
+        /// one the circuit breaker produced without sending anything comes back as
+        /// <see cref="AsyncQueuedResponse.NotSent"/>, and a permanent 4xx rejection that names no
+        /// status comes back as status <c>fail</c>, the same as a rejection the server explained.
         /// </summary>
         private async Task<AsyncQueuedResponse> PostQueuedDiffAsync(string url, object req, string logName) {
             var attempted = false;
-            var response = await PostSyncRequestAsync<AsyncQueuedResponse>(url, req, logName, () => attempted = true);
-            return response ?? (attempted ? null : new AsyncQueuedResponse { NotSent = true });
+            var retried = false;
+            var lastStatus = 0;
+            var response = await PostSyncRequestAsync<AsyncQueuedResponse>(url, req, logName, status => {
+                retried = attempted;
+                attempted = true;
+                lastStatus = status;
+            });
+            if (!attempted) {
+                return new AsyncQueuedResponse { NotSent = true };
+            }
+
+            // An error body such as {"error":"Unauthorized"} parses with no status, which the caller
+            // would otherwise treat as an unexpected answer and repair with a full upload.
+            if (IsPermanentRejection(lastStatus)) {
+                // A rejection on retry says nothing about the first request's admission.
+                if (retried) {
+                    return null;
+                }
+
+                if (string.IsNullOrEmpty(response?.status)) {
+                    return new AsyncQueuedResponse { success = false, status = "fail", reason = $"http_{lastStatus}" };
+                }
+            }
+
+            return response;
         }
 
+        /// <summary>
+        /// Shared diff and v4 begin/chunk/commit POST. Business rejections (success=false) are NOT circuit
+        /// failures — only transport failures (null) are, so a server rejecting a stale sync session
+        /// cannot trip the shared breaker and starve unrelated scrobble/diff calls. The service layer
+        /// inspects success/status itself. <paramref name="onAttempt"/> receives each attempt's HTTP
+        /// status after it completes, 0 when no response arrived.
+        /// </summary>
         private async Task<TRes> PostSyncRequestAsync<TRes>(string url, object req, string logName,
-            Action onAttempt = null) where TRes : class {
+            Action<int> onAttempt = null) where TRes : class {
             if (!RequireRequest(req, logName)) {
                 return null;
             }
@@ -578,10 +604,14 @@ namespace GsPlugin.Api {
             var lastStatus = 0;
             return await _circuitBreaker.ExecuteAsync(
                 async () => {
-                    onAttempt?.Invoke();
                     lastStatus = 0;
-                    return await PostJsonAsync<TRes>(url, req, true, status => lastStatus = status,
-                        parseErrorBody: true);
+                    try {
+                        return await PostJsonAsync<TRes>(url, req, true, status => lastStatus = status,
+                            parseErrorBody: true);
+                    }
+                    finally {
+                        onAttempt?.Invoke(lastStatus);
+                    }
                 },
                 maxRetries: 1,
                 isFailure: r => r == null,

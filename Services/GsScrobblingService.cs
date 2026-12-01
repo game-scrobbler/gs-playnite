@@ -21,7 +21,7 @@ namespace GsPlugin.Services {
     /// </summary>
     public class GsScrobblingService {
         private static readonly ILogger _logger = LogManager.GetLogger();
-        private static readonly TimeSpan AchievementRepairBackoff = TimeSpan.FromMinutes(30);
+        private static readonly TimeSpan SyncRepairBackoff = TimeSpan.FromMinutes(30);
         private readonly IGsApiClient _apiClient;
         private readonly IAchievementProvider _achievementHelper;
         private readonly GsIntegrationAccountReader _integrationAccountReader;
@@ -1049,6 +1049,14 @@ namespace GsPlugin.Services {
 
                 if (GsDataManager.IsTrackingPaused) return SyncLibraryResult.Skipped;
 
+                // Space out full repairs, including attempts interrupted during begin or staging.
+                // Without this a repair that keeps failing re-uploads the whole library on every
+                // five-minute tick. A successful commit clears the cooldown.
+                if (retryFull && !GsDataManager.TryMutateIfActiveIdentity(installId, generation,
+                    d => d.SyncCooldownExpiresAt = DateTime.UtcNow + SyncRepairBackoff)) {
+                    return SyncLibraryResult.Error;
+                }
+
                 var (response, intent) = await UploadLibraryFullChunkedAsync(library, libraryHash, integrationAccounts,
                     () => PrepareSyncUpload(isLibrary: true, installId, generation));
 
@@ -1298,6 +1306,9 @@ namespace GsPlugin.Services {
             }
 
             _logger.Info(skippedMessage);
+            // A deferral only schedules the timer, which has nothing to do while sync is off.
+            // A repair or an admitted job stays: its baseline still has to be confirmed if sync resumes.
+            ReleaseDeferredSyncUpload(isLibrary: false, GsDataManager.Data.InstallID, GsDataManager.Data.IdentityGeneration);
             return true;
         }
 
@@ -1427,8 +1438,9 @@ namespace GsPlugin.Services {
                 if (LibraryMovedDuringScan(librarySettled, installId, generation)) return SyncLibraryResult.InFlight;
 
                 // Space out full repairs, including attempts interrupted during begin or staging.
+                var cooldownBeforeRepair = GsDataManager.Data.AchievementSyncCooldownExpiresAt;
                 if (retryFull && !GsDataManager.TryMutateIfActiveIdentity(installId, generation,
-                    d => d.AchievementSyncCooldownExpiresAt = DateTime.UtcNow + AchievementRepairBackoff)) {
+                    d => d.AchievementSyncCooldownExpiresAt = DateTime.UtcNow + SyncRepairBackoff)) {
                     return SyncLibraryResult.Error;
                 }
 
@@ -1442,6 +1454,12 @@ namespace GsPlugin.Services {
                 // The check only ever turns false (a started library sync stays counted), so asking
                 // again identifies an upload that was abandoned for the library rather than failed.
                 if (intent == null && librarySettled != null && !librarySettled()) {
+                    // Nothing was rejected, so the repair should run as soon as the library settles.
+                    if (retryFull) {
+                        GsDataManager.TryMutateIfActiveIdentity(installId, generation,
+                            d => d.AchievementSyncCooldownExpiresAt = cooldownBeforeRepair);
+                    }
+
                     return SyncLibraryResult.InFlight;
                 }
                 if (intent == null || !IsCurrentIdentity(installId, generation) ||
@@ -1655,6 +1673,8 @@ namespace GsPlugin.Services {
                 if (unreadableCount > 0) {
                     _logger.Warn($"Achievement diff deferred: {unreadableCount} game(s) unreadable, " +
                         "so the result hash would not describe the server's snapshot.");
+                    // An unreadable game can hold changes even when the readable entries match.
+                    DeferSyncUpload(isLibrary: false, installId, generation);
                     return SyncLibraryResult.Skipped;
                 }
 

@@ -1015,13 +1015,17 @@ namespace GsPlugin.Tests {
         }
 
         [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
-        public async Task DiffPermanentRejection_PreservesNonAdmissionResponse(bool isLibrary) {
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        public async Task DiffPermanentRejection_PreservesNonAdmissionResponse(bool isLibrary, bool typedResponse) {
             using (var temp = TempPluginDir.CreateWithDataManager("valid-token")) {
                 var handler = new MockHttpHandler {
                     StatusCode = HttpStatusCode.Forbidden,
-                    ResponseBody = "{\"success\":false,\"status\":\"fail\"}"
+                    ResponseBody = typedResponse
+                        ? "{\"success\":false,\"status\":\"fail\"}"
+                        : "{\"error\":\"Forbidden\"}"
                 };
                 var client = new GsApiClient(new HttpClient(handler));
 
@@ -1032,6 +1036,23 @@ namespace GsPlugin.Tests {
                 Assert.False(result.success);
                 Assert.Equal("fail", result.status);
                 Assert.Equal(1, handler.CallCount);
+            }
+        }
+
+        [Fact]
+        public async Task DiffPermanentRejectionOnRetry_PreservesUncertainAdmission() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                var handler = new MockHttpHandler {
+                    ResponseFactory = attempt => new HttpResponseMessage(attempt == 1
+                        ? HttpStatusCode.ServiceUnavailable
+                        : HttpStatusCode.Forbidden) {
+                        Content = new StringContent("{\"success\":false,\"status\":\"fail\"}")
+                    }
+                };
+                var client = new GsApiClient(new HttpClient(handler));
+
+                Assert.Null(await client.SyncLibraryDiff(new LibraryDiffSyncReq()));
+                Assert.Equal(2, handler.CallCount);
             }
         }
 
