@@ -3,6 +3,13 @@
 ## [2.9.3](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.9.2...GsPlugin-v2.9.3) (2026-12-03)
 
 
+### Highlights
+
+* Your library and achievement sync is now much more resilient to interrupted uploads, temporary outages, and antivirus file locks, so your data stays accurate and nothing gets lost or wrongly deleted after a rough restart.
+* After opting back in, your tracking now reliably stays paused until Playnite restarts, even when a background sync or recovery kicks in.
+* Updated the screenshots shown in the Playnite add-on listing and README to match the current gamescrobbler.com dashboard.
+
+
 ### Bug Fixes
 
 * back off rejected achievement sync repairs ([333ac70](https://github.com/game-scrobbler/gs-playnite/commit/333ac70c72e203e42df001ea90f92fdb3c755ec1))
