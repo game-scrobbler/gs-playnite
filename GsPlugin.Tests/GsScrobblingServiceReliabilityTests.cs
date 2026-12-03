@@ -400,6 +400,89 @@ namespace GsPlugin.Tests {
             }
         }
 
+        /// <summary>
+        /// The server accepted the change but one or both local baseline writes failed. A compact
+        /// index and global hash from different syncs must not be trusted. Diffing against one can hide a change for good
+        /// (an item synced, then removed locally before a restart, matches the old baseline and
+        /// the unchanged global hash), so the half must fall back to a full upload, now and after
+        /// a restart.
+        /// </summary>
+        [Theory]
+        [InlineData("library-full", true, false)]
+        [InlineData("library-full", false, true)]
+        [InlineData("library-full", true, true)]
+        [InlineData("library-diff", true, false)]
+        [InlineData("library-diff", false, true)]
+        [InlineData("library-diff", true, true)]
+        [InlineData("achievement-full", true, false)]
+        [InlineData("achievement-full", false, true)]
+        [InlineData("achievement-full", true, true)]
+        [InlineData("achievement-diff", true, false)]
+        [InlineData("achievement-diff", false, true)]
+        [InlineData("achievement-diff", true, true)]
+        public async Task AcceptedJobWithFailedLocalSave_DropsTheBaselineSoTheNextRunIsFull(string path, bool blockIndexSave, bool blockDataSave) {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                var game = Game();
+                var id = game.Id.ToString();
+                GsSyncHashIndex.ReplaceLibraryIndex(new Dictionary<string, string> { [id] = "old-library" });
+                GsSyncHashIndex.ReplaceAchievementIndex(new Dictionary<string, string> { [id] = "old-achievement" });
+                GsDataManager.MutateAndSave(d => { d.LastLibraryHash = "old-library-global"; d.LastAchievementHash = "old-achievement-global"; });
+                var isLibrary = path.StartsWith("library");
+                var indexPath = Path.Combine(temp.Path, isLibrary ? "gs_library_hashes.json" : "gs_achievement_hashes.json");
+
+                // A directory at the writer's temp path fails the index save deterministically.
+                var blocker = indexPath + ".tmp";
+                if (blockIndexSave) Directory.CreateDirectory(blocker);
+                var dataBlocker = Path.Combine(temp.Path, "gs_data.json.tmp");
+                var provider = new Provider { Result = AchievementReadResult.Available(new List<AchievementItem> { new AchievementItem { Name = "new" } }) };
+                try {
+                    var api = new FakeApi {
+                        OnQueueStatus = () => {
+                            // Admission must be saved before the final baseline write is blocked.
+                            if (blockDataSave) Directory.CreateDirectory(dataBlocker);
+                            return Task.FromResult(new QueueStatusRes { success = true, data = new QueueStatusData { status = "completed" } });
+                        }
+                    };
+                    var service = Service(api, provider);
+                    SyncLibraryResult result;
+                    switch (path) {
+                        case "library-full": result = await service.SyncLibraryFullAsync(new[] { game }); break;
+                        case "library-diff": result = await service.SyncLibraryDiffAsync(new[] { game }); break;
+                        case "achievement-full": result = await service.SyncAchievementsFullAsync(new[] { game }); break;
+                        default: result = await service.SyncAchievementsDiffAsync(new[] { game }); break;
+                    }
+
+                    Assert.Equal(SyncLibraryResult.Error, result);
+                    Assert.False(isLibrary ? GsSyncHashIndex.HasLibraryBaseline : GsSyncHashIndex.HasAchievementsBaseline);
+                    Assert.False(File.Exists(indexPath));
+                    Assert.Equal(isLibrary ? "old-library-global" : "old-achievement-global",
+                        isLibrary ? GsDataManager.Data.LastLibraryHash : GsDataManager.Data.LastAchievementHash);
+
+                    // The other half is untouched.
+                    Assert.True(isLibrary ? GsSyncHashIndex.HasAchievementsBaseline : GsSyncHashIndex.HasLibraryBaseline);
+                }
+                finally {
+                    if (blockIndexSave) Directory.Delete(blocker);
+                    if (Directory.Exists(dataBlocker)) Directory.Delete(dataBlocker);
+                }
+
+                GsDataManager.Initialize(temp.Path, null);
+                GsSyncHashIndex.Initialize(temp.Path);
+                Assert.False(isLibrary ? GsSyncHashIndex.HasLibraryBaseline : GsSyncHashIndex.HasAchievementsBaseline);
+                var pending = isLibrary ? GsDataManager.Data.PendingLibrarySync : GsDataManager.Data.PendingAchievementSync;
+                Assert.Equal("job", pending.QueueId);
+                Assert.False(pending.BaselineSaved);
+
+                var retryApi = new FakeApi { QueueId = "replacement-job" };
+                var reopened = Service(retryApi, provider);
+                var retry = isLibrary
+                    ? await reopened.SyncLibraryDiffAsync(new[] { game })
+                    : await reopened.SyncAchievementsDiffAsync(new[] { game });
+                Assert.Equal(SyncLibraryResult.Success, retry);
+                Assert.Equal(1, isLibrary ? retryApi.LibraryFullUploads : retryApi.AchievementFullUploads);
+            }
+        }
+
         [Fact]
         public async Task PendingLibraryJob_DefersNewChangesUntilTheSavedBaselineIsConfirmed() {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
@@ -509,9 +592,14 @@ namespace GsPlugin.Tests {
         public async Task UnadmittedLibraryUpload_ReleasesOrDefersNewIntent(bool isDiff, string status, string reason, SyncLibraryResult expected) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 var expires = DateTime.UtcNow.AddHours(1);
-                var api = new FakeApi { LibraryResponse = new AsyncQueuedResponse {
-                    success = status == "skipped", status = status, reason = reason, cooldownExpiresAt = expires.ToString("O")
-                } };
+                var api = new FakeApi {
+                    LibraryResponse = new AsyncQueuedResponse {
+                        success = status == "skipped",
+                        status = status,
+                        reason = reason,
+                        cooldownExpiresAt = expires.ToString("O")
+                    }
+                };
                 var service = Service(api);
                 var games = new[] { Game() };
                 Assert.Equal(expected, isDiff ? await service.SyncLibraryDiffAsync(games) : await service.SyncLibraryFullAsync(games));
@@ -537,10 +625,15 @@ namespace GsPlugin.Tests {
                 GsDataManager.MutateAndSave(d => d.PendingLibrarySync = new PendingSyncJob("pending-job", true, DateTime.UtcNow));
                 games[0].Name = "Edited while the job was pending";
 
-                var api = new FakeApi { QueueId = "diff-job", LibraryResponse = new AsyncQueuedResponse {
-                    success = true, status = "skipped", reason = "cooldown_library",
-                    cooldownExpiresAt = DateTime.UtcNow.AddHours(1).ToString("O")
-                } };
+                var api = new FakeApi {
+                    QueueId = "diff-job",
+                    LibraryResponse = new AsyncQueuedResponse {
+                        success = true,
+                        status = "skipped",
+                        reason = "cooldown_library",
+                        cooldownExpiresAt = DateTime.UtcNow.AddHours(1).ToString("O")
+                    }
+                };
                 var service = Service(api);
                 var coordinator = new GsLibrarySyncCoordinator(() => service.SyncLibraryDiffAsync(games),
                     () => Task.CompletedTask, _ => { });
@@ -570,8 +663,10 @@ namespace GsPlugin.Tests {
         public async Task DiffRefusedByOpenCircuit_RetriesAsADiffAgainstTheSameBaseline(bool isLibrary) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 var games = new[] { Game() };
-                var provider = new Provider { Result = AchievementReadResult.Available(
-                    new List<AchievementItem> { new AchievementItem { Name = "first" } }) };
+                var provider = new Provider {
+                    Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "first" } })
+                };
                 Assert.Equal(SyncLibraryResult.Success, isLibrary
                     ? await Service(new FakeApi(), provider).SyncLibraryFullAsync(games)
                     : await Service(new FakeApi(), provider).SyncAchievementsFullAsync(games));
@@ -616,8 +711,10 @@ namespace GsPlugin.Tests {
         public async Task DeferredUpload_IsReleasedWhenNothingIsLeftToSend(bool isLibrary) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 var games = new[] { Game() };
-                var provider = new Provider { Result = AchievementReadResult.Available(
-                    new List<AchievementItem> { new AchievementItem { Name = "first" } }) };
+                var provider = new Provider {
+                    Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "first" } })
+                };
                 var api = new FakeApi();
                 var service = Service(api, provider);
                 Assert.Equal(SyncLibraryResult.Success, isLibrary
@@ -644,8 +741,10 @@ namespace GsPlugin.Tests {
         public async Task AchievementUpload_WaitsWhenTheLibraryMovesDuringTheScan(bool isDiff, int settledChecks) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 var games = new[] { Game() };
-                var provider = new Provider { Result = AchievementReadResult.Available(
-                    new List<AchievementItem> { new AchievementItem { Name = "first" } }) };
+                var provider = new Provider {
+                    Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "first" } })
+                };
                 var api = new FakeApi();
                 var service = Service(api, provider);
                 if (isDiff) {
@@ -684,11 +783,16 @@ namespace GsPlugin.Tests {
         [InlineData(true, "skipped")]
         public async Task UnadmittedAchievementUpload_ClearsNewIntent(bool isDiff, string status) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
-                var api = new FakeApi { AchievementResponse = new AsyncQueuedResponse {
-                    success = status == "skipped", status = status
-                } };
-                var provider = new Provider { Result = AchievementReadResult.Available(
-                    new List<AchievementItem> { new AchievementItem { Name = "new" } }) };
+                var api = new FakeApi {
+                    AchievementResponse = new AsyncQueuedResponse {
+                        success = status == "skipped",
+                        status = status
+                    }
+                };
+                var provider = new Provider {
+                    Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "new" } })
+                };
 
                 var service = Service(api, provider);
                 var games = new[] { Game() };
@@ -705,15 +809,19 @@ namespace GsPlugin.Tests {
         [InlineData(true)]
         public async Task AchievementRepair_RespectsBackoffAcrossRestart(bool serverCooldown) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
-                var provider = new Provider { Result = AchievementReadResult.Available(
-                    new List<AchievementItem> { new AchievementItem { Name = "new" } }) };
+                var provider = new Provider {
+                    Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "new" } })
+                };
                 var expiry = DateTime.UtcNow.AddHours(2);
-                var api = new FakeApi { AchievementResponse = new AsyncQueuedResponse {
-                    success = serverCooldown,
-                    status = serverCooldown ? "skipped" : "fail",
-                    reason = serverCooldown ? "cooldown_achievements" : null,
-                    cooldownExpiresAt = serverCooldown ? expiry.ToString("O") : null
-                } };
+                var api = new FakeApi {
+                    AchievementResponse = new AsyncQueuedResponse {
+                        success = serverCooldown,
+                        status = serverCooldown ? "skipped" : "fail",
+                        reason = serverCooldown ? "cooldown_achievements" : null,
+                        cooldownExpiresAt = serverCooldown ? expiry.ToString("O") : null
+                    }
+                };
                 var games = new[] { Game() };
                 GsDataManager.MutateAndSave(d => d.PendingAchievementSync = new PendingSyncJob(null, false, null));
                 var result = await Service(api, provider).SyncAchievementsDiffAsync(games);
@@ -749,10 +857,12 @@ namespace GsPlugin.Tests {
         public async Task QueueReconciliation_DiscardsResponseAfterOptOut() {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 GsDataManager.MutateAndSave(d => d.PendingLibrarySync = new PendingSyncJob("old-job", true, DateTime.UtcNow));
-                var api = new FakeApi { OnQueueStatus = () => {
-                    GsDataManager.PerformOptOut();
-                    return Task.FromResult(new QueueStatusRes { success = true, data = new QueueStatusData { status = "failed" } });
-                } };
+                var api = new FakeApi {
+                    OnQueueStatus = () => {
+                        GsDataManager.PerformOptOut();
+                        return Task.FromResult(new QueueStatusRes { success = true, data = new QueueStatusData { status = "failed" } });
+                    }
+                };
 
                 Assert.Equal(SyncLibraryResult.Error, await Service(api).SyncLibraryDiffAsync(new[] { Game() }));
                 Assert.Null(ReloadSaved(temp).PendingLibrarySync);
@@ -766,11 +876,14 @@ namespace GsPlugin.Tests {
         public async Task ExistingLibraryRepair_ResumesAfterCooldown(bool serverCooldown) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 GsDataManager.MutateAndSave(d => d.PendingLibrarySync = new PendingSyncJob(null, false, null));
-                var api = new FakeApi { LibraryResponse = new AsyncQueuedResponse {
-                    success = serverCooldown, status = serverCooldown ? "skipped" : "fail",
-                    reason = serverCooldown ? "cooldown_library" : null,
-                    cooldownExpiresAt = DateTime.UtcNow.AddHours(1).ToString("O")
-                } };
+                var api = new FakeApi {
+                    LibraryResponse = new AsyncQueuedResponse {
+                        success = serverCooldown,
+                        status = serverCooldown ? "skipped" : "fail",
+                        reason = serverCooldown ? "cooldown_library" : null,
+                        cooldownExpiresAt = DateTime.UtcNow.AddHours(1).ToString("O")
+                    }
+                };
                 var service = Service(api);
                 var games = new[] { Game() };
 
@@ -794,8 +907,10 @@ namespace GsPlugin.Tests {
         public async Task AchievementRepair_DeferredDuringStaging_DoesNotConsumeBackoff() {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 GsDataManager.MutateAndSave(d => d.PendingAchievementSync = new PendingSyncJob(null, false, null));
-                var provider = new Provider { Result = AchievementReadResult.Available(
-                    new List<AchievementItem> { new AchievementItem { Name = "new" } }) };
+                var provider = new Provider {
+                    Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "new" } })
+                };
                 var api = new FakeApi();
                 var service = Service(api, provider);
                 var checks = 0;
@@ -816,8 +931,10 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task AchievementStagingFailure_AfterLibraryMoves_KeepsRetryScheduled() {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
-                var provider = new Provider { Result = AchievementReadResult.Available(
-                    new List<AchievementItem> { new AchievementItem { Name = "new" } }) };
+                var provider = new Provider {
+                    Result = AchievementReadResult.Available(
+                    new List<AchievementItem> { new AchievementItem { Name = "new" } })
+                };
                 var api = new FakeApi { FailAchievementBegin = true };
                 var service = Service(api, provider);
                 var checks = 0;
@@ -836,9 +953,11 @@ namespace GsPlugin.Tests {
         public async Task AchievementScanWithNoChanges_AfterLibraryMoves_KeepsRetryScheduled(bool isDiff, bool hasBaseline) {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
                 var games = new[] { Game() };
-                var provider = new Provider { Result = AchievementReadResult.Available(hasBaseline
+                var provider = new Provider {
+                    Result = AchievementReadResult.Available(hasBaseline
                     ? new List<AchievementItem> { new AchievementItem { Name = "existing" } }
-                    : new List<AchievementItem>()) };
+                    : new List<AchievementItem>())
+                };
                 var api = new FakeApi();
                 var service = Service(api, provider);
                 if (hasBaseline) {
@@ -1188,13 +1307,19 @@ namespace GsPlugin.Tests {
                 LibraryUploads++;
                 LibraryFullUploads++;
                 return Task.FromResult(FailLibraryBegin ? null : new V4SyncBeginRes {
-                    success = true, status = "started", sync_id = "sync", max_chunk_items = 500
+                    success = true,
+                    status = "started",
+                    sync_id = "sync",
+                    max_chunk_items = 500
                 });
             }
             public Task<V4SyncChunkRes> SyncLibraryFullChunk(LibraryV4ChunkReq req) {
                 LibraryChunkItems.AddRange(req.items);
                 return Task.FromResult(FailLibraryChunk ? null : new V4SyncChunkRes {
-                    success = true, status = "accepted", sync_id = "sync", chunk_index = req.chunk_index
+                    success = true,
+                    status = "accepted",
+                    sync_id = "sync",
+                    chunk_index = req.chunk_index
                 });
             }
             public Task<AsyncQueuedResponse> SyncLibraryFullCommit(LibraryV4CommitReq req) {
@@ -1212,7 +1337,10 @@ namespace GsPlugin.Tests {
                 AchievementUploads++;
                 AchievementFullUploads++;
                 return Task.FromResult(FailAchievementBegin ? null : new V4SyncBeginRes {
-                    success = true, status = "started", sync_id = "sync", max_chunk_items = 500
+                    success = true,
+                    status = "started",
+                    sync_id = "sync",
+                    max_chunk_items = 500
                 });
             }
             public Task<V4SyncChunkRes> SyncAchievementsFullChunk(AchievementsV4ChunkReq req) {

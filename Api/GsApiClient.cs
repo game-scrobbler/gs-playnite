@@ -566,6 +566,7 @@ namespace GsPlugin.Api {
             }
 
             var lastStatus = attemptStatuses[attemptStatuses.Count - 1];
+
             // An error body such as {"error":"Unauthorized"} parses with no status, which the caller
             // would otherwise treat as an unexpected answer and repair with a full upload.
             if (IsPermanentRejection(lastStatus)) {
