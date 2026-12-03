@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.9.3](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.9.2...GsPlugin-v2.9.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* back off rejected achievement sync repairs ([333ac70](https://github.com/game-scrobbler/gs-playnite/commit/333ac70c72e203e42df001ea90f92fdb3c755ec1))
+* bound Playnite sync retries and preserve deferred work ([fec2831](https://github.com/game-scrobbler/gs-playnite/commit/fec283185eaa75af42cd6f258f4bfb294734ca2d))
+* distinguish unadmitted and overlapping syncs ([20849c6](https://github.com/game-scrobbler/gs-playnite/commit/20849c63e52fca9ad7c4f5fe597818d79405f8bf))
+* **i18n:** stop describing usage analytics as anonymous ([167b5c2](https://github.com/game-scrobbler/gs-playnite/commit/167b5c2648e666c394661a90bcd2ea965fb797bb))
+* keep owed sync uploads scheduled without forcing repairs ([8a242d5](https://github.com/game-scrobbler/gs-playnite/commit/8a242d59ec862b723b96a9a7505cc5b58e7e51df))
+* **opt-in:** keep IsTrackingPaused true through a rollback or opt-out ([e280776](https://github.com/game-scrobbler/gs-playnite/commit/e2807763432a5788e982841b1ced25e78775baf8))
+* **opt-in:** keep tracking paused until restart in the services too ([96f2075](https://github.com/game-scrobbler/gs-playnite/commit/96f207583ec410d811f1037b3c2051bb7bbf5bc5))
+* reconcile pending Playnite sync jobs ([cf81b75](https://github.com/game-scrobbler/gs-playnite/commit/cf81b75e3bfe947e762dc834c7c2b3cf087d24e7))
+* record sync request attempts and preserve achievement retries ([c57b6d4](https://github.com/game-scrobbler/gs-playnite/commit/c57b6d4245366711909f82be872ccaf4dbc3607b))
+* recover interrupted Playnite sync uploads ([abb09ab](https://github.com/game-scrobbler/gs-playnite/commit/abb09abd348ba1a66c7db3609834e9d1d3022dd8))
+* **sync:** delete leftover legacy .tmp on ClearAll; tighten migration docs ([8c49539](https://github.com/game-scrobbler/gs-playnite/commit/8c495393b206938284deec563c8b026e59908e7b))
+* **sync:** delete retained legacy snapshot once every half is durable ([2e4a9c9](https://github.com/game-scrobbler/gs-playnite/commit/2e4a9c9f2a89bc369eb899c27384d32a863a3166))
+* **sync:** delete stale hash-index files when a reset save fails ([d5093a4](https://github.com/game-scrobbler/gs-playnite/commit/d5093a4508f40c8d8851decff1ea6318d6835f03))
+* **sync:** drop baselines the server has moved past ([dc04afd](https://github.com/game-scrobbler/gs-playnite/commit/dc04afd1a85439fe3b65ca82b783e104b1d9fad1))
+* **sync:** finish a blocked baseline invalidation on the next launch ([03a276a](https://github.com/game-scrobbler/gs-playnite/commit/03a276aa52e09c9de0a10705a31ca4b411dce8d8))
+* **sync:** invalidate baselines after either local write fails ([61c2046](https://github.com/game-scrobbler/gs-playnite/commit/61c204614e363a97a6cc85065d610698cae5c2c8))
+* **sync:** keep legacy snapshot when a half cannot be derived ([07098fb](https://github.com/game-scrobbler/gs-playnite/commit/07098fba1a6134adb2d697d95cc5dc7d2807cf0e))
+* **sync:** preserve compact indexes on blocked reads ([c3cf815](https://github.com/game-scrobbler/gs-playnite/commit/c3cf81544bab05e340f60c8548e5dc740fd00966))
+* **sync:** preserve legacy snapshot after index write failures ([fc5474a](https://github.com/game-scrobbler/gs-playnite/commit/fc5474a790da01ef7c0ec532bb0e28e3ecc4c2c4))
+
 ## [2.9.2](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.9.1...GsPlugin-v2.9.2) (2026-10-06)
 
 
