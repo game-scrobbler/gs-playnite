@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
@@ -23,6 +24,34 @@ namespace GsPlugin.Models {
         /// Items are permanently dropped once this reaches the max flush attempts threshold.
         /// </summary>
         public int FlushAttempts { get; set; }
+    }
+
+    /// <summary>
+    /// Tracks an admitted sync. A missing queue ID means a full upload is required, unless the
+    /// job is <see cref="Deferred"/>.
+    /// </summary>
+    public sealed class PendingSyncJob {
+        [JsonConstructor]
+        public PendingSyncJob(string queueId, bool baselineSaved, DateTime? queuedAt, bool deferred = false) {
+            QueueId = queueId;
+            BaselineSaved = baselineSaved;
+            QueuedAt = queuedAt;
+            Deferred = deferred;
+        }
+
+        public string QueueId { get; }
+        public bool BaselineSaved { get; }
+        public DateTime? QueuedAt { get; }
+
+        /// <summary>
+        /// Changes are waiting to be sent, and the server definitely admitted nothing for them:
+        /// a cooldown turned the upload away, or the circuit breaker never let it out. The saved
+        /// baseline still matches the server, so the retry is an ordinary sync, not a repair.
+        /// The marker exists so the periodic timer retries instead of waiting for a library event.
+        /// </summary>
+        public bool Deferred { get; }
+
+        internal static PendingSyncJob CreateDeferred() => new PendingSyncJob(null, false, null, deferred: true);
     }
 
     /// <summary>
@@ -107,10 +136,20 @@ namespace GsPlugin.Models {
         // SHA-256 hex hash of the last achievement payload sent to the server.
         public string LastAchievementHash { get; set; } = null;
 
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PendingSyncJob PendingLibrarySync { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PendingSyncJob PendingAchievementSync { get; set; }
+
         // UTC time until which the server has asked us not to send library diffs.
         public DateTime? LibraryDiffSyncCooldownExpiresAt { get; set; } = null;
 
-        // Set when the server accepted a sync whose index write failed and the outdated baseline
+        // Server cooldown or the fallback delay between full achievement repair attempts.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public DateTime? AchievementSyncCooldownExpiresAt { get; set; }
+
+        // Set when the server accepted a sync whose baseline write failed and the outdated baseline
         // could not be deleted either (GsSyncHashIndex.InvalidateLibraryBaseline). The next
         // GsSyncHashIndex.Initialize treats the half as empty, retries the delete, and clears the
         // flag once nothing outdated is left; a successful baseline commit also clears it.
@@ -249,10 +288,13 @@ namespace GsPlugin.Models {
             PendingScrobbles.Clear();
             LastLibraryHash = null;
             LastAchievementHash = null;
+            PendingLibrarySync = null;
+            PendingAchievementSync = null;
             LastSyncAt = null;
             LastSyncGameCount = null;
             SyncCooldownExpiresAt = null;
             LibraryDiffSyncCooldownExpiresAt = null;
+            AchievementSyncCooldownExpiresAt = null;
             LastIntegrationAccountsHash = null;
 
             if ((scope & IdentityClearScope.InstallToken) != 0) {

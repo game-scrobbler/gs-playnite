@@ -194,6 +194,8 @@ Deseja vincular a uma conta diferente?</sys:String>
     <!-- ── Library Sync Messages ── -->
     <sys:String x:Key="LOCGsPluginSyncCompleted">Sincronização da biblioteca concluída.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncUpToDate">A biblioteca já está atualizada.</sys:String>
+    <sys:String x:Key="LOCGsPluginSyncPending">A sincronização da sua biblioteca aguarda confirmação do GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginSyncInFlight">A sincronização da sua biblioteca já está em andamento.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCooldownFormat">A biblioteca foi sincronizada recentemente. Tente novamente em {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncCooldownGeneric">A biblioteca foi sincronizada recentemente. Tente novamente mais tarde.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncFailed">Falha na sincronização da biblioteca. Verifique os logs.</sys:String>

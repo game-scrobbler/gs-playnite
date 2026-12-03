@@ -41,6 +41,48 @@ namespace GsPlugin.Tests {
             }
         }
 
+        [Theory]
+        [InlineData(HttpStatusCode.NotFound, "{\"success\":false,\"code\":\"QUEUE_JOB_NOT_FOUND\"}", true)]
+        // The server's old answer to both a missing job and a failed Redis lookup.
+        [InlineData(HttpStatusCode.NotFound, "{\"success\":false,\"error\":\"Queue item not found\"}", false)]
+        [InlineData(HttpStatusCode.NotFound, "<html>not found</html>", false)]
+        [InlineData(HttpStatusCode.NotFound, "", false)]
+        [InlineData(HttpStatusCode.ServiceUnavailable, "{\"success\":false,\"code\":\"QUEUE_LOOKUP_UNAVAILABLE\"}", false)]
+        public async Task GetQueueStatus_TreatsOnlyAConfirmedMissingJobAsGone(HttpStatusCode status, string body, bool missing) {
+            var handler = new MockHttpHandler { StatusCode = status, ResponseBody = body };
+            var client = new GsApiClient(new HttpClient(handler));
+
+            var result = await client.GetQueueStatus("job-1");
+
+            if (missing) {
+                Assert.True(result.JobNotFound);
+            }
+            else {
+                Assert.Null(result);
+            }
+        }
+
+        [Fact]
+        public async Task SyncDiff_RefusedByOpenCircuit_ReportsNotSent() {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                var handler = new MockHttpHandler { StatusCode = HttpStatusCode.InternalServerError };
+                var breaker = new GsCircuitBreaker(failureThreshold: 1, timeout: TimeSpan.FromMinutes(2));
+                var client = new GsApiClient(new HttpClient(handler), breaker);
+
+                // A request that went out and failed may have been admitted, so it is not "not sent".
+                Assert.Null(await client.SyncLibraryDiff(new LibraryDiffSyncReq { user_id = "user-1" }));
+                Assert.Equal(GsCircuitBreaker.CircuitState.Open, breaker.State);
+                var calls = handler.CallCount;
+
+                var library = await client.SyncLibraryDiff(new LibraryDiffSyncReq { user_id = "user-1" });
+                var achievements = await client.SyncAchievementsDiff(new AchievementsDiffSyncReq { user_id = "user-1" });
+
+                Assert.True(library.NotSent);
+                Assert.True(achievements.NotSent);
+                Assert.Equal(calls, handler.CallCount);
+            }
+        }
+
         // --- StartGameSession Tests ---
 
         [Fact]
@@ -969,6 +1011,65 @@ namespace GsPlugin.Tests {
                 Assert.Equal("recovered", result.sync_id);
                 Assert.Equal(2, handler.CallCount);
                 Assert.Equal(GsCircuitBreaker.CircuitState.Closed, breaker.State);
+            }
+        }
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        public async Task DiffPermanentRejection_PreservesNonAdmissionResponse(bool isLibrary, bool typedResponse) {
+            using (var temp = TempPluginDir.CreateWithDataManager("valid-token")) {
+                var handler = new MockHttpHandler {
+                    StatusCode = HttpStatusCode.Forbidden,
+                    ResponseBody = typedResponse
+                        ? "{\"success\":false,\"status\":\"fail\"}"
+                        : "{\"error\":\"Forbidden\"}"
+                };
+                var client = new GsApiClient(new HttpClient(handler));
+
+                var result = isLibrary
+                    ? await client.SyncLibraryDiff(new LibraryDiffSyncReq())
+                    : await client.SyncAchievementsDiff(new AchievementsDiffSyncReq());
+
+                Assert.False(result.success);
+                Assert.Equal("fail", result.status);
+                Assert.Equal(1, handler.CallCount);
+            }
+        }
+
+        [Fact]
+        public async Task DiffPermanentRejectionOnRetry_PreservesUncertainAdmission() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                var handler = new MockHttpHandler {
+                    ResponseFactory = attempt => new HttpResponseMessage(attempt == 1
+                        ? HttpStatusCode.ServiceUnavailable
+                        : HttpStatusCode.Forbidden) {
+                        Content = new StringContent("{\"success\":false,\"status\":\"fail\"}")
+                    }
+                };
+                var client = new GsApiClient(new HttpClient(handler));
+
+                Assert.Null(await client.SyncLibraryDiff(new LibraryDiffSyncReq()));
+                Assert.Equal(2, handler.CallCount);
+            }
+        }
+
+        [Fact]
+        public async Task V4StagingAndAchievementCommit_UseTheExpectedEndpoints() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                var handler = new MockHttpHandler();
+                var client = new GsApiClient(new HttpClient(handler));
+
+                Assert.NotNull(await client.SyncLibraryFullChunk(new LibraryV4ChunkReq()));
+                Assert.EndsWith("/api/playnite/v4/library/sync-full/chunk", handler.LastRequest.RequestUri.AbsolutePath);
+                Assert.NotNull(await client.SyncAchievementsFullBegin(new AchievementsV4FullSyncBeginReq()));
+                Assert.EndsWith("/api/playnite/v4/achievements/sync-full/begin", handler.LastRequest.RequestUri.AbsolutePath);
+                Assert.NotNull(await client.SyncAchievementsFullChunk(new AchievementsV4ChunkReq()));
+                Assert.EndsWith("/api/playnite/v4/achievements/sync-full/chunk", handler.LastRequest.RequestUri.AbsolutePath);
+                Assert.NotNull(await client.SyncAchievementsFullCommit(new AchievementsV4CommitReq()));
+                Assert.EndsWith("/api/playnite/v4/achievements/sync-full/commit", handler.LastRequest.RequestUri.AbsolutePath);
             }
         }
 
