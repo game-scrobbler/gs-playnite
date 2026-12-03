@@ -471,6 +471,40 @@ namespace GsPlugin.Tests {
             }
         }
 
+        [Theory]
+        [InlineData(LibraryFile)]
+        [InlineData(AchievementFile)]
+        public void Initialize_BlockedCompactRead_PreservesNewerIndexAndMigratesOtherHalf(string heldCompactFile) {
+            using (var temp = TempPluginDir.Create()) {
+                var gen = CurrentGeneration();
+                var legacyPath = WriteLegacySnapshot(temp.Path, BuildLegacySnapshot(gen));
+                var heldPath = Path.Combine(temp.Path, heldCompactFile);
+                var isLibrary = heldCompactFile == LibraryFile;
+                WriteCompactFile(temp.Path, heldCompactFile, gen, new Dictionary<string, string> {
+                    { "newer-game", "newer-fingerprint" }
+                });
+
+                // Deny reads without denying deletion.
+                using (new FileStream(heldPath, FileMode.Open, FileAccess.Read, FileShare.Delete)) {
+                    GsSyncHashIndex.Initialize(temp.Path);
+
+                    Assert.False(isLibrary ? GsSyncHashIndex.HasLibraryBaseline : GsSyncHashIndex.HasAchievementsBaseline);
+                    Assert.False(File.Exists(heldPath + ".tmp"));
+                    Assert.True(File.Exists(legacyPath));
+                    var other = isLibrary ? GsSyncHashIndex.GetAchievementFingerprints() : GsSyncHashIndex.GetLibraryFingerprints();
+                    Assert.Contains("legacy-game", other.Keys);
+                    Assert.True(File.Exists(Path.Combine(temp.Path, isLibrary ? AchievementFile : LibraryFile)));
+                }
+
+                GsSyncHashIndex.Initialize(temp.Path);
+
+                var recovered = isLibrary ? GsSyncHashIndex.GetLibraryFingerprints() : GsSyncHashIndex.GetAchievementFingerprints();
+                Assert.Equal("newer-fingerprint", recovered["newer-game"]);
+                Assert.DoesNotContain("legacy-game", recovered.Keys);
+                Assert.False(File.Exists(legacyPath));
+            }
+        }
+
         [Fact]
         public void Initialize_UnreadableCompactFile_FallsBackToLegacyForThatHalf() {
             // Pins: a compact file that exists but does not parse counts as missing, so that half

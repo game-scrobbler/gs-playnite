@@ -152,32 +152,29 @@ namespace GsPlugin.Models {
                 // below runs against the *loaded* generation: the compact file save re-stamps
                 // it to the current generation, so discarding a stale-identity baseline has to
                 // happen before that save, not after.
-                var libLoaded = !libPending && _library.TryLoadCompact();
-                var achLoaded = !achPending && _achievements.TryLoadCompact();
+                var libReadBlocked = false;
+                var achReadBlocked = false;
+                var libLoaded = !libPending && _library.TryLoadCompact(out libReadBlocked);
+                var achLoaded = !achPending && _achievements.TryLoadCompact(out achReadBlocked);
 
-                // Parse the legacy snapshot at most once, and only when a half still needs it. The
-                // fat file is the multi-megabyte OOM class the compact index exists to avoid, so
-                // once both compact files are valid it is never parsed again. May stay null when
-                // the file is unreadable (corrupt or transiently locked).
+                // Parse the legacy snapshot at most once and only for missing or invalid
+                // compact data. A blocked read may be hiding a newer compact baseline.
                 var legacyExists = File.Exists(_legacyCombinedPath);
-                GsSnapshot legacy = null;
-                if (legacyExists && ((!libLoaded && !libPending) || (!achLoaded && !achPending))) {
-                    legacy = GsAtomicFile.LoadJson<GsSnapshot>(_legacyCombinedPath, _legacyJsonOptions);
-                }
+                var libNeedsLegacy = !libLoaded && !libPending && !libReadBlocked;
+                var achNeedsLegacy = !achLoaded && !achPending && !achReadBlocked;
+                var legacy = legacyExists && (libNeedsLegacy || achNeedsLegacy)
+                    ? GsAtomicFile.LoadJson<GsSnapshot>(_legacyCombinedPath, _legacyJsonOptions, out _)
+                    : null;
 
-                // A half that loaded from a valid compact file must not be re-derived. A half that
-                // did not load always goes through MigrateFromLegacy (even with a null snapshot) so
-                // its index ends up non-null. A compact file that exists but is unreadable is
-                // replaced by the legacy-derived baseline: it could be a transient lock rather than
-                // corruption, and the worst case is the same older-baseline redundancy noted below.
-                // A half with a pending invalidation counts as having nothing in the legacy file:
-                // that data is the outdated baseline being dropped.
+                // A pending invalidation counts as having nothing in the legacy file.
+                // A blocked half starts empty without replacing its file or deleting the legacy
+                // snapshot. The other half can still migrate independently.
                 var libLegacy = libPending
                     ? GsLegacyHalfResult.Absent
-                    : libLoaded ? (GsLegacyHalfResult?)null : _library.MigrateFromLegacy(legacy);
+                    : libLoaded ? (GsLegacyHalfResult?)null : _library.MigrateFromLegacy(libNeedsLegacy ? legacy : null);
                 var achLegacy = achPending
                     ? GsLegacyHalfResult.Absent
-                    : achLoaded ? (GsLegacyHalfResult?)null : _achievements.MigrateFromLegacy(legacy);
+                    : achLoaded ? (GsLegacyHalfResult?)null : _achievements.MigrateFromLegacy(achNeedsLegacy ? legacy : null);
 
                 var libNeedsSave = PrepareHalfForSave(_library, libLoaded, libLegacy, currentGeneration);
                 var achNeedsSave = PrepareHalfForSave(_achievements, achLoaded, achLegacy, currentGeneration);
@@ -186,10 +183,7 @@ namespace GsPlugin.Models {
                 // not stop the other from becoming durable.
                 //
                 // A migrated half keeps serving its in-memory baseline even when its save failed.
-                // The legacy file is retained as the durable source, a baseline older than the
-                // server only produces redundant re-sends (upserts the server already has, removals
-                // it already applied), and dropping it instead would force a full re-upload of a
-                // large library over what is often a transient antivirus lock.
+                // The legacy file remains its durable source until the save can be retried.
                 var librarySaved = !libNeedsSave || _library.Save();
                 var achievementsSaved = !achNeedsSave || _achievements.Save();
 
@@ -215,11 +209,13 @@ namespace GsPlugin.Models {
                     else {
                         var pending = new List<string>();
                         if (!librarySafe) {
-                            pending.Add(librarySaved ? "library (legacy data unreadable)" : "library (save failed)");
+                            pending.Add(libReadBlocked ? "library (compact read failed)" :
+                                librarySaved ? "library (legacy data unreadable)" : "library (save failed)");
                         }
 
                         if (!achievementsSafe) {
-                            pending.Add(achievementsSaved ? "achievements (legacy data unreadable)" : "achievements (save failed)");
+                            pending.Add(achReadBlocked ? "achievements (compact read failed)" :
+                                achievementsSaved ? "achievements (legacy data unreadable)" : "achievements (save failed)");
                         }
 
                         GsLogger.Warn($"[GsSyncHashIndex] Legacy gs_snapshot.json retained; not yet durable: {string.Join(", ", pending)}. The next Initialize retries.");

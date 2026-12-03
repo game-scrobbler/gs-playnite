@@ -84,28 +84,12 @@ namespace GsPlugin.Models {
         }
 
         /// <summary>
-        /// Loads this half from its compact file. Returns true only when the file exists and
-        /// parsed. Otherwise <c>_index</c> is left null and the caller must follow up with
-        /// <see cref="MigrateFromLegacy"/>, which is what makes the index non-null again. Never
-        /// writes or deletes.
+        /// Loads this half from its compact file. A missing file or invalid JSON allows legacy
+        /// migration. If the read was blocked, leave the file on disk for a later attempt.
         /// </summary>
-        public bool TryLoadCompact() {
-            var exists = File.Exists(_filePath);
-            var loaded = exists
-                ? GsAtomicFile.LoadJson<GsSyncHashIndexFile>(_filePath, jsonOptions)
-                : null;
-            if (loaded != null) {
-                _index = loaded;
-                return true;
-            }
-
-            _index = null;
-            if (exists) {
-                // LoadJson already logged the parse error itself.
-                GsLogger.Warn($"[GsSyncHashIndex] {_label} index file is unreadable; this half will fall back to the legacy snapshot if one exists");
-            }
-
-            return false;
+        public bool TryLoadCompact(out bool readBlocked) {
+            _index = GsAtomicFile.LoadJson<GsSyncHashIndexFile>(_filePath, jsonOptions, out readBlocked);
+            return _index != null;
         }
 
         /// <summary>

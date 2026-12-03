@@ -128,14 +128,23 @@ namespace GsPlugin.Infrastructure {
             ReplaceWithRetry(tempPath, filePath);
         }
 
-        /// <summary>Deserializes a JSON file; returns null (with a warning) on any read/parse error.</summary>
-        public static T LoadJson<T>(string path, JsonSerializerOptions options) where T : class {
+        /// <summary>
+        /// Deserializes a JSON file. Returns null if it is missing, invalid JSON, or could not
+        /// be read. <paramref name="readBlocked"/> distinguishes a read failure from missing
+        /// or invalid data, so callers can leave that file available for another attempt.
+        /// </summary>
+        public static T LoadJson<T>(string path, JsonSerializerOptions options, out bool readBlocked) where T : class {
+            readBlocked = false;
             try {
                 using (var stream = File.OpenRead(path)) {
                     return JsonSerializer.Deserialize<T>(stream, options);
                 }
             }
+            catch (Exception ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException) {
+                return null;
+            }
             catch (Exception ex) {
+                readBlocked = !(ex is JsonException);
                 GsLogger.Warn($"[GsAtomicFile] Failed to load {Path.GetFileName(path)}: {ex.Message}");
                 return null;
             }
