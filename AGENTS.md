@@ -140,7 +140,7 @@ a non-GET. Keep `WORKFLOW_GATES` in
 - Commit messages follow **Conventional Commits** (`type(scope): description`). Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `ci`, `build`, `style`, `revert`; no `wip`. Breaking changes: add `!` after type/scope. release-please builds the version bump and changelog from them.
 - The header is 72 characters or fewer.
 - **No em dashes (U+2014) or en dashes (U+2013)** in commit messages. Use a colon, comma, parentheses or a plain hyphen. The same goes for PR bodies, comments and docs you write.
-- `hooks/commit-msg.ps1` enforces all three. The dash check skips only what git will drop: comment lines (`core.commentChar`, `#` by default) and the `--verbose` diff below the scissors line when the editor ran, but not with `git commit -m` or `-F`, whose default cleanup keeps both; `hooks/pre-commit.ps1` checks C# formatting. Install them once per clone with `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`. A worktree shares its clone's hooks.
+- `hooks/commit-msg.ps1` enforces all three. The dash check skips only what git will drop: comment lines (`core.commentChar`, `#` by default) and the `--verbose` diff below the scissors line when the editor ran, but not with `git commit -m` or `-F`, whose default cleanup keeps both. This holds with `commit.cleanup` unset or set, which the hook reads; Git does not pass a `--cleanup` flag to the hook, so an editor commit with `--cleanup=whitespace` or `--cleanup=verbatim` keeps comment lines the hook skipped, and you check those yourself. The header is measured after trailing whitespace is stripped, as Git does in every mode but verbatim; `hooks/pre-commit.ps1` checks C# formatting. Install them once per clone with `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`. A worktree shares its clone's hooks.
 - **Never bypass a hook**: no `--no-verify`, no `-n` on commit, no `core.hooksPath` override, no `HUSKY=0`-style environment switch, no editing or deleting the hook files in `hooks/` or `.git/hooks/` to get a commit through. If a hook fails, fix the cause; if it fails for an environmental reason you cannot fix, stop and ask your human. Never run `git stash` (push, pop, apply or drop) without your human's explicit confirmation. When a commit or other git step is blocked by unrelated local work, stop, say what blocks it, offer options (fix the blocker, change what is staged, let the human tidy up, split commits) and wait.
 - **No shortcuts**: fix the root cause of a failing build, test or hook or ask; stage only what was asked; if you cannot finish cleanly, stop and ask.
 
@@ -169,21 +169,23 @@ It checks effective `push.followTags` (honoring `--no-follow-tags` and Git's boo
 spellings) and asks for a branch-only refspec when `remote.<name>.push` or
 `push.default=upstream` could map it elsewhere. Repeated `-c` overrides count in
 argument order, as Git applies them, and a literal `printf` stream too large to model
-that feeds a shell or `eval` needs approval. A `cd`, `pushd` or `popd` that may not
+that feeds a shell or `eval` is denied. A `cd`, `pushd` or `popd` that may not
 run (after `&&` or `||`, also across a line break) leaves the directory and its stack
 unknown, and one in a list sent to the background with `&` does not move the next
-command. Both guards read the operands an inline script forwards
-(`sh -c 'gh "$@"' _ pr merge 1`, `pwsh -CommandWithArgs 'gh @args' pr merge 1`) as
-part of that script. Known gap: a `cd`, `pushd` or `popd` inside a shell `if`,
-`while`, `until` or `for` block or a function body is not yet treated as conditional,
-so a later push can be judged in the wrong directory and pass silently; it is tracked
-with the deferred review items in
-[game-scrobbler/gs-mono#909](https://github.com/game-scrobbler/gs-mono/issues/909).
+command. Both guards fail closed (`scripts/lib/fail-closed.mjs`): a command that
+mentions push (or, for the merge guard, merge, `gh` or GraphQL) and cannot be resolved
+to literal arguments (variables, command substitution, escapes, `eval`, an interpreter
+or shell reading computed code, `if`/`for`/`while` blocks and function bodies, unknown
+shell options, operands an inline script forwards such as `sh -c 'gh "$@"' _ pr merge 1`)
+is denied in every tool, with a message naming the safe form.
 Claude Code and Cursor show an
 approval prompt; Codex hooks cannot ask, so there the hook denies and a human must
 run that push. Cursor runs the guard for every shell command (no text prefilter:
-quoting such as `g"i"t push` would slip past one) and answers `ask`; for GitHub MCP
-writes it answers `deny`, because Cursor's `beforeMCPExecution` does not honor `ask`. Neither
+quoting such as `g"i"t push` would slip past one) and answers `ask`. Its
+`beforeMCPExecution` hook answers `deny` (Cursor does not honor `ask` there) for the
+GitHub MCP file and ref writes the guard recognizes: protected or implicit targets,
+tag refs, ref deletions and forced ref updates. Cursor has no merge guard, so MCP merge
+tools such as `merge_pull_request` are not covered there. Neither
 hook is a sandbox: a push or merge hidden in a script file, a git alias or generated
 code is not seen. The ported scripts and their tests are the gs-mono versions; see
 gs-mono's `docs/development/TEAM_WORKFLOW.md` for the full behavior.

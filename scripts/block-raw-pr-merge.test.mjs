@@ -495,7 +495,7 @@ test('a gh api merge-status GET is allowed; PUT, body fields and unknown methods
     'gh api --method=get repos/o/r/pulls/285/merge',
     'gh api -X GET /repos/o/r/pulls/285/merge --silent',
     'gh api -XGET repos/o/r/pulls/285/merge',
-    'gh --repo o/r api repos/o/r/pulls/285/merge',
+    'gh api --hostname github.com repos/o/r/pulls/285/merge',
     'gh api -X GET repos/o/r/pulls/285/merge -f per_page=1',
     'gh api -i -X GET repos/o/r/pulls/285/merge',
     'gh api -iX GET repos/o/r/pulls/285/merge',
@@ -600,6 +600,10 @@ test('operands forwarded into an inline script are read in place', () => {
     'pwsh -cwa \'Invoke-Expression "gh $args"\' pr merge 285',
     'sh -c \'"$@"\' _ gh pr merge 285',
     'bash -c \'gh "$@"\' _ pr merge 285',
+    // Operands forwarded into the script are read as run-time values, so
+    // even a read-only verb is refused rather than bound and trusted.
+    "pwsh -cwa 'gh @args' pr view 285",
+    'sh -c \'gh "$@"\' _ pr view 285',
     "bash -c 'gh pr $1 285' _ merge",
     'sh -c \'$0 "$@"\' gh pr merge 285',
   ])
@@ -608,11 +612,7 @@ test('operands forwarded into an inline script are read in place', () => {
       'deny',
       command
     );
-  for (const command of [
-    "pwsh -cwa 'Write-Output @args' 'gh pr merge 285'",
-    "pwsh -cwa 'gh @args' pr view 285",
-    'sh -c \'gh "$@"\' _ pr view 285',
-  ])
+  for (const command of ["pwsh -cwa 'Write-Output @args' 'gh pr merge 285'"])
     assert.equal(decide(bash(command)), null, command);
 });
 
@@ -732,6 +732,10 @@ test(
     const run = input =>
       execFileSync('sh', ['-c', hook.command], {
         cwd: new URL('../Services/', import.meta.url),
+        // Inherited GIT_DIR and friends would point rev-parse elsewhere.
+        env: Object.fromEntries(
+          Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key))
+        ),
         input: JSON.stringify(input),
         encoding: 'utf8',
       });
@@ -763,3 +767,88 @@ test(
     );
   }
 );
+
+// Round 4 review findings: each command once slipped past the guard (or was
+// wrongly refused) and is now decided by the fail-closed evaluator.
+test('commands the guard cannot resolve to literal arguments are denied', () => {
+  for (const command of [
+    // a comment marker glued to a word does not start a comment
+    "gh api --template ''# -X PUT repos/o/r/pulls/285/merge",
+    "echo ''#; gh pr merge 285",
+    // computed gh api arguments, routes and GraphQL bodies
+    "opts='-X PUT'; gh api repos/o/r/pulls/285/merge $opts",
+    'URL=repos/o/r/pulls/285/merge; gh api -X PUT "$URL"',
+    'gh api graphql --input merge.json',
+    // printf output that the guard does not model exactly
+    "printf 'gh pr %5s 285\\n' merge | sh",
+    "printf 'gh pr %b 285\\n' '\\155erge' | sh",
+    "printf 'gh pr merg\\145 285\\n' | sh",
+    // forwarded operands, including quotes that change the script
+    "pwsh -cwa 'gh pr $args[0] 285' merge",
+    "pwsh -cwa 'gh $args[1] $args[0] $args[2]' merge pr 1",
+    `pwsh -cwa "Write-Output '\\$args'; gh pr merge 1" '"'`,
+    `bash -c 'gh pr "mer$1" 285' _ ge`,
+    `sh -c "echo '\\$1'; gh pr merge 1" _ '"'`,
+    `sh -c '"g$1" pr merge 1' _ h`,
+    // shell options that re-enable execution after -n
+    "zsh -n -oexec -c 'gh pr merge 1'",
+    "bash -n --exec -c 'gh pr merge 1'",
+    "bash -n +-exec -c 'gh pr merge 1'",
+    // ANSI-C escapes, compound statements and function bodies (issue #909)
+    String.raw`gh pr $'mer\x67e' 285`,
+    'if true; then gh pr merge 1; fi',
+    'f() { gh pr merge 1; }; f',
+    'for i in 1; do gh pr merge $i; done',
+    // a here-string replaces the pipe as the shell's script
+    "echo 'gh pr view 285' | bash <<< 'gh pr merge 285'",
+    // a computed route may only be read, and only as one quoted word
+    'gh api repos/o/r/pulls/$N/comments',
+    'gh api -X PUT "repos/o/r/pulls/$N/merge"',
+    'gh api "repos/o/r/pulls/$N/merge" -f merge_method=squash',
+    'gh api "$ROUTE"',
+  ])
+    assert.equal(
+      decide(bash(command))?.hookSpecificOutput.permissionDecision,
+      'deny',
+      command
+    );
+  for (const command of [
+    "echo 'gh pr merge 285' | bash <<< 'echo redirected'",
+    'gh api --hostname github.com repos/o/r/pulls/285/merge',
+    'gh api "repos/o/r/pulls/$N/comments"',
+  ])
+    assert.equal(decide(bash(command)), null, command);
+});
+
+test('PowerShell HTTP calls are judged by method, target and body', () => {
+  const ps = command => ({ tool_name: 'PowerShell', tool_input: { command } });
+  for (const command of [
+    'Invoke-RestMethod -Method $m https://api.github.com/repos/o/r/pulls/1/merge',
+    'Invoke-RestMethod -Method Put -Uri ("https://api.github.com/repos/o/r/pulls/${n}/merge")',
+    'irm -Method Post -Body $b https://api.github.com/graphql',
+  ])
+    assert.equal(
+      decide(ps(command))?.hookSpecificOutput.permissionDecision,
+      'deny',
+      command
+    );
+  assert.equal(
+    decide(
+      ps(
+        'Invoke-RestMethod -Method Get -Uri ("https://api.github.com/repos/o/r/pulls/${n}")'
+      )
+    ),
+    null
+  );
+});
+
+test('an MCP method that is not a string is a possible merge, not a crash', () => {
+  const input = {
+    tool_name: 'mcp__github__api',
+    tool_input: {
+      method: { toString: null },
+      path: 'repos/o/r/pulls/12/merge',
+    },
+  };
+  assert.equal(decide(input)?.hookSpecificOutput.permissionDecision, 'deny');
+});

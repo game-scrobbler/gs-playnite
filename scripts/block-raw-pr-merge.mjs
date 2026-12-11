@@ -7,8 +7,15 @@
 // skips both checks, so this hook denies them and names the guarded command.
 // gs-playnite's main has no branch protection, so this hook and the guard
 // are the only merge controls for agents. Ported from game-scrobbler/gs-mono.
+//
+// The hook fails closed first (scripts/lib/fail-closed.mjs): `gh pr <action>`,
+// `gh api` and GitHub HTTP requests must have literal arguments, and a
+// command that mentions a merge must not hide one behind eval, source, a
+// shell reading generated input, an interpreter's inline code, an alias or a
+// function. Only literal, understood commands reach the detailed check below.
 import { readFileSync } from 'node:fs';
 
+import { failClosed, GH_COMMANDS } from './lib/fail-closed.mjs';
 import { isMainModule } from './lib/is-main.mjs';
 import {
   expressionInput,
@@ -151,7 +158,8 @@ function shellCommands(source, literal = false, depth = 0, powershell = false) {
           commands.push(...shellCommands(here.body, true, nesting + 1, true));
         word += here.expandable ? powerShellEscapes(here.body) : here.body;
         index = here.end;
-      } else if (char === '#' && !word) {
+      } else if (char === '#' && !word && !started) {
+        // `''#` is the argument #, not a comment.
         while (index < source.length && source[index] !== '\n') index++;
       } else if (char === '"' || char === "'") {
         quote = char;
@@ -201,14 +209,18 @@ function shellCommands(source, literal = false, depth = 0, powershell = false) {
         if (char === '\n') {
           // Keep here-doc text out of the surrounding shell's quote state.
           // Print and search commands only mention a shell name (grep bash).
-          const runsShell = commands
-            .slice(lineCommandIndex)
-            .some(
-              command =>
-                !READ_ONLY_MENTIONS.has(
-                  basename(unwrapCommand(command, powershell)[0] ?? '')
-                ) && command.some(token => SHELLS.has(basename(token)))
+          // The program after its wrappers reads the heredoc as code: an
+          // operand named bash (`tee bash`) is a file, and `bash -n` only
+          // checks syntax.
+          const runsShell = commands.slice(lineCommandIndex).some(command => {
+            const words = unwrapCommand(command, powershell);
+            const name = basename(words[0] ?? '');
+            return (
+              name === 'source' ||
+              name === '.' ||
+              (SHELLS.has(name) && !shellInput(words, name).noexec)
             );
+          });
           for (const doc of heredocs.splice(0)) {
             const start = index;
             let lineStart = index;
@@ -412,8 +424,10 @@ function isRawShellMerge(source, depth = 0, powershell = false) {
         return true;
       // A truncated literal stream could hide a merge across the cut.
       if (input.stdin && hereString < 0 && stdin.incomplete) return true;
+      // A here-string replaces the pipe as the shell's input.
       if (
         input.stdin &&
+        hereString < 0 &&
         stdin.some(script =>
           isRawShellMerge(script, depth + 1, childPowerShell)
         )
@@ -465,41 +479,8 @@ function isRawShellMerge(source, depth = 0, powershell = false) {
   });
 }
 
-// Top-level gh commands (gh help reference). Anything else falls back to the
-// conservative search.
-const GH_COMMANDS = new Set([
-  'agent-task',
-  'alias',
-  'api',
-  'attestation',
-  'auth',
-  'browse',
-  'cache',
-  'codespace',
-  'completion',
-  'config',
-  'copilot',
-  'extension',
-  'gist',
-  'gpg-key',
-  'help',
-  'issue',
-  'label',
-  'org',
-  'pr',
-  'preview',
-  'project',
-  'release',
-  'repo',
-  'ruleset',
-  'run',
-  'search',
-  'secret',
-  'ssh-key',
-  'status',
-  'variable',
-  'workflow',
-]);
+// Top-level gh commands come from the fail-closed module (gh help
+// reference). Anything else falls back to the conservative search.
 const GH_VALUE_OPTIONS = new Set(['-R', '--repo', '--hostname']);
 
 function ghSubcommand(words) {
@@ -548,6 +529,8 @@ function ghApiIsGet(args) {
   };
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
+    // A shell expansion can add -X PUT or a body: never a known GET.
+    if (/[$`]/.test(arg)) return false;
     if (arg === '--') break;
     const long = /^--([^=]+)(?:=([\s\S]*))?$/.exec(arg);
     if (long) {
@@ -595,8 +578,13 @@ function containsMergeRequest(value, readOnly = false) {
   const methods = Array.isArray(value)
     ? []
     : Object.entries(value).filter(([key]) => /^method$/i.test(key));
+  // Only a string method can be GET; any other value stays unknown (and is
+  // never coerced, which can throw for objects such as {toString: null}).
   const childReadOnly = methods.length
-    ? methods.every(([, method]) => /^get$/i.test(String(method).trim()))
+    ? methods.every(
+        ([, method]) =>
+          typeof method === 'string' && /^get$/i.test(method.trim())
+      )
     : readOnly;
   return Object.values(value).some(child =>
     containsMergeRequest(child, childReadOnly)
@@ -614,6 +602,17 @@ export function rawMergeReason(input) {
   // Claude Code's PowerShell tool (Windows) carries the same tool_input.command.
   if (tool !== 'Bash' && tool !== 'PowerShell') return null;
   const command = String(input?.tool_input?.command ?? '');
+  const strict = failClosed(command, {
+    guard: 'merge',
+    dialect: tool === 'PowerShell' ? 'powershell' : 'posix',
+  });
+  if (strict.reason)
+    return (
+      'This command cannot be resolved to literal arguments (' +
+      strict.reason +
+      '), so it may merge a pull request without the guard. Run the merge as' +
+      ' a literal command.'
+    );
   if (isRawShellMerge(command, 0, tool === 'PowerShell'))
     return 'This command merges a pull request without the guard.';
   return null;

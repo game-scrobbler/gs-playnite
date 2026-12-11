@@ -10,6 +10,7 @@ import {
   decide,
   decideCursor,
   decideRaw,
+  gitBoolean,
   realPushTarget,
 } from './guard-git-push.mjs';
 
@@ -20,8 +21,9 @@ const SCRIPT = fileURLToPath(new URL('./guard-git-push.mjs', import.meta.url));
 // fixtures below would commit to the checkout's branch, tag it and write
 // `core.bare` and `remote.origin.mirror` into the real repository's config
 // (a ported copy did, issue #899). Drop them before any test spawns Git.
+// Windows keeps a variable's casing (Git_Dir), so compare without case.
 for (const key of Object.keys(process.env))
-  if (key.startsWith('GIT_')) delete process.env[key];
+  if (key.toUpperCase().startsWith('GIT_')) delete process.env[key];
 
 // User and system Git config (push.followTags, commit.gpgSign, ...) would
 // change what the fixtures, the real lookup and the CLI children see. Point all
@@ -130,6 +132,20 @@ function assertAsk(input, pattern, label = JSON.stringify(input.tool_input)) {
   if (pattern)
     assert.match(out(decision).permissionDecisionReason, pattern, label);
 }
+// The fail-closed gate (scripts/lib/fail-closed.mjs) denies, in every tool, a
+// push it cannot resolve to literal arguments and any construct the guard
+// does not model in a command that mentions push. Several of these asked
+// before; a denial that names the literal alternative replaces the prompt.
+function assertDeny(input, pattern, label = JSON.stringify(input.tool_input)) {
+  const decision = run(input);
+  assert.ok(decision, `${label} should be denied`);
+  assert.equal(out(decision).permissionDecision, 'deny', label);
+  const reason = out(decision).permissionDecisionReason;
+  assert.match(reason, /AGENTS\.md/, label);
+  assert.match(reason, /Only a fully literal push is allowed/, label);
+  assert.match(reason, /git push origin HEAD:refs\/heads\/<branch>/, label);
+  if (pattern) assert.match(reason, pattern, label);
+}
 
 test('anything that is not a git push stays silent', () => {
   for (const command of [
@@ -202,7 +218,7 @@ test('a plain push of a work branch is silent', () => {
     tool_name: 'Bash',
     tool_input: { command: 'git push origin feature' },
   });
-  assertAsk(bash('git -C "$WT" push origin feature'));
+  assertDeny(bash('git -C "$WT" push origin feature'), /computed at run time/);
   // Relative -C resolves against the session cwd.
   assertSilent(bash('git -C ../work push origin feature', '/repo/on-main'));
   assertSilent(bash('cd ../work && git push origin feature', '/repo/on-main'));
@@ -283,8 +299,10 @@ test('a bare push or a HEAD refspec asks on main, detached, tracking main or odd
   assertSilent(bash('git push origin HEAD:feature', '/repo/remote-push'));
   // -c overrides apply on top of the real config.
   assertAsk(bash('git -c push.default=matching push'), /matching/);
+  // An unquoted glob is computed by the shell; quoted, the value is literal.
+  assertDeny(bash('git -c remote.origin.push=refs/heads/*:refs/heads/* push'));
   assertAsk(
-    bash('git -c remote.origin.push=refs/heads/*:refs/heads/* push'),
+    bash("git -c 'remote.origin.push=refs/heads/*:refs/heads/*' push"),
     /remote\./
   );
   assertAsk(
@@ -302,8 +320,8 @@ test('a working directory or repository that cannot be determined fails closed',
   assertAsk(noCwd('git push origin HEAD'), /working directory/);
   assertAsk({ ...bash('git push'), cwd: 'relative/dir' }, /working directory/);
   assertAsk({ ...bash('git push'), cwd: 42 }, /working directory/);
-  assertAsk(bash('git -C "$WT" push'), /working directory/);
-  assertAsk(bash('git -C "$WT" push -u origin HEAD'), /working directory/);
+  assertDeny(bash('git -C "$WT" push'), /computed at run time/);
+  assertDeny(bash('git -C "$WT" push -u origin HEAD'), /computed at run time/);
   assertAsk(bash('cd "$WT" && git push'), /working directory/);
   assertAsk(bash('cd $(mktemp -d) && git push'), /working directory/);
   assertAsk(bash('cd - && git push'), /working directory/);
@@ -315,7 +333,7 @@ test('a working directory or repository that cannot be determined fails closed',
   assertAsk(bash('git --work-tree=/elsewhere push origin HEAD'), /work-tree/);
   assertAsk(bash('git --config-env=push.default=X push'), /--config-env/);
   // Explicit refspecs still depend on the repository's tag and mirror config.
-  assertAsk(noCwd('git -C "$WT" push origin feature'));
+  assertDeny(noCwd('git -C "$WT" push origin feature'));
 });
 
 test('forced, deleting and wide pushes ask even for a work branch', () => {
@@ -349,15 +367,17 @@ test('forced, deleting and wide pushes ask even for a work branch', () => {
     ['git push origin HEAD:refs/tags/v1.0', /not a branch ref/],
     ['git push origin HEAD:refs/for/main', /not a branch ref/],
     ["git push origin 'refs/heads/*:refs/heads/*'", /wildcard/],
-    ['git push origin feature-*', /wildcard/],
     ['git push origin HEAD:', /empty destination/],
     ['git push --repo=https://example.com/x.git feature', /--repo/],
     ['git push --receive-pack=evil origin feature', /--receive-pack/],
     ['git push --exec evil origin feature', /--exec/],
     ['git push --delete origin main', /main/],
     ['git push --force origin HEAD:main', /forced.*main|main.*forced/],
+    ["git push origin 'feature-*'", /wildcard/],
   ])
     assertAsk(bash(command), pattern);
+  // Unquoted, the shell expands the glob before Git sees it.
+  assertDeny(bash('git push origin feature-*'), /computed at run time/);
   assertAsk(bash('git push --force', '/repo/on-main'));
   assertAsk(bash('git push --tags', '/repo/detached'));
 });
@@ -378,7 +398,6 @@ test('wrappers, chains, directories and nesting cannot hide a push', () => {
     'timeout -k 5 60 git push origin main',
     'time git push origin main',
     'nohup git push origin main',
-    'xargs -n 1 git push origin main',
     'echo hi; git push origin main',
     'git status && git push origin main',
     'false || git push origin main',
@@ -390,9 +409,6 @@ test('wrappers, chains, directories and nesting cannot hide a push', () => {
     'cd /repo/work; git push --force',
     'pushd /repo/work && git push origin main',
     '(cd /repo/work && git push origin main)',
-    '{ git push origin main; }',
-    'if true; then git push origin main; fi',
-    'for b in a b; do git push origin main; done',
     'echo $(git push origin main)',
     'echo "$(git push origin main)"',
     'echo `git push origin main`',
@@ -412,6 +428,14 @@ test('wrappers, chains, directories and nesting cannot hide a push', () => {
     String.raw`C:\\Program\ Files\\Git\\cmd\\git.exe push origin main`,
   ])
     assertAsk(bash(command), null, command);
+  // Blocks and xargs are not modelled: denied outright (game-scrobbler/gs-mono#909).
+  for (const command of [
+    'xargs -n 1 git push origin main',
+    '{ git push origin main; }',
+    'if true; then git push origin main; fi',
+    'for b in a b; do git push origin main; done',
+  ])
+    assertDeny(bash(command), null, command);
   // A subshell's cd does not leak out of the subshell.
   assertAsk(bash('(cd /repo/work); git push', '/repo/on-main'));
   assertSilent(
@@ -441,23 +465,26 @@ test('wrappers, chains, directories and nesting cannot hide a push', () => {
 
 test('nesting deeper than the parser allows fails closed for push-like text', () => {
   const nest = inner => `${'echo $('.repeat(9)}${inner}${')'.repeat(9)}`;
-  assertAsk(bash(nest('git push origin feature')), /could not be parsed/);
+  assertDeny(bash(nest('git push origin feature')), /could not be parsed/);
   assertSilent(bash(nest('git status')));
 });
 
 test('review regressions: dynamic destinations and multiple refs need approval', () => {
   for (const command of [
+    'git push origin %BRANCH%',
+    'git push origin feature other',
+  ])
+    assertAsk(bash(command));
+  for (const command of [
     'git push origin $BRANCH',
     'git push origin HEAD:${BRANCH}',
     'git push origin "HEAD:$(printf main)"',
     'git push origin "HEAD:`printf main`"',
-    'git push origin %BRANCH%',
     'git push origin HEAD:refs/heads/{feature,main}',
     'git push origin ma{in,}',
-    'git push origin feature other',
   ])
-    assertAsk(bash(command));
-  assertAsk(powershell('git push origin HEAD:$env:BRANCH'));
+    assertDeny(bash(command), /computed at run time/, command);
+  assertDeny(powershell('git push origin HEAD:$env:BRANCH'));
 });
 
 test('review regressions: quoted heredoc text and tight ampersands cannot hide pushes', () => {
@@ -468,7 +495,6 @@ test('review regressions: quoted heredoc text and tight ampersands cannot hide p
     'echo ok& git push origin main',
     'git push origin main&>/dev/null',
     'git push origin main&>>push.log',
-    "fish -c 'git status; and git push origin main'",
     "fish --command 'git push origin main'",
     "fish --command='git push origin main'",
     "fish -C 'git push origin main' -c 'git status'",
@@ -477,9 +503,14 @@ test('review regressions: quoted heredoc text and tight ampersands cannot hide p
     "echo 'git push origin main' | fish -C 'git status'",
     "echo 'git push origin main' | fish - argv",
     "echo 'git status' | fish -C 'git push origin main'",
-    "fish -c 'false; or git push origin main'",
   ])
     assertAsk(bash(command));
+  // fish's own and/or lists are not modelled.
+  for (const command of [
+    "fish -c 'git status; and git push origin main'",
+    "fish -c 'false; or git push origin main'",
+  ])
+    assertDeny(bash(command), null, command);
   assertAsk(powershell('Write-Host @"\n$(git push origin main)\n"@'));
   assertSilent(powershell("Write-Host @'\n$(git push origin main)\n'@"));
   assertAsk(
@@ -519,7 +550,9 @@ test('substitution boundaries ignore parentheses in quoted strings and heredoc d
     assertAsk(bash(command));
   assertSilent(powershell('git commit -m "$(@\'\n1) push\n\'@\n)"'));
   assertSilent(powershell('git commit -m "$(@"\n1) push\n"@\n)"'));
-  assertAsk(powershell('Write-Host "$(@"\n1) $(git push origin main)\n"@\n)"'));
+  assertDeny(
+    powershell('Write-Host "$(@"\n1) $(git push origin main)\n"@\n)"')
+  );
   assertAsk(
     powershell('Write-Host "$(@\'\n1) push\n\'@\ngit push origin main\n)"')
   );
@@ -787,22 +820,34 @@ test('PowerShell commands are parsed with PowerShell quoting', () => {
     'pwsh -NoProfile -ExecutionPolicy Bypass -c "git push origin main"',
     'powershell.exe -NoProfile -Command git push --force',
     'cmd /c git push origin main',
-    'try { git push origin main } catch { Write-Host failed }',
-    '1 | ForEach-Object { git push origin main }',
-    'Invoke-Command -ScriptBlock { git push origin main }',
-    '& { git push origin main }',
     'Invoke-Expression "git push origin main"',
     'iex "git push --tags"',
     "git -C 'C:\\repo with space' push origin main",
   ])
     assertAsk(powershell(command), null, command);
+  // Script blocks (try, ForEach-Object, Invoke-Command, & { }) are not
+  // modelled, so a push inside one is denied.
+  for (const command of [
+    'try { git push origin main } catch { Write-Host failed }',
+    '1 | ForEach-Object { git push origin main }',
+    'Invoke-Command -ScriptBlock { git push origin main }',
+    '& { git push origin main }',
+    'try { git push origin feature } catch { Write-Host failed }',
+  ])
+    assertDeny(powershell(command), /script block/, command);
   assertAsk(powershell('git push', '/repo/on-main'), /current branch is main/);
   for (const variable of ['@refs', '@script:refs', '@42', '@变量']) {
-    assertAsk(powershell(`git push origin ${variable}`), /indeterminate/);
+    assertDeny(
+      powershell(`git push origin ${variable}`),
+      /computed at run time/
+    );
     assertSilent(powershell(`git push origin '${variable}'`));
   }
-  assertAsk(powershell('git @args'), /indeterminate/);
-  assertAsk(bash("pwsh -Command 'git push origin @refs'"), /indeterminate/);
+  assertDeny(powershell('git @args'), /computed at run time/);
+  assertDeny(
+    bash("pwsh -Command 'git push origin @refs'"),
+    /computed at run time/
+  );
   assertSilent(bash("pwsh -Command 'git push origin feature@next'"));
   assertSilent(powershell('git status @args'));
   assertSilent(powershell('git push origin feature@next'));
@@ -823,18 +868,19 @@ test('PowerShell commands are parsed with PowerShell quoting', () => {
   }
   assertAsk(powershell('Set-Location /repo/on-main; git push'));
   assertAsk(powershell('Set-Location $repo; git push'), /working directory/);
-  assertAsk(powershell('git -C $env:WT push'), /working directory/);
+  assertDeny(powershell('git -C $env:WT push'), /computed at run time/);
   assertAsk(powershell('git push origin main `\n  --force'));
-  assertAsk(
+  assertDeny(
     powershell(
       'try { git config push.followTags true } catch {}; git push origin feature'
     ),
-    /real target cannot be determined/
+    /script block/
   );
-  assertAsk(
+  assertDeny(
     powershell(
       'try { Set-Location /repo/mirror } catch {}; git push origin feature'
-    )
+    ),
+    /script block/
   );
   for (const command of [
     'git push origin feature',
@@ -853,7 +899,6 @@ test('PowerShell commands are parsed with PowerShell quoting', () => {
     'Write-Host "git push origin main"',
     'git status',
     'pwsh -Command "git status"',
-    'try { git push origin feature } catch { Write-Host failed }',
     "Write-Host 'try { git push origin main }'",
     'pwsh -NoProfile -ExecutionPolicy Bypass -File x.ps1',
   ])
@@ -1047,11 +1092,11 @@ test('malformed input never crashes, and a push-like one fails closed', () => {
   assertSilent(bash('echo "oops'));
   assertSilent(bash("echo it's"));
   assertSilent(bash('echo $('));
-  assertAsk(bash('git push origin "main'), /could not be parsed/);
-  assertAsk(bash("git push origin 'feature"), /could not be parsed/);
-  assertAsk(bash('echo "oops; git push origin main'), /could not be parsed/);
-  assertAsk(bash('git push origin feature `'), /could not be parsed/);
-  assertAsk(powershell('git push origin "feature'), /could not be parsed/);
+  assertDeny(bash('git push origin "main'), /could not be parsed/);
+  assertDeny(bash("git push origin 'feature"), /could not be parsed/);
+  assertDeny(bash('echo "oops; git push origin main'), /could not be parsed/);
+  assertDeny(bash('git push origin feature `'), /could not be parsed/);
+  assertDeny(powershell('git push origin "feature'), /could not be parsed/);
 
   // A command that is not a string: inspect its serialized form.
   assertAsk(
@@ -1241,10 +1286,28 @@ test('review regressions: a shell-fed heredoc runs where its shell starts', () =
     'env --chdir=/repo/mirror sh <<EOF\ngit push origin feature\nEOF',
   ])
     assertAsk(bash(command), /mirror/, command);
-  // The body is also checked in the directory before the wrapper, since the
-  // guard does not track which command on the line receives the heredoc.
+  // With one receiver, the body runs only where that shell starts: from a
+  // mirror checkout, `env -C /repo/work bash` reads the work checkout (if the
+  // cd fails, bash does not start at all).
   assertSilent(
-    bash("env -C /repo/work bash <<'EOF'\ngit push origin feature\nEOF")
+    bash(
+      "env -C /repo/work bash <<'EOF'\ngit push origin feature\nEOF",
+      '/repo/mirror'
+    )
+  );
+  assertSilent(
+    bash(
+      "env -C /repo/work bash <<'EOF'\ngit push origin feature\nEOF",
+      '/repo/follow-tags'
+    )
+  );
+  // Two possible receivers keep the conservative check in every start.
+  assertAsk(
+    bash(
+      "env -C /repo/work bash <<'EOF' && env -C /repo/mirror bash -c true\ngit push origin feature\nEOF",
+      '/repo/work'
+    ),
+    /mirror/
   );
 });
 
@@ -1252,8 +1315,14 @@ test('review regressions: a truncated printf stream fed to a shell asks', () => 
   const format = ' '.repeat(40000) + '%s';
   const empties = Array.from({ length: 26 }, () => "''").join(' ');
   const command = `printf '${format}' ${empties} 'git push origin ' 'main\\n'`;
+  // The fail-closed gate refuses the unknown stream before the detailed
+  // parser reports its size.
   for (const consumer of ['sh', 'bash -s', 'cat | sh'])
-    assertAsk(bash(command + ' | ' + consumer), /too large/, consumer);
+    assertDeny(
+      bash(command + ' | ' + consumer),
+      /generated at run time/,
+      consumer
+    );
   assertSilent(bash(command + ' | wc -c'));
 });
 
@@ -1309,18 +1378,21 @@ test('review regressions: a pushd or popd that may not run leaves the stack unkn
     'pushd /repo/work; false && pushd /repo/mirror; popd; git push origin feature',
     'pushd /repo/work; false && pushd /repo/work; popd; git push origin feature',
     'pushd /repo/work; true || pushd /repo/mirror; popd; git push origin feature',
+    // An eval fallback must not pop an entry the skipped pushd never pushed
+    // (MuncherHQ/filemuncher-mono#69).
+    "pushd /repo/work; false && pushd /repo/mirror || eval 'popd; git push origin feature'",
   ])
     assertAsk(
       bash(command, '/repo/follow-tags'),
       /followTags|working directory/,
       command
     );
-  assertAsk(
+  assertDeny(
     powershell(
       'Push-Location /repo/work; if ($false) { Push-Location /repo/work }; Pop-Location; git push origin feature',
       '/repo/follow-tags'
     ),
-    /cannot be determined/
+    /script block|if block/
   );
   assertSilent(
     bash(
@@ -1336,7 +1408,6 @@ test('review regressions: a background list does not change the directory', () =
     'cd /repo/work &\ngit push origin feature',
     'pushd /repo/work & git push origin feature',
     'true && cd /repo/work & git push origin feature',
-    '{ cd /repo/work; } & git push origin feature',
     '(cd /repo/mirror; cd /repo/work) & git push origin feature',
   ])
     assertAsk(
@@ -1350,6 +1421,11 @@ test('review regressions: a background list does not change the directory', () =
       '/repo/follow-tags'
     ),
     /followTags/
+  );
+  // A { } group is not modelled at all.
+  assertDeny(
+    bash('{ cd /repo/work; } & git push origin feature', '/repo/follow-tags'),
+    /group/
   );
   assertSilent(bash('cd /repo/mirror & git push origin feature'));
   assertSilent(
@@ -1368,9 +1444,11 @@ test('review regressions: operands forwarded into an inline script are read in p
     "bash -c 'git push origin $1' _ main",
     'sh -c \'$0 "$@"\' git push origin main',
   ])
-    assertAsk(bash(command), /main or master/, command);
+    assertDeny(bash(command), /computed at run time/, command);
   assertSilent(bash("pwsh -cwa 'Write-Output @args' 'git push origin main'"));
-  assertSilent(bash('sh -c \'git push origin "$1"\' _ feature'));
+  // Fail closed: a parameter in the push's own arguments is not literal,
+  // even when the operand bound to it is a work branch.
+  assertDeny(bash('sh -c \'git push origin "$1"\' _ feature'));
 });
 
 test('review regressions: eval shares the directory stack; child shells do not', () => {
@@ -1398,9 +1476,24 @@ test('review regressions: a heredoc feeds a shell only when a shell reads it', (
     "bash <<'EOF'\ngit push origin main\nEOF",
     "cat <<'EOF' | sudo sh\ngit push origin main\nEOF",
     "env -i /bin/bash -s <<'EOF'\ngit push origin main\nEOF",
-    "source /dev/stdin <<'EOF'\ngit push origin main\nEOF",
   ])
     assertAsk(bash(command), /main or master/, command);
+  // An operand named like a shell is a file; bash -n only checks syntax.
+  for (const command of [
+    "tee bash <<'EOF'\ngit push origin main\nEOF",
+    "cat > sh <<'EOF'\ngit push origin main\nEOF",
+    "bash -n <<'EOF'\ngit push origin main\nEOF",
+    "bash -n -s <<'EOF'\ngit push origin main\nEOF",
+  ])
+    assertSilent(bash(command), command);
+  // source runs a file in the current shell, which the guard cannot read: a
+  // cd in the body would move a later push (MuncherHQ/filemuncher-mono#69).
+  for (const command of [
+    "source /dev/stdin <<'EOF'\ngit push origin main\nEOF",
+    "source /dev/stdin <<'EOF'\ncd /repo/follow-tags\nEOF\ngit push origin feature",
+    '. ./env.sh && git push origin HEAD:refs/heads/feature',
+  ])
+    assertDeny(bash(command), /source|\. runs a file/, command);
 });
 
 test('a failing real lookup is treated as undetermined, not as allowed', () => {
@@ -1606,7 +1699,7 @@ test('Cursor asks with its own response shape and is silent for work-branch push
   }
 });
 
-test('a git subcommand computed at run time asks in every tool', () => {
+test('a git subcommand computed at run time is denied in every tool', () => {
   for (const command of [
     'verb=push; git $verb origin main',
     'git "$verb" origin main',
@@ -1614,15 +1707,15 @@ test('a git subcommand computed at run time asks in every tool', () => {
     'git $(echo push) origin main',
     'git `echo push` origin main',
   ]) {
-    assertAsk(bash(command), /computed at run time/, command);
+    assertDeny(bash(command), /computed at run time/, command);
     assert.equal(
       out(run(codexBash(command))).permissionDecision,
       'deny',
       command
     );
-    assert.equal(runCursor(cursorShell(command))?.permission, 'ask', command);
+    assert.equal(runCursor(cursorShell(command))?.permission, 'deny', command);
   }
-  assertAsk(
+  assertDeny(
     powershell("$verb = 'push'; git $verb origin main"),
     /computed at run time/
   );
@@ -1637,13 +1730,19 @@ test('on Windows Cursor also reads a command as cmd.exe', () => {
   const linux = command =>
     decideCursor(cursorShell(command), { pushTargetOf, platform: 'linux' });
   for (const command of [
-    'git push origin ma^in',
     '@git push origin main',
     'cd x && @git push origin main',
-    'git push origin %BRANCH%',
     'git push origin !BRANCH!',
   ])
     assert.equal(win(command)?.permission, 'ask', command);
+  // A caret escape or %VAR% is computed by cmd.exe: denied, like a variable.
+  for (const command of ['git push origin ma^in', 'git push origin %BRANCH%'])
+    assert.equal(win(command)?.permission, 'deny', command);
+  // cmd.exe runs the command after & in the same shell, after the cd.
+  assert.equal(
+    win('cmd /c "cd /repo/follow-tags & git push origin feature"')?.permission,
+    'deny'
+  );
   // cmd.exe does not exist elsewhere, so carets stay literal there.
   assert.equal(linux('git push origin ma^in'), null);
   assert.equal(win('git push origin feature'), null);
@@ -1836,3 +1935,78 @@ for (const path of ['.claude/settings.json', '.codex/hooks.json'])
     const command = entry.hooks[0].command;
     assert.equal(command.includes('--codex'), path.startsWith('.codex'));
   });
+
+// Round 4 review findings (and the bypasses reported on issue #909).
+test('round 4: Git reads 0x0 and 0k as false', () => {
+  for (const value of ['0x0', '0k', '0', '00', 'false', 'off', ''])
+    assert.equal(gitBoolean(value), false, value);
+  for (const value of ['0x1', '1k', '017', 'true', 'yes', true])
+    assert.equal(gitBoolean(value), true, String(value));
+  assert.equal(gitBoolean('maybe'), undefined);
+});
+
+test('round 4: a failed cd followed by || false leaves the directory unknown', () => {
+  assertSilent(bash('cd work || exit 1; git push origin feature', '/repo'));
+  assertAsk(bash('cd work || false; git push origin feature', '/repo'));
+});
+
+test('round 4: |& still pipes the stream into the shell', () => {
+  assertAsk(bash("printf 'git push origin main\\n' |& bash"), /main/);
+  assertSilent(bash("printf 'git push origin feature\\n' |& bash"));
+});
+
+test('round 4: escapes, compound statements and function bodies are denied (issue #909)', () => {
+  for (const command of [
+    String.raw`printf 'git push origin mai\x6e\n' | sh`,
+    'if true; then git push origin main; fi',
+    'while true; do git push origin main; break; done',
+    'f() { git push origin main; }; f',
+    String.raw`git push origin $'mai\x6e'`,
+  ])
+    assertDeny(bash(command), null, command);
+});
+
+test('round 4: the --no-verify reason says why and how to rerun', () => {
+  const reason = out(
+    run(bash('git push --no-verify origin feature'))
+  ).permissionDecisionReason;
+  assert.match(reason, /AGENTS\.md prohibits on pushes \(rerun without it\)/);
+});
+
+test('round 4: real Git config is read for the selected remote and tags/ sources', t => {
+  const { dir, git } = gitFixture(t);
+  const check = command =>
+    out(decide(bash(command, dir), { pushTargetOf: realPushTarget }))
+      ?.permissionDecisionReason;
+  // Git accepts 0x0 and 0k as false.
+  git('config', 'push.followTags', 'true');
+  assert.equal(
+    check('git -c push.followTags=0x0 push origin HEAD:feature'),
+    undefined
+  );
+  assert.equal(
+    check('git -c push.followTags=0k push origin HEAD:feature'),
+    undefined
+  );
+  git('config', 'push.followTags', 'false');
+  // A push mapping on another remote does not change what origin receives.
+  git('config', 'remote.other.push', 'refs/heads/feature:refs/heads/main');
+  assert.equal(check('git push origin feature'), undefined);
+  assert.match(check('git push other feature'), /remote/);
+  git('config', '--unset', 'remote.other.push');
+  assert.equal(
+    check(
+      'git -c remote.other.push=refs/heads/feature:refs/heads/main push origin feature'
+    ),
+    undefined
+  );
+  assert.match(
+    check(
+      'git -c remote.origin.push=refs/heads/feature:refs/heads/main push origin feature'
+    ),
+    /remote/
+  );
+  // tags/v1 names the tag refs/tags/v1, as v1 does.
+  git('tag', 'v1');
+  assert.match(check('git push origin tags/v1'), /local tag/);
+});

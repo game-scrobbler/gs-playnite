@@ -3,24 +3,64 @@ import { powerShellInput } from './powershell-input.mjs';
 // Resolve literal command text or stdin, stopping at a real script-file operand.
 // Option values such as `pipefail` and rcfile paths are not script operands.
 const shellQuote = value => `'${value.replace(/'/g, `'\\''`)}'`;
+// Inside double quotes only \ " $ and ` stay special.
+const doubleQuote = value => value.replace(/[\\"$`]/g, '\\$&');
+// Bind with the shell's quoting: single-quoted text stays literal, a
+// parameter inside double quotes joins its word ("mer$1" is one word), and
+// "$@" yields one word per operand.
 function bindPositional(script, operands) {
   if (!operands.length) return script;
-  const expand = name =>
-    (name === '@' || name === '*'
+  const values = name =>
+    name === '@' || name === '*'
       ? operands.slice(1)
-      : [operands[Number(name)] ?? '']
-    )
-      .map(shellQuote)
-      .join(' ');
-  return script.replace(
-    /"\$(?:\{([@*]|\d+)\}|([@*]|\d))"|\$(?:\{([@*]|\d+)\}|([@*]|\d))/g,
-    (_, a, b, c, d) => expand(a ?? b ?? c ?? d)
-  );
+      : [operands[Number(name)] ?? ''];
+  let output = '';
+  let quote = '';
+  for (let i = 0; i < script.length; i++) {
+    const char = script[i];
+    if (quote === "'") {
+      output += char;
+      if (char === "'") quote = '';
+      continue;
+    }
+    if (char === '\\') {
+      output += char + (script[i + 1] ?? '');
+      i++;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      if (char === "'" && !quote) quote = "'";
+      else if (char === '"') quote = quote ? '' : '"';
+      output += char;
+      continue;
+    }
+    const match = /^\$(?:\{([@*]|\d+)\}|([@*]|\d))/.exec(script.slice(i));
+    if (!match) {
+      output += char;
+      continue;
+    }
+    const name = match[1] ?? match[2];
+    const list = values(name);
+    if (quote === '"')
+      output +=
+        name === '@'
+          ? list.map(doubleQuote).join('" "')
+          : doubleQuote(list.join(' '));
+    // Unquoted expansions are split into words.
+    else
+      output += list
+        .flatMap(value => value.split(/[ \t\n]+/).filter(Boolean))
+        .map(shellQuote)
+        .join(' ');
+    i += match[0].length - 1;
+  }
+  return output;
 }
 
-export function shellInput(words, name) {
+// `bind` false keeps $1 and "$@" unexpanded, for callers that refuse them.
+export function shellInput(words, name, bind = true) {
   if (name === 'pwsh' || name === 'powershell')
-    return powerShellInput(words, name);
+    return powerShellInput(words, name, bind);
   const result = (script, stdin) => ({ script, stdin, chdirs: [] });
   if (name === 'fish') {
     // https://fishshell.com/docs/current/cmds/fish.html
@@ -94,11 +134,25 @@ export function shellInput(words, name) {
   let noexec = false;
   let interactive = false;
   const parsed = (script, stdin) =>
-    noexec && !interactive ? result(null, false) : result(script, stdin);
+    noexec && !interactive
+      ? { ...result(null, false), noexec: true }
+      : result(script, stdin);
+  // zsh ignores case and underscores; `exec` is the inverse of `noexec`
+  // (`-o exec` runs the script again).
+  const setOption = (enable, value) => {
+    const setting = value.toLowerCase().replace(/[_-]/g, '');
+    if (setting === 'noexec') noexec = enable;
+    if (setting === 'exec') noexec = !enable;
+  };
   // The operands after a -c script are $0, $1, ...: `sh -c 'gh "$@"' _ pr
   // merge 1` runs `gh pr merge 1`, so read them in place.
   const inline = at =>
-    parsed(bindPositional(words[at] ?? '', words.slice(at + 1)), false);
+    parsed(
+      bind
+        ? bindPositional(words[at] ?? '', words.slice(at + 1))
+        : (words[at] ?? ''),
+      false
+    );
   for (let index = 1; index < words.length; index++) {
     const word = words[index];
     if (word === '--')
@@ -112,7 +166,12 @@ export function shellInput(words, name) {
       if (!word.includes('=')) index++;
       continue;
     }
-    if (word.startsWith('--')) continue;
+    // zsh reads --exec and +-exec as long spellings of -o exec.
+    const long = /^([+-])-([\w-]+)$/.exec(word);
+    if (long) {
+      setOption(long[1] === '-', long[2]);
+      continue;
+    }
     const enable = word[0] === '-';
     const options = word.slice(1);
     for (let option = 0; option < options.length; option++) {
@@ -122,13 +181,16 @@ export function shellInput(words, name) {
       if (char === 'i') interactive = enable;
       if (char === 'n') noexec = enable;
       if (char === 'o' || char === 'O') {
+        // zsh also takes the name attached (-oexec, the rest of the word);
+        // bash reads `-oc pipefail` as -o pipefail -c.
+        const attached = name === 'zsh' ? options.slice(option + 1) : '';
+        if (attached) {
+          if (char === 'o') setOption(enable, attached);
+          break;
+        }
         const value = words[index + 1];
         if (value && !/^[+-]/.test(value)) {
-          // zsh ignores case and underscores; `exec` is the inverse of
-          // `noexec` (`-o exec` runs the script again).
-          const setting = value.toLowerCase().replace(/_/g, '');
-          if (char === 'o' && setting === 'noexec') noexec = enable;
-          if (char === 'o' && setting === 'exec') noexec = !enable;
+          if (char === 'o') setOption(enable, value);
           index++;
         }
       }

@@ -36,17 +36,58 @@ const BOOLEAN_PARAMETERS = [
 
 // `$args` and `@args` expand to the operands after a -CommandWithArgs script.
 // Read them in place, so `pwsh -cwa 'gh @args' pr merge 1` is checked as
-// `gh pr merge 1` and not as a bare `gh`.
+// `gh pr merge 1` and not as a bare `gh`. Single-quoted text stays literal,
+// `$args[1]` selects one operand and a double-quoted reference joins them.
 const quoteLiteral = value => `'${value.replace(/'/g, "''")}'`;
+const ARGS =
+  /^[$@]\{?(?:(?:global|local|script|private):)?args\}?(?:\[(-?\d+)\])?(?![\w:])/i;
 function bindArguments(script, operands) {
   if (!operands.length) return script;
-  return script.replace(
-    /[$@]\{?(?:(?:global|local|script|private):)?args\}?(?![\w:])/gi,
-    () => operands.map(quoteLiteral).join(' ')
-  );
+  let output = '';
+  let quote = '';
+  for (let i = 0; i < script.length; i++) {
+    const char = script[i];
+    if (quote === "'") {
+      output += char;
+      if (char === "'") {
+        if (script[i + 1] === "'") output += script[++i];
+        else quote = '';
+      }
+      continue;
+    }
+    if (char === '`') {
+      output += char + (script[i + 1] ?? '');
+      i++;
+      continue;
+    }
+    if (char === "'" && !quote) {
+      quote = "'";
+      output += char;
+      continue;
+    }
+    if (char === '"') {
+      if (quote === '"' && script[i + 1] === '"') output += script[i++];
+      else quote = quote ? '' : '"';
+      output += char;
+      continue;
+    }
+    const match = ARGS.exec(script.slice(i));
+    if (!match) {
+      output += char;
+      continue;
+    }
+    const list =
+      match[1] === undefined ? operands : [operands.at(Number(match[1])) ?? ''];
+    output +=
+      quote === '"'
+        ? list.map(value => value.replace(/[`"$]/g, '`$&')).join(' ')
+        : list.map(quoteLiteral).join(' ');
+    i += match[0].length - 1;
+  }
+  return output;
 }
 
-export function powerShellInput(words, name) {
+export function powerShellInput(words, name, bind = true) {
   const chdirs = [];
   const result = (script, stdin) => ({ script, stdin, chdirs });
   const parameter = (word, name, minimum) =>
@@ -64,7 +105,7 @@ export function powerShellInput(words, name) {
       // Only the next operand is source; later operands bind to $args.
       const script = words[index + 1] ?? '';
       return result(
-        bindArguments(script, words.slice(index + 2)),
+        bind ? bindArguments(script, words.slice(index + 2)) : script,
         script === '-'
       );
     }

@@ -145,6 +145,11 @@ export function literalPipelineOutput(
       /\\([\\nrt])/g,
       (_, char) => ({ '\\': '\\', n: '\n', r: '\r', t: '\t' })[char]
     );
+  // Escapes other than \\ \n \r \t (octal, \x, \c, ...) are not decoded: a
+  // stream that holds one is unknown, so a shell reading it is refused rather
+  // than handed text that differs from what Bash prints.
+  const UNMODELLED_ESCAPE = /\\(?![\\nrt])/;
+  const incomplete = output => Object.assign(output, { incomplete: true });
   if (name === 'cat' && !args.length)
     return hereString === undefined ? stdin : [hereString];
   if (name === 'echo' || (powershell && name === 'write-output')) {
@@ -156,15 +161,17 @@ export function literalPipelineOutput(
         if (option.includes('E')) expand = false;
       }
     const output = args.join(' ');
+    if (expand && UNMODELLED_ESCAPE.test(output)) return incomplete([output]);
     return [expand ? escapes(output) : output];
   }
   if (name === 'printf') {
     if (args[0] === '--') args.shift();
-    // Options (such as -v) and conversions other than %s, %b and %% are not
-    // modelled: keep every operand visible to the caller instead.
-    const modelled =
-      !/^-./.test(args[0] ?? '') &&
-      !(args[0] ?? '').replace(/%%|%s|%b/g, '').includes('%');
+    // Options (such as -v), conversions other than %s, %b and %% (widths,
+    // %d, %q) and unmodelled escapes make the stream unknown.
+    let unknown =
+      /^-./.test(args[0] ?? '') ||
+      (args[0] ?? '').replace(/%%|%s|%b/g, '').includes('%') ||
+      UNMODELLED_ESCAPE.test(args[0] ?? '');
     const format = escapes(args.shift() ?? '');
     const output = [];
     let size = 0;
@@ -173,21 +180,23 @@ export function literalPipelineOutput(
       const chunk = format.replace(/%%|%s|%b/g, spec => {
         if (spec === '%%') return '%';
         const value = args.shift() ?? '';
-        return spec === '%b' ? escapes(value) : value;
+        if (spec === '%s') return value;
+        if (UNMODELLED_ESCAPE.test(value)) unknown = true;
+        return escapes(value);
       });
       output.push(chunk);
       size += chunk.length;
-      if (args.length === before) break;
-      // Bound the work. Past the limit the real stream is unknown (a command
-      // may span the cut), so mark it incomplete: a shell or eval reading it
-      // must be treated as running an unknown script.
+      // Bound the work before any exit. Past the limit the real stream is
+      // unknown (a command may span the cut), so mark it incomplete: a shell
+      // or eval reading it must be treated as running an unknown script.
       if (size > MAX_PRINTF_OUTPUT)
-        return Object.assign([output.join(''), args.join(' ')], {
-          incomplete: true,
-        });
+        return incomplete([output.join(''), args.join(' ')]);
+      if (args.length === before) break;
     } while (args.length);
     // printf writes nothing for operands that no conversion consumed.
-    return modelled ? [output.join('')] : [output.join(''), args.join(' ')];
+    return unknown
+      ? incomplete([output.join(''), args.join(' ')])
+      : [output.join('')];
   }
   return [];
 }

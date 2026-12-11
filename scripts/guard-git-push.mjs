@@ -16,17 +16,25 @@
 // Sources: https://code.claude.com/docs/en/hooks and
 // https://learn.chatgpt.com/docs/hooks (PreToolUse).
 //
-// This is a workflow guard, not a shell sandbox: it tokenizes commands well
-// enough for `git -C`, `git -c`, env prefixes, `cd x && git push`, chains,
-// pipes, subshells, `bash -c`, `eval` and PowerShell, but a generated program,
-// a script file or a git alias can still hide a push. Unreadable hook input
-// is allowed so a hook bug never blocks ordinary work, except when the text
-// still looks like a git push, which then fails closed.
+// Fail closed first (scripts/lib/fail-closed.mjs): a push whose arguments are
+// not all literal, and any construct this guard does not model (variables,
+// substitutions, escapes, eval or source of computed text, a shell reading
+// generated input, if/while/for blocks, function bodies, unknown wrappers or
+// shell options, cmd.exe blocks) in a command that mentions push, is denied
+// in every tool, with the explicit-refspec push as the way forward. Only
+// literal, understood commands reach the analysis below, which tokenizes
+// `git -C`, `git -c`, env prefixes, `cd x && git push`, chains, pipes,
+// subshells, `bash -c`, `eval` and PowerShell. A script file, a git alias in
+// the repository config or a program that generates a push without naming it
+// stays out of reach: this is a workflow guard, not a shell sandbox.
+// Unreadable hook input is allowed so a hook bug never blocks ordinary work,
+// except when the text still looks like a git push, which then fails closed.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
 
+import { failClosed } from './lib/fail-closed.mjs';
 import { isMainModule } from './lib/is-main.mjs';
 import {
   expressionInput,
@@ -333,22 +341,30 @@ const SHELLS = new Set([
   'cmd',
 ]);
 
+/** The program a command on a heredoc's line runs, if it reads that input as code. */
+function heredocReceiver(words) {
+  const prog = progName(words[0]);
+  if (prog === 'source' || prog === '.') return prog;
+  // `bash -n` only checks the syntax of what it reads.
+  if (SHELLS.has(prog) && !shellInput(words, prog).noexec) return prog;
+  return null;
+}
+
 /**
- * Whether a heredoc opened on this line can reach a shell: a word on the line
- * names a shell (`bash <<EOF`, `cat <<EOF | sudo sh`), or the program is
- * `source` or `.`. A file name such as notes-for-bash.txt is not a shell.
- * A line that does not tokenize falls back to a loose text match.
+ * Whether a heredoc opened on this line can reach a shell: a command on the
+ * line runs a shell (`bash <<EOF`, `cat <<EOF | sudo sh`) or `source`/`.`
+ * after its wrappers. An operand named bash (`tee bash <<EOF`) is a file, and
+ * `bash -n` does not run its input. A line that does not tokenize falls back
+ * to a loose text match.
  */
 function lineFeedsShell(line, ps) {
   try {
-    return splitSegments(line, ps).some(item => {
-      if (typeof item !== 'string') return false;
-      const { words } = stripPrefixes(tokenize(item, ps).words, ps);
-      return (
-        ['source', '.'].includes(words[0]) ||
-        words.some(word => SHELLS.has(progName(word)))
-      );
-    });
+    return splitSegments(line, ps).some(
+      item =>
+        typeof item === 'string' &&
+        heredocReceiver(stripPrefixes(tokenize(item, ps).words, ps).words) !==
+          null
+    );
   } catch {
     return /\b(?:ba|z|da|k)?sh\b|\bpwsh\b|\bpowershell\b|\bcmd\b/i.test(line);
   }
@@ -477,6 +493,7 @@ function splitSegments(source, ps) {
     if (char === '|') {
       flush();
       symbol(PIPE);
+      if (!ps && source[i + 1] === '&') i++; // `|&` pipes stderr too
       continue;
     }
     // A newline after && || or | continues the same list or pipeline.
@@ -740,15 +757,28 @@ function gitInfo(words, dir, gitEnv) {
 
 /**
  * A Git boolean the way Git reads it: `true` for a valueless key, '' as false,
- * and integers as nonzero. Returns undefined for a value Git rejects.
+ * and integers as nonzero. Git parses integers with strtoimax base 0 (0x1f,
+ * 017) and an optional k, m or g unit, so `0x0` and `0k` are false. Returns
+ * undefined for a value Git rejects.
  */
-function gitBoolean(value) {
+export function gitBoolean(value) {
   if (value === undefined) return false;
   if (value === true || /^(true|yes|on)$/i.test(value)) return true;
-  if (/^(false|no|off|0|)$/i.test(value)) return false;
-  if (/^[+-]?[0-9]+$/.test(value)) return Number(value) !== 0;
-  return undefined;
+  if (/^(false|no|off|)$/i.test(value)) return false;
+  const integer =
+    /^\s*[+-]?(?:0x([0-9a-f]+)|(0[0-7]*)|([1-9][0-9]*))[kmg]?$/i.exec(value);
+  if (!integer) return undefined;
+  const [, hex, octal, decimal] = integer;
+  const digits = hex ?? decimal ?? octal;
+  return /[1-9a-f]/i.test(digits);
 }
+
+// Config keys compare section and variable names without case and the
+// subsection (a remote name) exactly.
+const remoteKey = (rawKey, variable) => {
+  const match = /^remote\.(.+)\.([^.]+)$/i.exec(rawKey);
+  return match && match[2].toLowerCase() === variable ? match[1] : null;
+};
 
 const isProtectedBranch = ref =>
   /^(?:(?:refs\/)?heads\/)?(?:main|master)$/i.test(String(ref ?? ''));
@@ -803,7 +833,7 @@ function parsePushArgs(args) {
     )
       out.force = true;
     else if (arg === '--delete') out.deletes = true;
-    // The repository bans skipping .husky/pre-push (AGENTS.md); ask instead.
+    // AGENTS.md bans --no-verify on pushes; ask instead.
     else if (arg === '--no-verify') out.noVerify = true;
     // Overrides push.followTags=true. A --follow-tags anywhere still asks.
     else if (arg === '--no-follow-tags') out.noFollowTags = true;
@@ -885,7 +915,7 @@ function pushReason(info, deps) {
     reasons.push('it uses --repo, --receive-pack or --exec');
   if (push.noVerify)
     reasons.push(
-      'it skips the pre-push hook with --no-verify, which this repository bans (rerun without it)'
+      'it uses --no-verify, which AGENTS.md prohibits on pushes (rerun without it)'
     );
   if (push.unknownOptions.length)
     reasons.push(`unrecognized push option ${push.unknownOptions.join(' ')}`);
@@ -930,18 +960,19 @@ function pushReason(info, deps) {
   if (!target || (implicit && !target.branch))
     return 'the current branch could not be determined (detached HEAD or not a repository)';
   const config = { ...target };
+  // Only the pushed remote's push and mirror settings apply to this push.
+  const remoteName = push.remote ?? config.remoteName ?? 'origin';
   for (const [rawKey, value] of info.overrides) {
     const key = rawKey.toLowerCase();
     if (key === 'push.default') config.pushDefault = value;
-    else if (/^remote\..*\.push$/.test(key)) config.remotePush = value;
+    else if (remoteKey(rawKey, 'push') === remoteName)
+      config.remotePush = value;
     else if (key === `branch.${config.branch}.merge`.toLowerCase())
       config.upstream = value;
     // A value Git rejects (undefined) counts as enabled: never guess false.
     else if (key === 'push.followtags')
       config.followTags = gitBoolean(value) ?? true;
-    else if (
-      key === `remote.${push.remote ?? config.remoteName}.mirror`.toLowerCase()
-    )
+    else if (remoteKey(rawKey, 'mirror') === remoteName)
       config.remoteMirror = gitBoolean(value) ?? true;
   }
   // --no-follow-tags beats push.followTags (git-push(1)).
@@ -1044,12 +1075,16 @@ export function realPushTarget(
     remoteName,
     followTags: bool('push.followtags'),
     remoteMirror: bool(`remote.${remoteName}.mirror`),
+    // Git tries refs/<src> before refs/tags/<src>, so `tags/v1` is the tag.
     tagSources: sources.filter(
-      src => src.startsWith('refs/tags/') || tags.has(`refs/tags/${src}`)
+      src =>
+        src.startsWith('refs/tags/') ||
+        tags.has(`refs/tags/${src}`) ||
+        tags.has(`refs/${src}`)
     ),
     upstream: get(`branch.${branch}.merge`),
     pushDefault: get('push.default'),
-    remotePush: entries.some(([key]) => /^remote[.].*[.]push$/.test(key)),
+    remotePush: entries.some(([key]) => remoteKey(key, 'push') === remoteName),
   };
 }
 
@@ -1192,27 +1227,64 @@ function analyze(source, ps, outer, deps, depth) {
     dirs: [...(outer.dirs ?? [])],
     gitStateUnknown: outer.gitStateUnknown,
   };
+  // Each heredoc opener line is tokenized once, however many bodies it has.
+  const parsedLines = new Map();
+  const lineSegments = line => {
+    if (parsedLines.has(line)) return parsedLines.get(line);
+    const segments = [];
+    try {
+      for (const segment of splitSegments(line, ps)) {
+        if (typeof segment !== 'string') continue;
+        try {
+          const stripped = stripPrefixes(tokenize(segment, ps).words, ps);
+          segments.push({
+            chdirs: stripped.chdirs,
+            gitEnv: stripped.gitEnv,
+            receiver: heredocReceiver(stripped.words) !== null,
+          });
+        } catch {
+          segments.ambiguous = true;
+        }
+      }
+    } catch {
+      segments.ambiguous = true;
+    }
+    parsedLines.set(line, segments);
+    return segments;
+  };
   const runPending = until => {
     while (pending.length && pending[0].at < until) {
       const entry = pending.shift();
       // A heredoc that feeds a shell runs where that shell starts:
-      // `env -C /x bash <<EOF` runs the body in /x. Check it in every
-      // directory a command on its line could start in.
-      const starts = [{ dir: state.dir, gitEnv: false }];
-      if (entry.line !== undefined)
-        for (const segment of splitSegments(entry.line, ps)) {
-          if (typeof segment !== 'string') continue;
-          let stripped;
-          try {
-            stripped = stripPrefixes(tokenize(segment, ps).words, ps);
-          } catch {
-            continue;
-          }
-          if (!stripped.chdirs.length && !stripped.gitEnv) continue;
-          let dir = state.dir;
-          for (const path of stripped.chdirs) dir = resolveDir(path, dir);
-          starts.push({ dir, gitEnv: stripped.gitEnv });
-        }
+      // `env -C /x bash <<EOF` runs the body in /x, and not at all if the
+      // cd fails. With one identifiable receiver, check only its directory;
+      // otherwise every directory a command on the line could start in.
+      // Identical starts are checked once.
+      const starts = [];
+      const seen = new Set();
+      const add = start => {
+        const key = `${start.dir}\0${start.gitEnv}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        starts.push(start);
+      };
+      const receivers = [];
+      const others = [];
+      for (const segment of entry.line === undefined
+        ? []
+        : lineSegments(entry.line)) {
+        let dir = state.dir;
+        for (const path of segment.chdirs) dir = resolveDir(path, dir);
+        const start = { dir, gitEnv: segment.gitEnv };
+        if (segment.receiver) receivers.push(start);
+        else if (segment.chdirs.length || segment.gitEnv) others.push(start);
+      }
+      if (receivers.length === 1 && !lineSegments(entry.line).ambiguous)
+        add(receivers[0]);
+      else {
+        add({ dir: state.dir, gitEnv: false });
+        for (const start of [...receivers, ...others]) add(start);
+      }
       for (const script of entry.scripts)
         for (const start of starts) {
           const child = {
@@ -1326,7 +1398,13 @@ function analyze(source, ps, outer, deps, depth) {
       // there as unknown, then go on assuming the change took effect.
       const fallback = changed && (op === OR || (op !== null && sawOr));
       const assumed = state.dir;
-      if (fallback) state.dir = null;
+      const assumedDirs = state.dirs;
+      // The stack may hold entries pushed by commands that did not run: an
+      // eval fallback that pops one must not find a known directory.
+      if (fallback) {
+        state.dir = null;
+        state.dirs = [];
+      }
       const pendingReason = runPending(items.ends[k]);
       if (pendingReason) return pendingReason;
       const before = { dir: state.dir, dirs: [...state.dirs] };
@@ -1343,8 +1421,10 @@ function analyze(source, ps, outer, deps, depth) {
       }
       if (fallback && state.dir === null) {
         state.dir = assumed;
-        if (!/^(exit|return|false)$/.test(segmentProgram(item, ps)))
-          uncertain = true;
+        if (sameStack(state.dirs, [])) state.dirs = assumedDirs;
+        // Only a fallback that ends the shell keeps the destination: after
+        // `cd missing || false` the next command still runs, in the old one.
+        if (!/^(exit|return)$/.test(segmentProgram(item, ps))) uncertain = true;
       } else if (
         state.dir !== before.dir ||
         !sameStack(state.dirs, before.dirs)
@@ -1461,6 +1541,30 @@ function intervention(reason, codex) {
   };
 }
 
+// What the fail-closed denial tells the agent to do instead.
+const LITERAL_PUSH =
+  'Only a fully literal push is allowed: run it as its own command with ' +
+  'literal arguments and an explicit work-branch destination, for example ' +
+  '`git push origin HEAD:refs/heads/<branch>` (no variables, substitutions, ' +
+  'escapes, eval, source, piped scripts or if/while/for blocks around it).';
+
+function failClosedIntervention(reason, cursor = false) {
+  const message = `[git push guard] ${RULE} Blocked because ${reason}, so the guard cannot tell where the push goes. ${LITERAL_PUSH}`;
+  if (cursor)
+    return {
+      permission: 'deny',
+      user_message: message,
+      agent_message: message,
+    };
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: message,
+    },
+  };
+}
+
 /**
  * Decision for one PreToolUse payload: a hook output object, or null to stay
  * silent. `options.codex` selects deny (Codex) over ask (Claude Code);
@@ -1480,6 +1584,11 @@ export function decide(input, options = {}) {
       ? intervention(UNPARSEABLE, codex)
       : null;
   if (!command.trim()) return null;
+  const strict = failClosed(command, {
+    guard: 'push',
+    dialect: tool === 'PowerShell' ? 'powershell' : 'posix',
+  });
+  if (strict.reason) return failClosedIntervention(strict.reason);
   const cwd =
     typeof input.cwd === 'string' && input.cwd && isAbsolute(input.cwd)
       ? resolve(input.cwd)
@@ -1576,6 +1685,20 @@ export function decideCursor(input, options = {}) {
     typeof input.cwd === 'string' && input.cwd && isAbsolute(input.cwd)
       ? resolve(input.cwd)
       : null;
+  // Fail closed in every reading the text parses in. A reading it does not
+  // parse in is handled below, and a POSIX heredoc cannot be PowerShell or
+  // cmd.exe input.
+  const dialects = ['posix', 'powershell'];
+  if (platform === 'win32') dialects.push('cmd');
+  let posixStrictParsed = false;
+  for (const dialect of dialects) {
+    if (dialect !== 'posix' && posixStrictParsed && POSIX_HEREDOC.test(command))
+      continue;
+    const strict = failClosed(command, { guard: 'push', dialect });
+    if (dialect === 'posix') posixStrictParsed = strict.parsed;
+    if (strict.parsed && strict.reason)
+      return failClosedIntervention(strict.reason, true);
+  }
   const readings = [
     { text: command, ps: false, posix: true },
     { text: command, ps: true },

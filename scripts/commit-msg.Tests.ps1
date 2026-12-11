@@ -90,6 +90,15 @@ Describe 'commit-msg hook' {
         Invoke-CommitMsgHook ($prefix + ('a' * (73 - $prefix.Length)) + "`n") | Should -Be 1
     }
 
+    It 'measures the header after git strips trailing whitespace, except under verbatim' {
+        $message = 'docs: rules' + (' ' * 70) + "`n"
+        Invoke-CommitMsgHook $message | Should -Be 0
+        Invoke-CommitMsgHook $message -NoEditor | Should -Be 0
+        $repo = New-TestRepo
+        git -C $repo config commit.cleanup verbatim
+        Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 1
+    }
+
     It 'rejects an em dash in the header' {
         Invoke-CommitMsgHook "docs: rules $script:EmDash agents`n" | Should -Be 1
     }

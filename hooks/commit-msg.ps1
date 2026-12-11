@@ -93,7 +93,14 @@ if (-not $inProgress) {
 }
 
 # Header length, matching gs-mono's commitlint header-max-length: 72 characters.
-$header = if ($messageLines.Count -gt 0) { $messageLines[0] } else { '' }
+# Every cleanup mode except verbatim strips trailing whitespace from each line
+# and drops leading blank lines before git stores the message, so the header is
+# measured the same way; under verbatim git keeps the line as written.
+$headerLines = $messageLines
+if ($cleanupMode -ne 'verbatim') {
+    $headerLines = @($messageLines | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' } | Select-Object -First 1)
+}
+$header = if ($headerLines.Count -gt 0) { $headerLines[0] } else { '' }
 if ($header.Length -gt 72) {
     Write-Host "" -ForegroundColor White
     Write-Host "Commit header is $($header.Length) characters; the limit is 72:" -ForegroundColor Red

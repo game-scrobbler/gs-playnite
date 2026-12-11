@@ -16,6 +16,7 @@ test('a noexec POSIX shell neither runs its -c script nor its stdin', () => {
       script: null,
       stdin: false,
       chdirs: [],
+      noexec: true,
     });
   assert.equal(input('bash', '-n', '+n', '-c', 'x').script, 'x');
   assert.equal(input('bash', '-n', '-i', '-c', 'x').script, 'x');
@@ -57,7 +58,32 @@ test('operands after an inline script replace the parameters that read them', ()
   );
   assert.equal(
     input('sh', '-c', 'gh "$@" $1 ${0}', 'zero', 'pr', "it's").script,
-    "gh 'pr' 'it'\\''s' 'pr' 'zero'"
+    // "$@" keeps its double quotes; unquoted parameters are single-quoted.
+    `gh "pr" "it's" 'pr' 'zero'`
   );
   assert.equal(input('sh', '-c', 'gh "$@"').script, 'gh "$@"');
+});
+
+test('operands bound into quotes cannot change the surrounding script', () => {
+  // A double quote passed as $1 stays inside the single-quoted echo.
+  assert.equal(
+    input('sh', '-c', "echo '$1'; gh pr view 1", '_', '"').script,
+    "echo '$1'; gh pr view 1"
+  );
+  assert.equal(
+    input('sh', '-c', 'echo "$1"', '_', '"$(x)').script,
+    'echo "\\"\\$(x)"'
+  );
+  assert.equal(
+    input('pwsh', '-cwa', 'gh $args[-1]', 'a', 'b').script,
+    "gh 'b'"
+  );
+});
+
+test('only zsh attaches a value to -o; bash -oc reads -o then -c', () => {
+  assert.equal(input('bash', '-oc', 'pipefail', 'x').script, 'x');
+  assert.equal(input('zsh', '-onoexec', '-c', 'x').noexec, true);
+  // The long form turns execution back on; +- turns it off.
+  assert.equal(input('zsh', '-n', '--exec', '-c', 'x').script, 'x');
+  assert.equal(input('zsh', '+-exec', '-c', 'x').noexec, true);
 });
