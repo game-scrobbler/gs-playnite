@@ -933,9 +933,9 @@
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin HEAD:main"},"cwd":"/repo/work"},"old":"ask"}
 {"hook":"push","kind":"claude","input":{"tool_name":"PowerShell","tool_input":{"command":"git push --force origin feature"},"cwd":"/repo/work"},"old":"ask"}
 {"hook":"push","kind":"codex","input":{"tool_name":"Bash","tool_input":{"command":"git push origin main"},"cwd":"/repo/work"},"old":"deny"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-wJjyOz"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git status"},"cwd":"/repo/work"},"old":null}
-{"hook":"push","kind":"codex","input":{"tool_name":"Bash","tool_input":{"command":"git push origin feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-wJjyOz"},"old":null}
+{"hook":"push","kind":"codex","input":{"tool_name":"Bash","tool_input":{"command":"git push origin feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
 {"hook":"push","kind":"claude","input":{"tool_name":"Read"},"old":null}
 {"hook":"push","kind":"raw","input":"null","old":null}
 {"hook":"push","kind":"raw","input":"","old":null}
@@ -943,9 +943,9 @@
 {"hook":"push","kind":"raw","input":"{\"tool_name\":\"Bash\"","old":null}
 {"hook":"push","kind":"raw","input":"{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git push origin main\"","old":"ask"}
 {"hook":"push","kind":"raw","input":"\"git push origin main\"","old":"deny"}
-{"hook":"push","kind":"cursor","input":{"command":"git push origin main","cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-X6jBZT"},"old":"ask"}
-{"hook":"push","kind":"cursor","input":{"command":"git push origin feature","cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-X6jBZT"},"old":null}
-{"hook":"push","kind":"cursor","input":{"command":"git status","cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-X6jBZT"},"old":null}
+{"hook":"push","kind":"cursor","input":{"command":"git push origin main","cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
+{"hook":"push","kind":"cursor","input":{"command":"git push origin feature","cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"cursor","input":{"command":"git status","cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
 {"hook":"push","kind":"raw","input":"{\"command\":\"git push origin main\"","old":"ask"}
 {"hook":"push","kind":"cursor","input":{"hook_event_name":"beforeMCPExecution","tool_name":"push_files","tool_input":"{\"owner\":\"o\",\"repo\":\"r\",\"branch\":\"main\"}","mcp_server_name":"github","url":"https://api.githubcopilot.com/mcp/"},"old":"deny"}
 {"hook":"push","kind":"cursor","input":{"hook_event_name":"beforeMCPExecution","tool_name":"get_me","tool_input":"{}","mcp_server_name":"github","url":"https://api.githubcopilot.com/mcp/"},"old":null}
@@ -1817,21 +1817,21 @@
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"source /dev/stdin <<'EOF'\ncd /repo/follow-tags\nEOF\ngit push origin feature"},"cwd":"/repo/work"},"old":"deny"}
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":". ./env.sh && git push origin HEAD:refs/heads/feature"},"cwd":"/repo/work"},"old":"deny"}
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push"},"cwd":"/repo/anywhere"},"old":"ask"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin some-work-branch"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":"ask"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin main"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":"ask"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin v1.0"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":"ask"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin v1.0:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":"ask"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin HEAD:refs/heads/feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin HEAD:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":"ask"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c push.followTags=false push origin HEAD:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c remote.origin.mirror=false push origin HEAD:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push upstream HEAD:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push --no-follow-tags origin HEAD:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c push.followTags= push origin HEAD:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c push.followTags push origin HEAD:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":"ask"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":"ask"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin feature:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-K2jnfk"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin some-work-branch"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin main"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin v1.0"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin v1.0:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin HEAD:refs/heads/feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin HEAD:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c push.followTags=false push origin HEAD:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c remote.origin.mirror=false push origin HEAD:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push upstream HEAD:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push --no-follow-tags origin HEAD:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c push.followTags= push origin HEAD:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c push.followTags push origin HEAD:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin feature:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
 {"hook":"push","kind":"cursor","input":{"command":"git status","cwd":"/repo/work"},"old":null}
 {"hook":"push","kind":"cursor","input":{"command":"npm test","cwd":"/repo/work"},"old":null}
 {"hook":"push","kind":"cursor","input":{"command":"git push origin feature","cwd":"/repo/work"},"old":null}
@@ -1903,13 +1903,13 @@
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"while true; do git push origin main; break; done"},"cwd":"/repo/work"},"old":"deny"}
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"f() { git push origin main; }; f"},"cwd":"/repo/work"},"old":"deny"}
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin $'mai\\x6e'"},"cwd":"/repo/work"},"old":"deny"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c push.followTags=0x0 push origin HEAD:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-IsVuqz"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c push.followTags=0k push origin HEAD:feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-IsVuqz"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-IsVuqz"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push other feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-IsVuqz"},"old":"ask"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c remote.other.push=refs/heads/feature:refs/heads/main push origin feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-IsVuqz"},"old":null}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c remote.origin.push=refs/heads/feature:refs/heads/main push origin feature"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-IsVuqz"},"old":"ask"}
-{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin tags/v1"},"cwd":"C:\\Users\\fhagh\\AppData\\Local\\Temp\\gs-push-guard-IsVuqz"},"old":"ask"}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c push.followTags=0x0 push origin HEAD:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c push.followTags=0k push origin HEAD:feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push other feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c remote.other.push=refs/heads/feature:refs/heads/main push origin feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":null}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git -c remote.origin.push=refs/heads/feature:refs/heads/main push origin feature"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
+{"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"git push origin tags/v1"},"cwd":"<fixture-tmp>/gs-push-guard"},"old":"ask"}
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"cd work || return 1; git push origin feature"},"cwd":"/repo"},"old":"ask"}
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"zsh --no-exec -c 'git push origin main'"},"cwd":"/repo/work"},"old":null}
 {"hook":"push","kind":"claude","input":{"tool_name":"Bash","tool_input":{"command":"zsh -i -n -c 'git push origin main'"},"cwd":"/repo/work"},"old":null}

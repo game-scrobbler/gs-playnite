@@ -28,10 +28,14 @@
 // Sources: https://code.claude.com/docs/en/hooks and
 // https://learn.chatgpt.com/docs/hooks (PreToolUse).
 //
+// A push chained after a git command that can change tags, branches or the
+// checkout also needs intervention, since these checks read the checkout
+// before anything runs. The CLI fails closed (scripts/lib/hook-runner.mjs):
+// unreadable input, an exception or a timeout prints a denial.
+//
 // GitHub MCP file and ref writers get the same destination checks. In Cursor
 // the hook also denies MCP merge tools, since Cursor has no merge hook.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
 import { mcpMergeReason } from './block-raw-pr-merge.mjs';
@@ -40,6 +44,7 @@ import {
   FORMS_TEXT,
   isProtectedBranch,
 } from './lib/command-allowlist.mjs';
+import { runHook } from './lib/hook-runner.mjs';
 import { isMainModule } from './lib/is-main.mjs';
 
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
@@ -108,10 +113,12 @@ function parsePush(args) {
 }
 
 /** Why this allowlisted push may not go through unasked, or null. */
-function pushReason({ dir, args }, deps) {
+function pushReason({ dir, args, afterRefChange }, deps) {
   const push = parsePush(args);
   if (isProtectedBranch(push.dst ?? push.src))
     return 'its destination is main or master';
+  if (afterRefChange)
+    return 'an earlier command in the same call can change tags, branches or the checkout, and the push checks read the checkout before anything runs (run the push as its own command)';
   if (!dir)
     return 'the working directory could not be determined, so the real target cannot be determined';
   let target;
@@ -339,8 +346,8 @@ const cwdOf = input =>
     : null;
 
 /** The allowlist verdict and push checks for one shell command. */
-function shellVerdict(command, { cwd, cmd }, deps) {
-  const result = evaluate(command, { cwd, cmd });
+function shellVerdict(command, { cwd, cmd, powershell = false }, deps) {
+  const result = evaluate(command, { cwd, cmd, powershell });
   if (result.deny) return { deny: result.deny };
   const seen = new Set();
   for (const push of result.pushes ?? []) {
@@ -372,7 +379,7 @@ export function decide(input, options = {}) {
     return allowlistDenial('the command is not text');
   const verdict = shellVerdict(
     command,
-    { cwd: cwdOf(input), cmd: false },
+    { cwd: cwdOf(input), cmd: false, powershell: tool === 'PowerShell' },
     deps
   );
   if (!verdict) return null;
@@ -440,48 +447,31 @@ export function decideCursor(input, options = {}) {
   return cursorIntervention(verdict.ask);
 }
 
-const MENTIONS_VERB = /(?<![A-Za-z0-9])(?:git|gh)(?![A-Za-z0-9])|push|merge/i;
-
-/** Entry for unreadable hook input: refuse text that names git, gh, push or merge. */
-export function decideRaw(text, options = {}) {
-  if (!MENTIONS_VERB.test(text)) return null;
-  return allowlistDenial(
-    'the hook input could not be read, so the command cannot be checked',
-    options.cursor
-  );
+/**
+ * Decision for one raw hook payload (the text on stdin). Throws when the
+ * payload is not a JSON object; the CLI turns any throw into a denial.
+ */
+export function decideHookInput(raw, { codex = false, cursor = false } = {}) {
+  const input = JSON.parse(raw);
+  if (input === null || typeof input !== 'object' || Array.isArray(input))
+    throw new Error('the hook input is not a JSON object');
+  if (cursor) return decideCursor(input);
+  return decide(input, { codex: codex || input.turn_id !== undefined });
 }
 
+/** The denial printed when the guard itself fails, in the host's shape. */
+export const failureDenial = (reason, { cursor = false } = {}) =>
+  allowlistDenial(reason, cursor);
+
 if (isMainModule(import.meta.url)) {
-  const codex = process.argv.includes('--codex');
-  const cursor = process.argv.includes('--cursor');
-  let raw = '';
-  try {
-    raw = readFileSync(0, 'utf8');
-  } catch {
-    process.exit(0); // nothing to read: allow, so a hook bug never blocks work
-  }
-  let input;
-  try {
-    input = JSON.parse(raw);
-  } catch {
-    const decision = decideRaw(raw, { codex, cursor });
-    if (decision) process.stdout.write(JSON.stringify(decision));
-    process.exit(0);
-  }
-  let decision = null;
-  try {
-    // Valid JSON of the wrong shape (a bare string, null): same raw check.
-    if (input === null || typeof input !== 'object')
-      decision = decideRaw(raw, { codex, cursor });
-    else if (cursor) decision = decideCursor(input);
-    else
-      decision = decide(input, {
-        codex: codex || input?.turn_id !== undefined,
-      });
-  } catch {
-    // A guard bug must not wedge ordinary work, but a command that names
-    // git, gh, push or merge is refused rather than let through unchecked.
-    decision = decideRaw(raw, { codex, cursor });
-  }
-  if (decision) process.stdout.write(JSON.stringify(decision));
+  const flags = {
+    codex: process.argv.includes('--codex'),
+    cursor: process.argv.includes('--cursor'),
+  };
+  await runHook({
+    module: import.meta.url,
+    exportName: 'decideHookInput',
+    flags,
+    deny: reason => failureDenial(reason, flags),
+  });
 }

@@ -4,15 +4,16 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   decide,
   decideCursor,
-  decideRaw,
+  decideHookInput,
   gitBoolean,
   realPushTarget,
 } from './guard-git-push.mjs';
+import { decideFailClosed } from './lib/hook-runner.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./guard-git-push.mjs', import.meta.url));
 
@@ -371,12 +372,15 @@ test('tools other than the shell tools are ignored, and malformed input never cr
     { tool_name: 'Bash', tool_input: { command: ['git', 'push', 'origin'] } },
     /not text/
   );
-  assert.equal(decideRaw('not json'), null);
-  assert.equal(
-    decideRaw('{"tool_input": {"command": "git push --f')?.hookSpecificOutput
-      .permissionDecision,
-    'deny'
-  );
+  for (const raw of [
+    'not json',
+    '{"tool_input": {"command": "git push --f',
+    'null',
+    '[]',
+    '"git push"',
+    '',
+  ])
+    assert.throws(() => decideHookInput(raw), raw);
 });
 
 test('a failing real lookup is treated as unreadable, not as allowed', () => {
@@ -521,13 +525,142 @@ test('the CLI asks for Claude Code, denies for Codex, and is silent otherwise', 
   );
   assert.equal(runCli(JSON.stringify(bash('git status', cwd))), '');
   assert.equal(runCli(JSON.stringify({ tool_name: 'Read' })), '');
-  assert.equal(runCli('null'), '');
-  assert.equal(runCli(''), '');
-  assert.equal(runCli('not json'), '');
-  const raw = JSON.parse(
-    runCli('{"tool_name":"Bash","tool_input":{"command":"git push origin main"')
+  // Unreadable or unexpected input fails closed in every host's shape.
+  for (const stdin of [
+    'null',
+    '',
+    'not json',
+    '[]',
+    '{"tool_name":"Bash","tool_input":{"command":"git push origin main"',
+  ]) {
+    const denied = JSON.parse(runCli(stdin));
+    assert.equal(denied.hookSpecificOutput.permissionDecision, 'deny', stdin);
+    assert.match(
+      denied.hookSpecificOutput.permissionDecisionReason,
+      /the guard failed/
+    );
+    assert.equal(
+      JSON.parse(runCli(stdin, ['--codex'])).hookSpecificOutput
+        .permissionDecision,
+      'deny'
+    );
+    assert.equal(JSON.parse(runCli(stdin, ['--cursor'])).permission, 'deny');
+  }
+});
+
+test('every lexer advances or refuses: CR, CRLF, U+00A0, U+2028, form feed and tab', () => {
+  for (const command of [
+    'git push --force origin main\r',
+    'git status\r\n',
+    'git status\r\ngit push origin HEAD:refs/heads/feature',
+    'git status\rgit push origin main',
+    'git push origin main\u00a0',
+    'git\u00a0push origin main',
+    'git push\u2028origin main',
+    'git push\u2029origin main',
+    'git\fpush origin main',
+    'git\vpush origin main',
+    'git status \u3000',
+    'git status\u200b',
+  ]) {
+    assertDeny(bash(command), /carriage return|U\+|outside quotes/);
+    assertDeny(powershell(command), /carriage return|U\+|outside quotes/);
+    assert.equal(
+      runCursor(cursorShell(command), { platform: 'win32' }).permission,
+      'deny',
+      JSON.stringify(command)
+    );
+    assert.equal(
+      runCursor(cursorShell(command)).permission,
+      'deny',
+      JSON.stringify(command)
+    );
+  }
+  // A tab separates words in every reading; a no-break space inside quotes
+  // is literal text in both shells.
+  assertSilent(bash('git\tstatus'));
+  assertSilent(bash('git log --grep "a\u00a0b"'));
+  assert.equal(
+    runCursor(cursorShell('git\tstatus'), { platform: 'win32' }),
+    null
   );
-  assert.equal(raw.hookSpecificOutput.permissionDecision, 'deny');
+});
+
+test('the CLI fails closed when the decision throws or never returns', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'gs-push-guard-runner-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const fixture = join(dir, 'decisions.mjs');
+  writeFileSync(
+    fixture,
+    [
+      "export const throws = () => { throw new Error('injected'); };",
+      'export const loops = () => { for (;;); };',
+      "export const odd = () => 'allow';",
+      'export const silent = () => null;',
+    ].join('\n')
+  );
+  const deny = reason => ({ denied: reason });
+  const run = (exportName, timeoutMs = 2000) =>
+    decideFailClosed({
+      module: pathToFileURL(fixture).href,
+      exportName,
+      raw: '{}',
+      deny,
+      timeoutMs,
+    });
+  assert.match(
+    (await run('throws')).denied,
+    /the guard failed \(Error: injected\)/
+  );
+  assert.match((await run('loops', 300)).denied, /no decision within 300 ms/);
+  assert.match((await run('odd')).denied, /unexpected value/);
+  assert.match((await run('missing')).denied, /the guard failed/);
+  assert.equal(await run('silent'), null);
+  // The real entry point, with a throw injected through its dependencies.
+  assert.equal(
+    decide(bash('git push origin feature'), {
+      pushTargetOf: () => {
+        throw new Error('injected');
+      },
+    }).hookSpecificOutput.permissionDecision,
+    'ask'
+  );
+});
+
+test('a push chained after a command that can change refs asks', () => {
+  for (const command of [
+    'git tag feature && git push origin feature',
+    'git branch -f feature main && git push origin feature',
+    'git checkout -b other && git push -u origin other',
+    'git switch other && git push origin HEAD:refs/heads/feature',
+    'git fetch --tags && git push origin feature',
+    'git tag -a v2 -m x; git push origin HEAD:refs/heads/feature',
+    'git reset --hard v1 && git push origin feature',
+    'git -C /repo/work stash && git push origin feature',
+  ])
+    assertAsk(bash(command), /earlier command in the same call/);
+  for (const command of [
+    'git add -A && git commit -F msg.txt && git push origin HEAD:refs/heads/feature',
+    'git branch --show-current && git push origin feature',
+    'git tag -l && git push origin feature',
+    'git push origin feature && git tag v9',
+  ])
+    assertSilent(bash(command));
+});
+
+test('a quoted ~ or one cmd.exe reads literally is an unknown directory', () => {
+  for (const command of [
+    "cd '~/work' && git push origin feature",
+    'cd "~/work" && git push origin feature',
+    "git -C '~/work' push origin feature",
+  ])
+    assertAsk(bash(command), /working directory could not be determined/);
+  assert.equal(
+    runCursor(cursorShell('cd ~/work && git push origin feature'), {
+      platform: 'win32',
+    }).permission,
+    'ask'
+  );
 });
 
 const cursorShell = (command, cwd = WORK) => ({
@@ -643,7 +776,7 @@ test("the CLI answers Cursor in Cursor's shape", t => {
       .permission,
     'deny'
   );
-  assert.equal(runCli('not json', ['--cursor']), '');
+  assert.equal(JSON.parse(runCli('not json', ['--cursor'])).permission, 'deny');
   const mcpDeny = JSON.parse(
     runCli(
       JSON.stringify(
@@ -701,13 +834,46 @@ for (const path of ['.claude/settings.json', '.codex/hooks.json'])
 // test suites, recorded with the old decisions in guard-regressions.jsonl).
 // Each one they stopped must still be stopped: denied by the allowlist, or a
 // literal allowlisted push that the checkout checks ask about.
-const corpus = readFileSync(
+// Entries recorded against a temporary real-Git fixture keep a neutral
+// `<fixture-tmp>` placeholder instead of the recording machine's temp path;
+// it maps to a fresh empty directory here (the recorded fixture is gone).
+const corpusText = readFileSync(
   new URL('./guard-regressions.jsonl', import.meta.url),
   'utf8'
-)
+);
+const fixtureTmp = mkdtempSync(join(tmpdir(), 'gs-push-guard-corpus-'));
+process.on('exit', () => rmSync(fixtureTmp, { recursive: true, force: true }));
+const withFixture = value =>
+  typeof value === 'string'
+    ? value.replaceAll('<fixture-tmp>', fixtureTmp.replace(/\\/g, '/'))
+    : value;
+const corpus = corpusText
   .split('\n')
   .filter(Boolean)
-  .map(line => JSON.parse(line));
+  .map(line => JSON.parse(line))
+  .map(entry =>
+    typeof entry.input?.cwd === 'string'
+      ? {
+          ...entry,
+          input: { ...entry.input, cwd: withFixture(entry.input.cwd) },
+        }
+      : entry
+  );
+
+test('the guard corpus holds no machine-local user paths', () => {
+  for (const pattern of [
+    /[A-Za-z]:(?:\\\\|\\|\/)Users(?:\\\\|\\|\/)/i,
+    /\/Users\//,
+    /\/home\//,
+    /AppData/i,
+  ])
+    assert.doesNotMatch(corpusText, pattern);
+  assert.ok(
+    corpus.some(entry =>
+      entry.input.cwd?.startsWith(fixtureTmp.replace(/\\/g, '/'))
+    )
+  );
+});
 // Literal allowlisted pushes whose old intervention came from a test-specific
 // fake checkout; the semantic checks they exercised are tested above.
 const PASSES_AS_LITERAL = new Set([
@@ -728,7 +894,15 @@ test('rounds 1-6: every push or bypass the old guard stopped is still stopped', 
         pushTargetOf,
         platform: entry.platform ?? 'linux',
       });
-    else if (entry.kind === 'raw') decision = decideRaw(entry.input);
+    else if (entry.kind === 'raw')
+      // Unreadable input: the CLI denies whatever decideHookInput throws on.
+      decision = (() => {
+        try {
+          return decideHookInput(entry.input);
+        } catch {
+          return { permission: 'deny' };
+        }
+      })();
     else
       decision = decide(entry.input, {
         pushTargetOf,

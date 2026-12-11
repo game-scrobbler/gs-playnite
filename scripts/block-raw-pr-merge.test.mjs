@@ -157,7 +157,7 @@ test('other tools and malformed input are ignored', () => {
   );
 });
 
-test('the CLI denies on stdout and allows silently, including bad input', () => {
+test('the CLI denies on stdout, allows silently and fails closed on bad input', () => {
   const run = input =>
     execFileSync(
       process.execPath,
@@ -168,7 +168,34 @@ test('the CLI denies on stdout and allows silently, including bad input', () => 
   const denied = JSON.parse(run(JSON.stringify(bash('gh pr merge 1'))));
   assert.equal(denied.hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(run(JSON.stringify(bash('gh pr view 1'))), '');
-  assert.equal(run('not json'), '');
+  for (const input of ['not json', '', 'null', '[]', '{"tool_name":"Bash"']) {
+    const failed = JSON.parse(run(input)).hookSpecificOutput;
+    assert.equal(failed.permissionDecision, 'deny', input);
+    assert.match(failed.permissionDecisionReason, /the guard failed/);
+  }
+});
+
+test('an unsupported form is refused without implying a merge', () => {
+  const reason = command =>
+    decide(bash(command)).hookSpecificOutput.permissionDecisionReason;
+  for (const command of [
+    'git status | head',
+    'git status\r',
+    'git\u00a0status',
+  ]) {
+    assert.match(reason(command), /Allowed forms/, command);
+    assert.doesNotMatch(reason(command), /Merge with|may merge/, command);
+  }
+  for (const command of [
+    'gh pr merge 1',
+    "g'h' pr me'r'ge 1",
+    'echo gh pr merge 1 | sh',
+  ])
+    assert.match(
+      reason(command),
+      /Merge with `node scripts\/merge-pr/,
+      command
+    );
 });
 
 for (const path of ['.claude/settings.json', '.codex/hooks.json'])

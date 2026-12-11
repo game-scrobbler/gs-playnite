@@ -499,3 +499,56 @@ test('powershell passes only as -File <script>.ps1 with literal arguments', () =
   ])
     denied(command);
 });
+
+test('both lexers advance or refuse every whitespace character', () => {
+  for (const command of [
+    'git push --force origin main\r',
+    'git status\r\n',
+    'git status\rgit push origin main',
+    'git\u00a0status',
+    'git status\u2028git push origin main',
+    'git\fstatus',
+    'git\vstatus',
+    '\u00a0git status',
+  ])
+    for (const options of [{}, { powershell: true }, { cmd: true }])
+      denied(command, /carriage return|U\+/, options);
+  for (const options of [{}, { cmd: true }]) {
+    allowed('git\tstatus', options);
+    allowed('git log --grep "a\u00a0b"', options);
+  }
+});
+
+test('a quoted ~ is a literal directory, so the push directory is unknown', () => {
+  const home = evaluate('cd ~/work && git push origin feature', {
+    cwd: '/repo',
+  });
+  assert.notEqual(home.pushes[0].dir, null);
+  for (const command of [
+    "cd '~/work' && git push origin feature",
+    'git -C "~/work" push origin feature',
+  ])
+    assert.equal(evaluate(command, { cwd: '/repo' }).pushes[0].dir, null);
+  const cmd = evaluate('cd ~/work && git push origin feature', {
+    cwd: 'C:/repo',
+    cmd: true,
+  });
+  assert.ok(cmd.pushes.some(push => push.dir === null));
+});
+
+test('a push after a command that can change refs is marked', () => {
+  const marked = command =>
+    evaluate(command, { cwd: '/repo' }).pushes.map(
+      push => !!push.afterRefChange
+    );
+  assert.deepEqual(marked('git tag feature && git push origin feature'), [
+    true,
+  ]);
+  assert.deepEqual(marked('git checkout -b x && git push -u origin x'), [true]);
+  assert.deepEqual(
+    marked('git commit -F m.txt && git push origin HEAD:refs/heads/x'),
+    [false]
+  );
+  assert.deepEqual(marked('git tag --list && git push origin x'), [false]);
+  assert.deepEqual(marked('git push origin x && git tag v1'), [false]);
+});

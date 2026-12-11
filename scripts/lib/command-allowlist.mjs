@@ -291,6 +291,19 @@ const describe = char =>
       ? 'a control character'
       : `\`${char}\``;
 
+// Whitespace other than a space, a tab and a line feed (a carriage return,
+// a form feed, a no-break space, U+2028 and the like): the shells disagree on
+// it, so both lexers refuse it instead of looping on it.
+const unsupportedSpace = char =>
+  char !== ' ' &&
+  char !== '\t' &&
+  char !== '\n' &&
+  /[\s\u200b\ufeff]/.test(char);
+const unsupportedText = char =>
+  char === ''
+    ? 'an unexpected end of the command'
+    : `${char === '\r' ? 'a carriage return' : `U+${char.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`} (only spaces, tabs and line feeds separate words)`;
+
 // The first character a quoted string may not hold: PowerShell's typographic
 // quotes end its strings early, and control characters (other than a tab, and
 // a line break inside single quotes) are never literal text here.
@@ -343,11 +356,15 @@ function lexPortable(text, { powershell = false } = {}) {
       index++;
       continue;
     }
-    if (char === '\n' || (char === '\r' && text[index + 1] === '\n')) {
+    if (char === '\n') {
       end('\n', index);
-      index += char === '\r' ? 2 : 1;
+      index++;
       continue;
     }
+    // Bash keeps a carriage return as part of the word and PowerShell reads
+    // it (and other Unicode whitespace) as a separator, so no reading is
+    // shared. Every character either advances the lexer or is refused here.
+    if (unsupportedSpace(char)) throw new LexError(unsupportedText(char));
     if (char === ';') {
       end(';', index);
       index++;
@@ -451,6 +468,7 @@ function lexPortable(text, { powershell = false } = {}) {
           throw new LexError('an empty quoted string inside a word');
       }
     }
+    if (index === start) throw new LexError(unsupportedText(text[index] ?? ''));
     const raw = text.slice(start, index);
     if (/^\d+$/.test(raw) && /[<>]/.test(text[index] ?? ''))
       throw new LexError('a numbered redirect such as `2>file`');
@@ -500,6 +518,7 @@ function lexCmd(text) {
       index += char === '\r' ? 2 : 1;
       continue;
     }
+    if (unsupportedSpace(char)) throw new LexError(unsupportedText(char));
     if (text.startsWith('&&', index) || text.startsWith('||', index)) {
       end(text.slice(index, index + 2), index);
       index += 2;
@@ -533,11 +552,17 @@ function lexCmd(text) {
     let value = '';
     let raw = '';
     let quote = false;
+    const start = index;
     while (index < text.length) {
       const c = text[index];
+      if (c === '\r' || c === '\n') {
+        if (quote) throw new LexError('a line break inside a quoted string');
+        if (c === '\n' || text[index + 1] === '\n') break;
+        throw new LexError(unsupportedText(c));
+      }
+      if ((!quote && unsupportedSpace(c)) || (isControl(c) && c !== '\t'))
+        throw new LexError(unsupportedText(c));
       if (!quote && /[\s&|<>]/.test(c)) break;
-      if (c === '\r' || c === '\n')
-        throw new LexError('a line break inside a quoted string');
       if (c === '%') throw new LexError('`%` (cmd.exe expands `%VAR%`)');
       if (c === '"') quote = !quote;
       else if (c === '^' && !quote) {
@@ -553,6 +578,7 @@ function lexCmd(text) {
       index++;
     }
     if (quote) throw new LexError('an unterminated quoted string');
+    if (index === start) throw new LexError(unsupportedText(text[index] ?? ''));
     if (/^\d+$/.test(raw) && /[<>]/.test(text[index] ?? ''))
       throw new LexError('a numbered redirect such as `2>file`');
     tokens.push({ value, raw, quoted: /"/.test(raw), status: false });
@@ -609,6 +635,16 @@ export function resolveDir(target, base) {
 }
 
 const deny = reason => ({ deny: reason });
+
+// A cd or -C target as the shell reads it. Bash expands a leading `~` only
+// when it is unquoted, PowerShell resolves `~` even inside quotes and cmd.exe
+// never does, so a `~` that any reading leaves literal is an unknown
+// directory rather than a guess.
+function targetDir(token, base, mode) {
+  if (token.value.startsWith('~') && (mode.cmd || token.raw !== token.value))
+    return null;
+  return resolveDir(token.value, base);
+}
 
 // A token excused from the verb check: a file path that merely contains the
 // word (scripts/merge-pr.mjs, .github/workflows/ci.yml), never a URL, a
@@ -740,7 +776,7 @@ const STATE_PROGRAMS = new Set([
  * Checks one literal segment. Returns {ok: true}, {deny: reason},
  * {cd: dir} or {push: {dir, args}}.
  */
-function classify(tokens, dir) {
+function classify(tokens, dir, mode = {}) {
   let start = 0;
   while (
     start < tokens.length - 1 &&
@@ -765,14 +801,19 @@ function classify(tokens, dir) {
     return deny('a quoted program name');
   const name = progName(program.value);
   const exact = program.value.toLowerCase().replace(/\.exe$/, '');
-  if (exact === 'git') return classifyGit(tokens, dir);
+  if (exact === 'git') return classifyGit(tokens, dir, mode);
   if (exact === 'gh') return classifyGh(tokens);
   if (name === 'git' || name === 'gh')
     return deny(`${program.value}: run git and gh by name, not by path`);
   if (exact === 'cd') {
     if (tokens.length > 2) return deny('cd with more than one argument');
     return {
-      cd: tokens.length === 1 ? homedir() : resolveDir(tokens[1].value, dir),
+      cd:
+        tokens.length === 1
+          ? mode.cmd
+            ? null // cmd.exe's bare cd prints the directory
+            : homedir()
+          : targetDir(tokens[1], dir, mode),
     };
   }
   if (KEYWORDS.has(program.value.toLowerCase()))
@@ -1000,7 +1041,7 @@ const CONFIG_READ =
 const CONFIG_SCOPE =
   /^(?:--global|--local|--system|--worktree|--show-origin|--show-scope|--null|-z|--name-only|--includes|--no-includes|--bool|--int|--path|--type=\w+|--default=.*)$/;
 
-function classifyGit(tokens, dir) {
+function classifyGit(tokens, dir, mode = {}) {
   let index = 1;
   let gitDir = dir;
   while (index < tokens.length && tokens[index].value.startsWith('-')) {
@@ -1008,7 +1049,7 @@ function classifyGit(tokens, dir) {
     if (option === '-C') {
       const target = tokens[index + 1];
       if (!target) return deny('git -C without a directory');
-      gitDir = resolveDir(target.value, gitDir);
+      gitDir = targetDir(target, gitDir, mode);
       index += 2;
     } else if (option === '--no-pager' || option === '-P') index++;
     else
@@ -1072,7 +1113,36 @@ function classifyGit(tokens, dir) {
       (args.length === 2 && ['show', 'get-url'].includes(args[0]));
     if (!ok) return deny('git remote other than -v, show or get-url');
   }
-  return { ok: true };
+  return { ok: true, refChange: changesRefs(sub, args) };
+}
+
+// Subcommands that can create a tag, rename or switch a branch or change what
+// a branch tracks. The push checks read the checkout before the whole command
+// runs, so a push chained after one of these is checked against stale state.
+// Committing, merging or rebasing in place only moves the current branch tip,
+// which no push check reads.
+const LISTING =
+  /^(?:-a|-r|-v|-vv|-l|--all|--remotes|--list|--verbose|--show-current|--no-color|--color(?:=.*)?|--sort=.*|--format=.*|--contains|--no-contains|--merged|--no-merged|--points-at)$/;
+function changesRefs(sub, args) {
+  if (['branch', 'tag'].includes(sub))
+    return (
+      args.some(arg => !LISTING.test(arg)) &&
+      !args.some(arg => /^(?:-l|--list|--show-current)$/.test(arg))
+    );
+  return [
+    'checkout',
+    'switch',
+    'reset',
+    'fetch',
+    'pull',
+    'clone',
+    'worktree',
+    'stash',
+    'rebase',
+    'update-ref',
+    'symbolic-ref',
+    'replace',
+  ].includes(sub);
 }
 
 const PUSH_OPTIONS = new Set([
@@ -1335,13 +1405,18 @@ export function evaluate(command, options = {}) {
     let dir = options.cwd ?? null;
     let chained = false;
     let previous = null;
+    let refsChanged = false;
     for (const segment of segments) {
-      const result = classify(segment.tokens, dir);
+      const result = classify(segment.tokens, dir, { cmd: lex === lexCmd });
       if (result.deny)
         return deny(
           `\`${segment.tokens.map(token => token.raw).join(' ')}\` is not allowed: ${result.deny}`
         );
-      if (result.push) pushes.push(result.push);
+      if (result.push)
+        pushes.push(
+          refsChanged ? { ...result.push, afterRefChange: true } : result.push
+        );
+      if (result.refChange) refsChanged = true;
       if ('cd' in result) {
         dir = previous === '||' ? null : result.cd;
         chained = true;

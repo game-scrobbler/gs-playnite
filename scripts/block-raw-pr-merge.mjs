@@ -15,9 +15,9 @@
 // form, and no allowlisted form merges a pull request (`gh pr merge`, a
 // non-GET `gh api` call to pulls/<n>/merge and GraphQL mutations are not on
 // the list). Everything else is denied.
-import { readFileSync } from 'node:fs';
 
 import { evaluate, FORMS_TEXT } from './lib/command-allowlist.mjs';
+import { runHook } from './lib/hook-runner.mjs';
 import { isMainModule } from './lib/is-main.mjs';
 
 const GUARD =
@@ -79,34 +79,40 @@ export function mcpMergeReason(tool, input) {
 export function rawMergeReason(input) {
   const tool = input?.tool_name ?? '';
   const mcp = mcpMergeReason(tool, input?.tool_input);
-  if (mcp) return mcp;
+  if (mcp) return { reason: mcp, merge: true };
   // Claude Code's PowerShell tool (Windows) carries the same tool_input.command.
   if (tool !== 'Bash' && tool !== 'PowerShell') return null;
   const command = input?.tool_input?.command;
   if (command === undefined || command === null) return null;
-  const result = evaluate(
-    typeof command === 'string' ? command : JSON.stringify(command)
-  );
-  if (result.deny)
-    return (
-      'This command is refused because ' +
-      result.deny +
-      ', so it may merge a pull request without the guard. ' +
-      FORMS_TEXT
-    );
-  return null;
+  const text = typeof command === 'string' ? command : JSON.stringify(command);
+  const result = evaluate(text, { powershell: tool === 'PowerShell' });
+  if (!result.deny) return null;
+  return {
+    reason:
+      'This command is refused because ' + result.deny + '. ' + FORMS_TEXT,
+    merge: mentionsMerge(text),
+  };
 }
 
+// Whether a refused command names a merge at all (quotes, escapes and carets
+// removed). Only then does the denial point at the merge guard; a pipe in
+// `git status | head` gets the syntax reason and the allowed forms alone.
+const mentionsMerge = text =>
+  /merge/i.test(
+    text.replace(/['"\x60^\\\u2018\u2019\u201a\u201b\u201c\u201d\u201e]/g, '')
+  );
+
 export function decide(input) {
-  const reason = rawMergeReason(input);
-  if (!reason) return null;
+  const found = rawMergeReason(input);
+  if (!found) return null;
+  if (!found.merge) return failureDenial(found.reason);
   return {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
       permissionDecision: 'deny',
       permissionDecisionReason:
         '[merge guard] ' +
-        reason +
+        found.reason +
         ' Merge with `' +
         GUARD +
         '`. It refuses failing or pending CI and unresolved review threads' +
@@ -116,14 +122,29 @@ export function decide(input) {
   };
 }
 
-if (isMainModule(import.meta.url)) {
-  let input;
-  try {
-    input = JSON.parse(readFileSync(0, 'utf8'));
-  } catch {
-    // Unreadable hook input: allow, so a hook bug never blocks every command.
-    process.exit(0);
-  }
-  const decision = decide(input);
-  if (decision) process.stdout.write(JSON.stringify(decision));
+/**
+ * Decision for one raw hook payload (the text on stdin). Throws when the
+ * payload is not a JSON object; the CLI turns any throw into a denial.
+ */
+export function decideHookInput(raw) {
+  const input = JSON.parse(raw);
+  if (input === null || typeof input !== 'object' || Array.isArray(input))
+    throw new Error('the hook input is not a JSON object');
+  return decide(input);
 }
+
+/** The denial printed when the guard itself fails. */
+export const failureDenial = reason => ({
+  hookSpecificOutput: {
+    hookEventName: 'PreToolUse',
+    permissionDecision: 'deny',
+    permissionDecisionReason: `[merge guard] ${reason}`,
+  },
+});
+
+if (isMainModule(import.meta.url))
+  await runHook({
+    module: import.meta.url,
+    exportName: 'decideHookInput',
+    deny: reason => failureDenial(`Blocked because ${reason}. ${FORMS_TEXT}`),
+  });

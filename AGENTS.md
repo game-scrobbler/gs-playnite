@@ -195,8 +195,17 @@ configuration cannot widen or redirect it (effective `push.followTags`, a mirror
 remote, a local tag of the source's name, submodule recursion, and for a
 branch-only refspec `remote.<name>.push` or `push.default=upstream`). When one
 fails, Claude Code and Cursor show an approval prompt; Codex hooks cannot ask, so
-there the hook denies and a human runs that push. A command outside the allowlist
-is denied in every tool. Both hook registrations also cover GitHub MCP tools: file
+there the hook denies and a human runs that push. The checks read the checkout
+before the command runs, so a push chained after a git command that can create a
+tag or switch, move or rename a branch (`tag`, `branch`, `checkout`, `switch`,
+`reset`, `fetch`, `pull`, `stash` and similar) also needs intervention: run the push
+as its own command. Committing before a push in the same command is fine. A `~` the
+shell would not expand (quoted, or under cmd.exe) makes the directory unknown. A
+command outside the allowlist, including one with a carriage return or whitespace
+other than spaces, tabs and line feeds outside quotes, is denied in every tool. Both
+hooks fail closed: the decision runs in a worker thread (`scripts/lib/hook-runner.mjs`),
+and unreadable input, an exception or no answer within 10 seconds prints a denial
+instead of letting the command through. Both hook registrations also cover GitHub MCP tools: file
 and ref writers with a protected or implicit target, tag refs, ref deletions and
 forced updates need intervention, and merge tools are denied. Cursor runs the push
 guard as its `beforeShellExecution` and `beforeMCPExecution` hooks; for MCP calls
