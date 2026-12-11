@@ -22,6 +22,7 @@
 // that pushes without its text naming the verb stays out of reach, and a
 // command can be staged across several tool calls through files. Server-side
 // branch protection is the durable control where the plan allows it.
+import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
 
@@ -643,7 +644,31 @@ const deny = reason => ({ deny: reason });
 function targetDir(token, base, mode) {
   if (token.value.startsWith('~') && (mode.cmd || token.raw !== token.value))
     return null;
+  if (mode.physical && hasParentStep(token.value))
+    return physicalDir(token.value, base);
   return resolveDir(token.value, base);
+}
+
+const hasParentStep = path => /(?:^|[/\\])\.\.(?:[/\\]|$)/.test(path);
+
+// Git changes into a -C directory with chdir, so on POSIX `link/..` is the
+// parent of wherever the symlink points, not the directory holding it (cd
+// in bash and PowerShell collapses `..` textually first, and Windows path
+// handling is textual too). Resolve such a path through the filesystem;
+// when it does not resolve, the directory is unknown.
+function physicalDir(target, base) {
+  if (process.platform === 'win32') return resolveDir(target, base);
+  let path = String(target);
+  if (/^~(?:\/|$)/.test(path)) path = homedir() + path.slice(1);
+  if (!path.startsWith('/')) {
+    if (!base) return null;
+    path = `${base}/${path}`;
+  }
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return null;
+  }
 }
 
 // A token excused from the verb check: a file path that merely contains the
@@ -1049,7 +1074,7 @@ function classifyGit(tokens, dir, mode = {}) {
     if (option === '-C') {
       const target = tokens[index + 1];
       if (!target) return deny('git -C without a directory');
-      gitDir = targetDir(target, gitDir, mode);
+      gitDir = targetDir(target, gitDir, { ...mode, physical: true });
       index += 2;
     } else if (option === '--no-pager' || option === '-P') index++;
     else
@@ -1060,8 +1085,8 @@ function classifyGit(tokens, dir, mode = {}) {
   const sub = tokens[index]?.value;
   if (!sub) return deny('git without a subcommand');
   const args = tokens.slice(index + 1).map(token => token.value);
-  if (args.includes('--no-verify'))
-    return deny('--no-verify, which AGENTS.md prohibits');
+  const skip = hookSkipOption(sub, args);
+  if (skip) return deny(`${skip}, which AGENTS.md prohibits (--no-verify)`);
   if (sub === 'push') {
     const reason = pushFormReason(tokens.slice(index + 1));
     if (reason) return deny(reason);
@@ -1143,6 +1168,51 @@ function changesRefs(sub, args) {
     'symbolic-ref',
     'replace',
   ].includes(sub);
+}
+
+// Subcommands with a --no-verify option (it skips the pre-commit,
+// commit-msg, pre-merge-commit, pre-rebase or pre-push hook), and the options
+// of each that take the next word as a value (a message is not an option).
+const HOOK_SKIPPING = new Map([
+  [
+    'commit',
+    /^(?:-[mFCct]|--(?:message|file|reuse-message|reedit-message|template|author|date|trailer|fixup|squash|cleanup|pathspec-from-file))$/,
+  ],
+  [
+    'merge',
+    /^(?:-[mFsX]|--(?:message|file|strategy|strategy-option|cleanup|into-name))$/,
+  ],
+  [
+    'pull',
+    /^(?:-[sX]|--(?:strategy|strategy-option|upload-pack|depth|deepen|shallow-since|shallow-exclude|negotiation-tip))$/,
+  ],
+  ['rebase', /^(?:-[sXx]|--(?:onto|strategy|strategy-option|exec|empty))$/],
+  [
+    'am',
+    /^(?:-[pC]|--(?:directory|exclude|include|whitespace|resolvemsg|patch-format))$/,
+  ],
+  [
+    'cherry-pick',
+    /^(?:-[mX]|--(?:mainline|strategy|strategy-option|cleanup))$/,
+  ],
+  ['revert', /^(?:-[mX]|--(?:mainline|strategy|strategy-option|cleanup))$/],
+  ['push', /^$/],
+]);
+
+// The hook-skipping option a git command passes, or null. Git accepts any
+// unambiguous prefix of a long option (`--no-verif`). Search patterns and
+// other operands (`git grep -e --no-verify`) are not options.
+function hookSkipOption(sub, args) {
+  const takesValue = HOOK_SKIPPING.get(sub);
+  if (!takesValue) return null;
+  for (let at = 0; at < args.length; at++) {
+    const arg = args[at];
+    if (arg === '--') return null;
+    if (/^--no-veri(?:fy?)?$/.test(arg) || arg.startsWith('--no-verify='))
+      return arg;
+    if (takesValue.test(arg)) at++;
+  }
+  return null;
 }
 
 const PUSH_OPTIONS = new Set([

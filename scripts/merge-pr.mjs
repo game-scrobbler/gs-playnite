@@ -31,7 +31,10 @@ export class MergeGuardError extends Error {}
 // include dotfiles; Node's filesystem glob matcher excludes them by default.
 // Refuse unsupported syntax if the workflow policy changes in the future.
 export function matchesWorkflowPath(path, glob) {
-  if (['!', '?', '[', ']', '{', '}', '\\'].some(char => glob.includes(char)))
+  // `+` repeats the previous character in GitHub patterns; it is refused too.
+  if (
+    ['!', '?', '+', '[', ']', '{', '}', '\\'].some(char => glob.includes(char))
+  )
     throw new MergeGuardError('Unsupported workflow path pattern: ' + glob);
   let pattern = '^';
   for (let index = 0; index < glob.length; index++) {
@@ -259,6 +262,12 @@ export async function restReviewThreads(api, number, expectedHead) {
   });
 }
 
+const threadStates = threads =>
+  threads
+    .map(thread => JSON.stringify([thread.id, thread.isResolved]))
+    .sort()
+    .join('\n');
+
 // Unresolved review threads block a merge whoever opened them, bots included:
 // on 2026-11-11 three PRs merged past open Sourcery threads. Outdated threads
 // still count; resolve them on GitHub once they are handled.
@@ -267,7 +276,8 @@ export async function reviewThreads(
   number,
   expectedHead,
   inspectPull,
-  readRest = inspectPull ? undefined : restReviewThreads
+  readRest = inspectPull ? undefined : restReviewThreads,
+  confirm = true
 ) {
   const [owner, name] = REPOSITORY.split('/');
   const threads = [];
@@ -323,6 +333,23 @@ export async function reviewThreads(
         new Set(threads.map(thread => thread.id)).size !== threads.length
       )
         throw new MergeGuardError('Incomplete or changing review threads');
+      // A thread on an earlier page can be reopened while later pages are
+      // read. Read every page once more (GraphQL only) and refuse unless
+      // each thread's resolution is unchanged, as the REST route does.
+      if (page > 0 && confirm) {
+        const again = await reviewThreads(
+          api,
+          number,
+          expectedHead,
+          inspectPull,
+          null,
+          false
+        );
+        if (threadStates(again) !== threadStates(threads))
+          throw new MergeGuardError(
+            'Review threads changed while their pages were read'
+          );
+      }
       return threads;
     }
     after = connection.pageInfo.endCursor;
@@ -560,7 +587,7 @@ const REVIEWS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $af
         totalCount
         pageInfo { hasNextPage endCursor }
         nodes {
-          id state submittedAt authorAssociation
+          id state submittedAt authorAssociation authorCanPushToRepository
           author { login __typename ... on Node { id } }
           commit { oid }
         }
@@ -940,6 +967,28 @@ export function assertReady(
   return result;
 }
 
+// After a merge request failed, read the PR to learn whether GitHub merged
+// it anyway. Unknown stays unknown: the operator must check before retrying.
+async function mergeOutcome(api, root, number) {
+  let pull;
+  try {
+    [pull] = pages(await api(root + '/pulls/' + number), 'pull request');
+  } catch {
+    pull = undefined;
+  }
+  if (pull?.merged === true && SHA.test(pull.merge_commit_sha ?? ''))
+    return { merged: true, sha: pull.merge_commit_sha };
+  if (pull?.merged === false && pull.state === 'open')
+    throw new MergeGuardError(
+      'The merge request failed and GitHub reports the PR as open and not merged'
+    );
+  throw new MergeGuardError(
+    'MERGE OUTCOME UNKNOWN: the merge request failed and the PR state could not be confirmed. Check PR ' +
+      number +
+      ' on GitHub before retrying'
+  );
+}
+
 export async function runGuard({
   api = ghApi,
   number,
@@ -975,7 +1024,10 @@ export async function runGuard({
     current?.head?.sha !== expectedHead ||
     current.base?.ref !== 'main' ||
     current.base.repo?.full_name !== REPOSITORY ||
-    current.state !== 'open'
+    current.state !== 'open' ||
+    current.draft !== false ||
+    !Object.hasOwn(current, 'auto_merge') ||
+    current.auto_merge !== null
   )
     throw new MergeGuardError(
       'PR head, base or state changed after the final merge preflight'
@@ -983,10 +1035,17 @@ export async function runGuard({
   const [main] = pages(await api(root + '/branches/main'), 'main branch');
   if (main?.name !== 'main' || main.commit?.sha !== final.base)
     throw new MergeGuardError('main moved after the final merge preflight');
-  const result = await api(root + '/pulls/' + number + '/merge', {
-    method: 'PUT',
-    body: { sha: expectedHead, merge_method: 'merge' },
-  });
+  let result;
+  try {
+    result = await api(root + '/pulls/' + number + '/merge', {
+      method: 'PUT',
+      body: { sha: expectedHead, merge_method: 'merge' },
+    });
+  } catch {
+    // A failed request may still have merged (a lost response). Ask GitHub
+    // which it was instead of reporting a failure that may be false.
+    result = await mergeOutcome(api, root, number);
+  }
   if (result?.merged !== true || !SHA.test(result.sha ?? ''))
     throw new MergeGuardError('GitHub did not confirm a completed merge');
   const unverified =
@@ -1019,6 +1078,28 @@ export async function runGuard({
   )
     throw new MergeGuardError(
       unverified + ' (found parents ' + (parents.join(', ') || 'none') + ')'
+    );
+  // The same parents also fit a merge into another branch at the same commit
+  // after a retarget, so the merge commit must be on main too: main equals
+  // it or descends from it.
+  let onMain;
+  try {
+    [onMain] = pages(
+      await api(root + '/compare/' + result.sha + '...main'),
+      'merge destination'
+    );
+  } catch {
+    throw new MergeGuardError(
+      unverified + ' (could not confirm that main contains the merge commit)'
+    );
+  }
+  if (
+    onMain?.base_commit?.sha !== result.sha ||
+    !['identical', 'ahead'].includes(onMain.status) ||
+    onMain.behind_by !== 0
+  )
+    throw new MergeGuardError(
+      unverified + ' (main does not contain the merge commit)'
     );
   return { ready: true, merged: true, sha: result.sha, ...final };
 }

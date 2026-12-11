@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/scripts/block-raw-pr-merge.mjs\""
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/block-raw-pr-merge.mjs\" || exit 2"
           }
         ]
       },
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/scripts/guard-git-push.mjs\" --codex"
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/guard-git-push.mjs\" --codex || exit 2"
           }
         ]
       }

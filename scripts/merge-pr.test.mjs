@@ -136,6 +136,18 @@ function fixture(
       writes.push({ endpoint, ...options });
       return response;
     }
+    const landed = /\/compare\/([0-9a-f]{40})\.\.\.main$/.exec(endpoint);
+    if (landed) {
+      const final = states[Math.min(index, states.length - 1)];
+      if (final.onMain instanceof Error) throw final.onMain;
+      return [
+        final.onMain ?? {
+          status: 'ahead',
+          behind_by: 0,
+          base_commit: { sha: landed[1] },
+        },
+      ];
+    }
     const merged = /\/commits\/([0-9a-f]{40})$/.exec(endpoint);
     if (merged) {
       const final = states[Math.min(index, states.length - 1)];
@@ -801,6 +813,15 @@ test('a PR retargeted or pushed after the final preflight is not merged', async 
     pull => {
       pull.state = 'closed';
     },
+    pull => {
+      pull.draft = true;
+    },
+    pull => {
+      pull.auto_merge = { merge_method: 'merge' };
+    },
+    pull => {
+      delete pull.auto_merge;
+    },
   ]) {
     const good = fixture([green()]);
     let pullReads = 0;
@@ -851,6 +872,132 @@ test('a merge that did not land on the checked main is reported loudly', async (
   );
 });
 
+test('a thread reopened while later pages are read refuses the merge', async () => {
+  const first = thread({ isResolved: true });
+  const second = thread({ isResolved: true });
+  const pagesFor = firstResolved => ({
+    first: threadPage([{ ...first, isResolved: firstResolved }], {
+      total: 2,
+      next: 'c1',
+    }),
+    c1: threadPage([second], { total: 2 }),
+  });
+  for (const [reopen, merges] of [
+    [false, true],
+    [true, false],
+  ]) {
+    const state = green();
+    state.threadPages = pagesFor(true);
+    const good = fixture([state]);
+    let firstPages = 0;
+    const api = async (endpoint, options) => {
+      if (
+        endpoint === 'graphql' &&
+        options.body.query.includes('reviewThreads(') &&
+        options.body.variables.after === null &&
+        ++firstPages === 2 &&
+        reopen
+      )
+        return pagesFor(false).first;
+      return good.api(endpoint, options);
+    };
+    const merge = runGuard({
+      api,
+      number: '273',
+      expectedHead: head,
+      merge: true,
+    });
+    if (merges) assert.equal((await merge).merged, true);
+    else
+      await assert.rejects(
+        merge,
+        /Review threads changed while their pages were read/
+      );
+    assert.equal(good.writes.length, merges ? 1 : 0);
+  }
+});
+
+test('a lost merge response is resolved from the PR, or reported as unknown', async () => {
+  const mergedSha = '3'.repeat(40);
+  for (const [after, outcome] of [
+    // GitHub merged before the response was lost: the merge is verified.
+    [{ merged: true, merge_commit_sha: mergedSha, state: 'closed' }, 'merged'],
+    // Not merged: a plain failure.
+    [{ merged: false, state: 'open' }, /reports the PR as open and not merged/],
+    // The PR cannot be read either: unknown.
+    [new Error('offline'), /MERGE OUTCOME UNKNOWN: .*Check PR 273/],
+  ]) {
+    const good = fixture([green()]);
+    let putDone = false;
+    const api = async (endpoint, options) => {
+      if (options?.method === 'PUT') {
+        await good.api(endpoint, options);
+        putDone = true;
+        throw new Error('connection reset');
+      }
+      if (putDone && endpoint.endsWith('/pulls/273')) {
+        if (after instanceof Error) throw after;
+        const [pull] = await good.api(endpoint, options);
+        return [{ ...pull, ...after }];
+      }
+      return good.api(endpoint, options);
+    };
+    const merge = runGuard({
+      api,
+      number: '273',
+      expectedHead: head,
+      merge: true,
+    });
+    if (outcome === 'merged') assert.equal((await merge).sha, mergedSha);
+    else await assert.rejects(merge, outcome);
+  }
+});
+
+test('a merge commit that main does not contain is reported loudly', async () => {
+  for (const [onMain, detail] of [
+    [
+      {
+        status: 'diverged',
+        behind_by: 1,
+        base_commit: { sha: '3'.repeat(40) },
+      },
+      /main does not contain the merge commit/,
+    ],
+    [
+      {
+        status: 'identical',
+        behind_by: 0,
+        base_commit: { sha: '8'.repeat(40) },
+      },
+      /main does not contain the merge commit/,
+    ],
+    [new Error('unavailable'), /could not confirm that main contains/],
+  ]) {
+    const { api, writes } = fixture([{ ...green(), onMain }]);
+    await assert.rejects(
+      runGuard({ api, number: '273', expectedHead: head, merge: true }),
+      error =>
+        error.message.startsWith('MERGED, BUT NOT AS CHECKED') &&
+        detail.test(error.message)
+    );
+    assert.equal(writes.length, 1);
+  }
+  // main at the merge commit, or ahead of it, passes.
+  for (const status of ['identical', 'ahead']) {
+    const { api } = fixture([
+      {
+        ...green(),
+        onMain: { status, behind_by: 0, base_commit: { sha: '3'.repeat(40) } },
+      },
+    ]);
+    assert.equal(
+      (await runGuard({ api, number: '273', expectedHead: head, merge: true }))
+        .merged,
+      true
+    );
+  }
+});
+
 test('an unconfirmed merge response is not reported as merged', async () => {
   const { api } = fixture([green()], { merged: false, message: 'Rejected' });
   await assert.rejects(
@@ -891,9 +1038,8 @@ function stripYamlComment(line) {
     else if (char === '#' && (index === 0 || /\s/.test(line[index - 1])))
       return line.slice(0, index).trimEnd();
   }
-  if (quote)
-    throw new Error('cannot read the unclosed quote in ' + line.trim());
-  return line.trimEnd();
+  // An open quote continues on the next line (a multi-line quoted scalar).
+  return quote ? null : line.trimEnd();
 }
 
 const BLOCK_SCALAR =
@@ -955,8 +1101,10 @@ function yamlLines(source) {
     block.entry.text = block.prefix + JSON.stringify(value);
     block = null;
   };
+  // A quoted scalar that spans lines: its text so far and where it started.
+  let open = null;
   for (const raw of source.split(/\r?\n/)) {
-    const indent = /^ */.exec(raw)[0].length;
+    let indent = /^ */.exec(raw)[0].length;
     if (block) {
       if (!raw.trim() || indent > block.entry.indent) {
         block.raw.push(raw);
@@ -964,8 +1112,32 @@ function yamlLines(source) {
       }
       finishBlock();
     }
-    if (/^ *\t/.test(raw)) throw new Error('cannot read tab indentation');
-    const text = stripYamlComment(raw).trim();
+    let joined = raw;
+    if (open) {
+      // YAML folding inside quotes: a line break is a space, an empty line
+      // a line feed, and in double quotes a trailing \ joins with nothing.
+      const piece = raw.trim();
+      if (!piece) {
+        open.text += '\n';
+        open.blank = true;
+        continue;
+      }
+      let joiner = open.blank ? '' : ' ';
+      if (!open.blank && /(?:^|[^\\])(?:\\\\)*\\$/.test(open.text)) {
+        open.text = open.text.slice(0, -1);
+        joiner = '';
+      }
+      joined = open.text + joiner + piece;
+      indent = open.indent;
+    } else if (/^ *\t/.test(raw))
+      throw new Error('cannot read tab indentation');
+    const stripped = stripYamlComment(joined);
+    if (stripped === null) {
+      open = { indent, text: joined.trimEnd(), blank: false };
+      continue;
+    }
+    open = null;
+    const text = stripped.trim();
     if (!text || (text === '---' && !lines.length)) continue;
     const entry = { indent, text };
     lines.push(entry);
@@ -984,6 +1156,7 @@ function yamlLines(source) {
     }
   }
   if (block) finishBlock();
+  if (open) throw new Error('cannot read the unclosed quote in ' + open.text);
   return lines;
 }
 
@@ -1071,6 +1244,18 @@ function parseFlow(text) {
   function value() {
     space();
     end();
+    // Anchors and aliases inside flow collections share the document's table.
+    const node = /^([&*])([^\s,[\]{}]+)/.exec(text.slice(index));
+    if (node) {
+      index += node[0].length;
+      if (node[1] === '*') {
+        if (!yamlAnchors.has(node[2])) fail();
+        return yamlAnchors.get(node[2]);
+      }
+      const anchored = value();
+      yamlAnchors.set(node[2], anchored);
+      return anchored;
+    }
     const open = text[index];
     if (open !== '[' && open !== '{') return scalar(true);
     index++;
@@ -1451,6 +1636,9 @@ function matrixCombinations(matrix) {
         )
     );
   }
+  // Include entries match only the original combinations; an entry that
+  // fits none becomes a job of its own, which later entries never extend.
+  const standalone = [];
   const combinations = base.map(original => ({
     original,
     values: { ...original },
@@ -1464,9 +1652,10 @@ function matrixCombinations(matrix) {
     );
     if (matches.length)
       for (const match of matches) Object.assign(match.values, entry);
-    else combinations.push({ original: { ...entry }, values: { ...entry } });
+    else standalone.push({ ...entry });
   }
-  return combinations.length ? combinations.map(({ values }) => values) : null;
+  const all = [...combinations.map(({ values }) => values), ...standalone];
+  return all.length ? all : null;
 }
 
 // The check names of all of a workflow's jobs.
@@ -1516,6 +1705,64 @@ test('include entries expand a matrix as GitHub does', () => {
       '    name: ${{ matrix.os }}-${{ matrix.node }}${{ matrix.extra }}\n    strategy:\n      matrix:\n        os: [linux, mac]\n        node: ["24", "26"]\n        exclude:\n          - os: mac\n            node: "24"\n        include:\n          - extra: ""\n          - os: linux\n            extra: "-x"\n          - os: bsd\n            node: "26"\n            extra: ""\n'
     ),
     ['linux-24-x', 'linux-26-x', 'mac-26', 'bsd-26']
+  );
+});
+
+test('multi-line quoted values, flow aliases and + patterns read as GitHub does', () => {
+  const jobs = body => workflowJobChecks('on: pull_request\njobs:\n' + body);
+  // A quoted name wrapped over lines folds to the single-line value.
+  assert.deepEqual(
+    jobs(
+      '  a:\n    name: "Playwright\n      E2E"\n  b:\n    name: \'Build and\n      Test\'\n  c:\n    name: "Lint \\\n      Fix"\n  d:\n    name: Playwright E2E\n'
+    ),
+    ['Playwright E2E', 'Build and Test', 'Lint Fix', 'Playwright E2E']
+  );
+  assert.throws(() => jobs('  a:\n    name: "open\n'), /unclosed quote/);
+  // An alias inside a flow collection resolves like the block form.
+  for (const source of [
+    'on:\n  push:\n    branches: &pr_branches [main, master]\n  pull_request: { branches: *pr_branches }\n',
+    'on:\n  push:\n    branches: &pr_branches [main, master]\n  pull_request:\n    branches: *pr_branches\n',
+  ])
+    assert.deepEqual(
+      triggerConfig(workflowTriggers(source).get('pull_request')),
+      { branches: ['main', 'master'] },
+      source
+    );
+  // `+` repeats a character in GitHub patterns: refused, not read literally.
+  for (const filter of [
+    { 'branches-ignore': ['mai+n'] },
+    { 'branches-ignore': ['main+'] },
+    { branches: ['ma+in'] },
+  ])
+    assert.throws(
+      () => prTriggerProblems(filter, null),
+      /Unsupported workflow path pattern/
+    );
+  assert.deepEqual(
+    prTriggerProblems({ 'branches-ignore': ['release/**'] }, null),
+    []
+  );
+  assert.deepEqual(prTriggerProblems({ 'branches-ignore': ['main'] }, null), [
+    'branches-ignore covers main',
+  ]);
+});
+
+test('include entries match only the original matrix combinations', () => {
+  const checks = body =>
+    workflowJobChecks('on: pull_request\njobs:\n  test:\n' + body);
+  // Two banana jobs: the second entry does not extend the first's row.
+  assert.deepEqual(
+    checks(
+      '    strategy:\n      matrix:\n        fruit: [apple]\n        include:\n          - fruit: banana\n          - fruit: banana\n            animal: cat\n'
+    ),
+    ['test (apple)', 'test (banana)', 'test (banana, cat)']
+  );
+  // Include-only entries with disjoint keys are two jobs.
+  assert.deepEqual(
+    checks(
+      '    strategy:\n      matrix:\n        include:\n          - os: linux\n          - node: "24"\n'
+    ),
+    ['test (linux)', 'test (24)']
   );
 });
 
@@ -3425,6 +3672,125 @@ test('a provider domain alone is agent evidence, and a vendor noreply marks an u
       expectedHead: head,
     }).satisfied,
     false
+  );
+});
+
+test('a model named in parentheses counts, and parentheses scan in linear time', () => {
+  assert.deepEqual(
+    trailerFamilies({
+      name: 'Cursor (Claude Opus 5.5)',
+      email: 'cursoragent@cursor.com',
+    }),
+    ['anthropic', 'cursor']
+  );
+  assert.equal(
+    evaluateCrossModelReview({
+      commitMessages: [
+        'fix: x\n\nCo-Authored-By: Cursor (Claude Opus 5.5) <cursoragent@cursor.com>',
+      ],
+      reviews: [
+        {
+          state: 'APPROVED',
+          commit_id: head,
+          user: { login: 'claude-code-reviewer[bot]', type: 'Bot' },
+        },
+      ],
+      prAuthorLogin: 'farzad',
+      expectedHead: head,
+    }).satisfied,
+    false
+  );
+  assert.deepEqual(
+    trailerFamilies({
+      name: 'Claude Sonnet 4.5 (1M context)',
+      email: 'noreply@anthropic.com',
+    }),
+    ['anthropic']
+  );
+  assert.deepEqual(
+    trailerFamilies({
+      name: 'Claude Martin (intern)',
+      email: 'cm@example.com',
+    }),
+    []
+  );
+  // Unmatched parentheses: one forward pass, not a rescan per parenthesis.
+  const started = performance.now();
+  trailerFamilies({
+    name: 'Claude ' + '('.repeat(200000),
+    email: 'a@example.com',
+  });
+  assert.ok(performance.now() - started < 500);
+});
+
+test('a separate sign-off paragraph keeps the co-author paragraph above it', () => {
+  const trailer = 'Co-Authored-By: Claude <noreply@anthropic.com>';
+  const signoff = 'Signed-off-by: Farzad <farzad@example.com>';
+  for (const message of [
+    // commit -s after a final paragraph Git does not read as trailers.
+    'fix: x\n\nBody.\n\n' +
+      trailer +
+      '\nGenerated attribution note.\n\n' +
+      signoff,
+    // And after a trailer block, where Git keeps one paragraph.
+    'fix: x\n\nBody.\n\n' + trailer + '\nRefs: #1\n' + signoff,
+  ])
+    assert.deepEqual(
+      parseTrailers(message),
+      [{ name: 'Claude', email: 'noreply@anthropic.com' }],
+      message
+    );
+  // Earlier prose and quoted examples stay outside the footer.
+  for (const message of [
+    'fix: x\n\n' + trailer + '\n\nMore prose.\n\n' + signoff,
+    'docs: x\n\nAdd a line such as\n' +
+      trailer +
+      '\nto each commit.\n\n' +
+      signoff,
+    'fix: x\n\n> ' + trailer + '\n\n' + signoff,
+  ])
+    assert.deepEqual(parseTrailers(message), [], message);
+});
+
+test('GitHub write access decides whether a cross-model change request blocks', () => {
+  const claude =
+    'fix: x\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>';
+  const approval = {
+    state: 'APPROVED',
+    commit_id: head,
+    user: { login: 'mehrad77', type: 'User' },
+    author_association: 'MEMBER',
+    submitted_at: '2026-12-01T00:02:00Z',
+  };
+  const request = fields => ({
+    state: 'CHANGES_REQUESTED',
+    commit_id: head,
+    user: { login: 'org-reader', type: 'User' },
+    author_association: 'MEMBER',
+    submitted_at: '2026-12-01T00:01:00Z',
+    ...fields,
+  });
+  const satisfied = fields =>
+    evaluateCrossModelReview({
+      commitMessages: [claude],
+      reviews: [request(fields), approval],
+      prAuthorLogin: 'farzad',
+      expectedHead: head,
+    }).satisfied;
+  // A read-only organization member does not block; a writer does.
+  assert.equal(satisfied({ authorCanPushToRepository: false }), true);
+  assert.equal(satisfied({ authorCanPushToRepository: true }), false);
+  // Without GitHub's answer, a MEMBER role is not proof of read-only access.
+  assert.equal(satisfied({}), false);
+  // Approval eligibility is unchanged: it still follows the reviewer's role.
+  assert.equal(
+    evaluateCrossModelReview({
+      commitMessages: [claude],
+      reviews: [{ ...approval, authorCanPushToRepository: false }],
+      prAuthorLogin: 'farzad',
+      expectedHead: head,
+    }).satisfied,
+    true
   );
 });
 

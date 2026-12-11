@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -597,6 +606,12 @@ test('the CLI fails closed when the decision throws or never returns', async t =
       'export const loops = () => { for (;;); };',
       "export const odd = () => 'allow';",
       'export const silent = () => null;',
+      'export const nothing = () => undefined;',
+      'export const empty = () => ({});',
+      "export const allow = () => ({ permission: 'allow', user_message: 'x', agent_message: 'x' });",
+      "export const allowHook = () => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'x' } });",
+      "export const askHook = () => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: 'x' } });",
+      "export const denyCursor = () => ({ permission: 'deny', user_message: 'x', agent_message: 'x' });",
     ].join('\n')
   );
   const deny = reason => ({ denied: reason });
@@ -616,6 +631,15 @@ test('the CLI fails closed when the decision throws or never returns', async t =
   assert.match((await run('odd')).denied, /unexpected value/);
   assert.match((await run('missing')).denied, /the guard failed/);
   assert.equal(await run('silent'), null);
+  // Only an explicit null is silence; anything but an ask or deny verdict in
+  // a host's shape is a failure.
+  for (const name of ['nothing', 'empty', 'allow', 'allowHook'])
+    assert.match((await run(name)).denied, /the guard failed/, name);
+  assert.equal(
+    (await run('askHook')).hookSpecificOutput.permissionDecision,
+    'ask'
+  );
+  assert.equal((await run('denyCursor')).permission, 'deny');
   // The real entry point, with a throw injected through its dependencies.
   assert.equal(
     decide(bash('git push origin feature'), {
@@ -823,6 +847,12 @@ for (const path of ['.claude/settings.json', '.codex/hooks.json'])
     for (const hook of entry.hooks) {
       assert.notEqual(hook.async, true);
       assert.equal(hook.type, 'command');
+      // A hook that cannot start must block, not let the call through:
+      // Claude Code's onFailure (v2.1.295+), and exit code 2 for Codex.
+      if (path.startsWith('.claude')) {
+        assert.equal(hook.onFailure, 'block');
+        assert.ok(hook.timeout >= 20);
+      } else assert.match(hook.command, / \|\| exit 2$/);
     }
     assert.equal(
       entry.hooks[0].command.includes('--codex'),
@@ -992,3 +1022,159 @@ test('issue #909: the reported push bypasses are denied', () => {
   // tags/v1 is the tag refs/tags/v1: the checkout check asks.
   assertAsk(bash('git push origin tags/v1'), /local tag/);
 });
+
+// A host-shaped CLI around runHook with a short deadline, for the timing tests.
+function runnerFixture(t, body) {
+  const dir = mkdtempSync(join(tmpdir(), 'gs-push-guard-runner-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const decisions = join(dir, 'decisions.mjs');
+  writeFileSync(decisions, body);
+  const cli = join(dir, 'cli.mjs');
+  writeFileSync(
+    cli,
+    [
+      `import { runHook } from ${JSON.stringify(new URL('./lib/hook-runner.mjs', import.meta.url).href)};`,
+      'await runHook({',
+      `  module: ${JSON.stringify(pathToFileURL(decisions).href)},`,
+      "  exportName: 'decide',",
+      '  timeoutMs: 400,',
+      "  deny: reason => ({ permission: 'deny', user_message: reason, agent_message: reason }),",
+      '});',
+    ].join('\n')
+  );
+  return cli;
+}
+const timed = (cli, stdin) =>
+  new Promise(done => {
+    const started = Date.now();
+    const child = spawn(process.execPath, [cli], {
+      stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    let out = '';
+    child.stdout.on('data', chunk => (out += chunk));
+    child.once('exit', code => done({ code, out, ms: Date.now() - started }));
+    stdin(child.stdin);
+  });
+
+test('the hook exits right after a timeout denial, even with a worker blocked in a child', async t => {
+  const cli = runnerFixture(
+    t,
+    [
+      "import { execFileSync } from 'node:child_process';",
+      'export const decide = () => {',
+      "  execFileSync(process.execPath, ['-e', 'setTimeout(() => {}, 4000)']);",
+      '  return null;',
+      '};',
+    ].join('\n')
+  );
+  const result = await timed(cli, stdin => stdin.end('{}'));
+  assert.equal(result.code, 0);
+  assert.match(JSON.parse(result.out).user_message, /no decision within/);
+  assert.ok(result.ms < 3000, `exited after ${result.ms} ms`);
+});
+
+test('the deadline covers reading stdin: open input is denied in time', async t => {
+  const cli = runnerFixture(t, 'export const decide = () => null;');
+  let held;
+  const result = await timed(cli, stdin => {
+    stdin.write('{"tool_name":"Bash"');
+    held = stdin; // never ended
+  });
+  held.destroy();
+  assert.equal(result.code, 0);
+  assert.match(
+    JSON.parse(result.out).user_message,
+    /the hook input could not be read: the hook input did not arrive in time/
+  );
+  assert.ok(result.ms < 3000, `exited after ${result.ms} ms`);
+  // Complete input still gets the decision.
+  const silent = await timed(cli, stdin => stdin.end('{}'));
+  assert.equal(silent.out, '');
+});
+
+test('the effective remote.<name>.mirror wins: a local false overrides a global true', t => {
+  const { dir, git } = gitFixture(t);
+  const global = process.env.GIT_CONFIG_GLOBAL;
+  t.after(() => writeFileSync(global, ''));
+  writeFileSync(global, '[remote "origin"]\n\tmirror = true\n');
+  assert.equal(realPushTarget(dir, { remote: 'origin' }).remoteMirror, true);
+  git('config', 'remote.origin.mirror', 'false');
+  assert.equal(realPushTarget(dir, { remote: 'origin' }).remoteMirror, false);
+  assert.equal(
+    decide(bash('git push origin HEAD:refs/heads/feature', dir), {
+      pushTargetOf: realPushTarget,
+    }),
+    null
+  );
+  // A later true, or any value Git would reject, still intervenes.
+  git('config', '--add', 'remote.origin.mirror', 'maybe');
+  // (Git itself refuses to read the config then, so the checkout is unreadable.)
+  assert.equal(
+    decide(bash('git push origin HEAD:refs/heads/feature', dir), {
+      pushTargetOf: realPushTarget,
+    }).hookSpecificOutput.permissionDecision,
+    'ask'
+  );
+  git('config', '--unset-all', 'remote.origin.mirror');
+  git('config', 'remote.origin.mirror', 'true');
+  assert.equal(realPushTarget(dir, { remote: 'origin' }).remoteMirror, true);
+});
+
+test('the PowerShell tool gets the PowerShell reading (@name splats)', () => {
+  assertDeny(powershell('gh issue list --assignee @me'), /splatting/);
+  assertSilent(bash('gh issue list --assignee @me'));
+});
+
+test(
+  'a git -C path with .. resolves the way Git does (through symlinks)',
+  { skip: process.platform === 'win32' },
+  t => {
+    const { dir: work } = gitFixture(t);
+    const root = mkdtempSync(join(tmpdir(), 'gs-push-guard-link-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const child = join(work, 'child');
+    mkdirSync(child);
+    mkdirSync(join(root, 'entry'));
+    symlinkSync(child, join(root, 'entry', 'link'));
+    const lookups = [];
+    decide(
+      bash('git -C entry/link/.. push origin HEAD:refs/heads/feature', root),
+      {
+        pushTargetOf: dir => {
+          lookups.push(dir);
+          return { branch: 'feature', remotes: ['origin'] };
+        },
+      }
+    );
+    assert.deepEqual(lookups, [realpathSync(work)]);
+  }
+);
+
+const shPath = (() => {
+  for (const candidate of [
+    '/bin/sh',
+    '/usr/bin/sh',
+    'C:/Program Files/Git/usr/bin/sh.exe',
+  ])
+    if (existsSync(candidate)) return candidate;
+  return null;
+})();
+
+test(
+  'the Codex registrations exit 2 (a block) when node cannot start',
+  { skip: !shPath },
+  () => {
+    const settings = JSON.parse(
+      readFileSync(new URL('../.codex/hooks.json', import.meta.url), 'utf8')
+    );
+    for (const entry of settings.hooks.PreToolUse)
+      for (const hook of entry.hooks) {
+        const result = spawnSync(shPath, ['-c', hook.command], {
+          input: '{}',
+          encoding: 'utf8',
+          env: { PATH: '/nonexistent' },
+        });
+        assert.equal(result.status, 2, hook.command);
+      }
+  }
+);

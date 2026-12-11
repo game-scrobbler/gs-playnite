@@ -90,6 +90,20 @@ const remoteKey = (rawKey, variable) => {
 
 const isHeadAlias = ref => /^(?:head|@)$/i.test(ref);
 
+// remote.<name>.mirror as Git reads it: the last value in config order
+// (local overrides global), and any value Git would reject keeps the push
+// from going through unasked.
+function effectiveMirror(entries, remote) {
+  let mirror = false;
+  for (const [key, value] of entries) {
+    if (remoteKey(key, 'mirror') !== remote) continue;
+    const parsed = gitBoolean(value);
+    if (parsed === undefined) return true;
+    mirror = parsed;
+  }
+  return mirror;
+}
+
 // push.recurseSubmodules (or submodule.recurse=true when it is unset) makes
 // Git push submodule commits to their own remotes as well. `check` and `no`
 // only verify or skip; any other value can publish more than the one ref.
@@ -212,10 +226,7 @@ export function realPushTarget(dir, { remote, sources = [] } = {}) {
     branch,
     remotes,
     followTags: bool('push.followtags'),
-    remoteMirror: entries.some(
-      ([key, value]) =>
-        remoteKey(key, 'mirror') === remote && gitBoolean(value) !== false
-    ),
+    remoteMirror: effectiveMirror(entries, remote),
     // Git tries refs/<src> before refs/tags/<src>, so `tags/v1` is the tag.
     tagSources: sources.filter(
       src =>

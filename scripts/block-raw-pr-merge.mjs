@@ -32,6 +32,39 @@ const MERGE_MUTATION =
 const MCP_MERGE =
   /^mcp__.*(?:merge_?pull_?request|enable_?(?:pull_?request_?)?auto_?merge)/i;
 
+// GraphQL ignores `#` to the end of the line outside strings, so a comment
+// that names a merge mutation does not make a read one. Strings (including
+// block strings) are kept: a mutation can sit after them. An unterminated
+// string keeps the rest of the text, so an unreadable document stays a
+// possible merge.
+function withoutGraphqlComments(text) {
+  let out = '';
+  let index = 0;
+  while (index < text.length) {
+    if (text.startsWith('"""', index)) {
+      const close = text.indexOf('"""', index + 3);
+      if (close < 0) return out + text.slice(index);
+      out += text.slice(index, close + 3);
+      index = close + 3;
+    } else if (text[index] === '"') {
+      let end = index + 1;
+      while (end < text.length && text[end] !== '"' && text[end] !== '\n')
+        end += text[end] === '\\' ? 2 : 1;
+      if (text[end] !== '"') return out + text.slice(index);
+      out += text.slice(index, end + 1);
+      index = end + 1;
+    } else if (text[index] === '#') {
+      while (
+        index < text.length &&
+        text[index] !== '\n' &&
+        text[index] !== '\r'
+      )
+        index++;
+    } else out += text[index++];
+  }
+  return out;
+}
+
 // A request object whose method is explicitly GET only reads the merge route
 // (merge status); a missing or other method stays a possible merge.
 function containsMergeRequest(value, readOnly = false) {
@@ -44,7 +77,10 @@ function containsMergeRequest(value, readOnly = false) {
         // Not JSON: check the text itself.
       }
     }
-    return (!readOnly && MERGE_ROUTE.test(value)) || MERGE_MUTATION.test(value);
+    return (
+      (!readOnly && MERGE_ROUTE.test(value)) ||
+      MERGE_MUTATION.test(withoutGraphqlComments(value))
+    );
   }
   if (value === null || typeof value !== 'object') return false;
   const methods = Array.isArray(value)
@@ -84,8 +120,9 @@ export function rawMergeReason(input) {
   if (tool !== 'Bash' && tool !== 'PowerShell') return null;
   const command = input?.tool_input?.command;
   if (command === undefined || command === null) return null;
+  // A non-text command reaches evaluate as it is, which refuses it.
   const text = typeof command === 'string' ? command : JSON.stringify(command);
-  const result = evaluate(text, { powershell: tool === 'PowerShell' });
+  const result = evaluate(command, { powershell: tool === 'PowerShell' });
   if (!result.deny) return null;
   return {
     reason:

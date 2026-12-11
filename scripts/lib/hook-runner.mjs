@@ -1,29 +1,77 @@
-// Runs a guard hook so that it fails closed. The decision runs in a worker
-// thread; when it throws, returns something that is not a decision, or has
-// not answered by the deadline (a loop that never ends cannot be stopped from
-// its own thread), the hook prints a denial instead. A crashed or timed-out
-// hook would otherwise let the command through: Claude Code, Codex and Cursor
-// all treat a failing hook as no objection.
-import { readFileSync } from 'node:fs';
-import { Worker } from 'node:worker_threads';
+// Runs a guard hook so that it fails closed. One deadline covers reading
+// stdin and deciding. The decision runs in a child process; when it throws,
+// returns anything but an explicit null or a well-formed verdict, or has not
+// answered by the deadline (a loop that never ends, or a Git call that hangs),
+// the child is killed and the hook prints a denial instead, then exits at
+// once. Each host lets a command through when its hook crashes or times out,
+// so the runner must answer itself. What it cannot cover (node not starting
+// at all) is handled per host: Claude Code blocks through
+// `onFailure: "block"` in .claude/settings.json, and the Codex registration
+// exits 2 (a block) when node fails. Cursor still fails open then: its
+// failClosed option also blocks on empty output, which is how this hook says
+// "no objection".
+import { spawn } from 'node:child_process';
 
-// Below every host's hook timeout (Cursor's is 20 s in .cursor/hooks.json,
-// Claude Code's default 60 s), with room for the Git calls the push checks make.
+// Below every host's hook timeout (30 s in .claude/settings.json, 20 s in
+// .cursor/hooks.json, Codex's 600 s default), with room for the Git calls the
+// push checks make.
 export const HOOK_DEADLINE_MS = 10_000;
 
-const WORKER = `
-const { parentPort, workerData } = require('node:worker_threads');
-import(workerData.module)
-  .then(module => module[workerData.exportName](workerData.raw, workerData.flags))
-  .then(
-    decision => parentPort.postMessage({ decision: decision ?? null }),
-    error => parentPort.postMessage({ error: String(error?.stack ?? error) })
-  );
+// The child imports the guard module, decides on the payload from its stdin
+// and prints {decision} (with undefined marked) or {error} as one JSON line.
+const CHILD = `
+const chunks = [];
+process.stdin.on('data', chunk => chunks.push(chunk));
+process.stdin.on('end', async () => {
+  let out;
+  try {
+    const { module, exportName, flags } = JSON.parse(process.env.GS_GUARD_CHILD);
+    const decision = await (await import(module))[exportName](
+      Buffer.concat(chunks).toString('utf8'),
+      flags
+    );
+    out = { undefined: decision === undefined, decision: decision ?? null };
+  } catch (error) {
+    out = { error: String(error?.stack ?? error) };
+  }
+  process.stdout.write(JSON.stringify(out));
+});
 `;
+
+const isText = value => typeof value === 'string' && value.length > 0;
+
+/**
+ * Whether a decision is a verdict a host applies: Claude Code and Codex
+ * `hookSpecificOutput` with an ask or deny and a reason, or Cursor's
+ * `permission` with both messages.
+ */
+export function isVerdict(decision) {
+  if (decision === null || typeof decision !== 'object') return false;
+  const keys = Object.keys(decision);
+  const hook = decision.hookSpecificOutput;
+  if (keys.length === 1 && keys[0] === 'hookSpecificOutput')
+    return (
+      hook !== null &&
+      typeof hook === 'object' &&
+      hook.hookEventName === 'PreToolUse' &&
+      ['ask', 'deny'].includes(hook.permissionDecision) &&
+      isText(hook.permissionDecisionReason)
+    );
+  return (
+    ['ask', 'deny'].includes(decision.permission) &&
+    isText(decision.user_message) &&
+    isText(decision.agent_message) &&
+    keys.every(key =>
+      ['permission', 'user_message', 'agent_message'].includes(key)
+    )
+  );
+}
 
 /**
  * Resolves to the hook's output object (or null to stay silent). Never
- * rejects: any failure resolves to `deny(message)`.
+ * rejects: any failure resolves to `deny(message)`. The decision runs in a
+ * child process, which a timeout kills even while it waits on Git (a worker
+ * thread blocked in a synchronous child process holds its process open).
  */
 export function decideFailClosed({
   module,
@@ -35,59 +83,107 @@ export function decideFailClosed({
 }) {
   return new Promise(resolveDecision => {
     let settled = false;
-    let worker;
+    let child;
     const finish = decision => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      worker?.terminate().catch(() => {});
+      if (child && child.exitCode === null) {
+        child.kill('SIGKILL');
+        child.unref();
+        child.stdout?.destroy();
+      }
       resolveDecision(decision);
     };
     const fail = why => finish(deny(`the guard failed (${why})`));
     const timer = setTimeout(
       () => fail(`no decision within ${timeoutMs} ms`),
-      timeoutMs
+      Math.max(0, timeoutMs)
     );
     try {
-      worker = new Worker(WORKER, {
-        eval: true,
-        workerData: { module: String(module), exportName, raw, flags },
+      child = spawn(process.execPath, ['--input-type=commonjs', '-e', CHILD], {
+        env: {
+          ...process.env,
+          GS_GUARD_CHILD: JSON.stringify({
+            module: String(module),
+            exportName,
+            flags,
+          }),
+        },
+        stdio: ['pipe', 'pipe', 'ignore'],
+        windowsHide: true,
       });
     } catch (error) {
       fail(String(error?.message ?? error));
       return;
     }
-    worker.once('message', message => {
+    let out = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', chunk => (out += chunk));
+    child.once('error', error => fail(String(error?.message ?? error)));
+    child.once('close', code => {
+      let message;
+      try {
+        message = JSON.parse(out);
+      } catch {
+        fail(`the decision process exited with code ${code} and no answer`);
+        return;
+      }
       if (message?.error !== undefined)
         fail(String(message.error).split('\n')[0]);
-      else if (message?.decision === null || isObject(message?.decision))
+      else if (message?.undefined) fail('it returned no decision');
+      else if (message?.decision === null || isVerdict(message?.decision))
         finish(message.decision);
       else fail('it returned an unexpected value');
     });
-    worker.once('error', error => fail(String(error?.message ?? error)));
-    worker.once('exit', code => fail(`the worker exited with code ${code}`));
+    child.stdin.on('error', () => {}); // a child that died early
+    child.stdin.end(raw);
   });
 }
 
-const isObject = value =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
-/** Reads stdin, decides fail-closed and prints the decision. */
-export async function runHook(options) {
-  let raw;
-  try {
-    raw = readFileSync(0, 'utf8');
-  } catch (error) {
-    write(
-      options.deny(
-        `the guard failed (the hook input could not be read: ${error?.code ?? error})`
-      )
+/** Reads stdin to its end, or rejects at the deadline. */
+function readInput(stream, deadline) {
+  return new Promise((resolveText, reject) => {
+    const chunks = [];
+    const timer = setTimeout(
+      () => {
+        stream.pause();
+        reject(new Error('the hook input did not arrive in time'));
+      },
+      Math.max(0, deadline - Date.now())
     );
-    return;
-  }
-  write(await decideFailClosed({ ...options, raw }));
+    stream.on('data', chunk => chunks.push(chunk));
+    stream.once('end', () => {
+      clearTimeout(timer);
+      resolveText(Buffer.concat(chunks).toString('utf8'));
+    });
+    stream.once('error', error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
 }
 
-function write(decision) {
-  if (decision) process.stdout.write(JSON.stringify(decision));
+/**
+ * Reads stdin, decides fail-closed, prints the decision and exits. One
+ * deadline (`timeoutMs`) covers both the read and the decision.
+ */
+export async function runHook(options) {
+  const { timeoutMs = HOOK_DEADLINE_MS, stdin = process.stdin } = options;
+  const deadline = Date.now() + timeoutMs;
+  let decision;
+  try {
+    const raw = await readInput(stdin, deadline);
+    decision = await decideFailClosed({
+      ...options,
+      raw,
+      timeoutMs: deadline - Date.now(),
+    });
+  } catch (error) {
+    decision = options.deny(
+      `the guard failed (the hook input could not be read: ${error?.message ?? error})`
+    );
+  }
+  const text = decision ? JSON.stringify(decision) : '';
+  process.stdout.write(text, () => process.exit(0));
 }

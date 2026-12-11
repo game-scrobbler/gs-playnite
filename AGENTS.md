@@ -200,12 +200,23 @@ before the command runs, so a push chained after a git command that can create a
 tag or switch, move or rename a branch (`tag`, `branch`, `checkout`, `switch`,
 `reset`, `fetch`, `pull`, `stash` and similar) also needs intervention: run the push
 as its own command. Committing before a push in the same command is fine. A `~` the
-shell would not expand (quoted, or under cmd.exe) makes the directory unknown. A
-command outside the allowlist, including one with a carriage return or whitespace
-other than spaces, tabs and line feeds outside quotes, is denied in every tool. Both
-hooks fail closed: the decision runs in a worker thread (`scripts/lib/hook-runner.mjs`),
-and unreadable input, an exception or no answer within 10 seconds prints a denial
-instead of letting the command through. Both hook registrations also cover GitHub MCP tools: file
+shell would not expand (quoted, or under cmd.exe) makes the directory unknown, and
+a `git -C` path with `..` is resolved through the filesystem the way Git resolves it.
+`--no-verify` is refused only as an option of a command that runs hooks, not as a
+search pattern. A command outside the allowlist, including one with a carriage
+return or whitespace other than spaces, tabs and line feeds outside quotes, is
+denied in every tool.
+
+Both hooks fail closed (`scripts/lib/hook-runner.mjs`). One 10-second deadline
+covers reading the input and deciding; the decision runs in a child process that is
+killed at the deadline. Unreadable input, an exception, a result that is neither
+silence nor a well-formed ask or deny, or no answer in time prints a denial. When
+node itself cannot start, Claude Code blocks through `"onFailure": "block"` and a
+30-second timeout on both hooks (Claude Code v2.1.295 or later), and the Codex
+registrations end in `|| exit 2`, which Codex reads as a block. Two gaps remain: an
+older Claude Code ignores `onFailure`, and Cursor lets the command run when the hook
+cannot start, crashes or times out. Cursor's `failClosed` would close that, but it
+also blocks on empty output, which is how this hook says it has no objection. Both hook registrations also cover GitHub MCP tools: file
 and ref writers with a protected or implicit target, tag refs, ref deletions and
 forced updates need intervention, and merge tools are denied. Cursor runs the push
 guard as its `beforeShellExecution` and `beforeMCPExecution` hooks; for MCP calls

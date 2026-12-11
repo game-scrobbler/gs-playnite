@@ -66,10 +66,39 @@ function keywordFamily(word) {
  * independently identifies an agent. Ignore ambiguous standalone human names.
  */
 function modelNameFamilies(name, knownAddress) {
-  const words = String(name ?? '')
-    .replace(/\([^)]*\)/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
+  // Each closed parenthesized part is read as a name of its own, so
+  // `Cursor (Claude Opus 5.5)` names both families while `(1M context)` adds
+  // nothing; the rest of the name is read without it.
+  const { outer, groups } = nameParts(String(name ?? ''));
+  const families = new Set();
+  for (const part of [outer, ...groups])
+    for (const family of partFamilies(part, knownAddress)) families.add(family);
+  return [...families];
+}
+
+// Split a name into its text outside parentheses and each closed
+// parenthesized group, in one forward pass. An unmatched `(` stays text.
+function nameParts(name) {
+  let outer = '';
+  const groups = [];
+  let group = null;
+  for (const char of name) {
+    if (char === '(') {
+      if (group !== null) outer += '(' + group;
+      group = '';
+    } else if (char === ')' && group !== null) {
+      groups.push(group);
+      outer += ' ';
+      group = null;
+    } else if (group !== null) group += char;
+    else outer += char;
+  }
+  if (group !== null) outer += '(' + group;
+  return { outer, groups };
+}
+
+function partFamilies(text, knownAddress) {
+  const words = text.split(/\s+/).filter(Boolean);
   const matches = words.map(keywordFamily);
   const families = matches.filter(Boolean);
   if (
@@ -113,6 +142,7 @@ export const normalizeLogin = login =>
   accountLogin(login).replace(/\[bot\]$/, '');
 
 const CHERRY_PICK_NOTE = /^\(cherry picked from commit [0-9a-f]{40}\)[ \t]*$/;
+const SIGN_OFF = /^Signed-off-by[ \t]*:/i;
 const CO_AUTHOR_FIELD = /^Co-Authored-By[ \t]*:[ \t]*(.*)$/i;
 const CO_AUTHOR_IDENTITY = /^([^<>]+?)[ \t]*<([^<>\s@]+@[^<>\s@]+)>[ \t]*$/;
 
@@ -135,6 +165,26 @@ export function parseTrailers(message) {
   // own; `-s` then adds a sign-off below it. Remove each annotation that only
   // trailers follow, and join its paragraph to the one before, restoring the
   // message's own final paragraph with Git's additions appended.
+  // Git also appends `Signed-off-by` (`commit -s`, `cherry-pick -s`), in a
+  // paragraph of its own when the final paragraph is not a trailer block,
+  // such as a coauthor field followed by a generator note. When the message
+  // ends in such a paragraph of sign-offs and annotations and the paragraph
+  // before it opens with a field, drop the appended paragraph so the
+  // message's own final paragraph is read as written. A prose paragraph
+  // that merely quotes a field stays outside the footer.
+  const lastBlank = lines.findLastIndex(line => !line.trim());
+  if (
+    lastBlank > 0 &&
+    lines
+      .slice(lastBlank + 1)
+      .every(line => SIGN_OFF.test(line) || CHERRY_PICK_NOTE.test(line))
+  ) {
+    let end = lastBlank;
+    while (end > 1 && !lines[end - 1].trim()) end--;
+    let start = end;
+    while (start > 1 && lines[start - 1].trim()) start--;
+    if (end > start && footerField.test(lines[start])) lines.length = end;
+  }
   for (let index = lines.length - 1; index > 0; index--) {
     if (
       !CHERRY_PICK_NOTE.test(lines[index]) ||
@@ -510,11 +560,16 @@ export function evaluateCrossModelReview({
       state,
       submittedAt: Date.parse(review.submittedAt ?? review.submitted_at),
       trusted: trustedAssociation(review),
+      // GitHub's own write-access answer for the reviewer decides when
+      // present; an organization member can still be read-only. Without it,
+      // only a role that rules out write access counts.
       nonWriter:
-        descriptor.human &&
-        NONWRITER_ASSOCIATIONS.has(
-          review?.author_association ?? review?.authorAssociation
-        ),
+        typeof review?.authorCanPushToRepository === 'boolean'
+          ? !review.authorCanPushToRepository
+          : descriptor.human &&
+            NONWRITER_ASSOCIATIONS.has(
+              review?.author_association ?? review?.authorAssociation
+            ),
       isPrAuthor:
         (prAuthorId && (actor.node_id ?? actor.id) === prAuthorId) ||
         (sameLogin && sameAccountKind),

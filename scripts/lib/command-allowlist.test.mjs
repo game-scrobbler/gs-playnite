@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { evaluate, FORMS_TEXT, isSensitive } from './command-allowlist.mjs';
@@ -551,4 +553,59 @@ test('a push after a command that can change refs is marked', () => {
   );
   assert.deepEqual(marked('git tag --list && git push origin x'), [false]);
   assert.deepEqual(marked('git push origin x && git tag v1'), [false]);
+});
+
+// gs-playnite has no TEAM_WORKFLOW.md; its agent docs are AGENTS.md, CLAUDE.md
+// and README.md, which hold fewer git and gh code-block lines.
+test('every git and gh line in an agent doc code block passes as written', () => {
+  const doc = ['AGENTS.md', 'CLAUDE.md', 'README.md']
+    .map(name =>
+      readFileSync(new URL('../../' + name, import.meta.url), 'utf8')
+    )
+    .join('\n')
+    .replace(/\r\n/g, '\n');
+  // Fences are paired line by line, so a ```text block cannot shift them.
+  const lines = [...doc.matchAll(/^```([a-z]*)\n([\s\S]*?)^```/gm)]
+    .filter(block => ['', 'bash', 'sh', 'powershell'].includes(block[1]))
+    .flatMap(block => block[2].split('\n'))
+    .filter(line => /^(?:gh|git) /.test(line));
+  assert.ok(lines.length >= 1, String(lines.length));
+  // Placeholders such as <owner-login> become the word a reader types.
+  for (const line of lines) allowed(line.replace(/<([a-z-]+)>/g, '$1'));
+});
+
+test('--no-verify is refused as a hook-skipping option, not as a search operand', () => {
+  for (const command of [
+    'git commit --no-verify -m x',
+    'git commit --no-verif -m x',
+    'git commit -a --no-veri -m x',
+    'git merge --no-verify feature',
+    'git pull --no-verify origin feature',
+    'git rebase --no-verify main',
+    'git am --no-verify x.patch',
+    'git push --no-verify origin feature',
+  ])
+    denied(command, /no-veri/);
+  for (const command of [
+    'git grep --no-index -n -e --no-verify',
+    'git grep -n -- --no-verify',
+    'git log --grep=--no-verify',
+    'git log -S--no-verify',
+    'git commit -m --no-verify',
+    'git commit -F msg.txt -- --no-verify',
+    'git show HEAD -- --no-verify',
+  ])
+    allowed(command);
+});
+
+test('a git -C path with .. that does not resolve is an unknown directory', () => {
+  const dir = command =>
+    evaluate(command, { cwd: process.cwd() }).pushes[0].dir;
+  const missing = 'git -C no-such-dir-x9/link/.. push origin feature';
+  if (process.platform === 'win32')
+    // Windows resolves .. textually, as Git there does.
+    assert.equal(dir(missing), join(process.cwd(), 'no-such-dir-x9'));
+  else assert.equal(dir(missing), null);
+  // Without .. the textual path is the one Git uses.
+  assert.notEqual(dir('git -C some/dir push origin feature'), null);
 });

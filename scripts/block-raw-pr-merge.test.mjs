@@ -262,10 +262,11 @@ test('rounds 1-6: every merge or bypass the old guard denied is still denied', (
   const failures = [];
   let checked = 0;
   for (const entry of corpus) {
-    const decision = decide(entry.input);
     if (entry.old === null) continue;
+    const decision = decide(entry.input);
     checked++;
-    if (!decision) failures.push(JSON.stringify(entry.input));
+    if (decision?.hookSpecificOutput?.permissionDecision !== 'deny')
+      failures.push(JSON.stringify(entry.input));
   }
   assert.ok(checked > 300, `checked ${checked}`);
   assert.deepEqual(failures, []);
@@ -311,4 +312,42 @@ test('issue #909: the reported merge bypasses are denied', () => {
     'bash -c \'gh pr "mer$1" 285\' _ ge',
   ])
     assert.equal(verdict(bash(command)), 'deny', command);
+});
+
+test('a GraphQL comment that names a merge mutation does not make a read a merge', () => {
+  const graphql = query => ({
+    tool_name: 'mcp__github__graphql',
+    tool_input: { query },
+  });
+  assert.equal(
+    decide(
+      graphql(
+        'query { viewer { login } }\n# Example mutation: mergePullRequest'
+      )
+    ),
+    null
+  );
+  for (const query of [
+    'mutation # note\n{ mergePullRequest(input: {}) { clientMutationId } }',
+    'query { a(x: "# not a comment") } mutation M { mergePullRequest(input: {}) { x } }',
+    'query { a(x: """\n# kept\n""") } mutation { enablePullRequestAutoMerge(input: {}) { x } }',
+    // An unterminated string: the rest is kept, so the document stays a merge.
+    'query { a(x: "open) } mutation { mergePullRequest(input: {}) { x } }',
+  ])
+    assert.equal(verdict(graphql(query)), 'deny', query);
+});
+
+test('a non-text shell command is denied, not read as text', () => {
+  for (const command of [42, true, ['gh', 'pr', 'merge', '1'], { cmd: 'x' }])
+    assert.match(
+      decide({ tool_name: 'Bash', tool_input: { command } }).hookSpecificOutput
+        .permissionDecisionReason,
+      /not text/,
+      JSON.stringify(command)
+    );
+});
+
+test('the PowerShell tool gets the PowerShell reading (@name splats)', () => {
+  assert.equal(verdict(powershell('gh issue list --assignee @me')), 'deny');
+  assert.equal(decide(bash('gh issue list --assignee @me')), null);
 });
