@@ -1,0 +1,8 @@
+---
+description: gs-playnite agent onboarding; pointers only, no duplicated project docs
+alwaysApply: true
+---
+
+Read `AGENTS.md` first and follow its working agreement: it is the single source of the team's rules (issues, labels, status comments, disclosure line, stop-and-ask, guarded merge, commit rules).
+
+Use `CLAUDE.md` as lookup for the repository map, build and test commands and the plugin's non-obvious behavior. Do not duplicate either file's content in responses or new rule files.

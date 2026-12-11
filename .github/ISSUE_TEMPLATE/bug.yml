@@ -1,0 +1,67 @@
+name: Bug
+description: Something broken in the Playnite plugin
+title: '[bug] '
+labels: ['triage']
+body:
+  - type: textarea
+    id: repro
+    attributes:
+      label: Repro steps
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Playnite and plugin versions
+      description: For example "Playnite 10.37, Game Scrobbler 2.9.1", and Desktop or Fullscreen mode.
+    validations:
+      required: false
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sentry issue link or log excerpt (if any)
+      description: A Sentry issue URL, or the relevant lines from Playnite's extensions.log.
+      render: text
+    validations:
+      required: false
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - high
+        - medium
+        - low
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent policy
+      description: After triage, a human sets the matching label.
+      options:
+        - agent-ready (an agent may open a draft PR)
+        - human-only
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: Human owner
+      description: Also assign the issue to this person.
+      options:
+        - Ebrahim
+        - Mehrad
+        - Farzad
+    validations:
+      required: true

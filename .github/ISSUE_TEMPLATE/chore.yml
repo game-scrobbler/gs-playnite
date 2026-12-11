@@ -1,0 +1,39 @@
+name: Chore
+description: CI, release tooling, docs, dependencies or refactoring
+title: '[chore] '
+labels: ['triage']
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: Why now
+      description: One sentence.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent policy
+      description: After triage, a human sets the matching label.
+      options:
+        - agent-ready (an agent may open a draft PR)
+        - human-only
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: Human owner
+      description: Also assign the issue to this person.
+      options:
+        - Ebrahim
+        - Mehrad
+        - Farzad
+    validations:
+      required: true

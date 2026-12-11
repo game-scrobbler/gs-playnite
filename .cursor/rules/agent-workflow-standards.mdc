@@ -1,0 +1,28 @@
+---
+description: No shortcuts; git stash and hook bypass require explicit user confirmation
+alwaysApply: true
+---
+
+# Agent workflow standards
+
+## Git stash: always ask first
+
+**Never** run `git stash`, `git stash push`, `git stash pop`, `git stash apply`, or `git stash drop` without **explicit user confirmation**.
+
+When a commit or other git step is blocked by unrelated local work:
+
+1. Stop and say what is blocking (file(s), hook, build or test error).
+2. Offer clear options (fix the blocker, adjust what gets staged, user tidies their work first, split commits, etc.).
+3. Wait for the user's choice. **Do not stash** to make a hook pass.
+
+Bypassing a hook (`--no-verify`, `core.hooksPath`, editing hook files) is never allowed (see `AGENTS.md`).
+
+## No shortcuts
+
+Do not cut corners, half-finish, or do quick-and-dirty work to unblock yourself.
+
+- **Diagnose, don't hide.** If the build, tests or hooks fail, fix the root cause or ask. Don't stash unrelated files, don't `--no-verify`, don't `--no-gpg-sign`.
+- **Commits:** stage only what the user asked for. If the tree is mixed, explain the tradeoff; don't run stash/pop/commit gymnastics without the user in the loop.
+- **Finish the job:** tests for load-bearing paths, follow existing patterns, same bar as production.
+
+If you cannot complete cleanly without a shortcut, **stop and ask** rather than improvising.
