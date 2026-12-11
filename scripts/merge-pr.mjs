@@ -4,18 +4,17 @@
 // the same policy against the web UI and clients that do not use this script.
 import { execFileSync } from 'node:child_process';
 
+import { evaluateCrossModelReview } from './lib/cross-model-review.mjs';
 import { isMainModule } from './lib/is-main.mjs';
 
-// Ported from game-scrobbler/gs-mono scripts/merge-pr.mjs. Only the repository,
-// the workflow gates and the gs-mono Vercel exception differ.
 export const REPOSITORY = 'game-scrobbler/gs-playnite';
 const SHA = /^[a-f0-9]{40}$/;
 
-// Keep these in sync with the PR workflows; the policy test checks that every
-// workflow with a pull_request trigger is listed and defines these jobs. A
-// missing check is a refusal, never a green run. SonarCloud's `analyze` job is
-// skipped for fork PRs (no SONAR_TOKEN), so a fork PR is refused here and needs
-// a person.
+// Keep these in sync with the PR workflows; the policy test checks both their
+// job names and path filters. A missing check is a refusal, never a green run.
+// gs-playnite's PR workflows have no path filters. SonarCloud's `analyze` job
+// is skipped for fork PRs (no SONAR_TOKEN), so a fork PR is refused here and
+// needs a person.
 export const WORKFLOW_GATES = [
   { workflow: 'build.yml', checks: ['build'], paths: null },
   {
@@ -53,12 +52,19 @@ export function matchesWorkflowPath(path, glob) {
   return new RegExp(pattern + '$', 's').test(path);
 }
 
-export function parseArgs(args) {
-  const options = { merge: false };
+export function parseArgs(args, env = process.env) {
+  const options = {
+    merge: false,
+    requireCrossModel: env?.GS_MERGE_REQUIRE_CROSS_MODEL === 'true',
+  };
+  let flagSet = false;
   for (let index = 0; index < args.length; index++) {
     const flag = args[index];
     if (flag === '--merge' && !options.merge) {
       options.merge = true;
+    } else if (flag === '--require-cross-model' && !flagSet) {
+      options.requireCrossModel = true;
+      flagSet = true;
     } else if (
       (flag === '--pr' || flag === '--expected-head') &&
       !Object.hasOwn(options, flag)
@@ -79,6 +85,7 @@ export function parseArgs(args) {
     number: options['--pr'],
     expectedHead: options['--expected-head'],
     merge: options.merge,
+    requireCrossModel: options.requireCrossModel,
   };
 }
 
@@ -141,6 +148,8 @@ function collection(value, key) {
 const REVIEW_THREADS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
+      headRefOid
+      reviewDecision
       reviewThreads(first: 100, after: $after) {
         totalCount
         pageInfo { hasNextPage endCursor }
@@ -150,27 +159,146 @@ const REVIEW_THREADS_QUERY = `query($owner: String!, $name: String!, $number: In
   }
 }`;
 
+const POSITIVE_ID = id => Number.isSafeInteger(id) && id > 0;
+
+// Claude Code cloud sessions cannot reach GraphQL, but they have a REST route
+// that lists threads without pagination metadata or authors. Its list counts
+// as evidence only when every review comment on the PR belongs to exactly one
+// listed thread; anything else is a refusal. Authors come from the first
+// comment of each thread. Thread ids carry a prefix so they never collide
+// with GraphQL node ids. The thread list is read again after the comments,
+// and each thread's comment ids and resolved state must match the first read,
+// so a thread reopened meanwhile is not reported with its earlier resolved
+// state. The head is checked after that second read.
+async function restThreadRows(api, root) {
+  const threadPages = await api(root + '/ccr/review_threads');
+  if (
+    !Array.isArray(threadPages) ||
+    threadPages.some(chunk => !Array.isArray(chunk))
+  )
+    throw new MergeGuardError('Malformed REST review threads response');
+  const rows = threadPages.flat();
+  if (
+    rows.some(
+      thread =>
+        typeof thread?.resolved !== 'boolean' ||
+        !Array.isArray(thread.comment_ids) ||
+        thread.comment_ids.length === 0 ||
+        !thread.comment_ids.every(POSITIVE_ID) ||
+        (thread.path !== null && typeof thread.path !== 'string') ||
+        (thread.line !== null && !Number.isSafeInteger(thread.line))
+    )
+  )
+    throw new MergeGuardError('Malformed REST review threads response');
+  return rows;
+}
+
+const restThreadStates = rows =>
+  rows
+    .map(thread => JSON.stringify([thread.comment_ids, thread.resolved]))
+    .sort()
+    .join('\n');
+
+export async function restReviewThreads(api, number, expectedHead) {
+  const root = 'repos/' + REPOSITORY + '/pulls/' + number;
+  const [rows, commentPages] = await Promise.all([
+    restThreadRows(api, root),
+    api(root + '/comments?per_page=100'),
+  ]);
+  if (
+    !Array.isArray(commentPages) ||
+    commentPages.some(chunk => !Array.isArray(chunk))
+  )
+    throw new MergeGuardError('Malformed REST review threads response');
+  const comments = commentPages.flat();
+  if (comments.some(comment => !POSITIVE_ID(comment?.id)))
+    throw new MergeGuardError('Malformed REST review threads response');
+  const authors = new Map(
+    comments.map(comment => [comment.id, comment.user?.login])
+  );
+  const threaded = rows.flatMap(thread => thread.comment_ids);
+  if (
+    authors.size !== comments.length ||
+    new Set(threaded).size !== threaded.length ||
+    threaded.length !== comments.length ||
+    threaded.some(id => !authors.has(id))
+  )
+    throw new MergeGuardError('Incomplete or changing review threads');
+  if (
+    restThreadStates(await restThreadRows(api, root)) !== restThreadStates(rows)
+  )
+    throw new MergeGuardError('Incomplete or changing review threads');
+  // The head is read last, after every thread read, so a push that lands
+  // while the threads are being read is not missed.
+  if (expectedHead !== undefined) {
+    const [pull] = pages(await api(root), 'pull request');
+    if (pull?.head?.sha !== expectedHead)
+      throw new MergeGuardError(
+        'PR head changed while checking review threads'
+      );
+  }
+  return rows.map(thread => {
+    const login = authors.get(thread.comment_ids[0]);
+    return {
+      id: 'rest:' + thread.comment_ids[0],
+      isResolved: thread.resolved,
+      path: thread.path,
+      line: thread.line,
+      comments: {
+        nodes: [{ author: typeof login === 'string' ? { login } : null }],
+      },
+    };
+  });
+}
+
 // Unresolved review threads block a merge whoever opened them, bots included:
 // on 2026-11-11 three PRs merged past open Sourcery threads. Outdated threads
 // still count; resolve them on GitHub once they are handled.
-export async function reviewThreads(api, number) {
+export async function reviewThreads(
+  api,
+  number,
+  expectedHead,
+  inspectPull,
+  readRest = inspectPull ? undefined : restReviewThreads
+) {
   const [owner, name] = REPOSITORY.split('/');
   const threads = [];
+  const cursors = new Set();
   let after = null;
   let total;
   for (let page = 0; page < 50; page++) {
-    const response = await api('graphql', {
+    const request = {
       method: 'POST',
       body: {
         query: REVIEW_THREADS_QUERY,
         variables: { owner, name, number: Number(number), after },
       },
-    });
-    const connection = response?.data?.repository?.pullRequest?.reviewThreads;
+    };
+    let response;
+    if (page > 0 || !readRest) response = await api('graphql', request);
+    else {
+      // Only a failed first request switches to REST: a caller that needs
+      // GraphQL-only fields and a failure partway through the
+      // pages still refuse.
+      try {
+        response = await api('graphql', request);
+      } catch {
+        return readRest(api, number, expectedHead);
+      }
+    }
+    const pull = response?.data?.repository?.pullRequest;
+    if (expectedHead !== undefined && pull?.headRefOid !== expectedHead)
+      throw new MergeGuardError(
+        'PR head changed while checking review threads'
+      );
+    inspectPull?.(pull);
+    const connection = pull?.reviewThreads;
     if (
+      response?.errors ||
       !connection ||
       !Array.isArray(connection.nodes) ||
       !Number.isSafeInteger(connection.totalCount) ||
+      typeof connection.pageInfo?.hasNextPage !== 'boolean' ||
       (total !== undefined && connection.totalCount !== total) ||
       connection.nodes.some(
         thread =>
@@ -181,7 +309,7 @@ export async function reviewThreads(api, number) {
       throw new MergeGuardError('Malformed review threads response');
     total = connection.totalCount;
     threads.push(...connection.nodes);
-    if (!connection.pageInfo?.hasNextPage) {
+    if (!connection.pageInfo.hasNextPage) {
       if (
         threads.length !== total ||
         new Set(threads.map(thread => thread.id)).size !== threads.length
@@ -190,13 +318,336 @@ export async function reviewThreads(api, number) {
       return threads;
     }
     after = connection.pageInfo.endCursor;
-    if (typeof after !== 'string')
+    if (typeof after !== 'string' || !after || cursors.has(after))
       throw new MergeGuardError('Malformed review threads pagination');
+    cursors.add(after);
   }
   throw new MergeGuardError('Too many review thread pages');
 }
 
-export async function snapshot(api, number) {
+export async function reviewThreadSnapshot(
+  api,
+  number,
+  expectedHead,
+  readRest
+) {
+  let reviewDecision;
+  let decisionChanged = false;
+  const threads = await reviewThreads(
+    api,
+    number,
+    expectedHead,
+    pull => {
+      if (
+        ![null, 'APPROVED', 'CHANGES_REQUESTED', 'REVIEW_REQUIRED'].includes(
+          pull.reviewDecision
+        )
+      )
+        throw new MergeGuardError('GitHub returned an unknown review decision');
+      decisionChanged ||=
+        reviewDecision !== undefined && reviewDecision !== pull.reviewDecision;
+      reviewDecision = pull.reviewDecision;
+    },
+    readRest
+  );
+  return { threads, reviewDecision, decisionChanged };
+}
+
+const LATEST_WRITER_REVIEWS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      headRefOid
+      reviewDecision
+      latestOpinionatedReviews(first: 100, after: $after, writersOnly: true) {
+        totalCount
+        pageInfo { hasNextPage endCursor }
+        nodes { id state }
+      }
+    }
+  }
+}`;
+
+export async function writerRequestedChanges(api, number, expectedHead) {
+  const [owner, name] = REPOSITORY.split('/');
+  const seen = new Set();
+  const cursors = new Set();
+  let total;
+  let after = null;
+  for (let page = 0; page < 20; page++) {
+    const response = await api('graphql', {
+      method: 'POST',
+      body: {
+        query: LATEST_WRITER_REVIEWS_QUERY,
+        variables: { owner, name, number: Number(number), after },
+      },
+    });
+    const pull = response?.data?.repository?.pullRequest;
+    const reviews = pull?.latestOpinionatedReviews;
+    if (
+      response?.errors ||
+      pull?.headRefOid !== expectedHead ||
+      pull?.reviewDecision !== null ||
+      !Array.isArray(reviews?.nodes) ||
+      !Number.isSafeInteger(reviews.totalCount) ||
+      (total !== undefined && reviews.totalCount !== total) ||
+      typeof reviews.pageInfo?.hasNextPage !== 'boolean'
+    )
+      throw new MergeGuardError(
+        'GitHub returned incomplete or changing writer reviews'
+      );
+    total = reviews.totalCount;
+    for (const review of reviews.nodes) {
+      if (
+        typeof review?.id !== 'string' ||
+        !review.id ||
+        seen.has(review.id) ||
+        ![
+          'APPROVED',
+          'CHANGES_REQUESTED',
+          'COMMENTED',
+          'DISMISSED',
+          'PENDING',
+        ].includes(review.state)
+      )
+        throw new MergeGuardError('GitHub returned malformed writer reviews');
+      if (review.state === 'CHANGES_REQUESTED') return true;
+      seen.add(review.id);
+    }
+    if (!reviews.pageInfo.hasNextPage && seen.size === total) return false;
+    const next = reviews.pageInfo.endCursor;
+    if (
+      !reviews.pageInfo.hasNextPage ||
+      seen.size >= total ||
+      typeof next !== 'string' ||
+      !next ||
+      cursors.has(next)
+    )
+      throw new MergeGuardError(
+        'GitHub returned incomplete writer review pagination'
+      );
+    cursors.add(next);
+    after = next;
+  }
+  throw new MergeGuardError('Too many writer review pages');
+}
+
+async function restChangesRequested(api, number) {
+  const result = await api(
+    'repos/' + REPOSITORY + '/pulls/' + number + '/reviews?per_page=100'
+  );
+  const chunks = pages(result, 'REST reviews');
+  if (chunks.some(chunk => !Array.isArray(chunk)))
+    throw new MergeGuardError('Malformed REST reviews');
+  const seen = new Set();
+  const approvals = new Map();
+  const requests = [];
+  for (const review of chunks.flat()) {
+    if (
+      !POSITIVE_ID(review?.id) ||
+      seen.has(review.id) ||
+      ![
+        'APPROVED',
+        'CHANGES_REQUESTED',
+        'COMMENTED',
+        'DISMISSED',
+        'PENDING',
+      ].includes(review.state)
+    )
+      throw new MergeGuardError('Malformed REST reviews');
+    seen.add(review.id);
+    if (review.state === 'CHANGES_REQUESTED') requests.push(review);
+    if (review.state === 'APPROVED' && POSITIVE_ID(review.user?.id)) {
+      const submittedAt = Date.parse(review.submitted_at);
+      if (Number.isFinite(submittedAt)) {
+        const reviewer = review.user.id;
+        approvals.set(
+          reviewer,
+          Math.max(submittedAt, approvals.get(reviewer) ?? -Infinity)
+        );
+      }
+    }
+  }
+  // If author identity or order is ambiguous, keep the change request active.
+  return requests.some(review => {
+    const submittedAt = Date.parse(review.submitted_at);
+    return (
+      !POSITIVE_ID(review.user?.id) ||
+      !Number.isFinite(submittedAt) ||
+      !(approvals.get(review.user.id) > submittedAt)
+    );
+  });
+}
+
+export async function readReviewState(api, number, expectedHead) {
+  let restRequested;
+  const readRest = async () => {
+    const [threads, requested] = await Promise.all([
+      restReviewThreads(api, number, expectedHead),
+      restChangesRequested(api, number),
+    ]);
+    restRequested = requested;
+    return threads;
+  };
+  const { threads, reviewDecision, decisionChanged } =
+    await reviewThreadSnapshot(api, number, expectedHead, readRest);
+  if (decisionChanged)
+    throw new MergeGuardError('Review decision changed while reading threads');
+  const changesRequested =
+    restRequested === true ||
+    reviewDecision === 'CHANGES_REQUESTED' ||
+    (reviewDecision === null &&
+      (await writerRequestedChanges(api, number, expectedHead)));
+  return { threads, changesRequested };
+}
+
+const REVIEWS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      baseRefOid
+      headRefOid
+      reviews(first: 100, after: $after) {
+        totalCount
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          id state submittedAt authorAssociation
+          author { login __typename ... on Node { id } }
+          commit { oid }
+        }
+      }
+    }
+  }
+}`;
+
+async function pullRequestReviews(api, number, base, head) {
+  const [owner, name] = REPOSITORY.split('/');
+  const reviews = [];
+  const cursors = new Set();
+  let after = null;
+  let total;
+  const incomplete = 'Incomplete or changing pull request reviews response';
+  for (let page = 0; page < 50; page++) {
+    const response = await api('graphql', {
+      method: 'POST',
+      body: {
+        query: REVIEWS_QUERY,
+        variables: { owner, name, number: Number(number), after },
+      },
+    });
+    const pull = response?.data?.repository?.pullRequest;
+    const connection = pull?.reviews;
+    const pageInfo = connection?.pageInfo;
+    if (
+      response?.errors?.length ||
+      pull?.baseRefOid !== base ||
+      pull?.headRefOid !== head ||
+      !Number.isSafeInteger(connection?.totalCount) ||
+      connection.totalCount < 0 ||
+      (total !== undefined && connection.totalCount !== total) ||
+      typeof pageInfo?.hasNextPage !== 'boolean' ||
+      !Array.isArray(connection.nodes) ||
+      connection.nodes.length > 100 ||
+      connection.nodes.some(
+        review =>
+          typeof review?.id !== 'string' ||
+          !review.id ||
+          (['APPROVED', 'COMMENTED', 'CHANGES_REQUESTED'].includes(
+            review.state
+          ) &&
+            (typeof review.submittedAt !== 'string' ||
+              !Number.isFinite(Date.parse(review.submittedAt))))
+      )
+    )
+      throw new MergeGuardError(incomplete);
+    total = connection.totalCount;
+    reviews.push(...connection.nodes);
+    if (!pageInfo.hasNextPage) {
+      if (
+        reviews.length !== total ||
+        new Set(reviews.map(review => review.id)).size !== total
+      )
+        throw new MergeGuardError(incomplete);
+      // Keep submission order, even if a review was created as a draft earlier.
+      return reviews.sort(
+        (a, b) =>
+          (Date.parse(a.submittedAt) || 0) - (Date.parse(b.submittedAt) || 0)
+      );
+    }
+    after = pageInfo.endCursor;
+    if (
+      connection.nodes.length !== 100 ||
+      reviews.length >= total ||
+      typeof after !== 'string' ||
+      !after ||
+      cursors.has(after)
+    )
+      throw new MergeGuardError(incomplete);
+    cursors.add(after);
+  }
+  throw new MergeGuardError('Too many pull request review pages');
+}
+
+function comparisonIncludesBase(comparison, base) {
+  return (
+    comparison?.status === 'ahead' &&
+    comparison.behind_by === 0 &&
+    comparison.base_commit?.sha === base &&
+    comparison.merge_base_commit?.sha === base
+  );
+}
+
+function comparisonCommits(chunks, pull) {
+  const { sha: base } = pull.base;
+  const { sha: head } = pull.head;
+  const total = pull.commits;
+  const incomplete = 'Incomplete or changing pull request commits response';
+  if (
+    !Number.isSafeInteger(total) ||
+    total < 1 ||
+    chunks.some(
+      (page, index) =>
+        !comparisonIncludesBase(page, base) ||
+        page.total_commits !== total ||
+        page.ahead_by !== total ||
+        !Array.isArray(page.commits) ||
+        page.commits.length !== Math.min(100, total - index * 100)
+    )
+  )
+    throw new MergeGuardError(incomplete);
+
+  const commits = chunks.flatMap(page => page.commits);
+  if (
+    commits.length !== total ||
+    commits.at(-1)?.sha !== head ||
+    commits.some(
+      entry =>
+        typeof entry?.sha !== 'string' ||
+        !SHA.test(entry.sha) ||
+        entry.sha === base ||
+        !Array.isArray(entry.parents) ||
+        (entry.sha === head && entry.parents.length === 0) ||
+        entry.parents.some(parent => !SHA.test(parent?.sha ?? ''))
+    )
+  )
+    throw new MergeGuardError(incomplete);
+
+  const bySha = new Map(commits.map(entry => [entry.sha, entry]));
+  const reached = new Set();
+  const pending = [head];
+  while (pending.length) {
+    const sha = pending.pop();
+    if (reached.has(sha) || !bySha.has(sha)) continue;
+    reached.add(sha);
+    for (const parent of bySha.get(sha).parents) pending.push(parent.sha);
+  }
+  if (reached.size !== total) throw new MergeGuardError(incomplete);
+  return commits;
+}
+
+export async function snapshot(
+  api,
+  number,
+  { requireCrossModel = false } = {}
+) {
   const root = 'repos/' + REPOSITORY;
   const [pull] = pages(await api(root + '/pulls/' + number), 'pull request');
   if (
@@ -219,13 +670,26 @@ export async function snapshot(api, number) {
     runsResponse,
     statusResponse,
     compareResponse,
-    threads,
+    review,
+    reviews,
   ] = await Promise.all([
     api(root + '/pulls/' + number + '/files?per_page=100'),
     api(commit + '/check-runs?filter=latest&per_page=100'),
     api(commit + '/status?per_page=100'),
-    api(root + '/compare/' + base + '...' + pull.head.sha),
-    reviewThreads(api, number),
+    // The comparison is an immutable BASE..HEAD range even if the PR's
+    // branches move while commit pages are collected.
+    api(
+      root +
+        '/compare/' +
+        base +
+        '...' +
+        pull.head.sha +
+        (requireCrossModel ? '?per_page=100' : '')
+    ),
+    readReviewState(api, number, pull.head.sha),
+    requireCrossModel
+      ? pullRequestReviews(api, number, base, pull.head.sha)
+      : Promise.resolve(null),
   ]);
   const filePages = pages(filesResponse, 'changed files');
   if (filePages.some(chunk => !Array.isArray(chunk)))
@@ -241,25 +705,53 @@ export async function snapshot(api, number) {
   const statuses = collection(statusResponse, 'statuses');
   if (statusResponse.some(page => page.sha !== pull.head.sha))
     throw new MergeGuardError('Commit status response has a different head');
-  const [comparison] = pages(compareResponse, 'branch comparison');
-  if (
-    comparison?.status !== 'ahead' ||
-    comparison.behind_by !== 0 ||
-    comparison.base_commit?.sha !== base ||
-    comparison.merge_base_commit?.sha !== base
-  )
+  const comparisons = pages(compareResponse, 'branch comparison');
+  if (!comparisonIncludesBase(comparisons[0], base))
     throw new MergeGuardError('PR head must include the current main commit');
-  return {
+  const result = {
     pull,
     files,
     checks: collection(runsResponse, 'check_runs'),
     statuses,
-    threads,
+    ...review,
   };
+  if (requireCrossModel) {
+    result.commits = comparisonCommits(comparisons, pull);
+    result.reviews = reviews;
+  }
+  return result;
 }
 
-export function assertReady(state, expectedHead) {
-  const { pull, files, checks, statuses, threads } = state;
+// Vercel builds a preview only for commits whose git author has a seat on
+// the Vercel project. For anyone else it reports exactly this status and
+// builds nothing. That is "no preview was attempted", not a failed build,
+// so it does not block: the owner decided on 2026-11-23 not to buy seats
+// (issue 427). The match is exact on purpose. A real Vercel build failure
+// has another description and still blocks, as does this description
+// under any other context.
+export function isBlockedVercelPreview(status) {
+  return (
+    status?.context === 'Vercel' &&
+    status.state === 'failure' &&
+    status.description === 'Deployment was blocked'
+  );
+}
+
+export function assertReady(
+  state,
+  expectedHead,
+  { requireCrossModel = false } = {}
+) {
+  const {
+    pull,
+    files,
+    checks,
+    statuses,
+    threads,
+    changesRequested,
+    commits,
+    reviews,
+  } = state;
   const reasons = [];
   if (pull.state !== 'open' || pull.draft !== false)
     reasons.push('PR must be open and ready for review');
@@ -273,6 +765,7 @@ export function assertReady(state, expectedHead) {
     reasons.push('PR must target ' + REPOSITORY + ':main');
   if (pull.mergeable !== true || pull.mergeable_state !== 'clean')
     reasons.push('GitHub merge state is not clean: ' + pull.mergeable_state);
+  if (changesRequested === true) reasons.push('A reviewer requested changes');
   const paths = files.flatMap(file =>
     file.previous_filename
       ? [file.filename, file.previous_filename]
@@ -310,6 +803,7 @@ export function assertReady(state, expectedHead) {
       reasons.push('Check is not green: ' + (check.name ?? '(unnamed)'));
   }
   for (const status of statuses) {
+    if (isBlockedVercelPreview(status)) continue;
     if (typeof status.context !== 'string' || status.state !== 'success')
       reasons.push('Commit status is not successful: ' + status.context);
   }
@@ -323,17 +817,68 @@ export function assertReady(state, expectedHead) {
         : 'conversation';
       reasons.push('Unresolved review thread (' + author + ') at ' + where);
     }
+  if (requireCrossModel) {
+    // A PR always has at least one commit, and every commit has a message. An
+    // empty list or a missing message would hide agent trailers, so fail closed.
+    // The list must also be the whole history of the checked head: as many
+    // commits as the PR reports, ending at expectedHead, so a partial page or a
+    // concurrent push cannot leave an agent trailer out. A repeated SHA would
+    // let a partial page match the count, so every SHA must be distinct.
+    const commitMessages = Array.isArray(commits)
+      ? commits.map(entry => entry?.commit?.message ?? entry?.message)
+      : [];
+    const hasEvidence =
+      Array.isArray(reviews) &&
+      commitMessages.length > 0 &&
+      commitMessages.every(message => typeof message === 'string') &&
+      commits.every(entry => typeof entry?.sha === 'string') &&
+      new Set(commits.map(entry => entry.sha)).size === commits.length &&
+      commits.at(-1).sha === expectedHead &&
+      Number.isSafeInteger(pull.commits) &&
+      pull.commits === commits.length;
+    const crossModel = evaluateCrossModelReview({
+      commitMessages: hasEvidence ? commitMessages : [],
+      reviews: hasEvidence ? reviews : null,
+      prAuthorLogin: pull.user?.login ?? '',
+      prAuthorId: pull.user?.node_id,
+      prAuthorType: pull.user?.type,
+      expectedHead,
+      complete: hasEvidence,
+    });
+    if (!crossModel.satisfied) {
+      reasons.push(...crossModel.reasons);
+    }
+  }
   if (reasons.length)
     throw new MergeGuardError('Merge refused:\n- ' + reasons.join('\n- '));
-  return { head: pull.head.sha, base: pull.base.sha, required };
+  const result = { head: pull.head.sha, base: pull.base.sha, required };
+  if (requireCrossModel) {
+    result.reviewAdvisory =
+      'GitHub identifies reviewer accounts. Automation can use a trusted account. Review state can change after preflight while the head SHA stays unchanged.';
+  }
+  return result;
 }
 
-export async function runGuard({ api = ghApi, number, expectedHead, merge }) {
-  const first = assertReady(await snapshot(api, number), expectedHead);
+export async function runGuard({
+  api = ghApi,
+  number,
+  expectedHead,
+  merge,
+  requireCrossModel = false,
+}) {
+  const first = assertReady(
+    await snapshot(api, number, { requireCrossModel }),
+    expectedHead,
+    { requireCrossModel }
+  );
   if (!merge) return { ready: true, merged: false, ...first };
   // Re-read the full evidence immediately before mutation. Never silently
   // substitute another head/base after CI was checked.
-  const final = assertReady(await snapshot(api, number), expectedHead);
+  const final = assertReady(
+    await snapshot(api, number, { requireCrossModel }),
+    expectedHead,
+    { requireCrossModel }
+  );
   if (first.base !== final.base)
     throw new MergeGuardError('Base changed during the merge preflight');
   const result = await api(

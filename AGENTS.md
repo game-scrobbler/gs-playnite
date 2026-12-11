@@ -109,9 +109,15 @@ full head SHA they reviewed. Without `--merge` it only checks.
 It refuses a draft, a PR whose head is not the reviewed SHA or does not contain the
 current `main`, a scheduled auto-merge, any failing, pending or missing check
 (`build`, `Analyze (csharp)`, `Analyze (actions)`, `analyze` and every other check
-and status on the head), and any unresolved review thread, bots included. It merges
-with a merge commit, the method this repo uses. Every `gh api` call it makes is
-pinned to `github.com`.
+and status on the head), any unresolved review thread, bots included, and an
+outstanding change request from a writer. Where GraphQL is unreachable it reads
+review threads over REST instead. With `--require-cross-model` (or
+`GS_MERGE_REQUIRE_CROSS_MODEL=true`; off by default) it also requires an
+agent-authored head to carry an approval from a trusted person or a review from a
+different model family. It merges with a merge commit, the method this repo uses.
+Every `gh api` call it makes is pinned to `github.com`. The script and
+`scripts/lib/cross-model-review.mjs` are gs-mono's, unchanged except for
+`REPOSITORY` and `WORKFLOW_GATES`.
 
 Never bypass a failing, pending or missing CI gate, or an unresolved review thread.
 Do not use raw merge tools (`gh pr merge`, the merge API, a GitHub MCP merge tool),
