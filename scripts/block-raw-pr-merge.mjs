@@ -24,46 +24,17 @@ const GUARD =
   'node scripts/merge-pr.mjs --pr <number> --expected-head <full-sha> --merge';
 
 const MERGE_ROUTE = /\bpulls\/[^/\s]+\/merge\b/;
-const MERGE_MUTATION =
-  /\bmutation\b[\s\S]*\b(?:mergePullRequest|enablePullRequestAutoMerge)\b/;
+// Any mention of a merge mutation's name, wherever it sits in the text:
+// in a comment, a string or a field. GraphQL names cannot be escaped, so a
+// merge always spells the name out, and reading comments and (block)
+// strings exactly is not needed to catch it. A read that only mentions the
+// name is refused too.
+const MERGE_MUTATION = /mergePullRequest|enablePullRequestAutoMerge/i;
 
 // ChatGPT's GitHub connector exposes both merge_pull_request and
 // enable_auto_merge. Scheduling a later merge bypasses the guard too.
 const MCP_MERGE =
   /^mcp__.*(?:merge_?pull_?request|enable_?(?:pull_?request_?)?auto_?merge)/i;
-
-// GraphQL ignores `#` to the end of the line outside strings, so a comment
-// that names a merge mutation does not make a read one. Strings (including
-// block strings) are kept: a mutation can sit after them. An unterminated
-// string keeps the rest of the text, so an unreadable document stays a
-// possible merge.
-function withoutGraphqlComments(text) {
-  let out = '';
-  let index = 0;
-  while (index < text.length) {
-    if (text.startsWith('"""', index)) {
-      const close = text.indexOf('"""', index + 3);
-      if (close < 0) return out + text.slice(index);
-      out += text.slice(index, close + 3);
-      index = close + 3;
-    } else if (text[index] === '"') {
-      let end = index + 1;
-      while (end < text.length && text[end] !== '"' && text[end] !== '\n')
-        end += text[end] === '\\' ? 2 : 1;
-      if (text[end] !== '"') return out + text.slice(index);
-      out += text.slice(index, end + 1);
-      index = end + 1;
-    } else if (text[index] === '#') {
-      while (
-        index < text.length &&
-        text[index] !== '\n' &&
-        text[index] !== '\r'
-      )
-        index++;
-    } else out += text[index++];
-  }
-  return out;
-}
 
 // A request object whose method is explicitly GET only reads the merge route
 // (merge status); a missing or other method stays a possible merge.
@@ -77,10 +48,7 @@ function containsMergeRequest(value, readOnly = false) {
         // Not JSON: check the text itself.
       }
     }
-    return (
-      (!readOnly && MERGE_ROUTE.test(value)) ||
-      MERGE_MUTATION.test(withoutGraphqlComments(value))
-    );
+    return (!readOnly && MERGE_ROUTE.test(value)) || MERGE_MUTATION.test(value);
   }
   if (value === null || typeof value !== 'object') return false;
   const methods = Array.isArray(value)

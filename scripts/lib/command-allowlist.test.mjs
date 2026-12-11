@@ -555,19 +555,74 @@ test('a push after a command that can change refs is marked', () => {
   assert.deepEqual(marked('git push origin x && git tag v1'), [false]);
 });
 
+// Lines of the fenced code blocks a reader would run in a shell (unlabeled,
+// bash, sh, shell, console, powershell or pwsh). Fences are tracked line by
+// line as Markdown does: a block opens with three or more backticks or
+// tildes and closes only with a fence of the same character, at least as
+// long, with nothing after it, so a labeled fence (```text) never closes a
+// block.
+function shellBlockLines(markdown) {
+  const lines = [];
+  let open = null;
+  for (const line of markdown.split(/\r?\n/)) {
+    if (open) {
+      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line);
+      if (close && close[1][0] === open.char && close[1].length >= open.length)
+        open = null;
+      else if (open.shell) lines.push(line);
+      continue;
+    }
+    const fence = /^ {0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)/.exec(line);
+    if (fence)
+      open = {
+        char: fence[1][0],
+        length: fence[1].length,
+        shell: /^(?:|bash|sh|shell|console|powershell|pwsh)$/i.test(fence[2]),
+      };
+  }
+  return lines;
+}
+
+test('code fences are paired line by line, so a labeled fence hides nothing', () => {
+  const doc = [
+    'Intro',
+    '```text',
+    'not a command: gh pr merge 1',
+    '```',
+    '',
+    '```bash',
+    'gh pr view 1',
+    '```',
+    '~~~~',
+    '```',
+    'git status',
+    '~~~~',
+    '````markdown',
+    '```bash',
+    'gh pr merge 2',
+    '```',
+    '````',
+    '```powershell',
+    'git log',
+    '```',
+  ].join('\n');
+  assert.deepEqual(shellBlockLines(doc), [
+    'gh pr view 1',
+    '```',
+    'git status',
+    'git log',
+  ]);
+});
+
 // gs-playnite has no TEAM_WORKFLOW.md; its agent docs are AGENTS.md, CLAUDE.md
 // and README.md, which hold fewer git and gh code-block lines.
 test('every git and gh line in an agent doc code block passes as written', () => {
-  const doc = ['AGENTS.md', 'CLAUDE.md', 'README.md']
-    .map(name =>
-      readFileSync(new URL('../../' + name, import.meta.url), 'utf8')
+  const lines = ['AGENTS.md', 'CLAUDE.md', 'README.md']
+    .flatMap(name =>
+      shellBlockLines(
+        readFileSync(new URL('../../' + name, import.meta.url), 'utf8')
+      )
     )
-    .join('\n')
-    .replace(/\r\n/g, '\n');
-  // Fences are paired line by line, so a ```text block cannot shift them.
-  const lines = [...doc.matchAll(/^```([a-z]*)\n([\s\S]*?)^```/gm)]
-    .filter(block => ['', 'bash', 'sh', 'powershell'].includes(block[1]))
-    .flatMap(block => block[2].split('\n'))
     .filter(line => /^(?:gh|git) /.test(line));
   assert.ok(lines.length >= 1, String(lines.length));
   // Placeholders such as <owner-login> become the word a reader types.

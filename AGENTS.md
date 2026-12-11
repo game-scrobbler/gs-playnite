@@ -209,7 +209,8 @@ denied in every tool.
 
 Both hooks fail closed (`scripts/lib/hook-runner.mjs`). One 10-second deadline
 covers reading the input and deciding; the decision runs in a child process that is
-killed at the deadline. Unreadable input, an exception, a result that is neither
+killed at the deadline, together with the Git processes it started. Its answer
+counts only when it exits with code 0. Unreadable input, an exception, a result that is neither
 silence nor a well-formed ask or deny, or no answer in time prints a denial. When
 node itself cannot start, Claude Code blocks through `"onFailure": "block"` and a
 30-second timeout on both hooks (Claude Code v2.1.295 or later), and the Codex

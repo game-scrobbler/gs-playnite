@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -1037,7 +1037,7 @@ function runnerFixture(t, body) {
       'await runHook({',
       `  module: ${JSON.stringify(pathToFileURL(decisions).href)},`,
       "  exportName: 'decide',",
-      '  timeoutMs: 400,',
+      '  timeoutMs: 1500,',
       "  deny: reason => ({ permission: 'deny', user_message: reason, agent_message: reason }),",
       '});',
     ].join('\n')
@@ -1056,13 +1056,31 @@ const timed = (cli, stdin) =>
     stdin(child.stdin);
   });
 
-test('the hook exits right after a timeout denial, even with a worker blocked in a child', async t => {
+const alive = pid => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+test('a timeout denies at once and kills the decision process with its children', async t => {
+  const pidFile = join(
+    mkdtempSync(join(tmpdir(), 'gs-push-guard-pid-')),
+    'grandchild.pid'
+  );
+  t.after(() => rmSync(dirname(pidFile), { recursive: true, force: true }));
   const cli = runnerFixture(
     t,
     [
       "import { execFileSync } from 'node:child_process';",
       'export const decide = () => {',
-      "  execFileSync(process.execPath, ['-e', 'setTimeout(() => {}, 4000)']);",
+      '  execFileSync(',
+      '    process.execPath,',
+      "    ['-e', \"require('node:fs').writeFileSync(process.env.PID_FILE, String(process.pid)); setTimeout(() => {}, 8000)\"],",
+      `    { env: { ...process.env, PID_FILE: ${JSON.stringify(pidFile)} } }`,
+      '  );',
       '  return null;',
       '};',
     ].join('\n')
@@ -1070,7 +1088,41 @@ test('the hook exits right after a timeout denial, even with a worker blocked in
   const result = await timed(cli, stdin => stdin.end('{}'));
   assert.equal(result.code, 0);
   assert.match(JSON.parse(result.out).user_message, /no decision within/);
-  assert.ok(result.ms < 3000, `exited after ${result.ms} ms`);
+  assert.ok(result.ms < 5000, `exited after ${result.ms} ms`);
+  // The Git-like grandchild is gone too, not left to its own timeout.
+  const pid = Number(readFileSync(pidFile, 'utf8'));
+  const until = Date.now() + 3000;
+  while (alive(pid) && Date.now() < until)
+    await new Promise(done => setTimeout(done, 50));
+  assert.equal(alive(pid), false, `grandchild ${pid} still running`);
+});
+
+test('an answer from a decision process that exited non-zero is not accepted', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gs-push-guard-exit-'));
+  try {
+    const fixture = join(dir, 'decisions.mjs');
+    writeFileSync(
+      fixture,
+      [
+        'export const failing = () => { process.exitCode = 1; return null; };',
+        "export const crashing = () => { setTimeout(() => { throw new Error('late'); }, 0); return null; };",
+        'export const fine = () => null;',
+      ].join('\n')
+    );
+    const run = exportName =>
+      decideFailClosed({
+        module: pathToFileURL(fixture).href,
+        exportName,
+        raw: '{}',
+        deny: reason => ({ denied: reason }),
+        timeoutMs: 5000,
+      });
+    assert.match((await run('failing')).denied, /exited with code 1/);
+    assert.match((await run('crashing')).denied, /exited with code/);
+    assert.equal(await run('fine'), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('the deadline covers reading stdin: open input is denied in time', async t => {
@@ -1086,7 +1138,7 @@ test('the deadline covers reading stdin: open input is denied in time', async t 
     JSON.parse(result.out).user_message,
     /the hook input could not be read: the hook input did not arrive in time/
   );
-  assert.ok(result.ms < 3000, `exited after ${result.ms} ms`);
+  assert.ok(result.ms < 5000, `exited after ${result.ms} ms`);
   // Complete input still gets the decision.
   const silent = await timed(cli, stdin => stdin.end('{}'));
   assert.equal(silent.out, '');

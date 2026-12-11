@@ -602,7 +602,41 @@ const REVIEWS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $af
 export const CROSS_MODEL_NEEDS_GRAPHQL =
   'Cross-model review reads reviews only through GitHub GraphQL, and the first reviews request failed';
 
+// Every field the cross-model evaluation reads from a review.
+const reviewStates = reviews =>
+  reviews
+    .map(review =>
+      JSON.stringify([
+        review.id,
+        review.state,
+        review.submittedAt ?? null,
+        review.authorAssociation ?? null,
+        review.authorCanPushToRepository ?? null,
+        review.author?.login ?? null,
+        review.author?.__typename ?? null,
+        review.author?.id ?? null,
+        review.commit?.oid ?? null,
+      ])
+    )
+    .sort()
+    .join('\n');
+
+// A review on an earlier page can be dismissed or replaced while later pages
+// are read. A multi-page read is repeated once and refuses unless every
+// review is unchanged, as the thread read does.
 async function pullRequestReviews(api, number, base, head) {
+  const first = await pullRequestReviewPages(api, number, base, head);
+  if (first.pages > 1) {
+    const again = await pullRequestReviewPages(api, number, base, head);
+    if (reviewStates(again.reviews) !== reviewStates(first.reviews))
+      throw new MergeGuardError(
+        'Pull request reviews changed while their pages were read'
+      );
+  }
+  return first.reviews;
+}
+
+async function pullRequestReviewPages(api, number, base, head) {
   const [owner, name] = REPOSITORY.split('/');
   const reviews = [];
   const cursors = new Set();
@@ -666,10 +700,13 @@ async function pullRequestReviews(api, number, base, head) {
       )
         throw new MergeGuardError(incomplete);
       // Keep submission order, even if a review was created as a draft earlier.
-      return reviews.sort(
-        (a, b) =>
-          (Date.parse(a.submittedAt) || 0) - (Date.parse(b.submittedAt) || 0)
-      );
+      return {
+        pages: page + 1,
+        reviews: reviews.sort(
+          (a, b) =>
+            (Date.parse(a.submittedAt) || 0) - (Date.parse(b.submittedAt) || 0)
+        ),
+      };
     }
     after = pageInfo.endCursor;
     if (

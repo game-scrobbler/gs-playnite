@@ -34,7 +34,7 @@ export const TRAILER_DOMAINS = {
  * so they still count as agent authors and need a trusted user account approval.
  */
 export const TRAILER_NAMES = [
-  [/^(?:claude|anthropic|sonnet|opus|haiku|fable)$/i, 'anthropic'],
+  [/^(?:claude(?:-[\w.]+)*|anthropic|sonnet|opus|haiku|fable)$/i, 'anthropic'],
   [/^(?:gpt(?:-[\w.]+)*|chatgpt|codex|openai|o[134](?:-[\w]+)*)$/i, 'openai'],
   [/^(?:gemini|google|antigravity|jules)$/i, 'google'],
   [/^cursor$/i, 'cursor'],

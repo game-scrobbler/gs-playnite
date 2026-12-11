@@ -1427,7 +1427,7 @@ function parseYamlSequence(lines, position, indent) {
     if (!rest) result = childValue(lines, position + 1, indent, false);
     else if (isSequenceItem(rest))
       throw new Error('cannot read nested inline list ' + text);
-    else if (!/^[[{'"]/.test(rest) && yamlKey(rest)) {
+    else if (!/^[[{]/.test(rest) && yamlKey(rest)) {
       // A map that starts on the item's line, at the column of its first key.
       const column = indent + text.length - rest.length;
       const copy = [...lines];
@@ -1763,6 +1763,22 @@ test('include entries match only the original matrix combinations', () => {
       '    strategy:\n      matrix:\n        include:\n          - os: linux\n          - node: "24"\n'
     ),
     ['test (linux)', 'test (24)']
+  );
+});
+
+test('quoted keys in compact sequence maps read as keys', () => {
+  assert.deepEqual(
+    parseWorkflowYaml(
+      'steps:\n  - "name": Upload test report\n    uses: x\n  - \'run\': echo\n  - "a: b"\n  - \'plain\'\n'
+    ),
+    {
+      steps: [
+        { name: 'Upload test report', uses: 'x' },
+        { run: 'echo' },
+        'a: b',
+        'plain',
+      ],
+    }
   );
 });
 
@@ -2627,6 +2643,66 @@ test('a push during the final REST thread read refuses, even with unchanged thre
     reviewThreads(api, '273', head),
     /PR head changed while checking review threads/
   );
+});
+
+test('a review dismissed while later review pages are read refuses the merge', async () => {
+  const claude =
+    'fix: x\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>';
+  const review = (id, fields = {}) => ({
+    id: `R${id}`,
+    state: 'COMMENTED',
+    submittedAt: '2026-11-27T11:00:00Z',
+    commit: { oid: head },
+    author: { login: 'farzad', __typename: 'User' },
+    ...fields,
+  });
+  const approval = review(1, {
+    state: 'APPROVED',
+    author: { login: 'chatgpt-codex-connector', __typename: 'Bot' },
+  });
+  const rest = Array.from({ length: 99 }, (_, i) => review(i + 2));
+  const pagesWith = first => ({
+    first: reviewPage([first, ...rest], { total: 101, next: 'next' }),
+    next: reviewPage([review(101)], { total: 101 }),
+  });
+  for (const [dismiss, merges] of [
+    [false, true],
+    [true, false],
+  ]) {
+    const state = green();
+    state.pull = { ...state.pull, user: { login: 'farzad' }, commits: 1 };
+    state.commitPages = [
+      [{ sha: head, parents: [{ sha: base }], commit: { message: claude } }],
+    ];
+    state.reviewPages = pagesWith(approval);
+    const good = fixture([state]);
+    let firstPages = 0;
+    const api = async (endpoint, options) => {
+      if (
+        endpoint === 'graphql' &&
+        options.body.query.includes('reviews(first:') &&
+        options.body.variables.after === null &&
+        ++firstPages === 2 &&
+        dismiss
+      )
+        return pagesWith({ ...approval, state: 'DISMISSED' }).first;
+      return good.api(endpoint, options);
+    };
+    const merge = runGuard({
+      api,
+      number: '273',
+      expectedHead: head,
+      merge: true,
+      requireCrossModel: true,
+    });
+    if (merges) assert.equal((await merge).merged, true);
+    else
+      await assert.rejects(
+        merge,
+        /Pull request reviews changed while their pages were read/
+      );
+    assert.equal(good.writes.length, merges ? 1 : 0);
+  }
 });
 
 test('an incomplete or shifting review or commit traversal refuses the merge', async () => {
@@ -3791,6 +3867,34 @@ test('GitHub write access decides whether a cross-model change request blocks', 
       expectedHead: head,
     }).satisfied,
     true
+  );
+});
+
+test('a hyphenated Claude model ID keeps the Anthropic family', () => {
+  for (const name of [
+    'Cursor (claude-opus-5-5)',
+    'claude-opus-5-5',
+    'Claude-Sonnet-4.5',
+  ])
+    assert.ok(
+      trailerFamilies({ name, email: 'x@example.com' }).includes('anthropic'),
+      name
+    );
+  assert.deepEqual(
+    trailerFamilies({
+      name: 'Cursor (claude-opus-5-5)',
+      email: 'cursoragent@cursor.com',
+    }),
+    ['anthropic', 'cursor']
+  );
+  // Bare and spaced names keep their behavior; a human name stays human.
+  assert.deepEqual(
+    trailerFamilies({ name: 'Claude', email: 'c@example.com' }),
+    ['anthropic']
+  );
+  assert.deepEqual(
+    trailerFamilies({ name: 'Claude Martin', email: 'cm@example.com' }),
+    []
   );
 });
 

@@ -2,7 +2,7 @@
 // stdin and deciding. The decision runs in a child process; when it throws,
 // returns anything but an explicit null or a well-formed verdict, or has not
 // answered by the deadline (a loop that never ends, or a Git call that hangs),
-// the child is killed and the hook prints a denial instead, then exits at
+// the child and the processes it started are killed and the hook prints a denial instead, then exits at
 // once. Each host lets a command through when its hook crashes or times out,
 // so the runner must answer itself. What it cannot cover (node not starting
 // at all) is handled per host: Claude Code blocks through
@@ -10,7 +10,7 @@
 // exits 2 (a block) when node fails. Cursor still fails open then: its
 // failClosed option also blocks on empty output, which is how this hook says
 // "no objection".
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 // Below every host's hook timeout (30 s in .claude/settings.json, 20 s in
 // .cursor/hooks.json, Codex's 600 s default), with room for the Git calls the
@@ -88,8 +88,8 @@ export function decideFailClosed({
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (child && child.exitCode === null) {
-        child.kill('SIGKILL');
+      if (child && child.exitCode === null && child.signalCode === null) {
+        killTree(child);
         child.unref();
         child.stdout?.destroy();
       }
@@ -112,6 +112,9 @@ export function decideFailClosed({
         },
         stdio: ['pipe', 'pipe', 'ignore'],
         windowsHide: true,
+        // Its own process group on POSIX, so a timeout can kill the Git
+        // processes it started along with it.
+        detached: process.platform !== 'win32',
       });
     } catch (error) {
       fail(String(error?.message ?? error));
@@ -121,12 +124,20 @@ export function decideFailClosed({
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', chunk => (out += chunk));
     child.once('error', error => fail(String(error?.message ?? error)));
-    child.once('close', code => {
+    child.once('close', (code, signal) => {
+      // A process that crashed or exited non-zero may have printed a
+      // complete answer first; it does not count.
+      if (code !== 0) {
+        fail(
+          `the decision process ${signal ? `was stopped by ${signal}` : `exited with code ${code}`}`
+        );
+        return;
+      }
       let message;
       try {
         message = JSON.parse(out);
       } catch {
-        fail(`the decision process exited with code ${code} and no answer`);
+        fail('the decision process exited without an answer');
         return;
       }
       if (message?.error !== undefined)
@@ -139,6 +150,27 @@ export function decideFailClosed({
     child.stdin.on('error', () => {}); // a child that died early
     child.stdin.end(raw);
   });
+}
+
+// Kills the decision process and every process it started (the Git
+// lookups), which would otherwise run on to their own timeouts.
+function killTree(child) {
+  try {
+    if (process.platform === 'win32')
+      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+        stdio: 'ignore',
+        windowsHide: true,
+        timeout: 5000,
+      });
+    else process.kill(-child.pid, 'SIGKILL');
+  } catch {
+    // Already gone.
+  }
+  try {
+    child.kill('SIGKILL');
+  } catch {
+    // Already gone.
+  }
 }
 
 /** Reads stdin to its end, or rejects at the deadline. */

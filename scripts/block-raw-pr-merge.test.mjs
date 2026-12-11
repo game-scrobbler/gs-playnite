@@ -314,27 +314,28 @@ test('issue #909: the reported merge bypasses are denied', () => {
     assert.equal(verdict(bash(command)), 'deny', command);
 });
 
-test('a GraphQL comment that names a merge mutation does not make a read a merge', () => {
+test('any mention of a merge mutation name in a GraphQL document is denied', () => {
   const graphql = query => ({
     tool_name: 'mcp__github__graphql',
     tool_input: { query },
   });
-  assert.equal(
-    decide(
-      graphql(
-        'query { viewer { login } }\n# Example mutation: mergePullRequest'
-      )
-    ),
-    null
-  );
   for (const query of [
+    // filemuncher block-raw-pr-merge.mjs:45: an escaped """ inside a block
+    // string, then # on the same line as the real mutation.
+    'mutation { updatePullRequest(input: {pullRequestId: "PR_ID", body: """ \\""" # """}) { clientMutationId } mergePullRequest(input: {pullRequestId: "PR_ID"}) { clientMutationId } }',
     'mutation # note\n{ mergePullRequest(input: {}) { clientMutationId } }',
     'query { a(x: "# not a comment") } mutation M { mergePullRequest(input: {}) { x } }',
     'query { a(x: """\n# kept\n""") } mutation { enablePullRequestAutoMerge(input: {}) { x } }',
-    // An unterminated string: the rest is kept, so the document stays a merge.
     'query { a(x: "open) } mutation { mergePullRequest(input: {}) { x } }',
+    // Fail closed: a read whose comment or string names the mutation.
+    'query { viewer { login } }\n# Example mutation: mergePullRequest',
+    'query { a(x: "mergepullrequest") }',
   ])
     assert.equal(verdict(graphql(query)), 'deny', query);
+  assert.equal(
+    decide(graphql('query { viewer { login } }\n# a comment')),
+    null
+  );
 });
 
 test('a non-text shell command is denied, not read as text', () => {
