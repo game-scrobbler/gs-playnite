@@ -2,6 +2,22 @@ import { powerShellInput } from './powershell-input.mjs';
 
 // Resolve literal command text or stdin, stopping at a real script-file operand.
 // Option values such as `pipefail` and rcfile paths are not script operands.
+const shellQuote = value => `'${value.replace(/'/g, `'\\''`)}'`;
+function bindPositional(script, operands) {
+  if (!operands.length) return script;
+  const expand = name =>
+    (name === '@' || name === '*'
+      ? operands.slice(1)
+      : [operands[Number(name)] ?? '']
+    )
+      .map(shellQuote)
+      .join(' ');
+  return script.replace(
+    /"\$(?:\{([@*]|\d+)\}|([@*]|\d))"|\$(?:\{([@*]|\d+)\}|([@*]|\d))/g,
+    (_, a, b, c, d) => expand(a ?? b ?? c ?? d)
+  );
+}
+
 export function shellInput(words, name) {
   if (name === 'pwsh' || name === 'powershell')
     return powerShellInput(words, name);
@@ -79,18 +95,19 @@ export function shellInput(words, name) {
   let interactive = false;
   const parsed = (script, stdin) =>
     noexec && !interactive ? result(null, false) : result(script, stdin);
+  // The operands after a -c script are $0, $1, ...: `sh -c 'gh "$@"' _ pr
+  // merge 1` runs `gh pr merge 1`, so read them in place.
+  const inline = at =>
+    parsed(bindPositional(words[at] ?? '', words.slice(at + 1)), false);
   for (let index = 1; index < words.length; index++) {
     const word = words[index];
     if (word === '--')
       return command
-        ? parsed(words[index + 1] ?? '', false)
+        ? inline(index + 1)
         : parsed(null, forcedStdin || index === words.length - 1);
-    if (word === '-')
-      return command
-        ? parsed(words[index + 1] ?? '', false)
-        : parsed(null, true);
+    if (word === '-') return command ? inline(index + 1) : parsed(null, true);
     if (!/^[+-]/.test(word))
-      return command ? parsed(word, false) : parsed(null, forcedStdin);
+      return command ? inline(index) : parsed(null, forcedStdin);
     if (/^--(?:rcfile|init-file)(?:=|$)/.test(word)) {
       if (!word.includes('=')) index++;
       continue;
@@ -107,7 +124,11 @@ export function shellInput(words, name) {
       if (char === 'o' || char === 'O') {
         const value = words[index + 1];
         if (value && !/^[+-]/.test(value)) {
-          if (char === 'o' && value === 'noexec') noexec = enable;
+          // zsh ignores case and underscores; `exec` is the inverse of
+          // `noexec` (`-o exec` runs the script again).
+          const setting = value.toLowerCase().replace(/_/g, '');
+          if (char === 'o' && setting === 'noexec') noexec = enable;
+          if (char === 'o' && setting === 'exec') noexec = !enable;
           index++;
         }
       }

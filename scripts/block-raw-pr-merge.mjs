@@ -410,6 +410,8 @@ function isRawShellMerge(source, depth = 0, powershell = false) {
         )
       )
         return true;
+      // A truncated literal stream could hide a merge across the cut.
+      if (input.stdin && hereString < 0 && stdin.incomplete) return true;
       if (
         input.stdin &&
         stdin.some(script =>
@@ -418,10 +420,13 @@ function isRawShellMerge(source, depth = 0, powershell = false) {
       )
         return true;
     }
-    if (['eval', 'invoke-expression', 'iex'].includes(name))
-      return expressionInput(words, powershell, stdin).some(script =>
+    if (['eval', 'invoke-expression', 'iex'].includes(name)) {
+      const scripts = expressionInput(words, powershell, stdin);
+      if (scripts === stdin && stdin.incomplete) return true;
+      return scripts.some(script =>
         isRawShellMerge(script, depth + 1, powershell)
       );
+    }
     let readOnlyApi = false;
     if (name === 'gh') {
       const subcommand = ghSubcommand(words);
@@ -506,21 +511,65 @@ function ghSubcommand(words) {
 }
 
 // gh api sends GET unless --method says otherwise or a body parameter
-// (-f/-F/--field/--raw-field/--input) switches the default to POST.
+// (-f/-F/--field/--raw-field/--input) switches the default to POST. Options
+// are parsed the way gh parses them: a value-taking option consumes its
+// operand (so `--template '-XGET'` is a template, not a method) and short
+// flags may be grouped (`-iX PUT`, `-iXPUT`). An option the hook does not
+// know, or one missing its operand, leaves the request unknown: not a GET.
+const GH_API_LONG_VALUE = new Set([
+  'method',
+  'field',
+  'raw-field',
+  'header',
+  'input',
+  'jq',
+  'template',
+  'cache',
+  'hostname',
+  'preview',
+]);
+const GH_API_LONG_FLAG = new Set([
+  'include',
+  'paginate',
+  'silent',
+  'slurp',
+  'verbose',
+  'help',
+]);
+const GH_API_SHORT_VALUE = new Set(['X', 'F', 'f', 'H', 'q', 't', 'p']);
+const GH_API_SHORT_FLAG = new Set(['i', 'h']);
+
 function ghApiIsGet(args) {
   let method = null;
   let body = false;
+  const take = (name, value) => {
+    if (name === 'X' || name === 'method') method = value;
+    else if (/^(?:F|f|field|raw-field|input)$/.test(name)) body = true;
+  };
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
-    const long = /^--method(?:=([\s\S]*))?$/.exec(arg);
-    const short = /^-X([\s\S]*)$/.exec(arg);
-    if (long || short) {
-      const value = (long ?? short)[1];
-      method = value === undefined || value === '' ? args[++index] : value;
-    } else if (/^-[fF]|^--(?:field|raw-field|input)(?:=|$)/.test(arg))
-      body = true;
+    if (arg === '--') break;
+    const long = /^--([^=]+)(?:=([\s\S]*))?$/.exec(arg);
+    if (long) {
+      const [, name, inline] = long;
+      if (GH_API_LONG_VALUE.has(name)) {
+        if (inline === undefined && index + 1 >= args.length) return false;
+        take(name, inline ?? args[++index]);
+      } else if (!GH_API_LONG_FLAG.has(name)) return false;
+      continue;
+    }
+    if (!/^-[^-]/.test(arg)) continue;
+    for (let at = 1; at < arg.length; at++) {
+      const name = arg[at];
+      if (GH_API_SHORT_FLAG.has(name)) continue;
+      if (!GH_API_SHORT_VALUE.has(name)) return false;
+      const rest = arg.slice(at + 1);
+      if (rest === '' && index + 1 >= args.length) return false;
+      take(name, rest === '' ? args[++index] : rest);
+      break;
+    }
   }
-  return method === null ? !body : /^get$/i.test(method ?? '');
+  return method === null ? !body : /^get$/i.test(method);
 }
 
 // ChatGPT's GitHub connector exposes both merge_pull_request and

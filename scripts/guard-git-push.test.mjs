@@ -1214,6 +1214,165 @@ test('review regressions: pipelines, && and || model which directory changes too
     assertSilent(bash(command, '/repo/mirror'), command);
 });
 
+test('review regressions: a pushd or popd ending a pipeline leaves the stack unknown', () => {
+  // With lastpipe, bash runs the last pipeline command in the current shell,
+  // so the stack may now be [work, mirror]: popd may return to the mirror.
+  assertAsk(
+    bash(
+      'pushd /repo/mirror; echo | pushd /repo/work; popd; git push origin feature'
+    ),
+    /working directory|mirror/
+  );
+  assertAsk(
+    bash(
+      'pushd /repo/mirror; pushd /repo/work; echo | popd; popd; git push origin feature'
+    ),
+    /working directory|mirror/
+  );
+  // An absolute cd afterwards makes the directory known again.
+  assertSilent(
+    bash('echo | pushd /repo/mirror; cd /repo/work; git push origin feature')
+  );
+});
+
+test('review regressions: a shell-fed heredoc runs where its shell starts', () => {
+  for (const command of [
+    "env -C /repo/mirror bash <<'EOF'\ngit push origin feature\nEOF",
+    'env --chdir=/repo/mirror sh <<EOF\ngit push origin feature\nEOF',
+  ])
+    assertAsk(bash(command), /mirror/, command);
+  // The body is also checked in the directory before the wrapper, since the
+  // guard does not track which command on the line receives the heredoc.
+  assertSilent(
+    bash("env -C /repo/work bash <<'EOF'\ngit push origin feature\nEOF")
+  );
+});
+
+test('review regressions: a truncated printf stream fed to a shell asks', () => {
+  const format = ' '.repeat(40000) + '%s';
+  const empties = Array.from({ length: 26 }, () => "''").join(' ');
+  const command = `printf '${format}' ${empties} 'git push origin ' 'main\\n'`;
+  for (const consumer of ['sh', 'bash -s', 'cat | sh'])
+    assertAsk(bash(command + ' | ' + consumer), /too large/, consumer);
+  assertSilent(bash(command + ' | wc -c'));
+});
+
+test('review regressions: repeated -c overrides apply in argument order', () => {
+  // Git reads -c settings in order and the last one wins, whatever the key's
+  // case. Folding exact-key repeats into their first slot reordered them.
+  assertAsk(
+    bash(
+      'git -c push.followTags=true -c Push.followTags=false -c push.followTags=true push origin feature'
+    ),
+    /followTags/
+  );
+  assertAsk(
+    bash(
+      'git -c push.default=upstream -c Push.default=simple -c push.default=upstream push origin feature',
+      '/repo/tracks-main'
+    ),
+    /push\.default=upstream/
+  );
+  assertSilent(
+    bash(
+      'git -c push.followTags=false -c Push.followTags=true -c push.followTags=false push origin feature'
+    )
+  );
+});
+
+test('review regressions: a newline after && || or | does not end the list', () => {
+  // Bash keeps `a &&<newline>b` in one list, so a skipped `cd` on the next
+  // line leaves the push in the starting checkout.
+  for (const command of [
+    'false &&\ncd /repo/work\ngit push origin feature',
+    'false && # skip\ncd /repo/work\ngit push origin feature',
+    'true ||\ncd /repo/work\ngit push origin feature',
+    'true ||\r\ncd /repo/work\r\ngit push origin feature',
+    'true |\ncd /repo/work\ngit push origin feature',
+  ])
+    assertAsk(
+      bash(command, '/repo/follow-tags'),
+      /followTags|working directory/,
+      command
+    );
+  assertSilent(
+    bash(
+      'true &&\ncd /repo/work &&\ngit push origin feature',
+      '/repo/follow-tags'
+    )
+  );
+});
+
+test('review regressions: a pushd or popd that may not run leaves the stack unknown', () => {
+  // Bash skips the second pushd, so popd returns to follow-tags, not work.
+  for (const command of [
+    'pushd /repo/work; false && pushd /repo/mirror; popd; git push origin feature',
+    'pushd /repo/work; false && pushd /repo/work; popd; git push origin feature',
+    'pushd /repo/work; true || pushd /repo/mirror; popd; git push origin feature',
+  ])
+    assertAsk(
+      bash(command, '/repo/follow-tags'),
+      /followTags|working directory/,
+      command
+    );
+  assertAsk(
+    powershell(
+      'Push-Location /repo/work; if ($false) { Push-Location /repo/work }; Pop-Location; git push origin feature',
+      '/repo/follow-tags'
+    ),
+    /cannot be determined/
+  );
+  assertSilent(
+    bash(
+      'pushd /repo/follow-tags; pushd /repo/mirror; popd; popd; git push origin feature'
+    )
+  );
+});
+
+test('review regressions: a background list does not change the directory', () => {
+  // `cd x & git push` runs the cd in a child shell; the push stays put.
+  for (const command of [
+    'cd /repo/work & git push origin feature',
+    'cd /repo/work &\ngit push origin feature',
+    'pushd /repo/work & git push origin feature',
+    'true && cd /repo/work & git push origin feature',
+    '{ cd /repo/work; } & git push origin feature',
+    '(cd /repo/mirror; cd /repo/work) & git push origin feature',
+  ])
+    assertAsk(
+      bash(command, '/repo/follow-tags'),
+      /followTags|working directory/,
+      command
+    );
+  assertAsk(
+    powershell(
+      'Set-Location /repo/work & git push origin feature',
+      '/repo/follow-tags'
+    ),
+    /followTags/
+  );
+  assertSilent(bash('cd /repo/mirror & git push origin feature'));
+  assertSilent(
+    bash(
+      'sleep 1 & cd /repo/work; git push origin feature',
+      '/repo/follow-tags'
+    )
+  );
+});
+
+test('review regressions: operands forwarded into an inline script are read in place', () => {
+  for (const command of [
+    "pwsh -cwa '& $args' git push origin main",
+    "pwsh -CommandWithArgs 'git push @args' origin main",
+    'sh -c \'"$@"\' _ git push origin main',
+    "bash -c 'git push origin $1' _ main",
+    'sh -c \'$0 "$@"\' git push origin main',
+  ])
+    assertAsk(bash(command), /main or master/, command);
+  assertSilent(bash("pwsh -cwa 'Write-Output @args' 'git push origin main'"));
+  assertSilent(bash('sh -c \'git push origin "$1"\' _ feature'));
+});
+
 test('review regressions: eval shares the directory stack; child shells do not', () => {
   assertSilent(
     bash("pushd /repo/mirror; eval 'popd'; git push origin feature")

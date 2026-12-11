@@ -178,8 +178,13 @@ export function literalPipelineOutput(
       output.push(chunk);
       size += chunk.length;
       if (args.length === before) break;
-      // Bound the work: past the limit the remaining operands stay visible.
-      if (size > MAX_PRINTF_OUTPUT) return [output.join(''), args.join(' ')];
+      // Bound the work. Past the limit the real stream is unknown (a command
+      // may span the cut), so mark it incomplete: a shell or eval reading it
+      // must be treated as running an unknown script.
+      if (size > MAX_PRINTF_OUTPUT)
+        return Object.assign([output.join(''), args.join(' ')], {
+          incomplete: true,
+        });
     } while (args.length);
     // printf writes nothing for operands that no conversion consumed.
     return modelled ? [output.join('')] : [output.join(''), args.join(' ')];

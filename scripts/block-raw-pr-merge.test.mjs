@@ -497,6 +497,11 @@ test('a gh api merge-status GET is allowed; PUT, body fields and unknown methods
     'gh api -XGET repos/o/r/pulls/285/merge',
     'gh --repo o/r api repos/o/r/pulls/285/merge',
     'gh api -X GET repos/o/r/pulls/285/merge -f per_page=1',
+    'gh api -i -X GET repos/o/r/pulls/285/merge',
+    'gh api -iX GET repos/o/r/pulls/285/merge',
+    'gh api -iXGET repos/o/r/pulls/285/merge',
+    "gh api repos/o/r/pulls/285/merge --jq '.merged' -H 'Accept: x'",
+    "gh api repos/o/r/pulls/285/merge --template '-XPUT'",
   ])
     assert.equal(decide(bash(command)), null, command);
   for (const command of [
@@ -510,6 +515,22 @@ test('a gh api merge-status GET is allowed; PUT, body fields and unknown methods
     'gh api repos/o/r/pulls/285/merge --input body.json',
     'gh api --method "$method" repos/o/r/pulls/285/merge',
     'gh api repos/o/r/pulls/285/merge --method',
+    // An option operand is not a method or a flag: gh still sends PUT here.
+    "gh api -X PUT repos/o/r/pulls/285/merge --template '-XGET'",
+    'gh api -X PUT repos/o/r/pulls/285/merge -t -XGET',
+    "gh api -X PUT repos/o/r/pulls/285/merge -q '-XGET'",
+    'gh api -X PUT repos/o/r/pulls/285/merge --jq -XGET',
+    'gh api -X PUT repos/o/r/pulls/285/merge -H -XGET',
+    'gh api repos/o/r/pulls/285/merge -f -XGET',
+    // Grouped short flags are read one by one.
+    'gh api -iX PUT repos/o/r/pulls/285/merge',
+    'gh api -iXPUT repos/o/r/pulls/285/merge',
+    'gh api -if merge_method=squash repos/o/r/pulls/285/merge',
+    // An option the hook does not know may change the request: not a GET.
+    'gh api --unknown repos/o/r/pulls/285/merge',
+    'gh api -z repos/o/r/pulls/285/merge',
+    'gh api -Z repos/o/r/pulls/285/merge',
+    'gh api repos/o/r/pulls/285/merge -X',
     'curl https://api.github.com/repos/o/r/pulls/285/merge',
     "gh api graphql -X GET -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
   ])
@@ -571,6 +592,30 @@ test('pr merge counts only in the gh subcommand position', () => {
     );
 });
 
+test('operands forwarded into an inline script are read in place', () => {
+  for (const command of [
+    "pwsh -cwa 'gh @args' pr merge 285",
+    "pwsh -CommandWithArgs 'gh $args' pr merge 285",
+    "pwsh -cwa '& $args' gh pr merge 285",
+    'pwsh -cwa \'Invoke-Expression "gh $args"\' pr merge 285',
+    'sh -c \'"$@"\' _ gh pr merge 285',
+    'bash -c \'gh "$@"\' _ pr merge 285',
+    "bash -c 'gh pr $1 285' _ merge",
+    'sh -c \'$0 "$@"\' gh pr merge 285',
+  ])
+    assert.equal(
+      decide(bash(command))?.hookSpecificOutput.permissionDecision,
+      'deny',
+      command
+    );
+  for (const command of [
+    "pwsh -cwa 'Write-Output @args' 'gh pr merge 285'",
+    "pwsh -cwa 'gh @args' pr view 285",
+    'sh -c \'gh "$@"\' _ pr view 285',
+  ])
+    assert.equal(decide(bash(command)), null, command);
+});
+
 test('text that a shell receives but never executes is not a merge', () => {
   for (const command of [
     "printf 'echo ok' 'gh pr merge 285' | sh",
@@ -622,6 +667,22 @@ test('a large standalone printf does not expand its operands', () => {
   assert.equal(decide(bash(`printf '${format}' ${operands}`)), null);
   assert.equal(decide(bash(`printf '${format}' ${operands} | cat`)), null);
   assert.ok(Date.now() - started < 5000);
+});
+
+test('a truncated printf stream fed to a shell is denied, not split', () => {
+  const format = ' '.repeat(40000) + '%s';
+  const empties = Array.from({ length: 26 }, () => "''").join(' ');
+  const command = `printf '${format}' ${empties} 'gh pr ' 'merge 285\n'`;
+  for (const consumer of ['sh', 'bash -s', 'cat | sh'])
+    assert.equal(
+      decide(bash(command + ' | ' + consumer))?.hookSpecificOutput
+        .permissionDecision,
+      'deny',
+      consumer
+    );
+  // Without a shell reading it, the stream is harmless.
+  assert.equal(decide(bash(command)), null);
+  assert.equal(decide(bash(command + ' | wc -c')), null);
 });
 
 test('the CLI denies on stdout and allows silently, including bad input', () => {

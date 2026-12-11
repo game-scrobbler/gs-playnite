@@ -52,7 +52,8 @@ const BLOCK_CLOSE = Symbol('block close');
 const PIPE = Symbol('pipe');
 const AND = Symbol('and');
 const OR = Symbol('or');
-const SEP = Symbol('separator'); // ; & or a newline: a new command list
+const SEP = Symbol('separator'); // ; or a newline: a new command list
+const BACKGROUND = Symbol('background'); // a lone &: the list before it runs apart
 
 const progName = word =>
   String(word ?? '')
@@ -80,6 +81,9 @@ function resolveDir(target, base) {
   }
   return resolve(path);
 }
+
+const sameStack = (a, b) =>
+  a.length === b.length && a.every((dir, i) => dir === b[i]);
 
 const CD_COMMANDS = new Set([
   'cd',
@@ -305,7 +309,7 @@ function stripHeredocs(source, ps) {
         end++;
       if (end === lines.length) throw new ParseError('unterminated heredoc');
       const body = lines.slice(i + 1, end).join('\n');
-      if (feedsShell) extras.push({ body, asCommands: true, at });
+      if (feedsShell) extras.push({ body, asCommands: true, at, line });
       else if (!quoted)
         extras.push({ body, asCommands: false, expandable: true, at });
       // Retain a valid empty heredoc for a nested substitution's own pass.
@@ -475,9 +479,16 @@ function splitSegments(source, ps) {
       symbol(PIPE);
       continue;
     }
+    // A newline after && || or | continues the same list or pipeline.
+    if (
+      (char === '\n' || char === '\r') &&
+      !current.trim() &&
+      [AND, OR, PIPE].includes(items[items.length - 1])
+    )
+      continue;
     if (char === ';' || char === '\n' || char === '\r' || loneAmp) {
       flush();
-      symbol(SEP);
+      symbol(loneAmp ? BACKGROUND : SEP);
       continue;
     }
     current += char;
@@ -679,7 +690,11 @@ function stripPrefixes(words, ps = false) {
 function gitInfo(words, dir, gitEnv) {
   let current = dir;
   let configUnknown = gitEnv;
-  const overrides = {};
+  // Git applies -c settings in argument order and the last one wins, with
+  // section and key names compared without case. Keep every pair in order:
+  // folding a repeat into its first slot reorders it against differently
+  // cased spellings of the same key.
+  const overrides = [];
   let i = 1;
   while (i < words.length) {
     const word = words[i];
@@ -691,7 +706,7 @@ function gitInfo(words, dir, gitEnv) {
       // `-c key` (no `=`) is a valueless setting, which Git reads as boolean
       // true; `-c key=` is an explicit empty string, which Git reads as false.
       const [key, ...value] = String(words[i + 1] ?? '').split('=');
-      overrides[key] = value.length ? value.join('=') : true;
+      overrides.push([key, value.length ? value.join('=') : true]);
       i += 2;
     } else if (
       (match = /^--(work-tree|git-dir)=(.*)$/.exec(word)) ||
@@ -878,9 +893,7 @@ function pushReason(info, deps) {
     reasons.push('it pushes multiple explicit refs');
   if (
     info.args.some(arg => /[$`%{}]/.test(arg)) ||
-    Object.entries(info.overrides).some(entry =>
-      entry.some(value => /[$`%{}]/.test(value))
-    )
+    info.overrides.some(entry => entry.some(value => /[$`%{}]/.test(value)))
   )
     reasons.push(
       'shell expansion makes its target or configuration indeterminate'
@@ -917,7 +930,7 @@ function pushReason(info, deps) {
   if (!target || (implicit && !target.branch))
     return 'the current branch could not be determined (detached HEAD or not a repository)';
   const config = { ...target };
-  for (const [rawKey, value] of Object.entries(info.overrides)) {
+  for (const [rawKey, value] of info.overrides) {
     const key = rawKey.toLowerCase();
     if (key === 'push.default') config.pushDefault = value;
     else if (/^remote\..*\.push$/.test(key)) config.remotePush = value;
@@ -969,9 +982,9 @@ function pushReason(info, deps) {
 /** The push's current branch, upstream and the config that can widen a bare push. */
 export function realPushTarget(
   dir,
-  { remote, sources = [], overrides = {} } = {}
+  { remote, sources = [], overrides = [] } = {}
 ) {
-  const configArgs = Object.entries(overrides).flatMap(([key, value]) => [
+  const configArgs = overrides.flatMap(([key, value]) => [
     '-c',
     value === true ? key : `${key}=${value}`,
   ]);
@@ -1043,6 +1056,9 @@ export function realPushTarget(
 // ---------------------------------------------------------------------------
 // Commands
 
+const TRUNCATED_STREAM =
+  'a literal pipeline was too large to model, so the script it feeds is unknown';
+
 function checkSegment(segment, ps, state, deps, depth, stdin = []) {
   const { words: tokens, hereString, splatted } = tokenize(segment, ps);
   const stripped = stripPrefixes(tokens, ps);
@@ -1073,7 +1089,9 @@ function checkSegment(segment, ps, state, deps, depth, stdin = []) {
   }
   if (prog === 'eval' || prog === 'invoke-expression' || prog === 'iex') {
     const evaluated = { ...state, dirs: [...state.dirs] };
-    for (const script of expressionInput(words, ps, stdin)) {
+    const scripts = expressionInput(words, ps, stdin);
+    if (scripts === stdin && stdin.incomplete) return TRUNCATED_STREAM;
+    for (const script of scripts) {
       const reason = analyze(script, ps, evaluated, deps, depth + 1);
       if (reason) return reason;
     }
@@ -1086,6 +1104,8 @@ function checkSegment(segment, ps, state, deps, depth, stdin = []) {
     const powershell = prog === 'pwsh' || prog === 'powershell';
     const input = shellInput(words, prog);
     if (!input.stdin && input.script === null) return null;
+    if (input.stdin && hereString === undefined && stdin.incomplete)
+      return TRUNCATED_STREAM;
     const script = input.stdin
       ? [
           input.script ?? '',
@@ -1158,6 +1178,7 @@ function analyze(source, ps, outer, deps, depth) {
     })),
     ...extras.map(extra => ({
       at: extra.at,
+      line: extra.asCommands ? extra.line : undefined,
       scripts: extra.asCommands
         ? [extra.body]
         : substitutionBodies(extra.body, ps, extra.expandable).map(
@@ -1173,15 +1194,35 @@ function analyze(source, ps, outer, deps, depth) {
   };
   const runPending = until => {
     while (pending.length && pending[0].at < until) {
-      for (const script of pending.shift().scripts) {
-        const child = {
-          dir: state.dir,
-          dirs: [],
-          gitStateUnknown: state.gitStateUnknown,
-        };
-        const reason = analyze(script, ps, child, deps, depth + 1);
-        if (reason) return reason;
-      }
+      const entry = pending.shift();
+      // A heredoc that feeds a shell runs where that shell starts:
+      // `env -C /x bash <<EOF` runs the body in /x. Check it in every
+      // directory a command on its line could start in.
+      const starts = [{ dir: state.dir, gitEnv: false }];
+      if (entry.line !== undefined)
+        for (const segment of splitSegments(entry.line, ps)) {
+          if (typeof segment !== 'string') continue;
+          let stripped;
+          try {
+            stripped = stripPrefixes(tokenize(segment, ps).words, ps);
+          } catch {
+            continue;
+          }
+          if (!stripped.chdirs.length && !stripped.gitEnv) continue;
+          let dir = state.dir;
+          for (const path of stripped.chdirs) dir = resolveDir(path, dir);
+          starts.push({ dir, gitEnv: stripped.gitEnv });
+        }
+      for (const script of entry.scripts)
+        for (const start of starts) {
+          const child = {
+            dir: start.dir,
+            dirs: [],
+            gitStateUnknown: state.gitStateUnknown || start.gitEnv,
+          };
+          const reason = analyze(script, ps, child, deps, depth + 1);
+          if (reason) return reason;
+        }
     }
     return null;
   };
@@ -1199,14 +1240,25 @@ function analyze(source, ps, outer, deps, depth) {
   let changed = false; // some command in this list changed the directory
   let uncertain = false; // ...and it, or the fallback after it, may not run
   const endList = () => {
-    if (uncertain) state.dir = null;
+    if (uncertain) {
+      state.dir = null;
+      state.dirs = [];
+    }
     op = null;
     sawOr = false;
     changed = false;
     uncertain = false;
   };
+  // A list ended by a lone & runs in the background, in a child shell: its
+  // directory and stack changes never reach the next list. Restore the state
+  // the list started with; if it closes a group that opened in an earlier
+  // list (`{ cd x; } &`, `fi &`), that state is unknown.
+  let listStart = { dir: state.dir, dirs: [...state.dirs] };
+  let listFirst = null;
   for (let k = 0; k < items.length; k++) {
     const item = items[k];
+    if (listFirst === null && item !== SEP && item !== BACKGROUND)
+      listFirst = item;
     // A command's own substitutions run after the fallback adjustment below,
     // in the directory the command itself may run in; everything before it
     // ran with the previous item.
@@ -1220,7 +1272,16 @@ function analyze(source, ps, outer, deps, depth) {
       continue;
     }
     if (item !== PIPE && typeof item !== 'string') endList();
-    if (item === SEP) {
+    if (item === SEP || item === BACKGROUND) {
+      if (item === BACKGROUND) {
+        const closesGroup =
+          typeof listFirst === 'string' &&
+          /^(?:\}|fi|done|esac)(?![^\s;&|<>])/.test(listFirst);
+        state.dir = closesGroup ? null : listStart.dir;
+        state.dirs = closesGroup ? [] : [...listStart.dirs];
+      }
+      listStart = { dir: state.dir, dirs: [...state.dirs] };
+      listFirst = null;
       piped = false;
       output = [];
       continue;
@@ -1232,22 +1293,31 @@ function analyze(source, ps, outer, deps, depth) {
     const stdin = piped ? output : [];
     const afterPipe = piped;
     piped = false;
-    if (item === OPEN || item === BLOCK_OPEN)
+    if (item === OPEN || item === BLOCK_OPEN) {
       saved.push({
-        dir: state.dir,
-        dirs: [...state.dirs],
-        gitStateUnknown: state.gitStateUnknown,
+        state: {
+          dir: state.dir,
+          dirs: [...state.dirs],
+          gitStateUnknown: state.gitStateUnknown,
+        },
+        listStart,
+        listFirst,
       });
-    else if (item === CLOSE || item === BLOCK_CLOSE) {
+      listStart = { dir: state.dir, dirs: [...state.dirs] };
+      listFirst = null;
+    } else if (item === CLOSE || item === BLOCK_CLOSE) {
       if (saved.length) {
-        const before = saved.pop();
+        const { state: before, ...list } = saved.pop();
+        ({ listStart, listFirst } = list);
         if (item === CLOSE) Object.assign(state, before); // subshell state does not leak
         else if (
           state.dir !== before.dir ||
+          !sameStack(state.dirs, before.dirs) ||
           state.gitStateUnknown !== before.gitStateUnknown
         ) {
           // A PowerShell block may execute conditionally or in another scope.
           state.dir = null;
+          state.dirs = [];
           state.gitStateUnknown = true;
         }
       }
@@ -1275,16 +1345,26 @@ function analyze(source, ps, outer, deps, depth) {
         state.dir = assumed;
         if (!/^(exit|return|false)$/.test(segmentProgram(item, ps)))
           uncertain = true;
-      } else if (state.dir !== before.dir) {
+      } else if (
+        state.dir !== before.dir ||
+        !sameStack(state.dirs, before.dirs)
+      ) {
+        // A pushd or popd that may not run leaves the stack unknown too.
         changed = true;
         if (op !== null) uncertain = true;
       }
       if (items[k + 1] !== PIPE) op = null;
       // The last command of a POSIX pipeline may or may not run in the
-      // current shell, so a directory it changes becomes unknown.
-      if (!ps && afterPipe && items[k + 1] !== PIPE && state.dir !== before.dir) {
+      // current shell (lastpipe), so a directory or stack it changes becomes
+      // unknown: a later popd must not restore a known but wrong directory.
+      if (
+        !ps &&
+        afterPipe &&
+        items[k + 1] !== PIPE &&
+        (state.dir !== before.dir || !sameStack(state.dirs, before.dirs))
+      ) {
         state.dir = null;
-        state.dirs = before.dirs;
+        state.dirs = [];
       }
       output = pipelineOutput(item, ps, stdin);
       continue;

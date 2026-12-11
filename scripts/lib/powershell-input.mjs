@@ -34,6 +34,18 @@ const BOOLEAN_PARAMETERS = [
   ],
 ];
 
+// `$args` and `@args` expand to the operands after a -CommandWithArgs script.
+// Read them in place, so `pwsh -cwa 'gh @args' pr merge 1` is checked as
+// `gh pr merge 1` and not as a bare `gh`.
+const quoteLiteral = value => `'${value.replace(/'/g, "''")}'`;
+function bindArguments(script, operands) {
+  if (!operands.length) return script;
+  return script.replace(
+    /[$@]\{?(?:(?:global|local|script|private):)?args\}?(?![\w:])/gi,
+    () => operands.map(quoteLiteral).join(' ')
+  );
+}
+
 export function powerShellInput(words, name) {
   const chdirs = [];
   const result = (script, stdin) => ({ script, stdin, chdirs });
@@ -51,7 +63,10 @@ export function powerShellInput(words, name) {
     ) {
       // Only the next operand is source; later operands bind to $args.
       const script = words[index + 1] ?? '';
-      return result(script, script === '-');
+      return result(
+        bindArguments(script, words.slice(index + 2)),
+        script === '-'
+      );
     }
     if (parameter(word, 'command', 'c')) {
       const script = words.slice(index + 1).join(' ');

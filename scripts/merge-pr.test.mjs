@@ -584,9 +584,6 @@ test('an unconfirmed merge response is not reported as merged', async () => {
   );
 });
 
-// gs-playnite's PR workflows run on every PR to main (no path filters), and
-// their job names are either a `name:` (CodeQL's per-language matrix) or the
-// job key. Check both, so renaming a job cannot silently drop a gate.
 // The events under a workflow's top-level `on` key, in any of the forms
 // GitHub accepts: a scalar, a flow list, a flow map or a block map or list.
 // Anything else throws, so a workflow the test cannot read fails the policy
@@ -600,10 +597,14 @@ function workflowEvents(source, name = 'workflow') {
   // A flow list or map may continue over several lines; read to its close.
   const depth = text =>
     [...text].reduce(
-      (sum, c) => sum + ('[{'.includes(c)) - (']}'.includes(c)),
+      (sum, char) => sum + '[{'.includes(char) - ']}'.includes(char),
       0
     );
-  for (let next = start + 1; /^[[{]/.test(inline) && depth(inline) > 0; next++) {
+  for (
+    let next = start + 1;
+    /^[[{]/.test(inline) && depth(inline) > 0;
+    next++
+  ) {
     if (next >= lines.length) throw new Error(name + ': unclosed on value');
     inline += ' ' + strip(lines[next]).trim();
   }
@@ -653,6 +654,86 @@ function workflowEvents(source, name = 'workflow') {
 
 const PR_EVENTS = new Set(['pull_request', 'pull_request_target']);
 
+// The text that configures each PR event under `on`, in every form
+// workflowEvents accepts: the whole inline value (scalar, flow list or flow
+// map) or the block entry of each pull_request/pull_request_target key.
+// Comment lines are dropped first so they cannot shift the key indentation.
+function prTriggerSections(source) {
+  const lines = source
+    .split(/\r?\n/)
+    .map(line => line.replace(/\s+#.*$/, ''))
+    .filter(line => !/^\s*#/.test(line));
+  const start = lines.findIndex(line => /^(?:on|"on"|'on'):/.test(line));
+  const inline = lines[start].replace(/^[^:]*:/, '').trim();
+  if (inline) {
+    // A multi-line flow value continues on indented lines.
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex(line => /^\S/.test(line));
+    return [
+      [inline, ...rest.slice(0, end < 0 ? rest.length : end)]
+        .join('\n')
+        .trimEnd(),
+    ];
+  }
+  const block = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line)) break;
+    block.push(line);
+  }
+  const indent = Math.min(
+    ...block.filter(line => line.trim()).map(line => /^ */.exec(line)[0].length)
+  );
+  const sections = [];
+  let current = null;
+  for (const line of block) {
+    const depth = /^ */.exec(line)[0].length;
+    if (line.trim() && depth === indent) {
+      const key = /^\s*(?:-\s+)?(['"]?)([^'":]+)\1(?::|$)/.exec(line)?.[2];
+      current = PR_EVENTS.has(key?.trim()) ? [line] : null;
+      if (current) sections.push(current);
+    } else if (current) current.push(line);
+  }
+  return sections.map(section => section.join('\n').trimEnd());
+}
+
+// A path filter key, quoted or not.
+const PATH_FILTER = /(['"]?)paths(?:-ignore)?\1\s*:/;
+
+test('PR trigger sections cover inline, flow and block forms', () => {
+  assert.deepEqual(prTriggerSections('on: pull_request\n'), ['pull_request']);
+  assert.deepEqual(prTriggerSections('on: [push, pull_request_target]\n'), [
+    '[push, pull_request_target]',
+  ]);
+  const sections = prTriggerSections(
+    'on:\n  push:\n    paths: [a]\n  pull_request_target:\n    paths-ignore: [b]\njobs: {}\n'
+  );
+  assert.equal(sections.length, 1);
+  assert.match(sections[0], PATH_FILTER);
+  assert.match(
+    prTriggerSections("on: { pull_request: { paths: ['a'] } }\n")[0],
+    PATH_FILTER
+  );
+  assert.match(
+    prTriggerSections('on: {\n  pull_request: { paths: [a] } }\njobs: {}\n')[0],
+    PATH_FILTER
+  );
+  // A comment indented differently does not hide the trigger.
+  assert.match(
+    prTriggerSections(
+      'on:\n # comment\n  pull_request:\n    paths: [app/**]\n'
+    )[0],
+    PATH_FILTER
+  );
+  // A quoted key is still a path filter.
+  assert.match(
+    prTriggerSections('on:\n  pull_request:\n    "paths": [app/**]\n')[0],
+    PATH_FILTER
+  );
+  assert.deepEqual(prTriggerSections('on:\n  - push\n  - pull_request\n'), [
+    '  - pull_request',
+  ]);
+});
+
 test('workflow trigger discovery reads every form GitHub accepts', () => {
   for (const [source, events] of [
     ['on: pull_request\n', ['pull_request']],
@@ -687,7 +768,7 @@ test('workflow trigger discovery reads every form GitHub accepts', () => {
     );
 });
 
-test('policy covers every PR workflow and matches its jobs', () => {
+test('policy covers every PR workflow and matches its jobs and path filters', () => {
   const directory = new URL('../.github/workflows/', import.meta.url);
   const workflows = readdirSync(directory)
     .filter(name => /\.ya?ml$/.test(name))
@@ -700,20 +781,9 @@ test('policy covers every PR workflow and matches its jobs', () => {
   assert.deepEqual(workflows, WORKFLOW_GATES.map(gate => gate.workflow).sort());
   for (const gate of WORKFLOW_GATES) {
     const source = readFileSync(new URL(gate.workflow, directory), 'utf8');
-    // The pull_request triggers' own settings in block form; for a scalar or
-    // flow trigger, the whole on value.
-    const onBlock = source
-      .split(/^(?:on|"on"|'on'):/m)[1]
-      .split(/^[^\s#]/m)[0];
-    const prSections = onBlock
-      .split(/^\s+['"]?pull_request(?:_target)?['"]?:/m)
-      .slice(1)
-      .map(part => part.split(/^ {0,2}\S/m)[0]);
-    assert.doesNotMatch(
-      prSections.length ? prSections.join('\n') : onBlock,
-      /paths/,
-      gate.workflow + ' gained a path filter'
-    );
+    // gs-playnite's job names are either a `name:` (CodeQL's per-language
+    // matrix) or the job key. Check both, so renaming a job cannot silently
+    // drop a gate.
     const jobs = source.split(/^jobs:\r?$/m)[1];
     const keys = [...jobs.matchAll(/^  ([\w-]+):\r?$/gm)].map(m => m[1]);
     const names = [];
@@ -728,6 +798,31 @@ test('policy covers every PR workflow and matches its jobs', () => {
       else names.push(name);
     }
     assert.deepEqual(names.sort(), [...gate.checks].sort(), gate.workflow);
+    // Only the pull_request trigger may carry the gate's path filter; any
+    // other PR trigger (pull_request_target, or a scalar or flow form) with
+    // a filter would leave the guard demanding a check that never ran.
+    const sections = prTriggerSections(source);
+    assert.ok(sections.length, gate.workflow);
+    for (const section of sections)
+      if (!/^\s*['"]?pull_request['"]?:\s*(?:\{\})?\s*(?:\n|$)/.test(section))
+        assert.doesNotMatch(section, PATH_FILTER, gate.workflow);
+    if (gate.paths === null) {
+      // gs-playnite's PR workflows run on every PR to main: the
+      // pull_request trigger keeps its branches filter but no path filter.
+      assert.match(source, /^  pull_request:(?: \{\})?\r?$/m);
+      const section = source
+        .split(/^  pull_request:(?: \{\})?\r?$/m)[1]
+        .split(/^(?:  \w|[a-z])/m)[0];
+      assert.doesNotMatch(section, PATH_FILTER, gate.workflow);
+    } else {
+      const section = source
+        .split(/^  pull_request:\r?$/m)[1]
+        .split(/^(?:  \w|[a-z])/m)[0];
+      const paths = [...section.matchAll(/^      - '([^']+)'/gm)].map(
+        match => match[1]
+      );
+      assert.deepEqual(paths, gate.paths);
+    }
   }
 });
 

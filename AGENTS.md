@@ -121,10 +121,13 @@ hooks are inactive. `main` has no branch protection, so the
 the only merge controls for agents. The hook allows a read of `pulls/<n>/merge` (a
 `gh api` call with no method and no body field, or with `--method GET`, and an MCP
 API request with an explicit GET method), which only reports whether the PR was
-merged; PUT, body fields and unknown methods stay denied. Keep `WORKFLOW_GATES` in
+merged; PUT, body fields and unknown methods stay denied. The hook reads `gh api`
+options the way gh does: an option's operand (`--template '-XGET'`) is not a method,
+grouped short flags (`-iX PUT`) count, and an option it does not know makes the call
+a non-GET. Keep `WORKFLOW_GATES` in
 `scripts/merge-pr.mjs` in sync with the PR workflows; its test reads every
 `.yml`/`.yaml` workflow with a `pull_request` or `pull_request_target` trigger, in any
-`on:` form, and fails when a workflow or job changes.
+`on:` form, and fails when a workflow or job changes or a PR trigger gains a path filter.
 
 ## Commits and hooks
 
@@ -158,7 +161,19 @@ destinations, force and delete pushes (also inside short flag groups such as `-f
 `--no-verify`, tags, multiple or wildcard refspecs and anything it cannot resolve.
 It checks effective `push.followTags` (honoring `--no-follow-tags` and Git's boolean
 spellings) and asks for a branch-only refspec when `remote.<name>.push` or
-`push.default=upstream` could map it elsewhere. Claude Code and Cursor show an
+`push.default=upstream` could map it elsewhere. Repeated `-c` overrides count in
+argument order, as Git applies them, and a literal `printf` stream too large to model
+that feeds a shell or `eval` needs approval. A `cd`, `pushd` or `popd` that may not
+run (after `&&` or `||`, also across a line break) leaves the directory and its stack
+unknown, and one in a list sent to the background with `&` does not move the next
+command. Both guards read the operands an inline script forwards
+(`sh -c 'gh "$@"' _ pr merge 1`, `pwsh -CommandWithArgs 'gh @args' pr merge 1`) as
+part of that script. Known gap: a `cd`, `pushd` or `popd` inside a shell `if`,
+`while`, `until` or `for` block or a function body is not yet treated as conditional,
+so a later push can be judged in the wrong directory and pass silently; it is tracked
+with the deferred review items in
+[game-scrobbler/gs-mono#909](https://github.com/game-scrobbler/gs-mono/issues/909).
+Claude Code and Cursor show an
 approval prompt; Codex hooks cannot ask, so there the hook denies and a human must
 run that push. Cursor runs the guard for every shell command (no text prefilter:
 quoting such as `g"i"t push` would slip past one) and answers `ask`; for GitHub MCP

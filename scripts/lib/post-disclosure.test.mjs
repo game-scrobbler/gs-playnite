@@ -39,9 +39,9 @@ test('the agent line escapes Markdown in the account and tool', () => {
     agentDisclosure({
       ...AGENT,
       account: 'a_b_',
-      tool: 'Tool _Preview_ <x> [y] ~z~ & \\',
+      tool: 'Tool _Preview_ <x> [y] ~z~ & \\ :smile: :+1: :thumbs_up:',
     }),
-    "> **Posted by an AI agent, not by a\\_b\\_.** Tool \\_Preview\\_ \\<x\\> \\[y\\] \\~z\\~ \\& \\\\, model `claude-opus-5-5`, effort `low`, acting on a\\_b\\_'s behalf."
+    "> **Posted by an AI agent, not by a\\_b\\_.** Tool \\_Preview\\_ \\<x\\> \\[y\\] \\~z\\~ \\& \\\\ <span>:</span>smile: <span>:</span>+1: <span>:</span>thumbs\\_up:, model `claude-opus-5-5`, effort `low`, acting on a\\_b\\_'s behalf."
   );
 });
 
@@ -62,8 +62,17 @@ test('withDisclosure keeps leading markers first and opens the visible text', ()
   );
   assert.equal(withDisclosure('<!-- a -->', line), `<!-- a -->\n${line}`);
   assert.equal(withDisclosure('', line), line);
-  const once = withDisclosure('<!-- a -->\nHi', line);
-  assert.equal(withDisclosure(once, line), once, 'not added twice');
+  for (const newline of ['\n', '\r\n', '\r']) {
+    const body = `<!-- a -->${newline}Hi`;
+    const once = withDisclosure(body, line);
+    assert.equal(once, `<!-- a -->${newline}${line}${newline}${newline}Hi`);
+    assert.equal(withDisclosure(once, line), once, 'not added twice');
+  }
+  assert.equal(
+    withDisclosure('<!-- a -->\r\n<!-- b -->\rHi\nmore', line),
+    `<!-- a -->\r\n<!-- b -->\r${line}\r\rHi\nmore`,
+    'mixed line endings in the original body are preserved'
+  );
   assert.equal(
     withDisclosure('quoted <!-- a -->\nHi', line),
     `${line}\n\nquoted <!-- a -->\nHi`,
@@ -132,6 +141,7 @@ test('withDisclosure leaves a body that opens with the line after a blank line',
     `\n${line}\n\nHi`,
     `<!-- m -->\n\n${line}\nHi`,
     `\r\n${line}\r\nHi`,
+    `<!-- m -->\r\r${line}\rHi`,
   ]) {
     assert.equal(withDisclosure(body, line), body);
   }
@@ -152,6 +162,24 @@ test('withDisclosure prefixes a body that carries the line only further down', (
     const once = withDisclosure(body, line);
     assert.equal(withDisclosure(once, line), once, 'second call is a no-op');
   }
+});
+
+test('retry upgrades only the matching legacy agent notice in place', () => {
+  const who = {
+    ...AGENT,
+    account: 'A:smile:',
+    tool: 'Tool:+1:',
+    model: '<span>:</span>',
+  };
+  const line = agentDisclosure(who);
+  const old =
+    "> **Posted by an AI agent, not by A:smile:.** Tool:+1:, model `<span>:</span>`, effort `low`, acting on A:smile:'s behalf.";
+  const body = '<!-- retained -->\r\n\r\n' + old + '\nDetails';
+  const upgraded = body.replace(old, line);
+  assert.equal(withDisclosure(body, line), upgraded);
+  assert.equal(withDisclosure(upgraded, line), upgraded);
+  const different = old.replace('Tool:+1:', 'Another tool');
+  assert.equal(withDisclosure(different, line), line + '\n\n' + different);
 });
 
 test('withDisclosure trims a line with a long interior space run in linear time', () => {

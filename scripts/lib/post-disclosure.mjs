@@ -27,10 +27,13 @@ const requireField = (value, name) => {
   return text;
 };
 
-// The account and tool sit in Markdown prose, not a code span, so a label such
-// as `Tool _Preview_` or `<x>` would render as emphasis or markup. A backslash
-// before these ASCII punctuation characters makes GitHub show them verbatim.
-const escapeProse = text => text.replace(/[\\_~<>[\]&]/g, '\\$&');
+// Escape Markdown punctuation, and split emoji shortcodes across HTML text
+// nodes. GitHub expands shortcodes even after decoding backslash escapes and
+// entities.
+const escapeProse = text =>
+  text.replace(/:(?=[\w+-]+:)|[\\_~<>[\]&]/g, character =>
+    character === ':' ? '<span>:</span>' : `\\${character}`
+  );
 
 /**
  * The line for an AI agent posting on a person's behalf.
@@ -98,7 +101,9 @@ const markerEnd = (lines, index) => {
  */
 export function withDisclosure(body, line) {
   const text = String(body ?? '');
-  const lines = text.split('\n');
+  // Keep the delimiters so inserting the notice preserves the original body.
+  const parts = text.split(/(\r\n|[\r\n])/);
+  const lines = parts.filter((_, index) => index % 2 === 0);
   let index = 0;
   while (index < lines.length) {
     const end = markerEnd(lines, index);
@@ -119,10 +124,25 @@ export function withDisclosure(body, line) {
     }
     visible = end;
   }
-  if (visible < lines.length && lines[visible].replace(/\r$/, '') === line) {
+  if (visible < lines.length && lines[visible] === line) {
     return text;
   }
-  const head = lines.slice(0, index);
-  const rest = lines.slice(index).join('\n');
-  return [...head, line, ...(rest ? ['', rest] : [])].join('\n');
+  if (visible < lines.length && line.startsWith('> **Posted by an AI agent,')) {
+    // Older notices used a bare colon in prose. Inline code has always
+    // carried the literal model and effort, including any HTML-looking text.
+    const legacy = line.replace(/`[^`]*`|<span>:<\/span>/g, token =>
+      token.startsWith('`') ? token : ':'
+    );
+    if (lines[visible] === legacy) {
+      parts[visible * 2] = line;
+      return parts.join('');
+    }
+  }
+  const splitAt = index * 2;
+  const newline = parts[splitAt - 1] ?? parts[1] ?? '\n';
+  const head = index ? parts.slice(0, splitAt - 1).join('') : '';
+  const rest = parts.slice(splitAt).join('');
+  return [...(head ? [head] : []), line, ...(rest ? ['', rest] : [])].join(
+    newline
+  );
 }
