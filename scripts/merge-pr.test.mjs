@@ -901,13 +901,21 @@ function listFilter(section, key) {
   const name = `(['"]?)${key}\\1\\s*:`;
   const flow = new RegExp(name + '\\s*\\[([^\\]]*)\\]').exec(section);
   if (flow) return topLevelEntries(flow[2]).map(unquoteYaml);
-  const block = new RegExp(
-    name + '[ \\t]*\\n((?:[ \\t]+-[ \\t]+.*(?:\\n|$))+)'
-  ).exec(section);
-  if (block)
-    return [...block[2].matchAll(/-[ \t]+(.+)/g)].map(match =>
-      unquoteYaml(match[1])
-    );
+  // A block list: the key alone on its line (a comment may follow), then its
+  // items. Blank and comment lines inside the list do not end it.
+  const lines = section.split(/\r?\n/);
+  const keyLine = new RegExp('^[ \\t]*' + name + '[ \\t]*(?:#.*)?$');
+  const start = lines.findIndex(line => keyLine.test(line));
+  if (start !== -1) {
+    const items = [];
+    for (const line of lines.slice(start + 1)) {
+      if (/^[ \t]*(?:#.*)?$/.test(line)) continue;
+      const item = /^[ \t]*-[ \t]+(.+?)(?:[ \t]+#.*)?$/.exec(line);
+      if (!item) break;
+      items.push(unquoteYaml(item[1]));
+    }
+    if (items.length) return items;
+  }
   if (new RegExp(name).test(section))
     throw new Error('cannot read the ' + key + ' filter: ' + section);
   return null;
@@ -983,6 +991,17 @@ test('a PR trigger must run for PRs that target main', () => {
   assert.throws(
     () => runsForMain('  pull_request:\n    branches: main'),
     /cannot read the branches filter/
+  );
+});
+
+test('comment and blank lines inside a block path list do not end it', () => {
+  // Comment and blank lines inside a block list do not end it.
+  assert.deepEqual(
+    listFilter(
+      "  pull_request:\n    paths: # gate\n      # pages\n      - 'a/**'\n\n      # more\n      - 'b/**' # trailing\n    branches: [main]",
+      'paths'
+    ),
+    ['a/**', 'b/**']
   );
 });
 
