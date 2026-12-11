@@ -90,8 +90,10 @@ function resolveDir(target, base) {
   return resolve(path);
 }
 
-const sameStack = (a, b) =>
-  a.length === b.length && a.every((dir, i) => dir === b[i]);
+// The pushd stack is persistent (a linked list, null when empty): a snapshot
+// is the reference itself, so saving and restoring it costs nothing however
+// deep it grows. Equal references mean the stack did not change.
+const sameStack = (a, b) => a === b;
 
 const CD_COMMANDS = new Set([
   'cd',
@@ -106,7 +108,8 @@ const CD_COMMANDS = new Set([
 
 function applyCd(prog, words, state) {
   if (prog === 'popd' || prog === 'pop-location') {
-    state.dir = state.dirs.length ? state.dirs.pop() : null;
+    state.dir = state.dirs ? state.dirs.top : null;
+    state.dirs = state.dirs ? state.dirs.rest : null;
     return;
   }
   let target;
@@ -121,7 +124,8 @@ function applyCd(prog, words, state) {
     target = word;
     break;
   }
-  if (prog === 'pushd' || prog === 'push-location') state.dirs.push(state.dir);
+  if (prog === 'pushd' || prog === 'push-location')
+    state.dirs = { top: state.dir, rest: state.dirs };
   state.dir = target === undefined ? homedir() : resolveDir(target, state.dir);
 }
 
@@ -342,7 +346,9 @@ const SHELLS = new Set([
 ]);
 
 /** The program a command on a heredoc's line runs, if it reads that input as code. */
-function heredocReceiver(words) {
+function heredocReceiver(words, tokens = {}) {
+  // A later `<file` or here-string replaces the document (or the pipe).
+  if (tokens.stdinFile || tokens.hereString !== undefined) return null;
   const prog = progName(words[0]);
   if (prog === 'source' || prog === '.') return prog;
   // `bash -n` only checks the syntax of what it reads, and `bash -c ':'`
@@ -363,8 +369,10 @@ function lineFeedsShell(line, ps) {
     return splitSegments(line, ps).some(
       item =>
         typeof item === 'string' &&
-        heredocReceiver(stripPrefixes(tokenize(item, ps).words, ps).words) !==
-          null
+        heredocReceiver(
+          stripPrefixes(tokenize(item, ps).words, ps).words,
+          tokenize(item, ps)
+        ) !== null
     );
   } catch {
     return /\b(?:ba|z|da|k)?sh\b|\bpwsh\b|\bpowershell\b|\bcmd\b/i.test(line);
@@ -527,6 +535,10 @@ function tokenize(segment, ps) {
   let captureStdin = false;
   let hereString;
   let splatted = false;
+  // Redirections apply left to right: the last one on fd 0 is stdin, and a
+  // stdout redirect (>file, >&2) sends nothing down the pipe.
+  let lastInput = null;
+  let stdoutAway = false;
   const flush = () => {
     if (has) {
       if (skipNext) {
@@ -588,15 +600,31 @@ function tokenize(segment, ps) {
       continue;
     }
     if (char === '>' || char === '<') {
+      let fd = '';
       if (/^(\d|&|\*)$/.test(current)) {
+        fd = current;
         current = ''; // fd prefix of the operator (2>, &>, *>), not a word
         has = false;
       } else flush();
       let j = i + 1;
       while (segment[j] === char || segment[j] === '|') j++;
-      captureStdin = char === '<' && j - i === 3;
+      captureStdin = char === '<' && j - i === 3 && (fd === '' || fd === '0');
+      if (captureStdin) lastInput = 'here';
+      else if (char === '<' && j - i === 2 && (fd === '' || fd === '0'))
+        lastInput = 'doc'; // the heredoc operator itself
+      else if (char === '<' && j - i === 1 && (fd === '' || fd === '0'))
+        lastInput = 'file';
+      if (char === '>' && ['', '1', '&', '*'].includes(fd)) stdoutAway = true;
       if (char === '>' && segment[j] === '&') {
         j++; // >&1, >&2, >&-: fd duplication, no file
+        if (segment[j] === '1' && fd === '') stdoutAway = false;
+        while (j < segment.length && /[\d-]/.test(segment[j])) j++;
+        i = j - 1;
+        continue;
+      }
+      if (char === '<' && segment[j] === '&') {
+        j++; // <&3: stdin now comes from another descriptor
+        if (fd === '' || fd === '0') lastInput = 'file';
         while (j < segment.length && /[\d-]/.test(segment[j])) j++;
         i = j - 1;
         continue;
@@ -610,7 +638,13 @@ function tokenize(segment, ps) {
   }
   if (quote) throw new ParseError('unterminated quote');
   flush();
-  return { words, hereString, splatted };
+  return {
+    words,
+    hereString: lastInput === 'here' ? hereString : undefined,
+    stdinFile: lastInput === 'file',
+    stdoutAway,
+    splatted,
+  };
 }
 
 const ASSIGNMENT = /^[A-Za-z_]\w*=/;
@@ -768,7 +802,7 @@ export function gitBoolean(value) {
   if (value === true || /^(true|yes|on)$/i.test(value)) return true;
   if (/^(false|no|off|)$/i.test(value)) return false;
   const integer =
-    /^\s*([+-]?)(?:0x([0-9a-f]+)|(0[0-7]*)|([1-9][0-9]*))([kmg]?)$/i.exec(
+    /^[ \t\n\v\f\r]*([+-]?)(?:0x([0-9a-f]+)|(0[0-7]*)|([1-9][0-9]*))([kmg]?)$/i.exec(
       value
     );
   if (!integer) return undefined;
@@ -832,6 +866,7 @@ function parsePushArgs(args) {
     unknownOptions: [],
   };
   const positional = [];
+  let followTags = null;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--') {
@@ -847,17 +882,12 @@ function parsePushArgs(args) {
     else if (arg === '--delete') out.deletes = true;
     // AGENTS.md bans --no-verify on pushes; ask instead.
     else if (arg === '--no-verify') out.noVerify = true;
-    // Overrides push.followTags=true. A --follow-tags anywhere still asks.
-    else if (arg === '--no-follow-tags') out.noFollowTags = true;
+    // The last of --follow-tags and --no-follow-tags wins (Git reads them in
+    // order); --no-follow-tags also overrides push.followTags=true.
+    else if (arg === '--no-follow-tags') followTags = false;
+    else if (arg === '--follow-tags') followTags = true;
     else if (
-      [
-        '--all',
-        '--branches',
-        '--mirror',
-        '--tags',
-        '--follow-tags',
-        '--prune',
-      ].includes(arg)
+      ['--all', '--branches', '--mirror', '--tags', '--prune'].includes(arg)
     )
       out.wide.push(arg);
     else if (/^--(repo|receive-pack|exec)(=|$)/.test(arg)) {
@@ -910,6 +940,8 @@ function parsePushArgs(args) {
   }
   out.remote = positional[0];
   out.bare = positional.length < 2; // no refspec: the current branch is pushed
+  if (followTags === true) out.wide.push('--follow-tags');
+  out.noFollowTags = followTags === false;
   return out;
 }
 
@@ -1109,7 +1141,12 @@ const unknownStream = stdin =>
     : 'the guard could not inspect the shell input: a literal pipeline uses a printf option, conversion or escape it does not model, so the script it feeds is unknown';
 
 function checkSegment(segment, ps, state, deps, depth, stdin = []) {
-  const { words: tokens, hereString, splatted } = tokenize(segment, ps);
+  const {
+    words: tokens,
+    hereString,
+    stdinFile,
+    splatted,
+  } = tokenize(segment, ps);
   const stripped = stripPrefixes(tokens, ps);
   state.gitStateUnknown ||= stripped.gitStateUnknown;
   const words = stripped.words;
@@ -1147,7 +1184,7 @@ function checkSegment(segment, ps, state, deps, depth, stdin = []) {
     return null;
   }
   if (prog === 'eval' || prog === 'invoke-expression' || prog === 'iex') {
-    const evaluated = { ...state, dirs: [...state.dirs] };
+    const evaluated = { ...state, dirs: state.dirs };
     const scripts = expressionInput(words, ps, stdin);
     if (scripts === stdin && stdin.incomplete) return unknownStream(stdin);
     for (const script of scripts) {
@@ -1163,15 +1200,17 @@ function checkSegment(segment, ps, state, deps, depth, stdin = []) {
     const powershell = prog === 'pwsh' || prog === 'powershell';
     const input = shellInput(words, prog);
     if (!input.stdin && input.script === null) return null;
-    if (input.stdin && hereString === undefined && stdin.incomplete)
-      return unknownStream(stdin);
+    // A file redirect (`sh </dev/null`) replaces the pipe as the script.
+    const piped = stdinFile ? [] : stdin;
+    if (input.stdin && hereString === undefined && piped.incomplete)
+      return unknownStream(piped);
     const script = input.stdin
       ? [
           input.script ?? '',
-          ...(hereString === undefined ? stdin : [hereString]),
+          ...(hereString === undefined ? piped : [hereString]),
         ].join('\n')
       : input.script;
-    const shellState = { ...state, dirs: [] };
+    const shellState = { ...state, dirs: null };
     for (const path of [...stripped.chdirs, ...input.chdirs])
       shellState.dir = resolveDir(path, shellState.dir);
     shellState.gitStateUnknown ||= stripped.gitEnv;
@@ -1206,7 +1245,9 @@ function checkSegment(segment, ps, state, deps, depth, stdin = []) {
 // Reconstruct literal producers only. Files and generated program output remain
 // outside this workflow guard; plain cat forwards a known pipe/here-string.
 function pipelineOutput(segment, ps, stdin) {
-  const { words, hereString } = tokenize(segment, ps);
+  const { words, hereString, stdoutAway } = tokenize(segment, ps);
+  // `printf ... >/dev/null | sh`: the pipe carries nothing.
+  if (stdoutAway) return [];
   const command = stripPrefixes(words, ps).words;
   return literalPipelineOutput(
     command,
@@ -1248,7 +1289,7 @@ function analyze(source, ps, outer, deps, depth) {
   // `eval` shares the caller's directory stack; a new shell starts empty.
   const state = {
     dir: outer.dir,
-    dirs: [...(outer.dirs ?? [])],
+    dirs: outer.dirs ?? null,
     gitStateUnknown: outer.gitStateUnknown,
   };
   // Each heredoc opener line is tokenized once, however many bodies it has.
@@ -1260,11 +1301,12 @@ function analyze(source, ps, outer, deps, depth) {
       for (const segment of splitSegments(line, ps)) {
         if (typeof segment !== 'string') continue;
         try {
-          const stripped = stripPrefixes(tokenize(segment, ps).words, ps);
+          const tokens = tokenize(segment, ps);
+          const stripped = stripPrefixes(tokens.words, ps);
           segments.push({
             chdirs: stripped.chdirs,
             gitEnv: stripped.gitEnv,
-            receiver: heredocReceiver(stripped.words) !== null,
+            receiver: heredocReceiver(stripped.words, tokens) !== null,
           });
         } catch {
           segments.ambiguous = true;
@@ -1315,7 +1357,7 @@ function analyze(source, ps, outer, deps, depth) {
         for (const start of starts) {
           const child = {
             dir: start.dir,
-            dirs: [],
+            dirs: null,
             gitStateUnknown: state.gitStateUnknown || start.gitEnv,
           };
           const reason = analyze(script, ps, child, deps, depth + 1);
@@ -1340,7 +1382,7 @@ function analyze(source, ps, outer, deps, depth) {
   const endList = () => {
     if (uncertain) {
       state.dir = null;
-      state.dirs = [];
+      state.dirs = null;
     }
     op = null;
     sawOr = false;
@@ -1351,7 +1393,7 @@ function analyze(source, ps, outer, deps, depth) {
   // directory and stack changes never reach the next list. Restore the state
   // the list started with; if it closes a group that opened in an earlier
   // list (`{ cd x; } &`, `fi &`), that state is unknown.
-  let listStart = { dir: state.dir, dirs: [...state.dirs] };
+  let listStart = { dir: state.dir, dirs: state.dirs };
   let listFirst = null;
   for (let k = 0; k < items.length; k++) {
     const item = items[k];
@@ -1376,9 +1418,9 @@ function analyze(source, ps, outer, deps, depth) {
           typeof listFirst === 'string' &&
           /^(?:\}|fi|done|esac)(?![^\s;&|<>])/.test(listFirst);
         state.dir = closesGroup ? null : listStart.dir;
-        state.dirs = closesGroup ? [] : [...listStart.dirs];
+        state.dirs = closesGroup ? null : listStart.dirs;
       }
-      listStart = { dir: state.dir, dirs: [...state.dirs] };
+      listStart = { dir: state.dir, dirs: state.dirs };
       listFirst = null;
       piped = false;
       output = [];
@@ -1395,13 +1437,13 @@ function analyze(source, ps, outer, deps, depth) {
       saved.push({
         state: {
           dir: state.dir,
-          dirs: [...state.dirs],
+          dirs: state.dirs,
           gitStateUnknown: state.gitStateUnknown,
         },
         listStart,
         listFirst,
       });
-      listStart = { dir: state.dir, dirs: [...state.dirs] };
+      listStart = { dir: state.dir, dirs: state.dirs };
       listFirst = null;
     } else if (item === CLOSE || item === BLOCK_CLOSE) {
       if (saved.length) {
@@ -1415,7 +1457,7 @@ function analyze(source, ps, outer, deps, depth) {
         ) {
           // A PowerShell block may execute conditionally or in another scope.
           state.dir = null;
-          state.dirs = [];
+          state.dirs = null;
           state.gitStateUnknown = true;
         }
       }
@@ -1429,11 +1471,11 @@ function analyze(source, ps, outer, deps, depth) {
       // eval fallback that pops one must not find a known directory.
       if (fallback) {
         state.dir = null;
-        state.dirs = [];
+        state.dirs = null;
       }
       const pendingReason = runPending(items.ends[k]);
       if (pendingReason) return pendingReason;
-      const before = { dir: state.dir, dirs: [...state.dirs] };
+      const before = { dir: state.dir, dirs: state.dirs };
       const reason = checkSegment(item, ps, state, deps, depth, stdin);
       if (reason) return reason;
       // A POSIX pipeline runs its commands in subshells, except that zsh and
@@ -1447,7 +1489,7 @@ function analyze(source, ps, outer, deps, depth) {
       }
       if (fallback && state.dir === null) {
         state.dir = assumed;
-        if (sameStack(state.dirs, [])) state.dirs = assumedDirs;
+        if (state.dirs === null) state.dirs = assumedDirs;
         // Only a fallback that ends the shell keeps the destination: after
         // `cd missing || false` the next command still runs, in the old one,
         // and so it does after a top-level `return` (Bash reports an error
@@ -1472,7 +1514,7 @@ function analyze(source, ps, outer, deps, depth) {
         (state.dir !== before.dir || !sameStack(state.dirs, before.dirs))
       ) {
         state.dir = null;
-        state.dirs = [];
+        state.dirs = null;
       }
       output = pipelineOutput(item, ps, stdin);
       continue;

@@ -21,7 +21,7 @@
 // This is still a workflow guard, not a sandbox: a script file, a git alias in
 // the repository config or a program that generates a push without naming it
 // stays out of reach, as the guards' documentation says.
-import { literalPipelineOutput } from './literal-pipeline.mjs';
+import { echoOptions, literalPipelineOutput } from './literal-pipeline.mjs';
 import { powerShellInput } from './powershell-input.mjs';
 import { shellInput } from './shell-input.mjs';
 
@@ -200,7 +200,6 @@ const DATA = new Set([
   'wc',
   'tee',
   'sed',
-  'awk',
   'jq',
   'yq',
   'man',
@@ -349,10 +348,22 @@ const MERGE_MENTION = /merge|(?<![a-z])gh(?![a-z])|graphql|pulls/i;
 const LOCAL_MERGE =
   /(?<![a-z])git(?:\.exe)?\s+(?:-\S+\s+)*merge(?:-[a-z]+)?(?![a-z])|merge-(?:base|tree|file|index|one-file|recursive|ours|octopus|resolve|subtree)|mergetool|--(?:no-)?merged/gi;
 
+// A read-only config lookup (`git config --get push.default`, `git config get
+// remote.origin.push`) names push only as a key; it is not a push mention.
+const CONFIG_READ =
+  /(?<![a-z])git(?:\.exe)?\s+config\s+(?:get\s+((?:--[\w=-]+\s+)*)|((?:--[\w=-]+\s+)+))([\w.*-]+)(?=\s*(?:$|[;&|)\n]))/gi;
+const withoutConfigReads = text =>
+  text.replace(CONFIG_READ, (whole, newFlags, flags) =>
+    newFlags !== undefined ||
+    /(?:^|\s)--get(?:-all|-regexp|-urlmatch)?\s/.test(flags)
+      ? 'git config'
+      : whole
+  );
+
 export function mentions(text, guard) {
   const decoded = decode(text);
   return guard === 'push'
-    ? PUSH_MENTION.test(decoded)
+    ? PUSH_MENTION.test(withoutConfigReads(decoded))
     : MERGE_MENTION.test(decoded.replace(LOCAL_MERGE, ''));
 }
 
@@ -430,13 +441,16 @@ function makeBuilder(commands) {
     },
     endWord() {
       if (!b.word) return;
+      const fd = b.redirectFd ?? (b.redirect === '>' ? 1 : 0);
       if (b.redirect === '<<<') {
         b.cmd.hereStrings.push(b.word);
-        b.cmd.inputs.push({ word: b.word });
+        if (fd === 0) b.cmd.inputs.push({ word: b.word });
       } else if (b.redirect) {
-        b.cmd.redirects.push({ op: b.redirect, word: b.word });
-        if (b.redirect === '<') b.cmd.inputs.push({ file: true });
+        b.cmd.redirects.push({ op: b.redirect, word: b.word, fd });
+        if (b.redirect === '<' && fd === 0) b.cmd.inputs.push({ file: true });
+        if (b.redirect === '>' && fd === 1) b.cmd.stdoutAway = true;
       } else b.cmd.words.push(b.word);
+      b.redirectFd = undefined;
       b.redirect = null;
       b.word = null;
     },
@@ -724,9 +738,13 @@ function lexPosix(src, start = 0, stop = null, depth = 0) {
     }
     if (ch === '<' || ch === '>') {
       const word = b.word;
-      if (word && word.literal && !word.quoted && /^\d+$/.test(word.value))
-        b.word = null; // the descriptor of `2>`
-      else b.endWord();
+      // The descriptor of `2>` or `3<<<`; without one, < is fd 0, > fd 1.
+      let fd = ch === '<' ? 0 : 1;
+      if (word && word.literal && !word.quoted && /^\d+$/.test(word.value)) {
+        fd = Number(word.value);
+        b.word = null;
+      } else b.endWord();
+      b.redirectFd = fd;
       if (src[i + 1] === '(') {
         out.problems.push(
           definition('a process substitution runs a command as a file')
@@ -770,7 +788,9 @@ function lexPosix(src, start = 0, stop = null, depth = 0) {
           throw new Unparseable('a heredoc has no delimiter');
         const doc = { delimiter, quoted, strip, body: null, literal: true };
         b.cmd.docs.push(doc);
-        b.cmd.inputs.push({ doc });
+        // Only a document on fd 0 is stdin; its body is still lexed for
+        // substitutions whichever descriptor it feeds.
+        if (fd === 0) b.cmd.inputs.push({ doc });
         pendingDocs.push(doc);
         i = j;
         continue;
@@ -778,6 +798,9 @@ function lexPosix(src, start = 0, stop = null, depth = 0) {
       let j = i + 1;
       if (src[j] === '&') {
         j++;
+        // `>&2` moves stdout away; `<&3` replaces stdin with fd 3.
+        if (fd === 1 && ch === '>') b.cmd.stdoutAway = true;
+        if (fd === 0 && ch === '<') b.cmd.inputs.push({ file: true });
         while (/[\d-]/.test(src[j] ?? '')) j++;
         i = j;
         continue;
@@ -1130,14 +1153,17 @@ function lexPs(src, start = 0, stop = null, depth = 0) {
         word.literal &&
         !word.quoted &&
         /^(?:\d|\*)$/.test(word.value)
-      )
+      ) {
+        // 2> and *> name the stream; *> includes stdout.
+        b.redirectFd = word.value === '*' ? 1 : Number(word.value);
         b.word = null;
-      else b.endWord();
+      } else b.endWord();
       let j = i + 1;
       if (src[j] === '>') j++;
       if (src[j] === '&') {
         j++;
         while (/\d/.test(src[j] ?? '')) j++;
+        b.redirectFd = undefined;
         i = j;
         continue;
       }
@@ -1242,13 +1268,16 @@ function lexCmd(src) {
     }
     if (ch === '<' || ch === '>') {
       const word = b.word;
-      if (word && word.literal && /^\d$/.test(word.value)) b.word = null;
-      else b.endWord();
+      if (word && word.literal && /^\d$/.test(word.value)) {
+        b.word = null;
+        b.redirectFd = Number(word.value);
+      } else b.endWord();
       let j = i + 1;
       if (src[j] === '>') j++;
       if (src[j] === '&') {
         j++;
         while (/\d/.test(src[j] ?? '')) j++;
+        b.redirectFd = undefined;
         i = j;
         continue;
       }
@@ -1466,6 +1495,7 @@ function evalCommand(commands, k, ctx) {
     const reason = evalInterpreter(prog, words, cmd, commands, k, ctx);
     if (reason) return reason;
   }
+  if (AWKS.has(prog)) return evalAwk(prog, words, ctx);
   if (COMMAND_RUNNERS.has(prog) && ctx.mention && words.some(w => !w.literal))
     return `${prog} runs a command line computed at run time`;
   // cmd.exe passes ; and the rest of the line to an unknown program as text,
@@ -1504,6 +1534,72 @@ function evalInterpreter(prog, words, cmd, commands, k, ctx) {
   return null;
 }
 
+// awk can run commands: system(), `print | "cmd"`, `"cmd" | getline` and
+// |& coprocesses. A program without them is a filter (data). One with them is
+// code: it is refused when the command mentions the guarded verb, and also
+// when a command it runs is not a plain string constant (concatenation,
+// sprintf, variables), since such text can spell the verb unseen.
+const AWKS = new Set(['awk', 'gawk', 'mawk', 'nawk', 'busybox-awk']);
+function evalAwk(prog, words, ctx) {
+  const args = words.slice(1);
+  let program = null;
+  for (let j = 0; j < args.length; j++) {
+    const word = args[j];
+    if (!word.literal)
+      return ctx.mention
+        ? `${prog} receives a program computed at run time`
+        : null;
+    const value = word.value;
+    if (value === '--') {
+      program = args[j + 1] ?? null;
+      break;
+    }
+    if (/^-(?:f|-file)/.test(value) || /^-(?:E|-exec)/.test(value))
+      return ctx.mention
+        ? `${prog} runs a program file the guard cannot read`
+        : null;
+    if (
+      /^-[vFW]$/.test(value) ||
+      /^--(?:assign|field-separator)$/.test(value)
+    ) {
+      j++;
+      continue;
+    }
+    if (value.startsWith('-') && value !== '-') continue;
+    program = word;
+    break;
+  }
+  if (!program) return null;
+  if (typeof program !== 'object' || !program.literal)
+    return ctx.mention
+      ? `${prog} receives a program computed at run time`
+      : null;
+  const text = program.value;
+  const runs =
+    /\bsystem\s*\(/.test(text) ||
+    /\|\s*(?:getline\b|&)/.test(text) ||
+    /\b(?:print|printf)\b[^;{}\n]*\|/.test(text);
+  if (!runs) return null;
+  if (ctx.mention)
+    return `an ${prog} program runs commands (system(), a command pipe or getline), which the guard does not model`;
+  const commandsRun = [
+    ...text.matchAll(/\bsystem\s*\(\s*("([^"\\]*)")?/g),
+    ...text.matchAll(/("([^"\\]*)")?\s*\|\s*(?:getline\b|&)/g),
+    ...text.matchAll(/\b(?:print|printf)\b[^;{}\n]*\|&?\s*("([^"\\]*)")?/g),
+  ];
+  const constant = match => {
+    if (!match[1]) return false;
+    // The constant must stand alone, not be one part of a concatenation.
+    const after = text.slice(match.index + match[0].length).trimStart();
+    return !/^"/.test(after);
+  };
+  if (!commandsRun.every(constant))
+    return `an ${prog} program runs a command it builds at run time, which the guard cannot read`;
+  if (commandsRun.some(match => RISK[ctx.guard].test(decode(match[2]))))
+    return `an ${prog} program runs ${VERB[ctx.guard]}`;
+  return null;
+}
+
 /** Text a shell, eval or interpreter reads on stdin: string, null (unknown) or undefined (none). */
 function stdinText(cmd, commands, k, ctx) {
   // Redirections apply left to right, so the last input one wins
@@ -1521,6 +1617,9 @@ function stdinText(cmd, commands, k, ctx) {
 function producerOutput(commands, k, ctx) {
   const cmd = commands[k];
   if (!cmd) return null;
+  // Bash connects the pipe first, then applies `>file` or `>&2`: the next
+  // command then reads nothing from this one.
+  if (cmd.stdoutAway) return '';
   const { words } = unwrap(cmd, ctx);
   if (!words.length || words.some(word => !word.literal)) return null;
   if (ctx.dialect === 'powershell' && words.length === 1 && words[0].quoted)
@@ -1540,22 +1639,23 @@ function producerOutput(commands, k, ctx) {
   // arguments still scans whatever a PowerShell-like shell would print.
   if (prog === 'write-output') return args.join('\n');
   if (prog === 'echo') {
-    let expand = false;
-    while (/^-[neE]+$/.test(args[0] ?? '')) {
-      const option = args.shift();
-      if (option.includes('e')) expand = true;
-      if (option.includes('E')) expand = false;
-    }
+    const { expand, start } = echoOptions(args);
     // Without -e, dash's echo still decodes escapes and bash's does not.
-    if (!expand)
-      return args.some(arg => arg.includes('\\')) ? null : args.join(' ');
-    const output = literalPipelineOutput(['echo', '-e', ...args], false, []);
+    if (!expand) {
+      const operands = args.slice(start);
+      return operands.some(arg => arg.includes('\\'))
+        ? null
+        : operands.join(' ');
+    }
+    // The same options, so literalPipelineOutput reads them identically.
+    const output = literalPipelineOutput(['echo', ...args], false, []);
     return output.incomplete ? null : output.join('\n');
   }
   if (prog === 'printf') {
-    if (args[0] === '--') args.shift();
-    const format = args[0];
-    if (format === undefined || format.startsWith('-')) return null;
+    const endOfOptions = args[0] === '--';
+    const format = args[endOfOptions ? 1 : 0];
+    if (format === undefined || (!endOfOptions && format.startsWith('-')))
+      return null;
     if (format.replace(/%%|%s|%b/g, '').includes('%')) return null;
     // Escapes are decoded (or marked incomplete) by literalPipelineOutput.
     const output = literalPipelineOutput(['printf', ...args], false, []);
@@ -1667,9 +1767,24 @@ function evalShell(prog, words, commands, k, ctx) {
     );
   }
   if (prog === 'pwsh' || prog === 'powershell') {
-    const encoded = values.findIndex(
-      (value, index) => index > 0 && isEncodedParameter(value)
-    );
+    // Only a startup switch can be -EncodedCommand: words after the script
+    // parameter (-c, -cwa, -File) or a positional script are its operands.
+    let encoded = -1;
+    for (let index = 1; index < values.length; index++) {
+      const word = values[index].replace(/^(?:--|\/)/, '-').toLowerCase();
+      if (isEncodedParameter(values[index])) {
+        encoded = index;
+        break;
+      }
+      if (
+        !word.startsWith('-') ||
+        word === '-' ||
+        /^-(?:c|co|com|comm|comma|comman|command|cwa|commandwithargs|f|fi|fil|file)$/.test(
+          word
+        )
+      )
+        break;
+    }
     if (encoded >= 0) {
       let text = '';
       try {

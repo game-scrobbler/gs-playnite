@@ -41,20 +41,28 @@ const BOOLEAN_PARAMETERS = [
 // Inside an expandable string `@args` is plain text and `"$args[1]"` expands
 // `$args` followed by the text `[1]`. A script block or subexpression has
 // its own `$args` (or code inside a string), so binding returns null there.
-const quoteLiteral = value => `'${value.replace(/'/g, "''")}'`;
+// PowerShell treats the typographic quotes as quotes too; doubling any of
+// them inside a single-quoted string keeps it as data.
+const PS_SINGLE = /['\u2018\u2019\u201a\u201b]/;
+const PS_DOUBLE = /["\u201c\u201d\u201e]/;
+const quoteLiteral = value =>
+  `'${value.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`;
+const expandable = value => value.replace(/[`$"\u201c\u201d\u201e]/g, '`$&');
+// The same budget as the POSIX binder (shell-input.mjs MAX_BOUND_SCRIPT).
+const MAX_BOUND_SCRIPT = 256 * 1024;
 const ARGS =
   /^[$@]\{?(?:(?:global|local|script|private):)?args\}?(?:\[(-?\d+)\])?(?![\w:])/i;
 function bindArguments(script, operands) {
   if (!operands.length) return script;
-  if (/(?<!\$)\{|\$\(|@\(/.test(script)) return null;
   let output = '';
   let quote = '';
   for (let i = 0; i < script.length; i++) {
+    if (output.length > MAX_BOUND_SCRIPT) return null;
     const char = script[i];
     if (quote === "'") {
       output += char;
-      if (char === "'") {
-        if (script[i + 1] === "'") output += script[++i];
+      if (PS_SINGLE.test(char)) {
+        if (PS_SINGLE.test(script[i + 1] ?? '')) output += script[++i];
         else quote = '';
       }
       continue;
@@ -64,33 +72,54 @@ function bindArguments(script, operands) {
       i++;
       continue;
     }
-    if (char === "'" && !quote) {
+    if (PS_SINGLE.test(char) && !quote) {
       quote = "'";
       output += char;
       continue;
     }
-    if (char === '"') {
-      if (quote === '"' && script[i + 1] === '"') output += script[i++];
+    if (PS_DOUBLE.test(char)) {
+      if (quote === '"' && PS_DOUBLE.test(script[i + 1] ?? ''))
+        output += script[i++];
       else quote = quote ? '' : '"';
       output += char;
       continue;
     }
+    // A script block (outside strings), a subexpression or an array
+    // expression has its own $args or runs code: the binding is not sound.
+    if (
+      (char === '{' && !quote && script[i - 1] !== '$') ||
+      ((char === '$' || char === '@') && script[i + 1] === '(')
+    )
+      return null;
     const match = ARGS.exec(script.slice(i));
     if (!match || (quote === '"' && char === '@')) {
       output += char;
       continue;
     }
+    // `$args = ...` rebinds the parameter: later references are not these.
+    if (
+      !quote &&
+      /^\s*(?:\[[^\]]*\]\s*)?[+-]?=(?!=)/.test(
+        script.slice(i + match[0].length)
+      )
+    )
+      return null;
+    let piece;
+    let length = match[0].length;
     if (quote === '"') {
       // Only the variable expands; a subscript stays literal text.
-      const variable = match[0].replace(/\[-?\d+\]$/, '');
-      output += operands.map(value => value.replace(/[`"$]/g, '`$&')).join(' ');
-      i += variable.length - 1;
-      continue;
+      length = match[0].replace(/\[-?\d+\]$/, '').length;
+      piece = operands.map(expandable).join(' ');
+    } else {
+      const list =
+        match[1] === undefined
+          ? operands
+          : [operands.at(Number(match[1])) ?? ''];
+      piece = list.map(quoteLiteral).join(' ');
     }
-    const list =
-      match[1] === undefined ? operands : [operands.at(Number(match[1])) ?? ''];
-    output += list.map(quoteLiteral).join(' ');
-    i += match[0].length - 1;
+    if (output.length + piece.length > MAX_BOUND_SCRIPT) return null;
+    output += piece;
+    i += length - 1;
   }
   return output;
 }
@@ -112,10 +141,10 @@ export function powerShellInput(words, name, bind = true) {
     ) {
       // Only the next operand is source; later operands bind to $args.
       const script = words[index + 1] ?? '';
-      return result(
-        (bind && bindArguments(script, words.slice(index + 2))) ?? script,
-        script === '-'
-      );
+      const bound = bind
+        ? (bindArguments(script, words.slice(index + 2)) ?? script)
+        : script;
+      return result(bound, script === '-');
     }
     if (parameter(word, 'command', 'c')) {
       const script = words.slice(index + 1).join(' ');

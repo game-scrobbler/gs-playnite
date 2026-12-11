@@ -5,21 +5,137 @@ import { powerShellInput } from './powershell-input.mjs';
 const shellQuote = value => `'${value.replace(/'/g, `'\\''`)}'`;
 // Inside double quotes only \ " $ and ` stay special.
 const doubleQuote = value => value.replace(/[\\"$`]/g, '\\$&');
+// The largest script a binding may produce. Past it the binder gives up
+// (returns null) and the caller keeps the unbound text, which the strict
+// pass treats as computed: one budget bounds every reconstruction.
+export const MAX_BOUND_SCRIPT = 256 * 1024;
+
+const COMMAND_KEYWORDS = new Set([
+  'if',
+  'then',
+  'else',
+  'elif',
+  'do',
+  'while',
+  'until',
+  'time',
+  '!',
+  '{',
+  'fi',
+  'done',
+  '}',
+]);
+
+/**
+ * The command names of a POSIX script, quotes removed (`b"a"s"h"` is bash),
+ * in command position only (`echo cat` runs echo). `unknown` is set when the
+ * text holds a substitution, a case statement or anything else this simple
+ * scan cannot place; `functions` when it defines a function.
+ */
+export function commandHeads(script) {
+  const heads = [];
+  let unknown = false;
+  let functions = false;
+  let expectHead = true;
+  let skipNext = false;
+  let word = '';
+  let has = false;
+  let quote = '';
+  const finish = () => {
+    if (!has) return;
+    const value = word;
+    word = '';
+    has = false;
+    if (skipNext) {
+      skipNext = false;
+      return;
+    }
+    if (!expectHead) return;
+    if (/^[A-Za-z_]\w*=/.test(value)) return; // an assignment prefix
+    if (/^\d*[<>]/.test(value)) {
+      if (/^\d*[<>]+[&|]?$/.test(value)) skipNext = true;
+      return;
+    }
+    if (value === 'case') unknown = true;
+    if (value === 'function') functions = true;
+    heads.push(value);
+    expectHead = COMMAND_KEYWORDS.has(value);
+  };
+  for (let i = 0; i < script.length; i++) {
+    const char = script[i];
+    if (quote === "'") {
+      if (char === "'") quote = '';
+      else word += char;
+      continue;
+    }
+    if (quote === '"') {
+      if (char === '"') quote = '';
+      else if (char === '\\' && i + 1 < script.length) word += script[++i];
+      else if (char === '$' || char === '`') {
+        unknown ||= /^\$\(|^`/.test(script.slice(i));
+        word += char;
+      } else word += char;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      has = true;
+      continue;
+    }
+    if (char === '\\') {
+      word += script[++i] ?? '';
+      has = true;
+      continue;
+    }
+    if (char === '`' || (char === '$' && script[i + 1] === '(')) unknown = true;
+    if ((char === '<' || char === '>') && script[i + 1] === '(') unknown = true;
+    if (char === '(' && script[i + 1] === ')') functions = true;
+    if (/[;&|\n()]/.test(char)) {
+      finish();
+      expectHead = true;
+      continue;
+    }
+    if (/[ \t\r]/.test(char)) {
+      finish();
+      continue;
+    }
+    word += char;
+    has = true;
+  }
+  if (quote) unknown = true;
+  finish();
+  return { heads, unknown, functions };
+}
+
+// Commands that change $1, $@ ... (set --, shift) or may (eval, source).
+const REBINDS = new Set(['set', 'shift', 'eval', 'source', '.']);
+
 // Bind with the shell's quoting: single-quoted text stays literal, a
 // parameter inside double quotes joins its word ("mer$1" is one word), and
-// "$@" yields one word per operand.
-// Returns null when the binding would be unreliable: inside a command
-// substitution or a function body the parameters are not these operands.
+// "$@" yields one word per operand. An unquoted parameter splits into fields
+// exactly as the shell would, keeping the boundaries with adjacent text.
+// Returns null when the binding would be unreliable: after set -- or shift,
+// inside a command substitution or a function body, for a value the shell
+// would glob, or past MAX_BOUND_SCRIPT.
 function bindPositional(script, operands) {
-  if (!operands.length) return script;
-  if (/\$\(|`|\(\s*\)|\bfunction\b/.test(script)) return null;
+  const scan = commandHeads(script);
+  if (
+    scan.unknown ||
+    scan.functions ||
+    scan.heads.some(head => REBINDS.has(head))
+  )
+    return null;
+  // With no operands at all $0 is the shell's own name: leave it as it is.
   const values = name =>
     name === '@' || name === '*'
       ? operands.slice(1)
-      : [operands[Number(name)] ?? ''];
+      : name === '0' && !operands.length
+        ? null
+        : [operands[Number(name)] ?? ''];
   let output = '';
   let quote = '';
   for (let i = 0; i < script.length; i++) {
+    if (output.length > MAX_BOUND_SCRIPT) return null;
     const char = script[i];
     if (quote === "'") {
       output += char;
@@ -45,6 +161,11 @@ function bindPositional(script, operands) {
     const name = match[1] ?? match[2];
     const list = values(name);
     const end = i + match[0].length;
+    if (list === null) {
+      output += match[0];
+      i = end - 1;
+      continue;
+    }
     // A word that is exactly "$@" with no operands is no word at all; any
     // adjacent text ("x$@") keeps the word.
     if (
@@ -61,18 +182,29 @@ function bindPositional(script, operands) {
       i = end;
       continue;
     }
+    let piece;
     if (quote === '"')
-      output +=
+      piece =
         name === '@'
           ? list.map(doubleQuote).join('" "')
           : doubleQuote(list.join(' '));
-    // Unquoted expansions are split into words.
-    else
-      output += list
-        .flatMap(value => value.split(/[ \t\n]+/).filter(Boolean))
-        .map(shellQuote)
+    else {
+      // Unquoted: the shell would glob these characters, so give up.
+      if (list.some(value => /[*?[]/.test(value))) return null;
+      // Split into fields; leading or trailing blanks end the adjacent word
+      // (pre$1/post with " a " is pre, a, /post).
+      piece = list
+        .map(value =>
+          value
+            .split(/[ \t\n]+/)
+            .map(field => (field ? shellQuote(field) : ''))
+            .join(' ')
+        )
         .join(' ');
-    i += match[0].length - 1;
+    }
+    if (output.length + piece.length > MAX_BOUND_SCRIPT) return null;
+    output += piece;
+    i = end - 1;
   }
   return output;
 }
@@ -167,13 +299,11 @@ export function shellInput(words, name, bind = true) {
   };
   // The operands after a -c script are $0, $1, ...: `sh -c 'gh "$@"' _ pr
   // merge 1` runs `gh pr merge 1`, so read them in place.
-  const inline = at =>
-    parsed(
-      (bind && bindPositional(words[at] ?? '', words.slice(at + 1))) ??
-        words[at] ??
-        '',
-      false
-    );
+  const inline = at => {
+    const source = words[at] ?? '';
+    if (!bind) return parsed(source, false);
+    return parsed(bindPositional(source, words.slice(at + 1)) ?? source, false);
+  };
   for (let index = 1; index < words.length; index++) {
     const word = words[index];
     if (word === '--')
@@ -222,13 +352,49 @@ export function shellInput(words, name, bind = true) {
 
 // Whether a shell started with these words can run what arrives on its stdin
 // (a heredoc or a pipe): it reads stdin as its script, or its inline script
-// starts something that might (another shell, source, eval, xargs, read,
-// cat, exec, a substitution). `bash -c ':' <<EOF` never runs the document.
-const STDIN_READER =
-  /\b(?:sh|bash|zsh|dash|ksh|mksh|fish|pwsh|powershell|cmd|source|eval|exec|xargs|read|cat|stdin|iex|invoke-expression)\b|(?:^|[\s;&|(])\.(?:\s|$)|\$\(|`|\$input/i;
+// runs anything but a few builtins known not to read stdin. Command names are
+// read in command position with quotes removed, so `b"a"s"h"` counts and
+// `echo cat` does not; a script the scan cannot place counts as a reader.
+const NON_READERS = new Set([
+  'echo',
+  'printf',
+  'true',
+  'false',
+  ':',
+  'exit',
+  'return',
+  'cd',
+  'pwd',
+  'export',
+  'unset',
+  'set',
+  'shift',
+  'test',
+  '[',
+  'sleep',
+  'local',
+  'readonly',
+  'declare',
+  'typeset',
+  'umask',
+  'if',
+  'then',
+  'else',
+  'elif',
+  'fi',
+  'do',
+  'done',
+  'while',
+  'until',
+  '!',
+  '{',
+  '}',
+]);
 export function shellReadsStdin(words, name) {
   const input = shellInput(words, name);
   if (input.noexec) return false;
   if (input.stdin) return true;
-  return input.script !== null && STDIN_READER.test(input.script);
+  if (input.script === null) return false;
+  const scan = commandHeads(input.script);
+  return scan.unknown || scan.heads.some(head => !NON_READERS.has(head));
 }

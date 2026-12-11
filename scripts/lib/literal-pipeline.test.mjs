@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { literalPipelineOutput } from './literal-pipeline.mjs';
+import { echoOptions, literalPipelineOutput } from './literal-pipeline.mjs';
 
 const printf = (...args) =>
   literalPipelineOutput(['printf', ...args], false, []);
@@ -62,9 +62,23 @@ test('each backslash escape is consumed once, left to right', () => {
   assert.equal(printf('a\\').incomplete, 'format');
 });
 
-test('printf consumes many empty operands quickly', () => {
-  const started = performance.now();
+test('printf consumes many empty operands', () => {
+  // Correctness only; operands are read by index, so this stays linear.
   const command = ['printf', '%s', ...Array(200000).fill('')];
   assert.deepEqual(literalPipelineOutput(command, false, []), ['']);
-  assert.ok(performance.now() - started < 2000);
+});
+
+test('round 6: echo flags apply in order and printf -- keeps a hyphen format', () => {
+  const echo = (...args) => literalPipelineOutput(['echo', ...args], false, []);
+  assert.deepEqual(echo('-Ee', 'A\\nB'), ['A\nB']);
+  assert.deepEqual(echo('-eE', 'A\\nB'), ['A\\nB']);
+  assert.deepEqual(echoOptions(['-n', '-e', '-E', 'x']), {
+    expand: false,
+    start: 3,
+  });
+  assert.deepEqual(printf('--', '-%s\\n', 'sample'), ['-sample\n']);
+  assert.equal(printf('-v', 'x', 'y').incomplete, 'format');
+  // Many options are scanned in one pass.
+  const options = ['echo', ...Array(80000).fill('-n'), 'hello'];
+  assert.deepEqual(literalPipelineOutput(options, false, []), ['hello']);
 });

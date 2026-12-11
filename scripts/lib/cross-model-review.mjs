@@ -112,6 +112,7 @@ const accountLogin = login =>
 export const normalizeLogin = login =>
   accountLogin(login).replace(/\[bot\]$/, '');
 
+const CHERRY_PICK_NOTE = /^\(cherry picked from commit [0-9a-f]{40}\)[ \t]*$/;
 const CO_AUTHOR_FIELD = /^Co-Authored-By[ \t]*:[ \t]*(.*)$/i;
 const CO_AUTHOR_IDENTITY = /^([^<>]+?)[ \t]*<([^<>\s@]+@[^<>\s@]+)>[ \t]*$/;
 
@@ -125,13 +126,18 @@ export function parseTrailers(message) {
   const lines = String(message ?? '')
     .trimEnd()
     .split(/\r?\n/);
+  // `git cherry-pick -x` appends its annotation to the message, either in the
+  // trailer paragraph or, after a paragraph Git does not read as trailers,
+  // in a paragraph of its own. Drop it before locating the footer.
+  while (lines.length > 1 && CHERRY_PICK_NOTE.test(lines.at(-1))) {
+    lines.pop();
+    while (lines.length > 1 && !lines.at(-1).trim()) lines.pop();
+  }
   let footerStart = lines.findLastIndex(line => line.trim() === '') + 1;
   // Git tools may append a trailer in its own paragraph. Include preceding
   // trailer paragraphs and generator credits without consuming unrelated prose.
-  // `git cherry-pick -x` may add its annotation in its own paragraph after
-  // the trailers; that exact line is part of the footer too.
   const footerField =
-    /^(?:[A-Za-z0-9-]+[ \t]*:|(?:\u{1F916}[ \t]+)?Generated with[ \t]+\S|\(cherry picked from commit [0-9a-f]{40}\)[ \t]*$)/iu;
+    /^(?:[A-Za-z0-9-]+[ \t]*:|(?:\u{1F916}[ \t]+)?Generated with[ \t]+\S)/iu;
   if (lines.slice(footerStart).some(line => footerField.test(line))) {
     let end = footerStart - 1;
     while (end > 1) {
@@ -218,6 +224,35 @@ function looksAutomated(name, email) {
   return localPart === 'noreply' && /(?:^|\.)[^.]+\.ai$/.test(domain);
 }
 
+// Mailbox local parts that agent tools use at a provider domain
+// (`noreply@anthropic.com`, `cursoragent@cursor.com`, `codex@openai.com`).
+const AUTOMATION_WORDS = new Set(['bot', 'ai', 'ci']);
+const AUTOMATION_PARTS = [
+  'noreply',
+  'no-reply',
+  'agent',
+  'assistant',
+  'automation',
+  'claude',
+  'codex',
+  'chatgpt',
+  'gpt',
+  'gemini',
+  'jules',
+  'antigravity',
+  'cursor',
+  'copilot',
+  'windsurf',
+  'grok',
+];
+
+function automationMailbox(localPart) {
+  return (
+    AUTOMATION_PARTS.some(part => localPart.includes(part)) ||
+    localPart.split(/[^a-z0-9]+/).some(word => AUTOMATION_WORDS.has(word))
+  );
+}
+
 /**
  * Maps a `Co-Authored-By` trailer to its model families (sorted), `[FAMILY_UNKNOWN]`
  * for unrecognized automation, or `[]` for humans.
@@ -227,9 +262,20 @@ export function trailerFamilies({ name, email }) {
   const [localPart, domain = ''] = loweredEmail.split('@');
   // A provider domain and the model families named in the trailer all count, so
   // a family named beside the domain's cannot pass as an independent reviewer.
+  // The domain counts only with an automation signal (an automation mailbox,
+  // a model keyword in the name, or an explicit bot or agent marker): a
+  // person at the provider (`Jo <jo@google.com>`) is a human co-author.
   const families = new Set();
+  const nameWords = String(name ?? '')
+    .replace(/\([^)]*\)/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  const domainSignal =
+    automationMailbox(localPart) ||
+    nameWords.some(word => keywordFamily(word)) ||
+    looksAutomated(String(name ?? ''), loweredEmail);
   for (const [suffix, family] of Object.entries(TRAILER_DOMAINS)) {
-    if (domain === suffix || domain.endsWith(`.${suffix}`)) {
+    if (domainSignal && (domain === suffix || domain.endsWith(`.${suffix}`))) {
       families.add(family);
     }
   }
@@ -370,6 +416,18 @@ const TRUSTED_REVIEW_ASSOCIATIONS = new Set([
   'COLLABORATOR',
 ]);
 
+// Roles that show the account is neither an owner, a member nor a
+// collaborator, so it has no write access. GitHub lets such accounts request
+// changes, but the default guard counts only writers (GraphQL writersOnly),
+// so their requests do not block here either. A missing or other role keeps
+// the request blocking, since write access is then not ruled out.
+const NONWRITER_ASSOCIATIONS = new Set([
+  'CONTRIBUTOR',
+  'FIRST_TIME_CONTRIBUTOR',
+  'FIRST_TIMER',
+  'NONE',
+]);
+
 function trustedAssociation(review) {
   return TRUSTED_REVIEW_ASSOCIATIONS.has(
     review?.author_association ?? review?.authorAssociation
@@ -454,6 +512,11 @@ export function evaluateCrossModelReview({
       state,
       submittedAt: Date.parse(review.submittedAt ?? review.submitted_at),
       trusted: trustedAssociation(review),
+      nonWriter:
+        descriptor.human &&
+        NONWRITER_ASSOCIATIONS.has(
+          review?.author_association ?? review?.authorAssociation
+        ),
       isPrAuthor:
         (prAuthorId && (actor.node_id ?? actor.id) === prAuthorId) ||
         (sameLogin && sameAccountKind),
@@ -489,10 +552,11 @@ export function evaluateCrossModelReview({
     descriptor,
     state,
     trusted,
+    nonWriter,
     isPrAuthor,
   } of latestByReviewer.values()) {
     if (state === 'CHANGES_REQUESTED') {
-      changesRequestedBy.push(descriptor.login);
+      if (!nonWriter) changesRequestedBy.push(descriptor.login);
       continue;
     }
     if (isPrAuthor) continue;

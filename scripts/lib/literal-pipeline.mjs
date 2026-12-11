@@ -126,6 +126,24 @@ export function expressionInput(words, powershell, stdin) {
       : [];
 }
 
+/**
+ * Bash echo options, read in one pass: each leading word of only n, e and E
+ * letters is an option, and its letters apply in order (`-Ee` expands,
+ * `-eE` does not). Returns whether escapes expand and where operands start.
+ */
+export function echoOptions(args, from = 0) {
+  let expand = false;
+  let start = from;
+  while (start < args.length && /^-[neE]+$/.test(args[start])) {
+    for (const letter of args[start].slice(1)) {
+      if (letter === 'e') expand = true;
+      if (letter === 'E') expand = false;
+    }
+    start++;
+  }
+  return { expand, start };
+}
+
 export function literalPipelineOutput(
   command,
   powershell,
@@ -160,24 +178,21 @@ export function literalPipelineOutput(
   if (name === 'cat' && !args.length)
     return hereString === undefined ? stdin : [hereString];
   if (name === 'echo' || (powershell && name === 'write-output')) {
-    let expand = false;
-    if (name === 'echo')
-      while (/^-[neE]+$/.test(args[0] ?? '')) {
-        const option = args.shift();
-        if (option.includes('e')) expand = true;
-        if (option.includes('E')) expand = false;
-      }
-    const output = args.join(' ');
+    const { expand, start } =
+      name === 'echo' ? echoOptions(args) : { expand: false, start: 0 };
+    const output = args.slice(start).join(' ');
     if (!expand) return [output];
     const decoded = escapes(output);
     return unmodelled ? incomplete([output]) : [decoded];
   }
   if (name === 'printf') {
-    if (args[0] === '--') args.shift();
+    // After `--` a leading hyphen is part of the format (`printf -- '-%s'`).
+    const endOfOptions = args[0] === '--';
+    if (endOfOptions) args.shift();
     // Options (such as -v), conversions other than %s, %b and %% (widths,
     // %d, %q) and unmodelled escapes make the stream unknown.
     let unknown =
-      /^-./.test(args[0] ?? '') ||
+      (!endOfOptions && /^-./.test(args[0] ?? '')) ||
       (args[0] ?? '').replace(/%%|%s|%b/g, '').includes('%');
     const format = escapes(args.shift() ?? '');
     const output = [];

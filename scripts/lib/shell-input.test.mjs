@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { shellInput, shellReadsStdin } from './shell-input.mjs';
+import { commandHeads, shellInput, shellReadsStdin } from './shell-input.mjs';
 
 const input = (...words) => shellInput(words, words[0]);
 
@@ -61,7 +61,9 @@ test('operands after an inline script replace the parameters that read them', ()
     // "$@" keeps its double quotes; unquoted parameters are single-quoted.
     `gh "pr" "it's" 'pr' 'zero'`
   );
-  assert.equal(input('sh', '-c', 'gh "$@"').script, 'gh "$@"');
+  // No operands at all: "$@" is no word, $1 is empty, $0 stays the shell's.
+  assert.equal(input('sh', '-c', 'gh "$@"').script, 'gh ');
+  assert.equal(input('sh', '-c', 'echo $0 "$1"').script, 'echo $0 ""');
 });
 
 test('operands bound into quotes cannot change the surrounding script', () => {
@@ -123,4 +125,74 @@ test('round 5: only a shell that can run stdin receives a heredoc', () => {
   assert.equal(reads('bash', '-c', ':'), false);
   assert.equal(reads('bash', '-c', 'sh'), true);
   assert.equal(reads('bash', '-n'), false);
+});
+
+test('round 6: binding gives up when the shell would not use these operands', () => {
+  for (const script of [
+    'set -- main; git push origin "$1"',
+    'shift; git push origin "$1"',
+    'eval "$1"',
+    '. ./env; echo $1',
+    'f() { echo $1; }; f',
+  ])
+    assert.equal(input('sh', '-c', script, '_', 'x').script, script, script);
+  // A word "function" that is only printed does not count.
+  assert.equal(
+    input('sh', '-c', 'echo function; gh "$@"', '_', 'pr').script,
+    'echo function; gh "pr"'
+  );
+  // Fields split as the shell splits them; a glob value is left unbound.
+  assert.equal(
+    input('bash', '-c', 'printf "<%s>" pre$1/post', '_', ' a ').script,
+    `printf "<%s>" pre 'a' /post`
+  );
+  assert.equal(input('sh', '-c', 'echo $1', '_', '*').script, 'echo $1');
+  // A binding past the budget is left unbound.
+  const big = 'x'.repeat(16 * 1024);
+  const many = Array(64).fill('$1').join(' ');
+  assert.equal(
+    input('sh', '-c', `echo ${many}`, '_', big).script,
+    `echo ${many}`
+  );
+});
+
+test('round 6: disabled binding returns the original script', () => {
+  assert.equal(
+    shellInput(['sh', '-c', 'echo "$1"', '_', 'sample'], 'sh', false).script,
+    'echo "$1"'
+  );
+  assert.equal(
+    shellInput(['pwsh', '-cwa', 'Write-Output $args', 'sample'], 'pwsh', false)
+      .script,
+    'Write-Output $args'
+  );
+});
+
+test('round 6: PowerShell quotes, script blocks and rebinding are honored', () => {
+  assert.equal(
+    input('pwsh', '-cwa', 'Write-Output ‘$args’', 'sample').script,
+    'Write-Output ‘$args’'
+  );
+  assert.equal(
+    input('pwsh', '-cwa', 'Write-Output $args[0]', 'it’s').script,
+    "Write-Output 'it’’s'"
+  );
+  assert.equal(
+    input('pwsh', '-cwa', "Write-Output '{x}'; gh @args", 'pr').script,
+    "Write-Output '{x}'; gh 'pr'"
+  );
+  assert.equal(
+    input('pwsh', '-cwa', '$args = 1; gh $args', 'pr').script,
+    '$args = 1; gh $args'
+  );
+});
+
+test('round 6: command names are read in command position, quotes removed', () => {
+  assert.deepEqual(commandHeads(`b"a"s"h" -c x`).heads, ['bash']);
+  assert.deepEqual(commandHeads('echo cat; X=1 sed s/a/b/ <in').heads, [
+    'echo',
+    'sed',
+  ]);
+  assert.equal(commandHeads('echo $(cat)').unknown, true);
+  assert.equal(commandHeads('f() { :; }').functions, true);
 });

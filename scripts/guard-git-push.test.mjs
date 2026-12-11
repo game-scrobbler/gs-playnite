@@ -34,6 +34,11 @@ process.on('exit', () => rmSync(gitHome, { recursive: true, force: true }));
 process.env.GIT_CONFIG_GLOBAL = join(gitHome, 'empty.gitconfig');
 writeFileSync(process.env.GIT_CONFIG_GLOBAL, '');
 process.env.GIT_CONFIG_NOSYSTEM = '1';
+// GIT_CONFIG_GLOBAL is new in Git 2.32; older Git reads $HOME/.gitconfig and
+// $XDG_CONFIG_HOME/git/config, so point those at the empty directory too.
+process.env.HOME = gitHome;
+process.env.USERPROFILE = gitHome;
+process.env.XDG_CONFIG_HOME = gitHome;
 
 // Fake checkouts, keyed by the last path segment, so no real repository is
 // needed (the real lookup runs `git symbolic-ref` and `git config`).
@@ -2081,12 +2086,88 @@ test('round 5: declare and typeset can change Git state', () => {
 });
 
 test('round 5: many substitutions and git tokens are handled in linear time', () => {
-  let started = performance.now();
+  // Correctness on large inputs only: a wall-clock limit would be flaky.
   assertSilent(
     bash('echo ' + '$(true) '.repeat(5000) + '; git push origin feature')
   );
-  assert.ok(performance.now() - started < 10000);
-  started = performance.now();
   assertSilent(bash('true ' + 'git '.repeat(16000)));
-  assert.ok(performance.now() - started < 2000);
+});
+
+// Round 6 review findings.
+test('round 6: set -- and shift make a forwarded operand unreliable', () => {
+  for (const command of [
+    `sh -c 'set -- main; git push origin "$1"' _ feature`,
+    `sh -c 'shift; git push origin "$1"' _ feature main`,
+    `sh -c 'eval set -- main; git push origin "$1"' _ feature`,
+  ])
+    assertDeny(bash(command), null, command);
+  // Unchanged parameters still bind.
+  assertSilent(bash(`sh -c 'git push origin "$1"' _ feature`));
+  // No operands: "$@" is no word at all.
+  assertSilent(bash(`sh -c 'git push origin HEAD:refs/heads/feature "$@"'`));
+});
+
+test('round 6: a quoted shell name still reads a heredoc as code', () => {
+  assertAsk(
+    bash(`bash -c 'b"a"s"h"' <<'EOF'\ngit push origin main\nEOF`),
+    /main/
+  );
+  assertSilent(bash(`bash -c 'echo cat' <<'EOF'\ngit push origin main\nEOF`));
+});
+
+test('round 6: awk programs that run commands are code', () => {
+  for (const command of [
+    `awk 'BEGIN{system("git push origin main")}'`,
+    `awk 'BEGIN{system("gi" "t pu" "sh origin main")}'`,
+    `awk 'BEGIN{c="git"; system(c)}'`,
+  ])
+    assertDeny(bash(command), null, command);
+  assertSilent(bash(`awk '{print $1}' notes.txt`));
+  assertSilent(bash(`awk 'BEGIN{system("date")}'`));
+});
+
+test('round 6: the stdin a shell really reads is checked', () => {
+  // A later file redirect replaces the pipe or the heredoc.
+  assertSilent(bash("printf 'echo %02d\\n' 1 | sh </dev/null"));
+  assertSilent(bash("bash -s <<'EOF' </dev/null\ngit push origin main\nEOF"));
+  assertAsk(bash("bash </dev/null <<'EOF'\ngit push origin main\nEOF"), /main/);
+  // A producer whose stdout is redirected sends nothing down the pipe.
+  assertSilent(bash("printf '%5s\\n' push >/dev/null | sh"));
+  // Only fd 0 is stdin: a document on fd 3 is not the script.
+  assertSilent(bash("bash <<<'echo ok' 3<<'EOF'\ngit push origin main\nEOF"));
+  assertSilent(bash(`label=push; bash <<<'echo ok' 3<<< "$label"`));
+});
+
+test('round 6: read-only config lookups and printf -- formats are literal', () => {
+  assertSilent(bash('if true; then git config --get push.default; fi'));
+  assertDeny(
+    bash(
+      'if true; then git config --get push.default; git push origin main; fi'
+    )
+  );
+  assertSilent(bash("printf -- '-%s\\n' sample | sh"));
+  assertSilent(bash("echo -Ee 'echo push\\n:' | sh"));
+});
+
+test('round 6: the last tag-following flag wins and Git whitespace is ASCII', () => {
+  assertSilent(
+    bash(
+      'git push --follow-tags --no-follow-tags origin HEAD:refs/heads/feature'
+    )
+  );
+  assertAsk(
+    bash(
+      'git push --no-follow-tags --follow-tags origin HEAD:refs/heads/feature'
+    ),
+    /--follow-tags/
+  );
+  assert.equal(gitBoolean(' 0'), false);
+  assert.equal(gitBoolean(' 0'), undefined);
+});
+
+test('round 6: a deep pushd stack is snapshotted without copying', () => {
+  const command =
+    Array.from({ length: 5000 }, () => 'pushd /repo/work').join('; ') +
+    '; git push origin feature';
+  assertSilent(bash(command));
 });

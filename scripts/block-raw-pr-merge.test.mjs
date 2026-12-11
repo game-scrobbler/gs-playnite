@@ -886,3 +886,40 @@ test('round 5: literal-safe reads pass and unresolved input is named as such', (
   assert.match(reason, /could not inspect the shell input/);
   assert.doesNotMatch(reason, /^This command merges/);
 });
+
+// Round 6 review findings.
+test('round 6: rebinding, quoted shell names and awk cannot hide a merge', () => {
+  for (const command of [
+    `bash -c 'set -- merge; gh pr "$1" 285' _ view`,
+    `bash -c 'shift; gh pr "$1" 285' _ view merge`,
+    `bash -c 'b"a"s"h"' <<'EOF'\ngh pr merge 285\nEOF`,
+    `awk 'BEGIN{system("gh pr merge 285")}'`,
+    `awk 'BEGIN{system("g" "h pr me" "rge 285")}'`,
+    `pwsh -cwa '$args = "merge"; gh pr $args 285' view`,
+  ])
+    assert.equal(
+      decide(bash(command))?.hookSpecificOutput.permissionDecision,
+      'deny',
+      command
+    );
+});
+
+test('round 6: literal data and replaced stdin are not merges', () => {
+  for (const command of [
+    `bash -c 'echo cat' <<'EOF'\ngh pr merge 285\nEOF`,
+    "bash -s <<'EOF' </dev/null\ngh pr merge 285\nEOF",
+    "cat <<'EOF' | bash -s </dev/null\ngh pr merge 285\nEOF",
+    `sh -c 'echo function; gh "$@"' _ pr view 1`,
+    `pwsh -cwa "Write-Output '{sample}'; gh @args" pr view 1`,
+    "pwsh -cwa 'Write-Output $args[0]' 'it’s a merge example'",
+    "pwsh -cwa 'Write-Output @args' 'team’s merge notes'",
+    "pwsh -cwa 'Write-Output $args' -e",
+    `awk '/merge|rebase/ {print}' log.txt`,
+  ])
+    assert.equal(decide(bash(command)), null, command);
+  assert.equal(
+    decide(bash("bash </dev/null <<'EOF'\ngh pr merge 285\nEOF"))
+      ?.hookSpecificOutput.permissionDecision,
+    'deny'
+  );
+});

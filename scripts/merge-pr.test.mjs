@@ -14,6 +14,7 @@ import {
   assertReady,
   CROSS_MODEL_NEEDS_GRAPHQL,
   ghApiArgs,
+  MergeGuardError,
   matchesWorkflowPath,
   parseArgs,
   REPOSITORY,
@@ -746,6 +747,35 @@ test('duplicate pagination entries and an outdated branch fail closed', async ()
   assert.equal(good.writes.length, 0);
 });
 
+test('main moving after the final preflight refuses before the merge request', async () => {
+  const good = fixture([green()]);
+  let mainReads = 0;
+  const api = async (endpoint, options) => {
+    if (endpoint.endsWith('/branches/main') && ++mainReads === 3)
+      return [{ name: 'main', commit: { sha: '5'.repeat(40) } }];
+    return good.api(endpoint, options);
+  };
+  await assert.rejects(
+    runGuard({ api, number: '273', expectedHead: head, merge: true }),
+    /main moved after the final merge preflight/
+  );
+  assert.equal(mainReads, 3);
+  assert.equal(good.writes.length, 0);
+  // Unmoved, the same flow reads main three times and merges.
+  const unmoved = fixture([green()]);
+  assert.equal(
+    (
+      await runGuard({
+        api: unmoved.api,
+        number: '273',
+        expectedHead: head,
+        merge: true,
+      })
+    ).merged,
+    true
+  );
+});
+
 test('an unconfirmed merge response is not reported as merged', async () => {
   const { api } = fixture([green()], { merged: false, message: 'Rejected' });
   await assert.rejects(
@@ -754,322 +784,672 @@ test('an unconfirmed merge response is not reported as merged', async () => {
   );
 });
 
-// The events under a workflow's top-level `on` key, in any of the forms
-// GitHub accepts: a scalar, a flow list, a flow map or a block map or list.
-// Anything else throws, so a workflow the test cannot read fails the policy
-// test instead of dropping out of it.
-// Split a flow collection's body at commas outside nested values and quotes.
-function topLevelEntries(text) {
-  const entries = [];
-  let depth = 0;
+// A small reader for the YAML the workflow policy test needs: block maps and
+// lists, flow maps and lists, plain and quoted scalars, comments and block
+// scalars (skipped). A quote opens a scalar only at the start of a value, so
+// the apostrophe in `[o'hare]` is plain text. Anything else throws, so a
+// workflow the test cannot read fails the policy test instead of dropping
+// out of it. Ports call workflowTriggers, workflowEvents, triggerConfig,
+// prTriggerProblems and workflowJobChecks.
+class YamlUnclosed extends Error {}
+
+function stripYamlComment(line) {
   let quote = null;
-  let current = '';
-  for (const char of text) {
+  for (let index = 0; index < line.length; index++) {
+    const char = line[index];
     if (quote) {
-      if (char === quote) quote = null;
-    } else if (char === "'" || char === '"') quote = char;
-    else if ('[{'.includes(char)) depth++;
-    else if (']}'.includes(char)) depth--;
-    else if (char === ',' && depth === 0) {
-      entries.push(current.trim());
-      current = '';
-      continue;
-    }
-    current += char;
+      if (quote === '"' && char === '\\') index++;
+      else if (char === quote) {
+        if (quote === "'" && line[index + 1] === "'") index++;
+        else quote = null;
+      }
+    } else if (
+      (char === "'" || char === '"') &&
+      (index === 0 || /[\s[{,]/.test(line[index - 1]))
+    )
+      quote = char;
+    else if (char === '#' && (index === 0 || /\s/.test(line[index - 1])))
+      return line.slice(0, index).trimEnd();
   }
-  entries.push(current.trim());
-  return entries.filter(Boolean);
+  if (quote)
+    throw new Error('cannot read the unclosed quote in ' + line.trim());
+  return line.trimEnd();
 }
 
-const unquoteYaml = value => value.trim().replace(/^(['"])(.*)\1$/, '$2');
-
-function workflowEvents(source, name = 'workflow') {
-  const lines = source.split(/\r?\n/);
-  const strip = line => line.replace(/\s+#.*$/, '').replace(/^#.*$/, '');
-  const start = lines.findIndex(line => /^(?:on|"on"|'on'):/.test(line));
-  if (start === -1) throw new Error(name + ': no top-level on key');
-  let inline = strip(lines[start].replace(/^[^:]*:/, '')).trim();
-  // A flow list or map may continue over several lines; read to its close.
-  const depth = text =>
-    [...text].reduce(
-      (sum, char) => sum + '[{'.includes(char) - ']}'.includes(char),
-      0
-    );
-  for (
-    let next = start + 1;
-    /^[[{]/.test(inline) && depth(inline) > 0;
-    next++
-  ) {
-    if (next >= lines.length) throw new Error(name + ': unclosed on value');
-    inline += ' ' + strip(lines[next]).trim();
+function yamlLines(source) {
+  const lines = [];
+  let blockIndent = -1;
+  for (const raw of source.split(/\r?\n/)) {
+    const indent = /^ */.exec(raw)[0].length;
+    if (blockIndent >= 0) {
+      if (!raw.trim() || indent > blockIndent) continue;
+      blockIndent = -1;
+    }
+    if (/^ *\t/.test(raw)) throw new Error('cannot read tab indentation');
+    const text = stripYamlComment(raw).trim();
+    if (!text || (text === '---' && !lines.length)) continue;
+    // A block scalar's lines are skipped; its value reads as ''.
+    if (/(?:^|:\s|^-\s)\s*(?:&\S+\s+)?[|>][-+0-9]*$/.test(text))
+      blockIndent = indent;
+    lines.push({ indent, text });
   }
-  const unquote = value => value.trim().replace(/^(['"])(.*)\1$/, '$2');
+  return lines;
+}
+
+function parseFlow(text) {
+  let index = 0;
+  const fail = () => {
+    throw new Error('cannot read flow value ' + text);
+  };
+  const space = () => {
+    while (index < text.length && /\s/.test(text[index])) index++;
+  };
+  const end = () => {
+    if (index >= text.length) throw new YamlUnclosed('unclosed flow value');
+  };
+  function scalar(inFlow) {
+    space();
+    end();
+    const quote = text[index];
+    if (quote === "'" || quote === '"') {
+      let value = '';
+      for (index++; ; index++) {
+        end();
+        const char = text[index];
+        if (quote === '"' && char === '\\') {
+          index++;
+          end();
+          value += { n: '\n', t: '\t' }[text[index]] ?? text[index];
+        } else if (char === quote) {
+          if (quote === "'" && text[index + 1] === "'") {
+            value += "'";
+            index++;
+          } else {
+            index++;
+            return value;
+          }
+        } else value += char;
+      }
+    }
+    const start = index;
+    while (index < text.length) {
+      const char = text[index];
+      if (inFlow && ',[]{}'.includes(char)) break;
+      if (
+        char === ':' &&
+        /^(?:$|[\s,[\]{}])/.test(text.slice(index + 1, index + 2))
+      )
+        break;
+      index++;
+    }
+    const value = text.slice(start, index).trim();
+    if (!value) fail();
+    return value;
+  }
+  function value() {
+    space();
+    end();
+    const open = text[index];
+    if (open !== '[' && open !== '{') return scalar(true);
+    index++;
+    const close = open === '[' ? ']' : '}';
+    const collection = open === '[' ? [] : {};
+    for (;;) {
+      space();
+      end();
+      if (text[index] === close) {
+        index++;
+        return collection;
+      }
+      if (open === '[') collection.push(value());
+      else {
+        const key = scalar(true);
+        space();
+        end();
+        let entry = null;
+        if (text[index] === ':') {
+          index++;
+          space();
+          end();
+          if (text[index] !== ',' && text[index] !== '}') entry = value();
+        }
+        if (Object.hasOwn(collection, key)) fail();
+        collection[key] = entry;
+      }
+      space();
+      end();
+      if (text[index] === ',') index++;
+      else if (text[index] !== close) fail();
+    }
+  }
+  const result = value();
+  space();
+  if (index < text.length) fail();
+  return result;
+}
+
+const YAML_KEY =
+  /^(?:'((?:[^']|'')*)'|"((?:[^"\\]|\\.)*)"|([^'"[\]{}#,\s][^#]*?))\s*:(?:\s+(.*))?$/;
+const isSequenceItem = text => /^-(?:\s|$)/.test(text);
+
+function yamlKey(text) {
+  const match = YAML_KEY.exec(text);
+  if (!match) return null;
+  const key =
+    match[1] !== undefined
+      ? match[1].replace(/''/g, "'")
+      : match[2] !== undefined
+        ? parseFlow('"' + match[2] + '"')
+        : match[3];
+  return { key, rest: match[4] ?? '' };
+}
+
+// Anchors seen so far in the document being read, for its aliases.
+let yamlAnchors = new Map();
+
+function inlineValue(rest, lines, position, indent) {
+  const anchor = /^&([^\s[\]{},]+)(?:\s+(.*))?$/.exec(rest);
+  if (anchor) {
+    const result = anchor[2]
+      ? inlineValue(anchor[2], lines, position, indent)
+      : childValue(lines, position, indent, true);
+    yamlAnchors.set(anchor[1], result.value);
+    return result;
+  }
+  const alias = /^\*([^\s[\]{},]+)$/.exec(rest);
+  if (alias) {
+    if (
+      !yamlAnchors.has(alias[1]) ||
+      (position < lines.length && lines[position].indent > indent)
+    )
+      throw new Error('cannot read alias ' + rest);
+    return { value: yamlAnchors.get(alias[1]), position };
+  }
+  if (/^[[{]/.test(rest)) {
+    let text = rest;
+    for (;;) {
+      try {
+        return { value: parseFlow(text), position };
+      } catch (error) {
+        if (
+          !(error instanceof YamlUnclosed) ||
+          position >= lines.length ||
+          lines[position].indent <= indent
+        )
+          throw error;
+        text += ' ' + lines[position++].text;
+      }
+    }
+  }
+  let value;
+  let plain = false;
+  if (/^['"]/.test(rest)) value = parseFlow(rest);
+  else if (/^[|>][-+0-9]*$/.test(rest)) value = '';
+  else if (rest === '~' || rest === 'null') value = null;
+  // Complex keys, tags and reserved indicators.
+  else if (/^(?:[?&*!%@`]|-$)/.test(rest))
+    throw new Error('cannot read ' + rest);
+  else {
+    value = rest;
+    plain = true;
+  }
+  // A plain scalar may continue on deeper lines.
+  while (position < lines.length && lines[position].indent > indent) {
+    const next = lines[position].text;
+    if (!plain || isSequenceItem(next) || yamlKey(next))
+      throw new Error('cannot read ' + next);
+    value += ' ' + next;
+    position++;
+  }
+  return { value, position };
+}
+
+function parseYamlNode(lines, position, indent) {
+  if (isSequenceItem(lines[position].text))
+    return parseYamlSequence(lines, position, indent);
+  if (yamlKey(lines[position].text))
+    return parseYamlMap(lines, position, indent);
+  // A node on its own line (a value below its key) may continue at its
+  // own indentation, as a flow list's closing bracket does.
+  return inlineValue(lines[position].text, lines, position + 1, indent - 1);
+}
+
+function childValue(lines, position, indent, sequenceAtIndent) {
+  if (position < lines.length && lines[position].indent > indent)
+    return parseYamlNode(lines, position, lines[position].indent);
+  if (
+    sequenceAtIndent &&
+    position < lines.length &&
+    lines[position].indent === indent &&
+    isSequenceItem(lines[position].text)
+  )
+    return parseYamlSequence(lines, position, indent);
+  return { value: null, position };
+}
+
+function parseYamlMap(lines, position, indent) {
+  const map = {};
+  while (
+    position < lines.length &&
+    lines[position].indent === indent &&
+    !isSequenceItem(lines[position].text)
+  ) {
+    const entry = yamlKey(lines[position].text);
+    if (!entry) throw new Error('cannot read entry ' + lines[position].text);
+    if (Object.hasOwn(map, entry.key))
+      throw new Error('cannot read repeated key ' + entry.key);
+    const result = entry.rest
+      ? inlineValue(entry.rest, lines, position + 1, indent)
+      : childValue(lines, position + 1, indent, true);
+    map[entry.key] = result.value;
+    position = result.position;
+  }
+  return { value: map, position };
+}
+
+function parseYamlSequence(lines, position, indent) {
+  const list = [];
+  while (
+    position < lines.length &&
+    lines[position].indent === indent &&
+    isSequenceItem(lines[position].text)
+  ) {
+    const { text } = lines[position];
+    const rest = text.replace(/^-\s*/, '');
+    let result;
+    if (!rest) result = childValue(lines, position + 1, indent, false);
+    else if (isSequenceItem(rest))
+      throw new Error('cannot read nested inline list ' + text);
+    else if (!/^[[{'"]/.test(rest) && yamlKey(rest)) {
+      // A map that starts on the item's line, at the column of its first key.
+      const column = indent + text.length - rest.length;
+      const copy = [...lines];
+      copy[position] = { indent: column, text: rest };
+      result = parseYamlMap(copy, position, column);
+    } else result = inlineValue(rest, lines, position + 1, indent);
+    list.push(result.value);
+    position = result.position;
+  }
+  return { value: list, position };
+}
+
+function parseWorkflowYaml(source, name = 'workflow') {
+  yamlAnchors = new Map();
+  try {
+    const lines = yamlLines(source);
+    if (!lines.length) return null;
+    if (lines[0].indent !== 0) throw new Error('cannot read indented document');
+    const { value, position } = parseYamlNode(lines, 0, 0);
+    if (position !== lines.length)
+      throw new Error('cannot read ' + lines[position].text);
+    return value;
+  } catch (error) {
+    throw new Error(name + ': ' + error.message);
+  }
+}
+
+const isMap = value =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+// The events under a workflow's top-level `on` key, each with its
+// configuration (null for the scalar and list forms, which have none).
+function workflowTriggers(source, name = 'workflow') {
+  const document = parseWorkflowYaml(source, name);
+  if (!isMap(document) || !Object.hasOwn(document, 'on'))
+    throw new Error(name + ': no top-level on key');
   const word = value => {
-    if (!/^[a-z_]+$/.test(value))
-      throw new Error(name + ': cannot read on value ' + value);
+    if (typeof value !== 'string' || !/^[a-z_]+$/.test(value))
+      throw new Error(name + ': cannot read on value ' + JSON.stringify(value));
     return value;
   };
-  if (inline === '{}') return [];
-  if (inline.startsWith('['))
-    return topLevelEntries(inline.replace(/^\[|\]$/g, ''))
-      .map(unquote)
-      .filter(Boolean)
-      .map(word);
-  if (inline.startsWith('{'))
-    return topLevelEntries(inline.replace(/^\{|\}$/g, ''))
-      .map(entry => unquote(entry.split(':')[0]))
-      .filter(Boolean)
-      .map(word);
-  if (inline) return [word(unquote(inline))];
-  const events = [];
-  let indent;
-  for (const line of lines.slice(start + 1)) {
-    const text = strip(line);
-    if (!text.trim()) continue;
-    if (!/^\s/.test(text)) break;
-    const depth = text.length - text.trimStart().length;
-    indent ??= depth;
-    if (depth > indent) continue;
-    if (depth < indent) throw new Error(name + ': cannot read on block');
-    const item = text.trim();
-    const key = /^(['"]?)([^'":]+)\1:(?:\s|$)/.exec(item);
-    const entry = /^-\s+(.+)$/.exec(item);
-    if (key) events.push(word(key[2]));
-    else if (entry) events.push(word(unquote(entry[1])));
-    else throw new Error(name + ': cannot read on entry ' + item);
-  }
-  if (events.length === 0) throw new Error(name + ': empty on block');
-  return events;
+  const on = document.on;
+  if (typeof on === 'string') return new Map([[word(on), null]]);
+  if (Array.isArray(on) && on.length)
+    return new Map(on.map(event => [word(event), null]));
+  if (isMap(on))
+    return new Map(
+      Object.entries(on).map(([event, config]) => [word(event), config])
+    );
+  throw new Error(name + ': cannot read on value ' + JSON.stringify(on));
+}
+
+function workflowEvents(source, name = 'workflow') {
+  return [...workflowTriggers(source, name).keys()];
 }
 
 const PR_EVENTS = new Set(['pull_request', 'pull_request_target']);
 
-// The text that configures each PR event under `on`, in every form
-// workflowEvents accepts: the whole inline value (scalar, flow list or flow
-// map) or the block entry of each pull_request/pull_request_target key.
-// Comment lines are dropped first so they cannot shift the key indentation.
-function prTriggerSections(source) {
-  const lines = source
-    .split(/\r?\n/)
-    .map(line => line.replace(/\s+#.*$/, ''))
-    .filter(line => !/^\s*#/.test(line));
-  const start = lines.findIndex(line => /^(?:on|"on"|'on'):/.test(line));
-  const inline = lines[start].replace(/^[^:]*:/, '').trim();
-  if (inline) {
-    // A multi-line flow value continues on indented lines.
-    const rest = lines.slice(start + 1);
-    const end = rest.findIndex(line => /^\S/.test(line));
-    const value = [inline, ...rest.slice(0, end < 0 ? rest.length : end)]
-      .join('\n')
-      .trimEnd();
-    // A flow map configures each event in its own entry: return only the PR
-    // events', so another event's filter is not read as theirs.
-    if (value.startsWith('{'))
-      return topLevelEntries(value.replace(/^\{|\}$/g, '')).filter(entry =>
-        PR_EVENTS.has(unquoteYaml(entry.split(':')[0]))
+// One trigger's filters, each a list of strings. A trigger without
+// configuration has none; any other shape throws.
+function triggerConfig(config, event = 'trigger', name = 'workflow') {
+  if (config === null || config === '') return {};
+  if (!isMap(config))
+    throw new Error(name + ': cannot read the ' + event + ' trigger');
+  for (const [key, value] of Object.entries(config))
+    if (!Array.isArray(value) || !value.every(item => typeof item === 'string'))
+      throw new Error(
+        name + ': cannot read the ' + key + ' filter of ' + event
       );
-    return [value];
-  }
-  const block = [];
-  for (const line of lines.slice(start + 1)) {
-    if (/^\S/.test(line)) break;
-    block.push(line);
-  }
-  const indent = Math.min(
-    ...block.filter(line => line.trim()).map(line => /^ */.exec(line)[0].length)
-  );
-  const sections = [];
-  let current = null;
-  for (const line of block) {
-    const depth = /^ */.exec(line)[0].length;
-    if (line.trim() && depth === indent) {
-      const key = /^\s*(?:-\s+)?(['"]?)([^'":]+)\1(?::|$)/.exec(line)?.[2];
-      current = PR_EVENTS.has(key?.trim()) ? [line] : null;
-      if (current) sections.push(current);
-    } else if (current) current.push(line);
-  }
-  return sections.map(section => section.join('\n').trimEnd());
+  return config;
 }
 
-// A path filter key, quoted or not.
-const PATH_FILTER = /(['"]?)paths(?:-ignore)?\1\s*:/;
+// GitHub's activity types for pull_request when `types` is omitted. Without
+// synchronize a push to the PR gets no run; without opened or reopened the
+// head has none either. The guard then refuses for a missing check.
+const DEFAULT_PR_TYPES = ['opened', 'synchronize', 'reopened'];
 
-// The patterns of a trigger's list filter (`branches`, `paths`, ...), in flow
-// or block list form; null when the trigger has no such filter. A filter in
-// any other form throws, so the policy test cannot skip it.
-function listFilter(section, key) {
-  const name = `(['"]?)${key}\\1\\s*:`;
-  const flow = new RegExp(name + '\\s*\\[([^\\]]*)\\]').exec(section);
-  if (flow) return topLevelEntries(flow[2]).map(unquoteYaml);
-  // A block list: the key alone on its line (a comment may follow), then its
-  // items. Blank and comment lines inside the list do not end it.
-  const lines = section.split(/\r?\n/);
-  const keyLine = new RegExp('^[ \\t]*' + name + '[ \\t]*(?:#.*)?$');
-  const start = lines.findIndex(line => keyLine.test(line));
-  if (start !== -1) {
-    const items = [];
-    for (const line of lines.slice(start + 1)) {
-      if (/^[ \t]*(?:#.*)?$/.test(line)) continue;
-      const item = /^[ \t]*-[ \t]+(.+?)(?:[ \t]+#.*)?$/.exec(line);
-      if (!item) break;
-      items.push(unquoteYaml(item[1]));
-    }
-    if (items.length) return items;
-  }
-  if (new RegExp(name).test(section))
-    throw new Error('cannot read the ' + key + ' filter: ' + section);
-  return null;
-}
-
-// Whether a PR trigger starts for a PR that targets main. The guard demands
-// every gate's checks on main PRs, so a gate whose workflow skips them would
-// refuse every such PR.
-function runsForMain(section) {
-  const matches = patterns =>
+// What would keep a gate's pull_request trigger from reporting its checks on
+// every head of a PR that targets main, or from matching the gate's paths.
+function prTriggerProblems(config, gatePaths) {
+  const problems = [];
+  const coversMain = patterns =>
     patterns.some(pattern => matchesWorkflowPath('main', pattern));
-  const branches = listFilter(section, 'branches');
-  const ignored = listFilter(section, 'branches-ignore');
-  return (
-    (branches === null || matches(branches)) &&
-    (ignored === null || !matches(ignored))
+  if (config.branches && !coversMain(config.branches))
+    problems.push('branches excludes main');
+  if (config['branches-ignore'] && coversMain(config['branches-ignore']))
+    problems.push('branches-ignore covers main');
+  const missing = config.types
+    ? DEFAULT_PR_TYPES.filter(type => !config.types.includes(type))
+    : [];
+  if (missing.length) problems.push('types omits ' + missing.join(', '));
+  if (config['paths-ignore']) problems.push('paths-ignore skips runs');
+  if (JSON.stringify(config.paths ?? null) !== JSON.stringify(gatePaths))
+    problems.push('paths differ from the gate');
+  return problems;
+}
+
+const MATRIX_REFERENCE = /\$\{\{\s*matrix\.([A-Za-z_][\w-]*)\s*\}\}/g;
+
+// The check names one job reports: its `name`, or its id when it has none,
+// as GitHub names the check. A matrix job reports one check per combination
+// of its own matrix: the name with its `matrix.*` references filled in, or
+// the name followed by the combination's values. A name or matrix the test
+// cannot expand throws instead of dropping the job.
+function jobCheckNames(id, job, name) {
+  if (!isMap(job)) throw new Error(name + ': cannot read job ' + id);
+  if (job.name !== undefined && typeof job.name !== 'string')
+    throw new Error(name + ': cannot read the name of job ' + id);
+  const title = job.name ?? id;
+  const references = [...title.matchAll(MATRIX_REFERENCE)].map(
+    match => match[1]
+  );
+  const cannotExpand = () =>
+    new Error(name + ': cannot expand the checks of job ' + id);
+  if (title.replace(MATRIX_REFERENCE, '').includes('${{')) throw cannotExpand();
+  const matrix = isMap(job.strategy) ? job.strategy.matrix : undefined;
+  if (matrix === undefined) {
+    if (references.length) throw cannotExpand();
+    return [title];
+  }
+  const keys = isMap(matrix) ? Object.keys(matrix) : [];
+  // gs-playnite: a matrix of only `include` entries (CodeQL's per-language
+  // jobs) has one combination per entry. The name must reference the matrix
+  // keys it uses, and every value must be a string.
+  if (keys.length === 1 && keys[0] === 'include') {
+    const entries = matrix.include;
+    if (
+      !Array.isArray(entries) ||
+      !entries.length ||
+      !references.length ||
+      entries.some(
+        entry =>
+          !isMap(entry) ||
+          !Object.values(entry).every(value => typeof value === 'string') ||
+          references.some(key => !(key in entry))
+      )
+    )
+      throw cannotExpand();
+    return entries.map(entry =>
+      title.replace(MATRIX_REFERENCE, (_, key) => entry[key])
+    );
+  }
+  if (
+    !keys.length ||
+    keys.some(
+      key =>
+        key === 'include' ||
+        key === 'exclude' ||
+        !Array.isArray(matrix[key]) ||
+        !matrix[key].length ||
+        !matrix[key].every(value => typeof value === 'string')
+    ) ||
+    references.some(key => !keys.includes(key))
+  )
+    throw cannotExpand();
+  let combinations = [{}];
+  for (const key of keys)
+    combinations = combinations.flatMap(combination =>
+      matrix[key].map(value => ({ ...combination, [key]: value }))
+    );
+  return combinations.map(combination =>
+    references.length
+      ? title.replace(MATRIX_REFERENCE, (_, key) => combination[key])
+      : title + ' (' + keys.map(key => combination[key]).join(', ') + ')'
   );
 }
 
-// The check names of a workflow's jobs: each job's `name`, or its id when it
-// has none, as GitHub names the check. Every job key, quoted or not, counts;
-// an entry under `jobs` the test cannot read throws.
+// The check names of all of a workflow's jobs.
 function workflowJobChecks(source, name = 'workflow') {
-  const lines = source.split(/\r?\n/);
-  const start = lines.findIndex(line => /^jobs:\s*(?:#.*)?$/.test(line));
-  if (start === -1) throw new Error(name + ': no block jobs key');
-  const jobs = [];
-  for (const line of lines.slice(start + 1)) {
-    if (/^\s*(?:#.*)?$/.test(line)) continue;
-    if (/^\S/.test(line)) break;
-    const indent = /^ */.exec(line)[0].length;
-    if (indent === 2) {
-      const key = /^ {2}(['"]?)([A-Za-z_][\w-]*)\1:\s*(?:#.*)?$/.exec(line);
-      if (!key) throw new Error(name + ': cannot read job ' + line.trim());
-      jobs.push({ id: key[2], name: null });
-    } else if (indent === 4 && jobs.length) {
-      const named = /^ {4}(['"]?)name\1:\s*(.+?)\s*$/.exec(line);
-      if (named) jobs.at(-1).name = unquoteYaml(named[2]);
-    } else if (indent < 2 || !jobs.length)
-      throw new Error(name + ': cannot read jobs entry ' + line.trim());
-  }
-  return jobs.map(job => job.name ?? job.id);
+  const document = parseWorkflowYaml(source, name);
+  const jobs = isMap(document) ? document.jobs : undefined;
+  if (!isMap(jobs) || !Object.keys(jobs).length)
+    throw new Error(name + ': no jobs');
+  return Object.entries(jobs).flatMap(([id, job]) =>
+    jobCheckNames(id, job, name)
+  );
 }
+
+test('every checked-in workflow parses', () => {
+  const directory = new URL('../.github/workflows/', import.meta.url);
+  for (const name of readdirSync(directory).filter(file =>
+    /\.ya?ml$/.test(file)
+  )) {
+    const document = parseWorkflowYaml(
+      readFileSync(new URL(name, directory), 'utf8'),
+      name
+    );
+    assert.ok(isMap(document) && isMap(document.jobs), name);
+  }
+});
+
+test('anchors and aliases read as their values; unknown aliases throw', () => {
+  assert.deepEqual(
+    parseWorkflowYaml(
+      'a: &args |\n  x\nb: *args\nc: &map\n  k: [v]\nd: *map\n'
+    ),
+    { a: '', b: '', c: { k: ['v'] }, d: { k: ['v'] } }
+  );
+  assert.throws(() => parseWorkflowYaml('a: *missing\n'), /cannot read alias/);
+});
 
 test('job discovery counts every job key, quoted or unnamed', () => {
   assert.deepEqual(
     workflowJobChecks(
-      'on: pull_request\njobs:\n  # note\n  build:\n    name: Build & Test\n    steps:\n      - name: step\n  "validate-metadata":\n    runs-on: x\n  \'lint\':\n    name: "Lint"\n'
+      'on: pull_request\njobs:\n  # note\n  build:\n    name: Build & Test\n    steps:\n      - name: step\n        run: |\n          echo "a: b" # not a comment\n  "validate-metadata":\n    runs-on: x\n  \'lint\':\n    name: "Lint"\n'
     ),
     ['Build & Test', 'validate-metadata', 'Lint']
   );
-  assert.throws(() => workflowJobChecks('jobs:\n  ? odd\n'), /cannot read job/);
-  assert.throws(() => workflowJobChecks('jobs: {}\n'), /no block jobs key/);
+  // A trailing comment is not part of the name; a quoted ` #` is.
+  assert.deepEqual(
+    workflowJobChecks(
+      'on: pull_request\njobs:\n  e2e:\n    name: Playwright E2E # note\n  odd:\n    name: "Tag #1 check" # note\n'
+    ),
+    ['Playwright E2E', 'Tag #1 check']
+  );
+  assert.throws(() => workflowJobChecks('jobs:\n  ? odd\n'), /cannot read/);
+  assert.throws(() => workflowJobChecks('jobs: {}\n'), /no jobs/);
+});
+
+test('matrix job names expand from the job matrix, or the test fails', () => {
+  const jobs = body => 'on: pull_request\njobs:\n' + body;
+  assert.deepEqual(
+    workflowJobChecks(
+      jobs(
+        '  test:\n    name: Test (${{ matrix.language }})\n    strategy:\n      matrix: {language: [csharp]}\n  build:\n    strategy:\n      matrix:\n        os: [linux, windows]\n        node: ["24"]\n'
+      )
+    ),
+    ['Test (csharp)', 'build (linux, 24)', 'build (windows, 24)']
+  );
+  for (const body of [
+    // A reference without a matrix, to another key, or to a computed matrix.
+    '  test:\n    name: Test (${{ matrix.language }})\n',
+    '  test:\n    name: T ${{ matrix.os }}\n    strategy:\n      matrix:\n        language: [csharp]\n',
+    '  test:\n    name: T ${{ matrix.os }}\n    strategy:\n      matrix: ${{ fromJSON(needs.a.outputs.m) }}\n',
+    '  test:\n    strategy:\n      matrix:\n        include:\n          - os: linux\n',
+    '  test:\n    name: ${{ github.ref }}\n',
+  ])
+    assert.throws(() => workflowJobChecks(jobs(body)), /cannot expand/, body);
+});
+
+test('an include-only matrix expands one check per entry (gs-playnite CodeQL)', () => {
+  const jobs = body => 'on: pull_request\njobs:\n' + body;
+  assert.deepEqual(
+    workflowJobChecks(
+      jobs(
+        '  analyze:\n    name: Analyze (${{ matrix.language }})\n    strategy:\n      matrix:\n        include:\n          - language: csharp\n            runner: windows-2022\n          - language: actions\n'
+      )
+    ),
+    ['Analyze (csharp)', 'Analyze (actions)']
+  );
+  assert.throws(
+    () =>
+      workflowJobChecks(
+        jobs(
+          '  analyze:\n    name: Analyze (${{ matrix.language }})\n    strategy:\n      matrix:\n        include:\n          - language: csharp\n          - runner: x\n'
+        )
+      ),
+    /cannot expand/
+  );
 });
 
 test('a PR trigger must run for PRs that target main', () => {
-  for (const [section, runs] of [
-    ['  pull_request:', true],
-    ['  pull_request:\n    paths:\n      - a/**', true],
-    ['  pull_request:\n    branches: [main, master]', true],
+  const problems = (source, paths = null) =>
+    prTriggerProblems(
+      triggerConfig(workflowTriggers(source).get('pull_request')),
+      paths
+    );
+  for (const [source, runs] of [
+    ['on:\n  pull_request:\n', true],
+    ['on:\n  pull_request:\n    branches: [main, master]\n', true],
     [
-      "  pull_request:\n    branches:\n      - 'release/**'\n      - main",
+      "on:\n  pull_request:\n    branches:\n      - 'release/**'\n      - main\n",
       true,
     ],
-    ['  pull_request:\n    branches: ["**"]', true],
-    ['  pull_request:\n    branches: [master]', false],
-    ['  pull_request:\n    branches:\n      - master', false],
-    ['  pull_request:\n    branches-ignore: [main]', false],
-    ['  pull_request:\n    branches-ignore: [release/**]', true],
-    ['pull_request: { branches: [master] }', false],
+    ['on:\n  pull_request:\n    branches: ["**"]\n', true],
+    ['on:\n  pull_request:\n    branches: [master]\n', false],
+    ['on:\n  pull_request:\n    branches:\n      - master\n', false],
+    ['on:\n  pull_request:\n    branches-ignore: [main]\n', false],
+    ['on:\n  pull_request:\n    branches-ignore: [release/**]\n', true],
+    ['on: { pull_request: { branches: [master] } }\n', false],
   ])
-    assert.equal(runsForMain(section), runs, section);
+    assert.equal(problems(source).length === 0, runs, source);
   assert.throws(
-    () => runsForMain('  pull_request:\n    branches: main'),
+    () =>
+      triggerConfig(
+        workflowTriggers('on:\n  pull_request:\n    branches: main\n').get(
+          'pull_request'
+        )
+      ),
     /cannot read the branches filter/
   );
 });
 
-test('comment and blank lines inside a block path list do not end it', () => {
-  // Comment and blank lines inside a block list do not end it.
+test('a PR trigger must run on every new PR head', () => {
+  const problems = source =>
+    prTriggerProblems(
+      triggerConfig(workflowTriggers(source).get('pull_request')),
+      null
+    );
+  assert.deepEqual(problems('on:\n  pull_request:\n'), []);
   assert.deepEqual(
-    listFilter(
-      "  pull_request:\n    paths: # gate\n      # pages\n      - 'a/**'\n\n      # more\n      - 'b/**' # trailing\n    branches: [main]",
-      'paths'
+    problems(
+      'on:\n  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]\n'
     ),
-    ['a/**', 'b/**']
+    []
   );
+  assert.deepEqual(problems('on:\n  pull_request:\n    types: [opened]\n'), [
+    'types omits synchronize, reopened',
+  ]);
+  assert.deepEqual(problems('on: { pull_request: { types: [closed] } }\n'), [
+    'types omits opened, synchronize, reopened',
+  ]);
+});
+
+test('comment and blank lines inside a block path list do not end it', () => {
+  const config = triggerConfig(
+    workflowTriggers(
+      "on:\n  pull_request:\n    paths: # gate\n      # pages\n      - 'a/**'\n\n      # more\n      - 'b/**' # trailing\n    branches: [main]\n"
+    ).get('pull_request')
+  );
+  assert.deepEqual(config.paths, ['a/**', 'b/**']);
+  assert.deepEqual(config.branches, ['main']);
 });
 
 test('a path filter reads the same in flow and block list form', () => {
-  for (const section of [
-    "  pull_request:\n    paths: [docs/**, 'apps/a/**']",
-    "  pull_request:\n    paths:\n      - docs/**\n      - 'apps/a/**'",
-    "pull_request: { paths: [docs/**, 'apps/a/**'] }",
-  ])
+  for (const source of [
+    "on:\n  pull_request:\n    paths: [docs/**, 'apps/a/**']\n",
+    "on:\n  pull_request:\n    paths:\n      - docs/**\n      - 'apps/a/**'\n",
+    "on:\n  pull_request:\n    paths:\n    - docs/**\n    - 'apps/a/**'\n",
+    "on: { pull_request: { paths: [docs/**, 'apps/a/**'] } }\n",
+    "on: {\n  pull_request: { paths: [docs/**,\n    'apps/a/**'] } }\n",
+  ]) {
+    const config = triggerConfig(workflowTriggers(source).get('pull_request'));
+    assert.deepEqual(config.paths, ['docs/**', 'apps/a/**'], source);
     assert.deepEqual(
-      listFilter(section, 'paths'),
-      ['docs/**', 'apps/a/**'],
-      section
+      prTriggerProblems(config, ['docs/**', 'apps/a/**']),
+      [],
+      source
     );
-  assert.equal(listFilter('  pull_request:', 'paths'), null);
-  assert.equal(
-    listFilter('  pull_request:\n    paths-ignore: [a]', 'paths'),
-    null
+    assert.deepEqual(prTriggerProblems(config, null), [
+      'paths differ from the gate',
+    ]);
+  }
+  const ignored = triggerConfig(
+    workflowTriggers('on:\n  pull_request:\n    paths-ignore: [a]\n').get(
+      'pull_request'
+    )
   );
-  assert.deepEqual(
-    listFilter('  pull_request:\n    paths-ignore: [a]', 'paths-ignore'),
-    ['a']
-  );
+  assert.deepEqual(prTriggerProblems(ignored, null), [
+    'paths-ignore skips runs',
+  ]);
 });
 
 test('PR trigger sections cover inline, flow and block forms', () => {
-  assert.deepEqual(prTriggerSections('on: pull_request\n'), ['pull_request']);
-  assert.deepEqual(prTriggerSections('on: [push, pull_request_target]\n'), [
-    '[push, pull_request_target]',
-  ]);
-  const sections = prTriggerSections(
-    'on:\n  push:\n    paths: [a]\n  pull_request_target:\n    paths-ignore: [b]\njobs: {}\n'
+  // Scalar and list forms name the event with no configuration: an
+  // unfiltered gate passes and a path-gated one does not.
+  for (const source of [
+    'on: pull_request\n',
+    'on: [push, pull_request]\n',
+    'on:\n  - push\n  - pull_request\n',
+    'on: { pull_request: {}, push: { paths: [docs/**] } }\n',
+    'on:\n  pull_request: {}\n',
+  ]) {
+    const config = triggerConfig(workflowTriggers(source).get('pull_request'));
+    assert.deepEqual(prTriggerProblems(config, null), [], source);
+    assert.deepEqual(prTriggerProblems(config, ['a/**']), [
+      'paths differ from the gate',
+    ]);
+  }
+  // Another event's filter is never read as the PR event's.
+  const triggers = workflowTriggers(
+    'on: { push: { branches: [main, master] }, pull_request: { branches: [main, master] } }\n'
   );
-  assert.equal(sections.length, 1);
-  assert.match(sections[0], PATH_FILTER);
-  assert.match(
-    prTriggerSections("on: { pull_request: { paths: ['a'] } }\n")[0],
-    PATH_FILTER
-  );
-  assert.match(
-    prTriggerSections('on: {\n  pull_request: { paths: [a] } }\njobs: {}\n')[0],
-    PATH_FILTER
-  );
-  // A comment indented differently does not hide the trigger.
-  assert.match(
-    prTriggerSections(
-      'on:\n # comment\n  pull_request:\n    paths: [app/**]\n'
-    )[0],
-    PATH_FILTER
-  );
-  // A quoted key is still a path filter.
-  assert.match(
-    prTriggerSections('on:\n  pull_request:\n    "paths": [app/**]\n')[0],
-    PATH_FILTER
-  );
-  assert.deepEqual(prTriggerSections('on:\n  - push\n  - pull_request\n'), [
-    '  - pull_request',
-  ]);
-  // Another event's filter in a flow map is not the PR event's.
+  assert.deepEqual(triggers.get('push'), { branches: ['main', 'master'] });
+  assert.deepEqual(triggers.get('pull_request'), {
+    branches: ['main', 'master'],
+  });
   assert.deepEqual(
-    prTriggerSections('on: { push: { paths: [docs/**] }, pull_request: {} }\n'),
-    ['pull_request: {}']
+    workflowTriggers(
+      'on:\n  push:\n    paths: [a]\n  pull_request_target:\n    paths-ignore: [b]\njobs: {}\n'
+    ).get('pull_request_target'),
+    { 'paths-ignore': ['b'] }
   );
+  // A comment indented differently, and a quoted key, are still read.
   assert.deepEqual(
-    prTriggerSections(
-      'on: { push: { branches: [main, master] }, pull_request: { branches: [main, master] } }\n'
-    ),
-    ['pull_request: { branches: [main, master] }']
+    workflowTriggers(
+      'on:\n # comment\n  pull_request:\n    "paths": [app/**]\n'
+    ).get('pull_request'),
+    { paths: ['app/**'] }
   );
 });
 
@@ -1101,6 +1481,15 @@ test('workflow trigger discovery reads every form GitHub accepts', () => {
       "on: { pull_request: { paths: ['a,b'] }, push: {} }\n",
       ['pull_request', 'push'],
     ],
+    // An apostrophe inside a plain value does not open a quote.
+    [
+      "on: {push: {branches: [o'hare]}, pull_request: {}}\n",
+      ['push', 'pull_request'],
+    ],
+    [
+      "on:\n  push:\n    branches: [o'hare]\n  pull_request:\n",
+      ['push', 'pull_request'],
+    ],
   ])
     assert.deepEqual(workflowEvents(source), events, source);
   for (const source of [
@@ -1108,6 +1497,7 @@ test('workflow trigger discovery reads every form GitHub accepts', () => {
     'on: ${{ x }}\n',
     'on:\n  ? pull_request\n',
     'on: [push,\n',
+    "on: {push: {branches: ['o]}, pull_request: {}}\n",
   ])
     assert.throws(
       () => workflowEvents(source),
@@ -1129,59 +1519,43 @@ test('policy covers every PR workflow and matches its jobs and path filters', ()
   assert.deepEqual(workflows, WORKFLOW_GATES.map(gate => gate.workflow).sort());
   for (const gate of WORKFLOW_GATES) {
     const source = readFileSync(new URL(gate.workflow, directory), 'utf8');
-    // gs-playnite's job names are either a `name:` (CodeQL's per-language
-    // matrix) or the job key. Check both, so renaming a job cannot silently
-    // drop a gate.
-    const jobs = workflowJobChecks(source, gate.workflow).flatMap(name =>
-      name.includes('${{ matrix.language }}')
-        ? [...source.matchAll(/^\s+- language: (\w+)/gm)].map(lang =>
-            name.replace('${{ matrix.language }}', lang[1])
-          )
-        : [name]
-    );
+    const jobs = workflowJobChecks(source, gate.workflow);
     assert.deepEqual(
       jobs.sort((a, b) => a.localeCompare(b)),
       [...gate.checks].sort((a, b) => a.localeCompare(b)),
       gate.workflow
     );
-    // Only the pull_request trigger may carry the gate's path filter; any
-    // other PR trigger (pull_request_target, or a scalar or flow form) with
-    // a filter would leave the guard demanding a check that never ran.
-    const sections = prTriggerSections(source);
-    assert.ok(sections.length, gate.workflow);
-    for (const section of sections)
-      assert.ok(runsForMain(section), gate.workflow + ' must run for main PRs');
-    for (const section of sections)
-      if (!/^\s*['"]?pull_request['"]?:\s*(?:\{\})?\s*(?:\n|$)/.test(section))
-        assert.doesNotMatch(section, PATH_FILTER, gate.workflow);
-    // The pull_request path filter, in flow or block list form, must be the
-    // gate's paths exactly; paths-ignore would skip runs the guard requires.
-    const pullRequest = sections.find(section =>
-      /^\s*['"]?pull_request['"]?\s*:/.test(section)
+    // The pull_request trigger, in any form, must run on every head of a PR
+    // to main and carry exactly the gate's path filter.
+    const triggers = workflowTriggers(source, gate.workflow);
+    assert.ok(
+      triggers.has('pull_request'),
+      gate.workflow + ' needs a pull_request trigger'
     );
-    assert.ok(pullRequest, gate.workflow + ' needs a pull_request trigger');
-    assert.equal(listFilter(pullRequest, 'paths-ignore'), null, gate.workflow);
-    assert.deepEqual(listFilter(pullRequest, 'paths'), gate.paths);
-    if (gate.paths === null) {
-      // gs-playnite's PR workflows run on every PR to main: the
-      // pull_request trigger keeps its branches filter but no path filter.
-      assert.match(source, /^  pull_request:(?: \{\})?\r?$/m);
-      const section = source
-        .split(/^  pull_request:(?: \{\})?\r?$/m)[1]
-        .split(/^(?:  \w|[a-z])/m)[0];
-      assert.doesNotMatch(section, PATH_FILTER, gate.workflow);
-    } else {
-      const section = source
-        .split(/^  pull_request:\r?$/m)[1]
-        .split(/^(?:  \w|[a-z])/m)[0];
-      const paths = [...section.matchAll(/^      - '([^']+)'/gm)].map(
-        match => match[1]
-      );
-      assert.deepEqual(paths, gate.paths);
-    }
+    assert.deepEqual(
+      prTriggerProblems(
+        triggerConfig(
+          triggers.get('pull_request'),
+          'pull_request',
+          gate.workflow
+        ),
+        gate.paths
+      ),
+      [],
+      gate.workflow
+    );
+    // Any other PR trigger with a path filter would leave the guard demanding
+    // a check that never ran.
+    for (const [event, config] of triggers)
+      if (event !== 'pull_request' && PR_EVENTS.has(event)) {
+        const filters = triggerConfig(config, event, gate.workflow);
+        assert.ok(
+          !filters.paths && !filters['paths-ignore'],
+          gate.workflow + ': ' + event + ' has a path filter'
+        );
+      }
   }
 });
-
 test('an unresolved review thread, bot or human, refuses the merge', async () => {
   for (const threads of [
     [thread()],
@@ -1518,9 +1892,32 @@ test('cross-model mode without GraphQL refuses and names the dependency', async 
       merge: true,
       requireCrossModel: true,
     }),
-    error => error.message === CROSS_MODEL_NEEDS_GRAPHQL
+    error =>
+      error.message.startsWith(CROSS_MODEL_NEEDS_GRAPHQL) &&
+      error.message.includes('(GitHub API request failed)')
   );
   assert.equal(writes.length, 0);
+  // The first failure's own cause is kept, not replaced by a reachability
+  // claim: here GraphQL answered for threads but returned invalid JSON.
+  const green1 = green();
+  green1.pull = { ...green1.pull, commits: 1 };
+  const base1 = fixture([green1]);
+  const invalid = async (endpoint, options) => {
+    if (endpoint === 'graphql' && options.body.query.includes('reviews(first:'))
+      throw new MergeGuardError('GitHub returned invalid JSON: graphql');
+    return base1.api(endpoint, options);
+  };
+  await assert.rejects(
+    runGuard({
+      api: invalid,
+      number: '273',
+      expectedHead: head,
+      requireCrossModel: true,
+    }),
+    error =>
+      error.message.startsWith(CROSS_MODEL_NEEDS_GRAPHQL) &&
+      error.message.includes('(GitHub returned invalid JSON: graphql)')
+  );
   // The same REST evidence passes in default mode.
   const fallback = fixture([restState([], [])]);
   assert.equal(
@@ -2580,6 +2977,121 @@ test('a cherry-pick annotation in its own paragraph keeps the trailer above it',
   assert.deepEqual(
     parseTrailers('fix: x\n\n> ' + trailer + '\n\n' + annotation),
     []
+  );
+});
+
+test('a cherry-pick annotation after a trailer paragraph with prose keeps the trailer', () => {
+  const trailer = 'Co-Authored-By: Claude <noreply@anthropic.com>';
+  const annotation = '(cherry picked from commit ' + 'b'.repeat(40) + ')';
+  for (const message of [
+    // Git puts the annotation in its own paragraph after a paragraph it does
+    // not read as trailers.
+    'fix: x\n\nBody.\n\n' +
+      trailer +
+      '\nGenerated attribution note.\n\n' +
+      annotation,
+    // And in the same paragraph after one it does.
+    'fix: x\n\nBody.\n\n' + trailer + '\nRefs: #1\n' + annotation,
+  ])
+    assert.deepEqual(
+      parseTrailers(message),
+      [{ name: 'Claude', email: 'noreply@anthropic.com' }],
+      message
+    );
+  // Fenced examples and trailing prose stay excluded.
+  assert.deepEqual(
+    parseTrailers('fix: x\n\n```\n' + trailer + '\n```\n\n' + annotation),
+    []
+  );
+  assert.deepEqual(
+    parseTrailers('fix: x\n\n' + trailer + '\n\nMore prose.\n\n' + annotation),
+    []
+  );
+});
+
+test('a change request from a confirmed nonwriter does not block cross-model mode', () => {
+  const claude =
+    'fix: x\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>';
+  const approval = {
+    state: 'APPROVED',
+    commit_id: head,
+    user: { login: 'mehrad77', type: 'User' },
+    author_association: 'MEMBER',
+    submitted_at: '2026-12-01T00:02:00Z',
+  };
+  const request = association => ({
+    state: 'CHANGES_REQUESTED',
+    commit_id: head,
+    user: { login: 'drive-by', type: 'User' },
+    author_association: association,
+    submitted_at: '2026-12-01T00:01:00Z',
+  });
+  const evaluate = reviews =>
+    evaluateCrossModelReview({
+      commitMessages: [claude],
+      reviews,
+      prAuthorLogin: 'farzad',
+      expectedHead: head,
+    });
+  for (const association of [
+    'CONTRIBUTOR',
+    'FIRST_TIME_CONTRIBUTOR',
+    'FIRST_TIMER',
+    'NONE',
+  ])
+    assert.equal(
+      evaluate([request(association), approval]).satisfied,
+      true,
+      association
+    );
+  // Writers, unknown roles, bots and unidentified authors still block.
+  for (const association of ['OWNER', 'MEMBER', 'COLLABORATOR', undefined])
+    assert.equal(
+      evaluate([request(association), approval]).satisfied,
+      false,
+      String(association)
+    );
+  assert.equal(
+    evaluate([
+      {
+        ...request('NONE'),
+        user: { login: 'coderabbitai[bot]', type: 'Bot' },
+      },
+      approval,
+    ]).satisfied,
+    false
+  );
+  assert.equal(
+    evaluate([{ ...request('NONE'), user: null }, approval]).satisfied,
+    false
+  );
+});
+
+test('a provider-domain co-author counts as an agent only with an automation signal', () => {
+  for (const [name, email, families] of [
+    // People at a provider are human co-authors.
+    ['Jo', 'jo@google.com', []],
+    ['Alice Example', 'alice@google.com', []],
+    ['Sam Altmann', 'sam.altmann@openai.com', []],
+    // Agent mailboxes, model names and bot markers keep the attribution.
+    ['Claude', 'noreply@anthropic.com', ['anthropic']],
+    ['Assistant', 'assistant@anthropic.com', ['anthropic']],
+    ['Cursor Agent', 'cursoragent@cursor.com', ['cursor']],
+    ['Codex', 'codex@openai.com', ['openai']],
+    ['Release Bot', 'releases@google.com', ['google']],
+    ['Claude Martin', 'cm@anthropic.com', ['anthropic']],
+  ])
+    assert.deepEqual(trailerFamilies({ name, email }), families, email);
+  assert.equal(
+    evaluateCrossModelReview({
+      commitMessages: [
+        'fix: x\n\nCo-Authored-By: Alice Example <alice@google.com>',
+      ],
+      reviews: [],
+      prAuthorLogin: 'farzad',
+      expectedHead: head,
+    }).satisfied,
+    true
   );
 });
 

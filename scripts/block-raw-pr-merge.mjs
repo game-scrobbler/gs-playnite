@@ -178,6 +178,10 @@ function shellCommands(source, literal = false, depth = 0, powershell = false) {
             delimiter: match[3] ?? match[4],
             quoted: Boolean(match[2]),
             tabs: match[1] === '-',
+            // The command that owns the document, and where: a later stdin
+            // redirect on it (`bash -s <<EOF </dev/null`) replaces it.
+            owner: words,
+            at: words.length + (word || started ? 1 : 0),
           });
           index += match[0].length - 1;
           endWord();
@@ -212,16 +216,38 @@ function shellCommands(source, literal = false, depth = 0, powershell = false) {
           // The program after its wrappers reads the heredoc as code: an
           // operand named bash (`tee bash`) is a file, `bash -n` only
           // checks syntax and `bash -c 'echo ok'` does not read stdin.
-          const runsShell = commands.slice(lineCommandIndex).some(command => {
-            const words = unwrapCommand(command, powershell);
+          // A stdin redirect (`<file`, `0<file`, `<&3` or a here-string)
+          // replaces the document or the pipe as that command's input.
+          const STDIN_REDIRECT = /^0?</;
+          const readsAsCode = command => {
+            // Redirections are not operands (`bash </dev/null <<EOF`).
+            const operands = [];
+            for (let at = 0; at < command.length; at++) {
+              if (/^\d*[<>]+[&|]?$/.test(command[at])) at++;
+              else if (!/^\d*[<>]/.test(command[at]))
+                operands.push(command[at]);
+            }
+            const words = unwrapCommand(operands, powershell);
             const name = basename(words[0] ?? '');
             return (
               name === 'source' ||
               name === '.' ||
               (SHELLS.has(name) && shellReadsStdin(words, name))
             );
-          });
+          };
+          const line = commands.slice(lineCommandIndex);
           for (const doc of heredocs.splice(0)) {
+            const replaced = doc.owner
+              .slice(doc.at)
+              .some(word => STDIN_REDIRECT.test(word));
+            const runsShell =
+              !replaced &&
+              line.some(command =>
+                command === doc.owner
+                  ? readsAsCode(command)
+                  : !command.some(word => STDIN_REDIRECT.test(word)) &&
+                    readsAsCode(command)
+              );
             const start = index;
             let lineStart = index;
             while (lineStart < source.length) {

@@ -573,7 +573,7 @@ const REVIEWS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $af
 // review threads, it has no REST fallback, so a session without GraphQL
 // (Claude Code cloud sessions) cannot run with --require-cross-model.
 export const CROSS_MODEL_NEEDS_GRAPHQL =
-  'Cross-model review needs GitHub GraphQL, which this session cannot reach; run the opt-in merge from a session with GraphQL access';
+  'Cross-model review reads reviews only through GitHub GraphQL, and the first reviews request failed';
 
 async function pullRequestReviews(api, number, base, head) {
   const [owner, name] = REPOSITORY.split('/');
@@ -594,7 +594,16 @@ async function pullRequestReviews(api, number, base, head) {
       });
     } catch (error) {
       if (page > 0) throw error;
-      throw new MergeGuardError(CROSS_MODEL_NEEDS_GRAPHQL);
+      // Keep the cause: a failed request does not prove GraphQL is out of
+      // reach, and invalid JSON or an outage needs a different response.
+      throw new MergeGuardError(
+        CROSS_MODEL_NEEDS_GRAPHQL +
+          ' (' +
+          (error instanceof MergeGuardError
+            ? error.message
+            : 'GitHub API request failed') +
+          '). Fix that cause, or run the opt-in merge from a session that can reach GraphQL.'
+      );
     }
     const pull = response?.data?.repository?.pullRequest;
     const connection = pull?.reviews;
@@ -953,6 +962,15 @@ export async function runGuard({
   );
   if (first.base !== final.base)
     throw new MergeGuardError('Base changed during the merge preflight');
+  // The merge API pins only the head (`sha`); it has no base parameter. Read
+  // main once more right before the request, so main moving after the final
+  // snapshot refuses. GitHub's processing of the request remains a window.
+  const [main] = pages(
+    await api('repos/' + REPOSITORY + '/branches/main'),
+    'main branch'
+  );
+  if (main?.name !== 'main' || main.commit?.sha !== final.base)
+    throw new MergeGuardError('main moved after the final merge preflight');
   const result = await api(
     'repos/' + REPOSITORY + '/pulls/' + number + '/merge',
     {
