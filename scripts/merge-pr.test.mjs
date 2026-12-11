@@ -136,6 +136,17 @@ function fixture(
       writes.push({ endpoint, ...options });
       return response;
     }
+    const merged = /\/commits\/([0-9a-f]{40})$/.exec(endpoint);
+    if (merged) {
+      const final = states[Math.min(index, states.length - 1)];
+      if (final.mergeCommit instanceof Error) throw final.mergeCommit;
+      return [
+        final.mergeCommit ?? {
+          sha: merged[1],
+          parents: [{ sha: final.pull.base.sha }, { sha: final.pull.head.sha }],
+        },
+      ];
+    }
     if (endpoint.endsWith('/pulls/273')) {
       index++;
       return [states[Math.min(index, states.length - 1)].pull];
@@ -776,6 +787,70 @@ test('main moving after the final preflight refuses before the merge request', a
   );
 });
 
+test('a PR retargeted or pushed after the final preflight is not merged', async () => {
+  for (const change of [
+    pull => {
+      pull.base = { ...pull.base, ref: 'release' };
+    },
+    pull => {
+      pull.base = { ...pull.base, repo: { full_name: 'other/repo' } };
+    },
+    pull => {
+      pull.head = { ...pull.head, sha: '6'.repeat(40) };
+    },
+    pull => {
+      pull.state = 'closed';
+    },
+  ]) {
+    const good = fixture([green()]);
+    let pullReads = 0;
+    const api = async (endpoint, options) => {
+      const response = await good.api(endpoint, options);
+      if (endpoint.endsWith('/pulls/273') && ++pullReads === 3) {
+        const pull = structuredClone(response[0]);
+        change(pull);
+        return [pull];
+      }
+      return response;
+    };
+    await assert.rejects(
+      runGuard({ api, number: '273', expectedHead: head, merge: true }),
+      /PR head, base or state changed after the final merge preflight/
+    );
+    assert.equal(good.writes.length, 0);
+  }
+});
+
+test('a merge that did not land on the checked main is reported loudly', async () => {
+  const state = green();
+  for (const [mergeCommit, detail] of [
+    [
+      {
+        sha: '3'.repeat(40),
+        parents: [{ sha: '7'.repeat(40) }, { sha: head }],
+      },
+      /found parents 7{40}, 1{40}/,
+    ],
+    [new Error('unavailable'), /could not be read/],
+  ]) {
+    const { api, writes } = fixture([{ ...state, mergeCommit }]);
+    await assert.rejects(
+      runGuard({ api, number: '273', expectedHead: head, merge: true }),
+      error =>
+        /^MERGED, BUT NOT AS CHECKED: merge commit 3{40}/.test(error.message) &&
+        detail.test(error.message)
+    );
+    assert.equal(writes.length, 1);
+  }
+  // A merge commit on the checked main and the reviewed head passes.
+  const { api } = fixture([green()]);
+  assert.equal(
+    (await runGuard({ api, number: '273', expectedHead: head, merge: true }))
+      .sha,
+    '3'.repeat(40)
+  );
+});
+
 test('an unconfirmed merge response is not reported as merged', async () => {
   const { api } = fixture([green()], { merged: false, message: 'Rejected' });
   await assert.rejects(
@@ -793,6 +868,11 @@ test('an unconfirmed merge response is not reported as merged', async () => {
 // prTriggerProblems and workflowJobChecks.
 class YamlUnclosed extends Error {}
 
+// A quote opens a scalar only where a value starts: at the line start, after
+// a list dash, a `key: ` separator, a flow `[`, `{` or `,`, or an anchor or
+// tag there. Elsewhere (`Build 'n Test`, `[o'hare]`) it is plain text.
+const QUOTE_START = /(?:^\s*|[[{,]\s*|:\s+|^\s*(?:-\s+)+)(?:[&!]\S*\s+)?$/;
+
 function stripYamlComment(line) {
   let quote = null;
   for (let index = 0; index < line.length; index++) {
@@ -805,7 +885,7 @@ function stripYamlComment(line) {
       }
     } else if (
       (char === "'" || char === '"') &&
-      (index === 0 || /[\s[{,]/.test(line[index - 1]))
+      QUOTE_START.test(line.slice(0, index))
     )
       quote = char;
     else if (char === '#' && (index === 0 || /\s/.test(line[index - 1])))
@@ -816,25 +896,118 @@ function stripYamlComment(line) {
   return line.trimEnd();
 }
 
+const BLOCK_SCALAR =
+  /^(.*?(?:^|:\s|^-\s)\s*(?:&\S+\s+)?)([|>])([-+]?)([1-9]?)([-+]?)$/;
+
+// The value of a literal (|) or folded (>) block scalar with its chomping
+// (- strip, + keep, default clip) and optional indentation indicator.
+function blockScalarValue(style, chomp, explicit, parentIndent, raw) {
+  let end = raw.length;
+  while (end > 0 && !raw[end - 1].trim()) end--;
+  const content = raw.slice(0, end);
+  const trailing = raw.length - end;
+  const first = content.find(line => line.trim());
+  const indent = explicit
+    ? parentIndent + Number(explicit)
+    : first
+      ? /^ */.exec(first)[0].length
+      : 0;
+  const lines = content.map(line => (line.trim() ? line.slice(indent) : ''));
+  let body;
+  if (style === '|') body = lines.join('\n');
+  else {
+    body = '';
+    let breaks = 0;
+    let previousNormal = false;
+    let started = false;
+    for (const line of lines) {
+      if (!line) {
+        breaks++;
+        continue;
+      }
+      const normal = !/^\s/.test(line);
+      if (!started) body = '\n'.repeat(breaks) + line;
+      else if (breaks)
+        body +=
+          '\n'.repeat(previousNormal && normal ? breaks : breaks + 1) + line;
+      else body += (previousNormal && normal ? ' ' : '\n') + line;
+      previousNormal = normal;
+      breaks = 0;
+      started = true;
+    }
+  }
+  if (chomp === '-' || !body)
+    return chomp === '+' ? '\n'.repeat(trailing) : body;
+  return body + '\n' + (chomp === '+' ? '\n'.repeat(trailing) : '');
+}
+
 function yamlLines(source) {
   const lines = [];
-  let blockIndent = -1;
+  let block = null;
+  const finishBlock = () => {
+    const value = blockScalarValue(
+      block.style,
+      block.chomp,
+      block.explicit,
+      block.entry.indent,
+      block.raw
+    );
+    block.entry.text = block.prefix + JSON.stringify(value);
+    block = null;
+  };
   for (const raw of source.split(/\r?\n/)) {
     const indent = /^ */.exec(raw)[0].length;
-    if (blockIndent >= 0) {
-      if (!raw.trim() || indent > blockIndent) continue;
-      blockIndent = -1;
+    if (block) {
+      if (!raw.trim() || indent > block.entry.indent) {
+        block.raw.push(raw);
+        continue;
+      }
+      finishBlock();
     }
     if (/^ *\t/.test(raw)) throw new Error('cannot read tab indentation');
     const text = stripYamlComment(raw).trim();
     if (!text || (text === '---' && !lines.length)) continue;
-    // A block scalar's lines are skipped; its value reads as ''.
-    if (/(?:^|:\s|^-\s)\s*(?:&\S+\s+)?[|>][-+0-9]*$/.test(text))
-      blockIndent = indent;
-    lines.push({ indent, text });
+    const entry = { indent, text };
+    lines.push(entry);
+    // A block scalar's lines become its value as a double-quoted scalar.
+    const scalar = BLOCK_SCALAR.exec(text);
+    if (scalar) {
+      if (scalar[3] && scalar[5]) throw new Error('cannot read ' + text);
+      block = {
+        entry,
+        prefix: scalar[1],
+        style: scalar[2],
+        chomp: scalar[3] || scalar[5],
+        explicit: scalar[4],
+        raw: [],
+      };
+    }
   }
+  if (block) finishBlock();
   return lines;
 }
+
+// YAML double-quoted escapes, besides \x, \u and \U.
+const YAML_ESCAPES = {
+  0: '\0',
+  a: '\x07',
+  b: '\b',
+  t: '\t',
+  '\t': '\t',
+  n: '\n',
+  v: '\v',
+  f: '\f',
+  r: '\r',
+  e: '\x1b',
+  ' ': ' ',
+  '"': '"',
+  '/': '/',
+  '\\': '\\',
+  N: '\x85',
+  _: '\xa0',
+  L: '\u2028',
+  P: '\u2029',
+};
 
 function parseFlow(text) {
   let index = 0;
@@ -859,7 +1032,16 @@ function parseFlow(text) {
         if (quote === '"' && char === '\\') {
           index++;
           end();
-          value += { n: '\n', t: '\t' }[text[index]] ?? text[index];
+          const escape = text[index];
+          const digits = { x: 2, u: 4, U: 8 }[escape];
+          if (digits) {
+            const hex = text.slice(index + 1, index + 1 + digits);
+            if (!new RegExp('^[0-9a-fA-F]{' + digits + '}$').test(hex)) fail();
+            value += String.fromCodePoint(parseInt(hex, 16));
+            index += digits;
+          } else if (Object.hasOwn(YAML_ESCAPES, escape))
+            value += YAML_ESCAPES[escape];
+          else fail();
         } else if (char === quote) {
           if (quote === "'" && text[index + 1] === "'") {
             value += "'";
@@ -1142,11 +1324,30 @@ const DEFAULT_PR_TYPES = ['opened', 'synchronize', 'reopened'];
 // every head of a PR that targets main, or from matching the gate's paths.
 function prTriggerProblems(config, gatePaths) {
   const problems = [];
-  const coversMain = patterns =>
-    patterns.some(pattern => matchesWorkflowPath('main', pattern));
-  if (config.branches && !coversMain(config.branches))
+  // GitHub applies branch patterns in order: a later `!pattern` excludes a
+  // branch an earlier pattern included, and a later pattern can include it
+  // again. branches-ignore takes no `!` patterns and cannot be combined
+  // with branches.
+  const included = patterns => {
+    let result = false;
+    for (const pattern of patterns) {
+      const negated = pattern.startsWith('!');
+      if (matchesWorkflowPath('main', negated ? pattern.slice(1) : pattern))
+        result = !negated;
+    }
+    return result;
+  };
+  if (config.branches && config['branches-ignore'])
+    problems.push('branches and branches-ignore together');
+  if (config.branches && !included(config.branches))
     problems.push('branches excludes main');
-  if (config['branches-ignore'] && coversMain(config['branches-ignore']))
+  if (config['branches-ignore']?.some(pattern => pattern.startsWith('!')))
+    problems.push('branches-ignore cannot use !');
+  else if (
+    config['branches-ignore']?.some(pattern =>
+      matchesWorkflowPath('main', pattern)
+    )
+  )
     problems.push('branches-ignore covers main');
   const missing = config.types
     ? DEFAULT_PR_TYPES.filter(type => !config.types.includes(type))
@@ -1181,51 +1382,91 @@ function jobCheckNames(id, job, name) {
     if (references.length) throw cannotExpand();
     return [title];
   }
-  const keys = isMap(matrix) ? Object.keys(matrix) : [];
-  // gs-playnite: a matrix of only `include` entries (CodeQL's per-language
-  // jobs) has one combination per entry. The name must reference the matrix
-  // keys it uses, and every value must be a string.
-  if (keys.length === 1 && keys[0] === 'include') {
-    const entries = matrix.include;
-    if (
-      !Array.isArray(entries) ||
-      !entries.length ||
-      !references.length ||
-      entries.some(
-        entry =>
-          !isMap(entry) ||
-          !Object.values(entry).every(value => typeof value === 'string') ||
-          references.some(key => !(key in entry))
-      )
-    )
-      throw cannotExpand();
-    return entries.map(entry =>
-      title.replace(MATRIX_REFERENCE, (_, key) => entry[key])
-    );
-  }
+  const combinations = matrixCombinations(matrix);
   if (
-    !keys.length ||
-    keys.some(
-      key =>
-        key === 'include' ||
-        key === 'exclude' ||
-        !Array.isArray(matrix[key]) ||
-        !matrix[key].length ||
-        !matrix[key].every(value => typeof value === 'string')
-    ) ||
-    references.some(key => !keys.includes(key))
+    !combinations ||
+    combinations.some(combination =>
+      references.some(key => !Object.hasOwn(combination, key))
+    )
   )
     throw cannotExpand();
-  let combinations = [{}];
-  for (const key of keys)
-    combinations = combinations.flatMap(combination =>
-      matrix[key].map(value => ({ ...combination, [key]: value }))
-    );
   return combinations.map(combination =>
     references.length
       ? title.replace(MATRIX_REFERENCE, (_, key) => combination[key])
-      : title + ' (' + keys.map(key => combination[key]).join(', ') + ')'
+      : title + ' (' + Object.values(combination).join(', ') + ')'
   );
+}
+
+// The job combinations GitHub builds from a matrix, or null when a value
+// cannot be resolved (a computed matrix, or a value that is not a scalar).
+// Axes form a cartesian product; `exclude` drops each combination matching
+// all of an entry's values; each `include` entry extends every combination
+// whose original axis values it does not overwrite, or else becomes a
+// combination of its own (so an include-only matrix has one per entry).
+function matrixCombinations(matrix) {
+  if (!isMap(matrix)) return null;
+  const scalar = value => typeof value === 'string';
+  const entries = key => {
+    if (!Object.hasOwn(matrix, key)) return [];
+    const list = matrix[key];
+    return Array.isArray(list) &&
+      list.every(
+        entry =>
+          isMap(entry) &&
+          Object.keys(entry).length &&
+          Object.values(entry).every(scalar)
+      )
+      ? list
+      : null;
+  };
+  const include = entries('include');
+  const exclude = entries('exclude');
+  const axes = Object.keys(matrix).filter(
+    key => key !== 'include' && key !== 'exclude'
+  );
+  if (
+    !include ||
+    !exclude ||
+    axes.some(
+      key =>
+        !Array.isArray(matrix[key]) ||
+        !matrix[key].length ||
+        !matrix[key].every(scalar)
+    )
+  )
+    return null;
+  let base = [];
+  if (axes.length) {
+    base = [{}];
+    for (const key of axes)
+      base = base.flatMap(combination =>
+        matrix[key].map(value => ({ ...combination, [key]: value }))
+      );
+    base = base.filter(
+      combination =>
+        !exclude.some(entry =>
+          Object.entries(entry).every(
+            ([key, value]) => combination[key] === value
+          )
+        )
+    );
+  }
+  const combinations = base.map(original => ({
+    original,
+    values: { ...original },
+  }));
+  for (const entry of include) {
+    const matches = combinations.filter(({ original }) =>
+      Object.entries(entry).every(
+        ([key, value]) =>
+          !Object.hasOwn(original, key) || original[key] === value
+      )
+    );
+    if (matches.length)
+      for (const match of matches) Object.assign(match.values, entry);
+    else combinations.push({ original: { ...entry }, values: { ...entry } });
+  }
+  return combinations.length ? combinations.map(({ values }) => values) : null;
 }
 
 // The check names of all of a workflow's jobs.
@@ -1252,12 +1493,38 @@ test('every checked-in workflow parses', () => {
   }
 });
 
+test('include entries expand a matrix as GitHub does', () => {
+  const checks = body =>
+    workflowJobChecks('on: pull_request\njobs:\n  test:\n' + body);
+  // Include only: one job per entry, named from the template or by default.
+  assert.deepEqual(
+    checks(
+      '    name: Test (${{ matrix.suite }} on ${{ matrix.os }})\n    strategy:\n      matrix:\n        include:\n          - suite: unit\n            os: linux\n          - suite: e2e\n            os: windows\n'
+    ),
+    ['Test (unit on linux)', 'Test (e2e on windows)']
+  );
+  assert.deepEqual(
+    checks(
+      '    strategy:\n      matrix:\n        include:\n          - os: linux\n            node: "24"\n          - os: mac\n            node: "26"\n'
+    ),
+    ['test (linux, 24)', 'test (mac, 26)']
+  );
+  // An entry extends the combinations it does not overwrite, an entry that
+  // matches none adds one, and exclude drops matching combinations.
+  assert.deepEqual(
+    checks(
+      '    name: ${{ matrix.os }}-${{ matrix.node }}${{ matrix.extra }}\n    strategy:\n      matrix:\n        os: [linux, mac]\n        node: ["24", "26"]\n        exclude:\n          - os: mac\n            node: "24"\n        include:\n          - extra: ""\n          - os: linux\n            extra: "-x"\n          - os: bsd\n            node: "26"\n            extra: ""\n'
+    ),
+    ['linux-24-x', 'linux-26-x', 'mac-26', 'bsd-26']
+  );
+});
+
 test('anchors and aliases read as their values; unknown aliases throw', () => {
   assert.deepEqual(
     parseWorkflowYaml(
       'a: &args |\n  x\nb: *args\nc: &map\n  k: [v]\nd: *map\n'
     ),
-    { a: '', b: '', c: { k: ['v'] }, d: { k: ['v'] } }
+    { a: 'x\n', b: 'x\n', c: { k: ['v'] }, d: { k: ['v'] } }
   );
   assert.throws(() => parseWorkflowYaml('a: *missing\n'), /cannot read alias/);
 });
@@ -1295,31 +1562,12 @@ test('matrix job names expand from the job matrix, or the test fails', () => {
     '  test:\n    name: Test (${{ matrix.language }})\n',
     '  test:\n    name: T ${{ matrix.os }}\n    strategy:\n      matrix:\n        language: [csharp]\n',
     '  test:\n    name: T ${{ matrix.os }}\n    strategy:\n      matrix: ${{ fromJSON(needs.a.outputs.m) }}\n',
-    '  test:\n    strategy:\n      matrix:\n        include:\n          - os: linux\n',
+    // A value that is not a scalar, and a name key no combination has.
+    '  test:\n    strategy:\n      matrix:\n        include:\n          - os: [linux]\n',
+    '  test:\n    name: T ${{ matrix.arch }}\n    strategy:\n      matrix:\n        os: [linux, mac]\n        include:\n          - os: linux\n            arch: x64\n',
     '  test:\n    name: ${{ github.ref }}\n',
   ])
     assert.throws(() => workflowJobChecks(jobs(body)), /cannot expand/, body);
-});
-
-test('an include-only matrix expands one check per entry (gs-playnite CodeQL)', () => {
-  const jobs = body => 'on: pull_request\njobs:\n' + body;
-  assert.deepEqual(
-    workflowJobChecks(
-      jobs(
-        '  analyze:\n    name: Analyze (${{ matrix.language }})\n    strategy:\n      matrix:\n        include:\n          - language: csharp\n            runner: windows-2022\n          - language: actions\n'
-      )
-    ),
-    ['Analyze (csharp)', 'Analyze (actions)']
-  );
-  assert.throws(
-    () =>
-      workflowJobChecks(
-        jobs(
-          '  analyze:\n    name: Analyze (${{ matrix.language }})\n    strategy:\n      matrix:\n        include:\n          - language: csharp\n          - runner: x\n'
-        )
-      ),
-    /cannot expand/
-  );
 });
 
 test('a PR trigger must run for PRs that target main', () => {
@@ -1351,6 +1599,53 @@ test('a PR trigger must run for PRs that target main', () => {
         )
       ),
     /cannot read the branches filter/
+  );
+});
+
+test('branch patterns apply in order, exclusions included', () => {
+  const problems = branches =>
+    prTriggerProblems({ branches }, null).filter(problem =>
+      problem.startsWith('branches')
+    );
+  assert.deepEqual(problems(['main']), []);
+  assert.deepEqual(problems(['main', 'master']), []);
+  assert.deepEqual(problems(['main', '!main']), ['branches excludes main']);
+  assert.deepEqual(problems(['**', '!main']), ['branches excludes main']);
+  assert.deepEqual(problems(['**', '!main', 'main']), []);
+  assert.deepEqual(problems(['**', '!release/**']), []);
+  assert.deepEqual(prTriggerProblems({ 'branches-ignore': ['!main'] }, null), [
+    'branches-ignore cannot use !',
+  ]);
+  assert.deepEqual(
+    prTriggerProblems({ branches: ['main'], 'branches-ignore': ['x'] }, null),
+    ['branches and branches-ignore together']
+  );
+});
+
+test('YAML escapes, block scalars and apostrophes in plain values read correctly', () => {
+  // Double-quoted escapes decode before the event check.
+  assert.deepEqual(workflowEvents('on: "pull_\\u0072equest"\n'), [
+    'pull_request',
+  ]);
+  assert.deepEqual(workflowEvents('on: "pull\\x5frequest"\n'), [
+    'pull_request',
+  ]);
+  assert.throws(() => workflowEvents('on: "pull\\qrequest"\n'), /cannot read/);
+  const jobs = body => workflowJobChecks('on: pull_request\njobs:\n' + body);
+  // A block scalar name has its content, not ''.
+  assert.deepEqual(
+    jobs(
+      '  a:\n    name: >-\n      build\n  b:\n    name: >-\n      Build &\n      Test\n\n  c:\n    name: |-\n      Lint\n    steps:\n      - run: |\n          echo "#"\n          exit 0\n'
+    ),
+    ['build', 'Build & Test', 'Lint']
+  );
+  // An apostrophe inside a plain value is not a quote; quoted # and
+  // trailing comments keep working.
+  assert.deepEqual(
+    jobs(
+      "  a:\n    name: Build 'n Test\n  b:\n    name: 'Tag #1' # note\n  c:\n    name: Rock 'n' Roll # note\n"
+    ),
+    ["Build 'n Test", 'Tag #1', "Rock 'n' Roll"]
   );
 });
 
@@ -3009,6 +3304,41 @@ test('a cherry-pick annotation after a trailer paragraph with prose keeps the tr
   );
 });
 
+test('a signed cherry-pick keeps the co-author trailer above its annotation', () => {
+  const trailer = 'Co-Authored-By: Claude <noreply@anthropic.com>';
+  const annotation = '(cherry picked from commit ' + 'c'.repeat(40) + ')';
+  const signoff = 'Signed-off-by: Farzad <farzad@example.com>';
+  for (const message of [
+    // cherry-pick -x -s after a final paragraph with prose.
+    'fix: x\n\nBody.\n\n' +
+      trailer +
+      '\nGenerated attribution note.\n\n' +
+      annotation +
+      '\n' +
+      signoff,
+    // And after a trailer-only paragraph, where Git keeps one paragraph.
+    'fix: x\n\nBody.\n\n' + trailer + '\n' + annotation + '\n' + signoff,
+  ])
+    assert.deepEqual(
+      parseTrailers(message),
+      [{ name: 'Claude', email: 'noreply@anthropic.com' }],
+      message
+    );
+  // A fenced example stays one, and an annotation followed by prose is left alone.
+  assert.deepEqual(
+    parseTrailers(
+      'fix: x\n\n```\n' + trailer + '\n```\n\n' + annotation + '\n' + signoff
+    ),
+    []
+  );
+  assert.deepEqual(
+    parseTrailers(
+      'fix: x\n\n' + trailer + '\n\n' + annotation + '\nThen prose.'
+    ),
+    []
+  );
+});
+
 test('a change request from a confirmed nonwriter does not block cross-model mode', () => {
   const claude =
     'fix: x\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>';
@@ -3067,31 +3397,34 @@ test('a change request from a confirmed nonwriter does not block cross-model mod
   );
 });
 
-test('a provider-domain co-author counts as an agent only with an automation signal', () => {
+test('a provider domain alone is agent evidence, and a vendor noreply marks an unknown model', () => {
   for (const [name, email, families] of [
-    // People at a provider are human co-authors.
-    ['Jo', 'jo@google.com', []],
-    ['Alice Example', 'alice@google.com', []],
-    ['Sam Altmann', 'sam.altmann@openai.com', []],
-    // Agent mailboxes, model names and bot markers keep the attribution.
-    ['Claude', 'noreply@anthropic.com', ['anthropic']],
+    // A provider domain counts on its own (fail closed): a person there costs
+    // one review, while dropping the domain would let an agent pass as human.
+    ['Jo', 'jo@google.com', ['google']],
+    ['Alice Example', 'alice@google.com', ['google']],
     ['Assistant', 'assistant@anthropic.com', ['anthropic']],
+    ['Claude', 'noreply@anthropic.com', ['anthropic']],
     ['Cursor Agent', 'cursoragent@cursor.com', ['cursor']],
-    ['Codex', 'codex@openai.com', ['openai']],
-    ['Release Bot', 'releases@google.com', ['google']],
-    ['Claude Martin', 'cm@anthropic.com', ['anthropic']],
+    // A model the lists do not know, named with its vendor noreply address.
+    ['DeepSeek V3', 'noreply@deepseek.com', [FAMILY_UNKNOWN]],
+    ['Kimi K2', 'no-reply@moonshot.cn', [FAMILY_UNKNOWN]],
+    // Human co-authors elsewhere stay human.
+    ['Jo', 'noreply@gmail.com', []],
+    ['Bob', '1+bob@users.noreply.github.com', []],
+    ['Dana Smith', 'dana@deepseek.com', []],
   ])
     assert.deepEqual(trailerFamilies({ name, email }), families, email);
   assert.equal(
     evaluateCrossModelReview({
       commitMessages: [
-        'fix: x\n\nCo-Authored-By: Alice Example <alice@google.com>',
+        'fix: x\n\nCo-Authored-By: DeepSeek V3 <noreply@deepseek.com>',
       ],
       reviews: [],
       prAuthorLogin: 'farzad',
       expectedHead: head,
     }).satisfied,
-    true
+    false
   );
 });
 

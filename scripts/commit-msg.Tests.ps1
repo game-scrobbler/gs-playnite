@@ -160,6 +160,23 @@ Describe 'commit-msg hook' {
             Should -Be 1
     }
 
+    It 'rejects a header whose description is only spaces' {
+        # git stores `fix:  ` as `fix:`, which has no description.
+        Invoke-CommitMsgHook "fix:  `n" | Should -Be 1
+        Invoke-CommitMsgHook "fix:  `n" -NoEditor | Should -Be 1
+        Invoke-CommitMsgHook "fix:  x`n" | Should -Be 0
+    }
+
+    It 'validates the first non-blank line after an editor ran' {
+        Invoke-CommitMsgHook "`n`nfix: retry once`n" | Should -Be 0
+    }
+
+    It 'skips the dash check during a conflicted cherry-pick' {
+        $repo = New-TestRepo
+        Set-Content -Path (Join-Path $repo '.git\CHERRY_PICK_HEAD') -Value ('1' * 40)
+        Invoke-CommitMsgHook "fix: take $script:EmDash theirs`n" -WorkingDirectory $repo | Should -Be 0
+    }
+
     It 'skips the dash check while a merge is in progress' {
         $repo = New-TestRepo
         Set-Content -Path (Join-Path $repo '.git\MERGE_HEAD') -Value ('1' * 40)

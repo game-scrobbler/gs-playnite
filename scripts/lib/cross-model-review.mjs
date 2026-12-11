@@ -126,18 +126,28 @@ export function parseTrailers(message) {
   const lines = String(message ?? '')
     .trimEnd()
     .split(/\r?\n/);
-  // `git cherry-pick -x` appends its annotation to the message, either in the
-  // trailer paragraph or, after a paragraph Git does not read as trailers,
-  // in a paragraph of its own. Drop it before locating the footer.
-  while (lines.length > 1 && CHERRY_PICK_NOTE.test(lines.at(-1))) {
-    lines.pop();
-    while (lines.length > 1 && !lines.at(-1).trim()) lines.pop();
-  }
-  let footerStart = lines.findLastIndex(line => line.trim() === '') + 1;
   // Git tools may append a trailer in its own paragraph. Include preceding
   // trailer paragraphs and generator credits without consuming unrelated prose.
   const footerField =
     /^(?:[A-Za-z0-9-]+[ \t]*:|(?:\u{1F916}[ \t]+)?Generated with[ \t]+\S)/iu;
+  // `git cherry-pick -x` appends its annotation in the trailer paragraph or,
+  // after a paragraph Git does not read as trailers, in a paragraph of its
+  // own; `-s` then adds a sign-off below it. Remove each annotation that only
+  // trailers follow, and join its paragraph to the one before, restoring the
+  // message's own final paragraph with Git's additions appended.
+  for (let index = lines.length - 1; index > 0; index--) {
+    if (
+      !CHERRY_PICK_NOTE.test(lines[index]) ||
+      !lines.slice(index + 1).every(line => footerField.test(line))
+    )
+      continue;
+    lines.splice(index, 1);
+    let blank = index;
+    while (blank > 1 && !lines[blank - 1].trim()) blank--;
+    lines.splice(blank, index - blank);
+    index = Math.min(index, lines.length);
+  }
+  let footerStart = lines.findLastIndex(line => line.trim() === '') + 1;
   if (lines.slice(footerStart).some(line => footerField.test(line))) {
     let end = footerStart - 1;
     while (end > 1) {
@@ -221,37 +231,33 @@ function looksAutomated(name, email) {
   if (words.some(word => word === 'bot' || word === 'agent' || word === 'ai')) {
     return true;
   }
-  return localPart === 'noreply' && /(?:^|\.)[^.]+\.ai$/.test(domain);
-}
-
-// Mailbox local parts that agent tools use at a provider domain
-// (`noreply@anthropic.com`, `cursoragent@cursor.com`, `codex@openai.com`).
-const AUTOMATION_WORDS = new Set(['bot', 'ai', 'ci']);
-const AUTOMATION_PARTS = [
-  'noreply',
-  'no-reply',
-  'agent',
-  'assistant',
-  'automation',
-  'claude',
-  'codex',
-  'chatgpt',
-  'gpt',
-  'gemini',
-  'jules',
-  'antigravity',
-  'cursor',
-  'copilot',
-  'windsurf',
-  'grok',
-];
-
-function automationMailbox(localPart) {
+  // A model the lists do not know follows the attribution rule with its name
+  // and its vendor's noreply address (`DeepSeek V3 <noreply@deepseek.com>`):
+  // a noreply mailbox on an organization's domain marks an agent of unknown
+  // family. A personal mail service is no vendor, and GitHub user addresses
+  // (`<id>+<login>@users.noreply.github.com`) are not noreply mailboxes, so
+  // human co-authors there stay human.
   return (
-    AUTOMATION_PARTS.some(part => localPart.includes(part)) ||
-    localPart.split(/[^a-z0-9]+/).some(word => AUTOMATION_WORDS.has(word))
+    /^no-?reply$/.test(localPart) &&
+    /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain) &&
+    !PERSONAL_MAIL_DOMAINS.has(domain)
   );
 }
+
+const PERSONAL_MAIL_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'yahoo.com',
+  'icloud.com',
+  'me.com',
+  'aol.com',
+  'gmx.com',
+  'proton.me',
+  'protonmail.com',
+]);
 
 /**
  * Maps a `Co-Authored-By` trailer to its model families (sorted), `[FAMILY_UNKNOWN]`
@@ -262,20 +268,12 @@ export function trailerFamilies({ name, email }) {
   const [localPart, domain = ''] = loweredEmail.split('@');
   // A provider domain and the model families named in the trailer all count, so
   // a family named beside the domain's cannot pass as an independent reviewer.
-  // The domain counts only with an automation signal (an automation mailbox,
-  // a model keyword in the name, or an explicit bot or agent marker): a
-  // person at the provider (`Jo <jo@google.com>`) is a human co-author.
+  // A provider domain alone is agent evidence, by design: the guard cannot
+  // tell a provider employee's mailbox from an agent's, and counting a human
+  // co-author as an agent costs one review, while the reverse skips one.
   const families = new Set();
-  const nameWords = String(name ?? '')
-    .replace(/\([^)]*\)/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean);
-  const domainSignal =
-    automationMailbox(localPart) ||
-    nameWords.some(word => keywordFamily(word)) ||
-    looksAutomated(String(name ?? ''), loweredEmail);
   for (const [suffix, family] of Object.entries(TRAILER_DOMAINS)) {
-    if (domainSignal && (domain === suffix || domain.endsWith(`.${suffix}`))) {
+    if (domain === suffix || domain.endsWith(`.${suffix}`)) {
       families.add(family);
     }
   }

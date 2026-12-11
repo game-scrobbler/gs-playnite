@@ -962,24 +962,64 @@ export async function runGuard({
   );
   if (first.base !== final.base)
     throw new MergeGuardError('Base changed during the merge preflight');
-  // The merge API pins only the head (`sha`); it has no base parameter. Read
-  // main once more right before the request, so main moving after the final
-  // snapshot refuses. GitHub's processing of the request remains a window.
-  const [main] = pages(
-    await api('repos/' + REPOSITORY + '/branches/main'),
-    'main branch'
-  );
+  // The merge API pins only the head (`sha`); it has no base parameter, and
+  // GitHub merges into whatever base the PR has when it processes the
+  // request. Right before the request, read the PR and main once more: a
+  // retarget, a head push or a move of main after the final snapshot
+  // refuses. The window while GitHub processes the request remains; only
+  // branch protection that requires up-to-date branches closes it. The merge
+  // commit is checked afterwards and a mismatch is reported loudly.
+  const root = 'repos/' + REPOSITORY;
+  const [current] = pages(await api(root + '/pulls/' + number), 'pull request');
+  if (
+    current?.head?.sha !== expectedHead ||
+    current.base?.ref !== 'main' ||
+    current.base.repo?.full_name !== REPOSITORY ||
+    current.state !== 'open'
+  )
+    throw new MergeGuardError(
+      'PR head, base or state changed after the final merge preflight'
+    );
+  const [main] = pages(await api(root + '/branches/main'), 'main branch');
   if (main?.name !== 'main' || main.commit?.sha !== final.base)
     throw new MergeGuardError('main moved after the final merge preflight');
-  const result = await api(
-    'repos/' + REPOSITORY + '/pulls/' + number + '/merge',
-    {
-      method: 'PUT',
-      body: { sha: expectedHead, merge_method: 'merge' },
-    }
-  );
+  const result = await api(root + '/pulls/' + number + '/merge', {
+    method: 'PUT',
+    body: { sha: expectedHead, merge_method: 'merge' },
+  });
   if (result?.merged !== true || !SHA.test(result.sha ?? ''))
     throw new MergeGuardError('GitHub did not confirm a completed merge');
+  const unverified =
+    'MERGED, BUT NOT AS CHECKED: merge commit ' +
+    result.sha +
+    ' must have parents ' +
+    final.base +
+    ' (checked main) and ' +
+    expectedHead +
+    ' (reviewed head). Inspect main now and revert the merge if it landed elsewhere or on a newer main';
+  let landed;
+  try {
+    [landed] = pages(
+      await api(root + '/commits/' + result.sha),
+      'merge commit'
+    );
+  } catch {
+    throw new MergeGuardError(
+      unverified + ' (the merge commit could not be read)'
+    );
+  }
+  const parents = Array.isArray(landed?.parents)
+    ? landed.parents.map(parent => parent?.sha)
+    : [];
+  if (
+    landed?.sha !== result.sha ||
+    parents.length !== 2 ||
+    parents[0] !== final.base ||
+    parents[1] !== expectedHead
+  )
+    throw new MergeGuardError(
+      unverified + ' (found parents ' + (parents.join(', ') || 'none') + ')'
+    );
   return { ready: true, merged: true, sha: result.sha, ...final };
 }
 

@@ -16,7 +16,7 @@ Three people (Ebrahim, Mehrad and Farzad) run agents in this repo from different
 tools and models. These six rules keep everyone's work visible to the other two.
 
 1. **Start from an issue.** Every unit of work has a GitHub issue assigned to a human owner. Start an existing issue only when it is labelled `agent-ready`, never `human-only` or still `triage`. If your human hands you work that has no issue, open one with the `triage` label and assign it to them before the first commit (see [Opening an issue](#opening-an-issue)). Claim the issue before you write code: comment `State: running` with your branch on it, and do not start one whose latest status is another session's `running`. One issue is one reviewable change; split anything that needs more than one PR.
-2. **One issue, one branch, one draft PR.** Push the branch and open a draft PR whose body says `Fixes #<n>` when the work reaches a logical conclusion, and at the latest before the session ends. Do not push after every commit: every push starts a CI run. A work branch may be pushed without asking, with an explicit refspec (`git push -u origin HEAD:refs/heads/<branch>`); `main` never without a human's explicit go-ahead. The repo's `scripts/guard-git-push.mjs` hook asks in Claude Code and Cursor and blocks in Codex for `main`, force, delete and tag pushes.
+2. **One issue, one branch, one draft PR.** Push the branch and open a draft PR whose body says `Fixes #<n>` when the work reaches a logical conclusion, and at the latest before the session ends. Do not push after every commit: every push starts a CI run. A work branch may be pushed without asking, with an explicit refspec (`git push -u origin HEAD:refs/heads/<branch>`); `main` never without a human's explicit go-ahead. The repo's `scripts/guard-git-push.mjs` hook allows only literal pushes such as `git push origin HEAD:refs/heads/<branch>`, denies force, delete and tag pushes, and asks in Claude Code and Cursor, or blocks in Codex, for `main`; commands that mention git, gh, merge or push must be literal and in the [allowed forms](#which-file-each-tool-reads).
    **NEVER CLOSE WITHOUT COMMENT.** Before closing a pull request, post and verify a comment explaining why it is being closed. If another pull request superseded it, link to that pull request. Include the disclosure from rule 4.
 3. **Report state when a session ends.** Comment on the issue with these five lines, below the disclosure line from rule 4, and add the `blocked` label when the state is `blocked` or `needs decision`:
 
@@ -68,10 +68,11 @@ On github.com the issue forms under `.github/ISSUE_TEMPLATE/` ask for the fields
 The `gh` CLI cannot fill issue forms, so an agent passes the same fields in the body:
 
 ```bash
-gh issue create --label triage --assignee <owner-login> \
-  --title "[feat] Short outcome" \
-  --body-file issue.md   # Outcome, Acceptance criteria, Agent policy, Human owner
+gh issue create --label triage --assignee <owner-login> --title "[feat] Short outcome" --body-file issue.md
 ```
+
+`issue.md` holds Outcome, Acceptance criteria, Agent policy and Human owner. Keep the
+command on one line: the push and merge guards deny a `\` line continuation.
 
 ## The status comment
 
@@ -128,14 +129,11 @@ Never bypass a failing, pending or missing CI gate, or an unresolved review thre
 Do not use raw merge tools (`gh pr merge`, the merge API, a GitHub MCP merge tool),
 auto-merge (turned off for this repository) or direct pushes to `main`, even where
 hooks are inactive. `main` has no branch protection, so the
-`scripts/block-raw-pr-merge.mjs` hook (Claude Code and Codex) and the guard are
-the only merge controls for agents. The hook allows a read of `pulls/<n>/merge` (a
-`gh api` call with no method and no body field, or with `--method GET`, and an MCP
-API request with an explicit GET method), which only reports whether the PR was
-merged; PUT, body fields and unknown methods stay denied. The hook reads `gh api`
-options the way gh does: an option's operand (`--template '-XGET'`) is not a method,
-grouped short flags (`-iX PUT`) count, and an option it does not know makes the call
-a non-GET. Keep `WORKFLOW_GATES` in
+`scripts/block-raw-pr-merge.mjs` hook (Claude Code and Codex), the push guard in
+Cursor and the guarded command are the only merge controls for agents. They deny
+`gh pr merge`, `gh api` with any method but GET or with `-f`, `-F` or `--input`,
+GraphQL mutations and GitHub MCP merge tools; a GET of `pulls/<n>/merge`, which only
+reports whether the PR was merged, passes. Keep `WORKFLOW_GATES` in
 `scripts/merge-pr.mjs` in sync with the PR workflows; its test reads every
 `.yml`/`.yaml` workflow with a `pull_request` or `pull_request_target` trigger, in any
 `on:` form, and fails when a workflow or job changes or a PR trigger gains a path filter.
@@ -145,55 +143,68 @@ a non-GET. Keep `WORKFLOW_GATES` in
 - Commit messages follow **Conventional Commits** (`type(scope): description`). Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `ci`, `build`, `style`, `revert`; no `wip`. Breaking changes: add `!` after type/scope. release-please builds the version bump and changelog from them.
 - The header is 72 characters or fewer.
 - **No em dashes (U+2014) or en dashes (U+2013)** in commit messages. Use a colon, comma, parentheses or a plain hyphen. The same goes for PR bodies, comments and docs you write.
-- `hooks/commit-msg.ps1` enforces all three, except that it skips messages that start with `Merge` or `Revert` (the ones Git generates), so check those by hand for dashes and the header length. The dash check skips only what git will drop: comment lines (`core.commentChar`, `#` by default) and the `--verbose` diff below the scissors line when the editor ran (the hook cuts at the scissors line only when `commit.cleanup` is `scissors` or a `diff --git` line follows it, as with `--verbose`; text you type below a scissors line yourself is still checked), but not with `git commit -m` or `-F`, whose default cleanup keeps both. This holds with `commit.cleanup` unset or set, which the hook reads; Git does not pass a `--cleanup` flag to the hook, so an editor commit with `--cleanup=whitespace` or `--cleanup=verbatim` keeps comment lines the hook skipped, and you check those yourself. For an editor commit the header is measured after trailing ASCII whitespace is stripped, as Git does in every mode but verbatim (a `--cleanup=verbatim` flag is again invisible to the hook); without an editor Git has already cleaned the message, so it is measured as written; `hooks/pre-commit.ps1` checks C# formatting. Install them once per clone with `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`, run from the main worktree: in a linked worktree `.git` is a file, so the script cannot install there. Linked worktrees then share the clone's hooks.
+- **Write git and gh commands literally.** The push and merge guards deny any command that mentions git, gh, GitHub, merge or push and uses `$(...)`, a variable, a pipe, a here-document or a shell wrapper ([allowed forms](#which-file-each-tool-reads)). Write a commit message to a file and run `git commit -F <file>`, or use `-m '<subject>' -m '<body>'`.
+- `hooks/commit-msg.ps1` enforces all three, except that it skips messages that start with `Merge` or `Revert` (the ones Git generates), so check those by hand for dashes and the header length. It also skips the dash check while a merge, cherry-pick or revert is in progress (`MERGE_HEAD`, `CHERRY_PICK_HEAD` or `REVERT_HEAD`, as during a conflicted cherry-pick), because that text is someone else's. The type and description are checked on the header Git will store, so `fix:  ` (stored as `fix:`) is rejected. The dash check skips only what git will drop: comment lines (`core.commentChar`, `#` by default) and the `--verbose` diff below the scissors line when the editor ran (the hook cuts at the scissors line only when `commit.cleanup` is `scissors` or a `diff --git` line follows it, as with `--verbose`; text you type below a scissors line yourself is still checked), but not with `git commit -m` or `-F`, whose default cleanup keeps both. This holds with `commit.cleanup` unset or set, which the hook reads; Git does not pass a `--cleanup` flag to the hook, so an editor commit with `--cleanup=whitespace` or `--cleanup=verbatim` keeps comment lines the hook skipped, and you check those yourself. For an editor commit the header is measured after trailing ASCII whitespace is stripped, as Git does in every mode but verbatim (a `--cleanup=verbatim` flag is again invisible to the hook); without an editor Git has already cleaned the message, so it is measured as written; `hooks/pre-commit.ps1` checks C# formatting. Install them once per clone with `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`, run from the main worktree: in a linked worktree `.git` is a file, so the script cannot install there. Linked worktrees then share the clone's hooks.
 - **Never bypass a hook**: no `--no-verify`, no `-n` on commit, no `core.hooksPath` override, no `HUSKY=0`-style environment switch, no editing or deleting the hook files in `hooks/` or `.git/hooks/` to get a commit through. If a hook fails, fix the cause; if it fails for an environmental reason you cannot fix, stop and ask your human. Never run `git stash` (push, pop, apply or drop) without your human's explicit confirmation. When a commit or other git step is blocked by unrelated local work, stop, say what blocks it, offer options (fix the blocker, change what is staged, let the human tidy up, split commits) and wait.
 - **No shortcuts**: fix the root cause of a failing build, test or hook or ask; stage only what was asked; if you cannot finish cleanly, stop and ask.
 
 ## Which file each tool reads
 
-| Tool                              | Reads                                             | Hook in this repo                              |
-| --------------------------------- | ------------------------------------------------- | ---------------------------------------------- |
-| Claude Code (also inside T3 Code) | `CLAUDE.md`, which points to `AGENTS.md`          | `.claude/settings.json`: merge and push guards |
-| Codex (also inside T3 Code)       | `AGENTS.md`                                       | `.codex/hooks.json`: merge and push guards     |
-| Cursor                            | `.cursor/rules/*.mdc`, which point to `AGENTS.md` | `.cursor/hooks.json`: push guard               |
-| Gemini CLI                        | `GEMINI.md`, which points to `AGENTS.md`          | none                                           |
-| Warp                              | `WARP.md`, which points to `AGENTS.md`            | none                                           |
-| Bots configured outside the repo  | Only their own instructions                       | none                                           |
+| Tool                              | Reads                                             | Hook in this repo                                          |
+| --------------------------------- | ------------------------------------------------- | ---------------------------------------------------------- |
+| Claude Code (also inside T3 Code) | `CLAUDE.md`, which points to `AGENTS.md`          | `.claude/settings.json`: merge and push guards             |
+| Codex (also inside T3 Code)       | `AGENTS.md`                                       | `.codex/hooks.json`: merge and push guards                 |
+| Cursor                            | `.cursor/rules/*.mdc`, which point to `AGENTS.md` | `.cursor/hooks.json`: push guard, which also denies merges |
+| Gemini CLI                        | `GEMINI.md`, which points to `AGENTS.md`          | none                                                       |
+| Warp                              | `WARP.md`, which points to `AGENTS.md`            | none                                                       |
+| Bots configured outside the repo  | Only their own instructions                       | none                                                       |
 
 A bot that takes its instructions from its own settings (a chat bot, a review bot,
 an automation runner) does not see this repo's files until it is told to. Its owner
 adds one line to its instructions: "Before working in gs-playnite, read `AGENTS.md`
 and follow its working agreement."
 
-The hooks need Node.js on the machine. The push guard stays silent for a plain,
-non-forced push to one explicit work-branch destination, such as
-`git push origin HEAD:refs/heads/feature`; it stops bare `git push`, protected
-destinations, force and delete pushes (also inside short flag groups such as `-fo`),
-`--no-verify`, tags, multiple or wildcard refspecs and anything it cannot resolve.
-It checks effective `push.followTags` (honoring `--no-follow-tags` and Git's boolean
-spellings) and asks for a branch-only refspec when `remote.<name>.push` or
-`push.default=upstream` could map it elsewhere. Repeated `-c` overrides count in
-argument order, as Git applies them, and a literal `printf` stream too large to model
-that feeds a shell or `eval` is denied. A `cd`, `pushd` or `popd` that may not
-run (after `&&` or `||`, also across a line break) leaves the directory and its stack
-unknown, and one in a list sent to the background with `&` does not move the next
-command. Both guards fail closed (`scripts/lib/fail-closed.mjs`): a command that
-mentions push (or, for the merge guard, merge, `gh` or GraphQL) and cannot be resolved
-to literal arguments (variables, command substitution, escapes, `eval`, an interpreter
-or shell reading computed code, `if`/`for`/`while` blocks and function bodies, unknown
-shell options, operands an inline script forwards such as `sh -c 'gh "$@"' _ pr merge 1`)
-is denied in every tool, with a message naming the safe form.
-Claude Code and Cursor show an
-approval prompt; Codex hooks cannot ask, so there the hook denies and a human must
-run that push. Cursor runs the guard for every shell command (no text prefilter:
-quoting such as `g"i"t push` would slip past one) and answers `ask`. Its
-`beforeMCPExecution` hook answers `deny` (Cursor does not honor `ask` there) for the
-GitHub MCP file and ref writes the guard recognizes: protected or implicit targets,
-tag refs, ref deletions and forced ref updates. Cursor has no merge guard, so MCP merge
-tools such as `merge_pull_request` are not covered there. Neither
-hook is a sandbox: a push or merge hidden in a script file, a git alias or generated
-code is not seen. The ported scripts and their tests are the gs-mono versions; see
-gs-mono's `docs/development/TEAM_WORKFLOW.md` for the full behavior.
+The hooks need Node.js on the machine. The push guard
+(`scripts/guard-git-push.mjs`) and the merge hook use one strict allowlist
+(`scripts/lib/command-allowlist.mjs`) that does not interpret shell. It asks two
+questions of a shell command:
+
+1. **Is it sensitive?** It is when its raw text, without case and without
+   unquoting (and again with quote, backslash, backtick and caret characters
+   deleted, so `g"i"t` counts), names `git`, `gh` or `hub`; contains `github`,
+   `graphql`, `merge` or `push`; names a shell, an interpreter's inline or stdin
+   code, an indirection (`eval`, `source`, `exec`, `xargs`, `env`, ...), a
+   downloader or a decoder; or uses `$`, a backtick, parentheses, braces, a lone
+   `&` or a glob in the program position. Anything else passes untouched.
+2. **Is every part of it allowlisted?** A sensitive command must be bare words,
+   single-quoted strings and double-quoted strings without `$`, backtick,
+   backslash or `!`, joined only by `&&`, `||`, `;` and line breaks, with an
+   optional trailing `> file` and `2>&1`. Pipes, input redirects, here-documents,
+   substitutions, globs, `\` line continuations and PowerShell splatting are
+   refused. Each command must then match an allowed form; otherwise it is denied
+   and the message lists the forms:
+   - `git push [-u] <remote> HEAD:refs/heads/<branch>` or `git push [-u] <remote> <branch>` (one literal ref; no force, delete, tags, mirror, `--all` or `--no-verify`);
+   - read-only git (`status`, `log`, `diff`, `show`, `fetch`, `branch`, `rev-parse`, config reads, ...) and other local git (`add`, `commit`, `switch`, `restore`, `stash`, `worktree`, ...), with only `-C <dir>` and `--no-pager` before the subcommand;
+   - gh reads (`pr view/list/checks/diff/status`, `issue view/list`, `run view/list/watch`, `gh api <literal path>` as a GET, read-only `gh api graphql -f query=...`) and gh writes that are not merges (`pr create/comment/edit/ready`, `issue create/comment/edit`, `label create`);
+   - `node scripts/merge-pr.mjs ...`, `node --test ...`, `node <script file> ...`, `powershell -ExecutionPolicy Bypass -File <script>.ps1 ...` (this repo's PowerShell scripts), and other programs (`cd`, `dotnet`, `nuget`, `echo`, `cat`, `grep`, ...) whose arguments mention git, GitHub, merge or push only inside a file path.
+
+A `cd <dir>` moves only the commands chained after it with `&&`. A literal push in
+an allowed form then gets the checks that do not depend on shell: the destination
+is not `main` or `master`, the remote is configured, and the checkout's
+configuration cannot widen or redirect it (effective `push.followTags`, a mirror
+remote, a local tag of the source's name, submodule recursion, and for a
+branch-only refspec `remote.<name>.push` or `push.default=upstream`). When one
+fails, Claude Code and Cursor show an approval prompt; Codex hooks cannot ask, so
+there the hook denies and a human runs that push. A command outside the allowlist
+is denied in every tool. Both hook registrations also cover GitHub MCP tools: file
+and ref writers with a protected or implicit target, tag refs, ref deletions and
+forced updates need intervention, and merge tools are denied. Cursor runs the push
+guard as its `beforeShellExecution` and `beforeMCPExecution` hooks; for MCP calls
+it answers `deny`, because Cursor does not honor `ask` there, and it denies MCP
+merges since Cursor has no separate merge hook. Neither hook is a sandbox: a push
+or merge in a script file, a git alias or a program that never names the verb is
+not seen. The ported scripts and their tests are the gs-mono versions; see gs-mono's
+`docs/development/TEAM_WORKFLOW.md` for the full behavior.
 
 ## Alignment check
 

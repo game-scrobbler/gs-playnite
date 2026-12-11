@@ -125,13 +125,16 @@ if ($header.Length -gt 72) {
 # Conventional Commits pattern
 # Format: <type>[optional scope]: <description>
 # Optional: body and footer with BREAKING CHANGE
-$conventionalCommitPattern = '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\(.+\))?(!)?:\s.+'
+# The pattern is matched against the header git will store (see above), and
+# the description must contain a non-space character, so `fix:  ` (which git
+# stores as `fix:`) is rejected.
+$conventionalCommitPattern = '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\(.+\))?(!)?:\s+\S'
 
 # Check if commit message matches the pattern.
 # -cnotmatch, not -notmatch: the type must be lowercase. Case-insensitive matching
 # accepted "Feat: x" here, which release-please does not parse as a release-worthy
 # commit, so the version bump would go missing with nothing reporting an error.
-if ($commitMsg -cnotmatch $conventionalCommitPattern) {
+if ($header -cnotmatch $conventionalCommitPattern) {
     Write-Host "" -ForegroundColor White
     Write-Host "============================================" -ForegroundColor Red
     Write-Host "  COMMIT MESSAGE DOES NOT FOLLOW" -ForegroundColor Red
