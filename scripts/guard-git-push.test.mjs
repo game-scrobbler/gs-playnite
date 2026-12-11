@@ -1171,11 +1171,21 @@ test('review regressions: substitutions and heredocs are checked in the director
     assertSilent(bash(command, '/repo/mirror'), command);
   // A substitution's own cd does not leak into the commands after it.
   assertSilent(bash('echo "$(cd /repo/mirror)" && git push origin feature'));
+  // A fallback's substitution may run where the skipped cd left the shell.
+  assertAsk(
+    bash(
+      'false && cd /repo/work || echo "$(git push origin feature)"',
+      '/repo/mirror'
+    ),
+    /working directory/
+  );
 });
 
 test('review regressions: pipelines, && and || model which directory changes took effect', () => {
-  // A command feeding a pipe runs in a subshell.
+  // A command feeding a pipe runs in a subshell, even after && or ||.
   assertSilent(bash('cd /repo/mirror | cat; git push origin feature'));
+  assertSilent(bash('true && cd /repo/mirror | cat; git push origin feature'));
+  assertSilent(bash('false || cd /repo/mirror | cat; git push origin feature'));
   // The last command may run in the current shell (zsh) or not (bash).
   assertAsk(
     bash('echo | cd /repo/work; git push origin feature', '/repo/mirror'),

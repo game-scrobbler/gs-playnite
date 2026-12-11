@@ -596,7 +596,17 @@ function workflowEvents(source, name = 'workflow') {
   const strip = line => line.replace(/\s+#.*$/, '').replace(/^#.*$/, '');
   const start = lines.findIndex(line => /^(?:on|"on"|'on'):/.test(line));
   if (start === -1) throw new Error(name + ': no top-level on key');
-  const inline = strip(lines[start].replace(/^[^:]*:/, '')).trim();
+  let inline = strip(lines[start].replace(/^[^:]*:/, '')).trim();
+  // A flow list or map may continue over several lines; read to its close.
+  const depth = text =>
+    [...text].reduce(
+      (sum, c) => sum + ('[{'.includes(c)) - (']}'.includes(c)),
+      0
+    );
+  for (let next = start + 1; /^[[{]/.test(inline) && depth(inline) > 0; next++) {
+    if (next >= lines.length) throw new Error(name + ': unclosed on value');
+    inline += ' ' + strip(lines[next]).trim();
+  }
   const unquote = value => value.trim().replace(/^(['"])(.*)\1$/, '$2');
   const word = value => {
     if (!/^[a-z_]+$/.test(value))
@@ -607,6 +617,7 @@ function workflowEvents(source, name = 'workflow') {
   if (inline.startsWith('['))
     return inline
       .replace(/^\[|\]$/g, '')
+      .replace(/\s+/g, '')
       .split(',')
       .map(unquote)
       .filter(Boolean)
@@ -648,6 +659,11 @@ test('workflow trigger discovery reads every form GitHub accepts', () => {
     ["on: [push, 'pull_request']\n", ['push', 'pull_request']],
     ['on: { pull_request: {}, push: {} }\n', ['pull_request', 'push']],
     ['"on":\n  - push\n  - pull_request\n', ['push', 'pull_request']],
+    ['on: [push,\n  pull_request]\njobs: {}\n', ['push', 'pull_request']],
+    [
+      'on: {\n  push: {},\n  pull_request: {} }\njobs: {}\n',
+      ['push', 'pull_request'],
+    ],
     [
       'name: x\non:\n  # comment\n  pull_request: {}\n  push:\n    branches: [main]\njobs: {}\n',
       ['pull_request', 'push'],
@@ -662,10 +678,11 @@ test('workflow trigger discovery reads every form GitHub accepts', () => {
     'name: x\n',
     'on: ${{ x }}\n',
     'on:\n  ? pull_request\n',
+    'on: [push,\n',
   ])
     assert.throws(
       () => workflowEvents(source),
-      /cannot read|no top-level/,
+      /cannot read|no top-level|unclosed/,
       source
     );
 });
@@ -683,10 +700,20 @@ test('policy covers every PR workflow and matches its jobs', () => {
   assert.deepEqual(workflows, WORKFLOW_GATES.map(gate => gate.workflow).sort());
   for (const gate of WORKFLOW_GATES) {
     const source = readFileSync(new URL(gate.workflow, directory), 'utf8');
-    const section = source
-      .split(/^  pull_request:\r?$/m)[1]
-      .split(/^(?:  \w|[a-z])/m)[0];
-    assert.doesNotMatch(section, /paths/, gate.workflow + ' gained a path filter');
+    // The pull_request triggers' own settings in block form; for a scalar or
+    // flow trigger, the whole on value.
+    const onBlock = source
+      .split(/^(?:on|"on"|'on'):/m)[1]
+      .split(/^[^\s#]/m)[0];
+    const prSections = onBlock
+      .split(/^\s+['"]?pull_request(?:_target)?['"]?:/m)
+      .slice(1)
+      .map(part => part.split(/^ {0,2}\S/m)[0]);
+    assert.doesNotMatch(
+      prSections.length ? prSections.join('\n') : onBlock,
+      /paths/,
+      gate.workflow + ' gained a path filter'
+    );
     const jobs = source.split(/^jobs:\r?$/m)[1];
     const keys = [...jobs.matchAll(/^  ([\w-]+):\r?$/gm)].map(m => m[1]);
     const names = [];

@@ -1207,8 +1207,13 @@ function analyze(source, ps, outer, deps, depth) {
   };
   for (let k = 0; k < items.length; k++) {
     const item = items[k];
-    const reason = runPending(items.ends[k]);
-    if (reason) return reason;
+    // A command's own substitutions run after the fallback adjustment below,
+    // in the directory the command itself may run in; everything before it
+    // ran with the previous item.
+    if (typeof item !== 'string') {
+      const reason = runPending(items.ends[k]);
+      if (reason) return reason;
+    }
     if (item === AND || item === OR) {
       op = item;
       sawOr ||= item === OR;
@@ -1252,9 +1257,20 @@ function analyze(source, ps, outer, deps, depth) {
       const fallback = changed && (op === OR || (op !== null && sawOr));
       const assumed = state.dir;
       if (fallback) state.dir = null;
+      const pendingReason = runPending(items.ends[k]);
+      if (pendingReason) return pendingReason;
       const before = { dir: state.dir, dirs: [...state.dirs] };
       const reason = checkSegment(item, ps, state, deps, depth, stdin);
       if (reason) return reason;
+      // A POSIX pipeline runs its commands in subshells, except that zsh and
+      // ksh run the last one in the current shell. A command feeding a pipe
+      // therefore cannot change the directory, so undo its change before the
+      // list bookkeeping sees it. PowerShell pipelines run in the current
+      // scope. GIT_* state stays sticky either way.
+      if (!ps && items[k + 1] === PIPE) {
+        state.dir = before.dir;
+        state.dirs = before.dirs;
+      }
       if (fallback && state.dir === null) {
         state.dir = assumed;
         if (!/^(exit|return|false)$/.test(segmentProgram(item, ps)))
@@ -1264,13 +1280,9 @@ function analyze(source, ps, outer, deps, depth) {
         if (op !== null) uncertain = true;
       }
       if (items[k + 1] !== PIPE) op = null;
-      // A POSIX pipeline runs its commands in subshells, except that zsh and
-      // ksh run the last one in the current shell. A command feeding a pipe
-      // therefore cannot change the directory; the last command of a pipeline
-      // may or may not, so a directory it changes becomes unknown. PowerShell
-      // pipelines run in the current scope. GIT_* state stays sticky either way.
-      if (!ps && items[k + 1] === PIPE) Object.assign(state, before);
-      else if (!ps && afterPipe && state.dir !== before.dir) {
+      // The last command of a POSIX pipeline may or may not run in the
+      // current shell, so a directory it changes becomes unknown.
+      if (!ps && afterPipe && items[k + 1] !== PIPE && state.dir !== before.dir) {
         state.dir = null;
         state.dirs = before.dirs;
       }
