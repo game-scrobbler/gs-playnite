@@ -110,23 +110,30 @@ It refuses a draft, a PR whose head is not the reviewed SHA or does not contain 
 current `main`, a scheduled auto-merge, any failing, pending or missing check
 (`build`, `Analyze (csharp)`, `Analyze (actions)`, `analyze` and every other check
 and status on the head), and any unresolved review thread, bots included. It merges
-with a merge commit, the method this repo uses.
+with a merge commit, the method this repo uses. Every `gh api` call it makes is
+pinned to `github.com`.
 
 Never bypass a failing, pending or missing CI gate, or an unresolved review thread.
 Do not use raw merge tools (`gh pr merge`, the merge API, a GitHub MCP merge tool),
 auto-merge (turned off for this repository) or direct pushes to `main`, even where
 hooks are inactive. `main` has no branch protection, so the
 `scripts/block-raw-pr-merge.mjs` hook (Claude Code and Codex) and the guard are
-the only merge controls for agents. Keep `WORKFLOW_GATES` in `scripts/merge-pr.mjs`
-in sync with the PR workflows; its test fails when a workflow or job changes.
+the only merge controls for agents. The hook allows a read of `pulls/<n>/merge` (a
+`gh api` call with no method and no body field, or with `--method GET`, and an MCP
+API request with an explicit GET method), which only reports whether the PR was
+merged; PUT, body fields and unknown methods stay denied. Keep `WORKFLOW_GATES` in
+`scripts/merge-pr.mjs` in sync with the PR workflows; its test reads every
+`.yml`/`.yaml` workflow with a `pull_request` or `pull_request_target` trigger, in any
+`on:` form, and fails when a workflow or job changes.
 
 ## Commits and hooks
 
 - Commit messages follow **Conventional Commits** (`type(scope): description`). Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `ci`, `build`, `style`, `revert`; no `wip`. Breaking changes: add `!` after type/scope. release-please builds the version bump and changelog from them.
 - The header is 72 characters or fewer.
 - **No em dashes (U+2014) or en dashes (U+2013)** in commit messages. Use a colon, comma, parentheses or a plain hyphen. The same goes for PR bodies, comments and docs you write.
-- `hooks/commit-msg.ps1` enforces all three; `hooks/pre-commit.ps1` checks C# formatting. Install them once per clone with `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`. A worktree shares its clone's hooks.
-- **Never bypass a hook**: no `--no-verify`, no `-n` on commit, no `core.hooksPath` override, no `HUSKY=0`-style environment switch, no editing or deleting the hook files in `hooks/` or `.git/hooks/` to get a commit through. If a hook fails, fix the cause; if it fails for an environmental reason you cannot fix, stop and ask your human. Never `git stash` someone's work to make a hook pass without asking.
+- `hooks/commit-msg.ps1` enforces all three. The dash check skips only what git will drop: comment lines (`core.commentChar`, `#` by default) and the `--verbose` diff below the scissors line when the editor ran, but not with `git commit -m` or `-F`, whose default cleanup keeps both; `hooks/pre-commit.ps1` checks C# formatting. Install them once per clone with `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`. A worktree shares its clone's hooks.
+- **Never bypass a hook**: no `--no-verify`, no `-n` on commit, no `core.hooksPath` override, no `HUSKY=0`-style environment switch, no editing or deleting the hook files in `hooks/` or `.git/hooks/` to get a commit through. If a hook fails, fix the cause; if it fails for an environmental reason you cannot fix, stop and ask your human. Never run `git stash` (push, pop, apply or drop) without your human's explicit confirmation. When a commit or other git step is blocked by unrelated local work, stop, say what blocks it, offer options (fix the blocker, change what is staged, let the human tidy up, split commits) and wait.
+- **No shortcuts**: fix the root cause of a failing build, test or hook or ask; stage only what was asked; if you cannot finish cleanly, stop and ask.
 
 ## Which file each tool reads
 
@@ -147,9 +154,15 @@ and follow its working agreement."
 The hooks need Node.js on the machine. The push guard stays silent for a plain,
 non-forced push to one explicit work-branch destination, such as
 `git push origin HEAD:refs/heads/feature`; it stops bare `git push`, protected
-destinations, force and delete pushes, tags, multiple or wildcard refspecs and
-anything it cannot resolve. Claude Code and Cursor show an approval prompt; Codex
-hooks cannot ask, so there the hook denies and a human must run that push. Neither
+destinations, force and delete pushes (also inside short flag groups such as `-fo`),
+`--no-verify`, tags, multiple or wildcard refspecs and anything it cannot resolve.
+It checks effective `push.followTags` (honoring `--no-follow-tags` and Git's boolean
+spellings) and asks for a branch-only refspec when `remote.<name>.push` or
+`push.default=upstream` could map it elsewhere. Claude Code and Cursor show an
+approval prompt; Codex hooks cannot ask, so there the hook denies and a human must
+run that push. Cursor runs the guard for every shell command (no text prefilter:
+quoting such as `g"i"t push` would slip past one) and answers `ask`; for GitHub MCP
+writes it answers `deny`, because Cursor's `beforeMCPExecution` does not honor `ask`. Neither
 hook is a sandbox: a push or merge hidden in a script file, a git alias or generated
 code is not seen. The ported scripts and their tests are the gs-mono versions; see
 gs-mono's `docs/development/TEAM_WORKFLOW.md` for the full behavior.

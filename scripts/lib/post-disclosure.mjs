@@ -65,7 +65,7 @@ const MULTILINE_OPEN = /^ {0,3}<!--(?:(?!-->)[\s\S])*$/;
 const MULTILINE_CLOSE =
   /^(?:(?!-->)[\s\S])*-->[ \t]*(?:<!--(?:(?!-->)[\s\S])*-->[ \t]*)*$/;
 
-const trimEnd = value => value.replace(/\s+$/, '');
+const trimEnd = value => value.trimEnd();
 const isBlank = value => value.trim() === '';
 
 /**

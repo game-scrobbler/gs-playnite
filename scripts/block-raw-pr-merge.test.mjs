@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { decide } from './block-raw-pr-merge.mjs';
 
@@ -486,12 +488,150 @@ test('the guard, read-only gh calls and mentions in arguments are allowed', () =
   assert.equal(decide(undefined), null);
 });
 
+test('a gh api merge-status GET is allowed; PUT, body fields and unknown methods are denied', () => {
+  for (const command of [
+    'gh api repos/o/r/pulls/285/merge',
+    'gh api --method GET repos/o/r/pulls/285/merge',
+    'gh api --method=get repos/o/r/pulls/285/merge',
+    'gh api -X GET /repos/o/r/pulls/285/merge --silent',
+    'gh api -XGET repos/o/r/pulls/285/merge',
+    'gh --repo o/r api repos/o/r/pulls/285/merge',
+    'gh api -X GET repos/o/r/pulls/285/merge -f per_page=1',
+  ])
+    assert.equal(decide(bash(command)), null, command);
+  for (const command of [
+    'gh api --method PUT repos/o/r/pulls/285/merge',
+    'gh api --method=PUT repos/o/r/pulls/285/merge',
+    'gh api -XPUT repos/o/r/pulls/285/merge',
+    'gh api -X GET -X PUT repos/o/r/pulls/285/merge',
+    'gh api repos/o/r/pulls/285/merge -f merge_method=squash',
+    'gh api repos/o/r/pulls/285/merge -Fmerge_method=squash',
+    'gh api repos/o/r/pulls/285/merge --raw-field merge_method=squash',
+    'gh api repos/o/r/pulls/285/merge --input body.json',
+    'gh api --method "$method" repos/o/r/pulls/285/merge',
+    'gh api repos/o/r/pulls/285/merge --method',
+    'curl https://api.github.com/repos/o/r/pulls/285/merge',
+    "gh api graphql -X GET -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+  ])
+    assert.equal(
+      decide(bash(command))?.hookSpecificOutput.permissionDecision,
+      'deny',
+      command
+    );
+  const api = tool_input =>
+    decide({ tool_name: 'mcp__github__api', tool_input });
+  assert.equal(api({ method: 'GET', path: 'repos/o/r/pulls/12/merge' }), null);
+  assert.equal(api({ Method: 'get', path: 'repos/o/r/pulls/12/merge' }), null);
+  assert.equal(
+    api({
+      request: JSON.stringify({
+        method: 'GET',
+        url: '/repos/o/r/pulls/12/merge',
+      }),
+    }),
+    null
+  );
+  for (const tool_input of [
+    { path: 'repos/o/r/pulls/12/merge' },
+    { method: 'PUT', path: 'repos/o/r/pulls/12/merge' },
+    {
+      method: 'GET',
+      request: { method: 'PUT', path: 'repos/o/r/pulls/12/merge' },
+    },
+    {
+      method: 'GET',
+      body: 'mutation { mergePullRequest(input: {}) { clientMutationId } }',
+    },
+  ])
+    assert.equal(
+      api(tool_input)?.hookSpecificOutput.permissionDecision,
+      'deny',
+      JSON.stringify(tool_input)
+    );
+});
+
+test('pr merge counts only in the gh subcommand position', () => {
+  for (const command of [
+    'gh issue create --title pr --body merge',
+    'gh issue comment 5 --body "pr merge"',
+    'gh search issues pr merge',
+    'gh --repo o/r issue create --title pr --body merge',
+  ])
+    assert.equal(decide(bash(command)), null, command);
+  for (const command of [
+    'gh --repo o/r pr merge 285',
+    'gh -R o/r pr --repo o/r merge 285',
+    // An unknown option may take a value: fall back to the broad search.
+    'gh --unknown value pr merge 285',
+  ])
+    assert.equal(
+      decide(bash(command))?.hookSpecificOutput.permissionDecision,
+      'deny',
+      command
+    );
+});
+
+test('text that a shell receives but never executes is not a merge', () => {
+  for (const command of [
+    "printf 'echo ok' 'gh pr merge 285' | sh",
+    "printf 'echo ok\\n' 'gh pr merge 285' | bash",
+    "printf '%s\\n' 'echo ok' | sh",
+    "pwsh -CommandWithArgs 'Write-Output $args[0]' 'x; gh pr merge 285'",
+    "pwsh -cwa 'Write-Output $args' 'x; gh pr merge 285'",
+    "bash -n -c 'gh pr merge 285'",
+    "bash -nc 'gh pr merge 285'",
+    "bash -o noexec -c 'gh pr merge 285'",
+    "bash -n <<< 'gh pr merge 285'",
+    "echo 'gh pr merge 285' | sh -n",
+    "bash -c '' 'gh pr merge 285'",
+    'bash -c "" \'gh pr merge 285\'',
+    "cat <<'EOF' | grep bash\ngh pr merge 285\nEOF",
+    "cat <<'EOF' | rg -n 'bash|sh'\ngh pr merge 285\nEOF",
+  ])
+    assert.equal(decide(bash(command)), null, command);
+  for (const command of [
+    "printf -- 'gh pr merge 285' | sh",
+    "printf '%5s' 'gh pr merge 285' | sh",
+    "printf '%d' 'gh pr merge 285' | sh",
+    "printf 'gh pr %s\\n' merge | sh",
+    "printf '%s %s %s %s\\n' gh pr merge 285 | sh",
+    "pwsh -CommandWithArgs 'gh pr merge 285' x",
+    "pwsh -cwa 'gh pr merge 285'",
+    "bash -n +n -c 'gh pr merge 285'",
+    "bash -n -i -c 'gh pr merge 285'",
+    "bash -c 'gh pr merge 285' ''",
+    "echo '' && gh pr merge 285",
+    // The -c script's own stdin consumers are not modelled (cat | sh would
+    // run the body), so a here-doc into any shell stays executable.
+    "bash -c 'cat | sh' <<'EOF'\ngh pr merge 285\nEOF",
+    "bash -c 'cat' <<'EOF'\ngh pr merge 285\nEOF",
+    "cat <<'EOF' | sudo bash\ngh pr merge 285\nEOF",
+    "cat <<'EOF' | grep . | bash\ngh pr merge 285\nEOF",
+  ])
+    assert.equal(
+      decide(bash(command))?.hookSpecificOutput.permissionDecision,
+      'deny',
+      command
+    );
+});
+
+test('a large standalone printf does not expand its operands', () => {
+  const format = 'x'.repeat(40000) + '%s';
+  const operands = Array.from({ length: 15000 }, () => 'a').join(' ');
+  const started = Date.now();
+  assert.equal(decide(bash(`printf '${format}' ${operands}`)), null);
+  assert.equal(decide(bash(`printf '${format}' ${operands} | cat`)), null);
+  assert.ok(Date.now() - started < 5000);
+});
+
 test('the CLI denies on stdout and allows silently, including bad input', () => {
   const run = input =>
-    execFileSync(process.execPath, ['scripts/block-raw-pr-merge.mjs'], {
-      input,
-      encoding: 'utf8',
-    });
+    execFileSync(
+      process.execPath,
+      [fileURLToPath(new URL('./block-raw-pr-merge.mjs', import.meta.url))],
+      // Run from outside the checkout: the path must not depend on the cwd.
+      { input, encoding: 'utf8', cwd: tmpdir() }
+    );
   const denied = JSON.parse(run(JSON.stringify(bash('gh pr merge 1'))));
   assert.equal(denied.hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(run(JSON.stringify(bash('gh pr view 1'))), '');

@@ -4,7 +4,6 @@
     "beforeShellExecution": [
       {
         "command": "node scripts/guard-git-push.mjs --cursor",
-        "matcher": "[\\s\\S]*[Gg][Ii][Tt][\\s\\S]*",
         "timeout": 20
       }
     ],

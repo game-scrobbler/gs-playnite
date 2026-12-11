@@ -74,32 +74,44 @@ export function shellInput(words, name) {
   }
   let forcedStdin = false;
   let command = false;
+  // -n (noexec) only parses the input; interactive shells (-i) ignore it.
+  let noexec = false;
+  let interactive = false;
+  const parsed = (script, stdin) =>
+    noexec && !interactive ? result(null, false) : result(script, stdin);
   for (let index = 1; index < words.length; index++) {
     const word = words[index];
     if (word === '--')
       return command
-        ? result(words[index + 1] ?? '', false)
-        : result(null, forcedStdin || index === words.length - 1);
+        ? parsed(words[index + 1] ?? '', false)
+        : parsed(null, forcedStdin || index === words.length - 1);
     if (word === '-')
       return command
-        ? result(words[index + 1] ?? '', false)
-        : result(null, true);
+        ? parsed(words[index + 1] ?? '', false)
+        : parsed(null, true);
     if (!/^[+-]/.test(word))
-      return command ? result(word, false) : result(null, forcedStdin);
+      return command ? parsed(word, false) : parsed(null, forcedStdin);
     if (/^--(?:rcfile|init-file)(?:=|$)/.test(word)) {
       if (!word.includes('=')) index++;
       continue;
     }
     if (word.startsWith('--')) continue;
+    const enable = word[0] === '-';
     const options = word.slice(1);
     for (let option = 0; option < options.length; option++) {
       const char = options[option];
       if (char === 'c') command = true;
       if (char === 's') forcedStdin = true;
+      if (char === 'i') interactive = enable;
+      if (char === 'n') noexec = enable;
       if (char === 'o' || char === 'O') {
-        if (words[index + 1] && !/^[+-]/.test(words[index + 1])) index++;
+        const value = words[index + 1];
+        if (value && !/^[+-]/.test(value)) {
+          if (char === 'o' && value === 'noexec') noexec = enable;
+          index++;
+        }
       }
     }
   }
-  return result(command ? '' : null, !command);
+  return parsed(command ? '' : null, !command);
 }

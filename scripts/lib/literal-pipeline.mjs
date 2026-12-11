@@ -1,4 +1,6 @@
 // Known string producers only: never execute code or read files to infer output.
+const MAX_PRINTF_OUTPUT = 1 << 20;
+
 export function readPowerShellHereString(source, start) {
   const opener = /^@(['"])\r?\n/.exec(source.slice(start));
   if (!opener) return null;
@@ -157,20 +159,30 @@ export function literalPipelineOutput(
     return [expand ? escapes(output) : output];
   }
   if (name === 'printf') {
+    if (args[0] === '--') args.shift();
+    // Options (such as -v) and conversions other than %s, %b and %% are not
+    // modelled: keep every operand visible to the caller instead.
+    const modelled =
+      !/^-./.test(args[0] ?? '') &&
+      !(args[0] ?? '').replace(/%%|%s|%b/g, '').includes('%');
     const format = escapes(args.shift() ?? '');
     const output = [];
+    let size = 0;
     do {
       const before = args.length;
-      output.push(
-        format.replace(/%%|%s|%b/g, spec => {
-          if (spec === '%%') return '%';
-          const value = args.shift() ?? '';
-          return spec === '%b' ? escapes(value) : value;
-        })
-      );
+      const chunk = format.replace(/%%|%s|%b/g, spec => {
+        if (spec === '%%') return '%';
+        const value = args.shift() ?? '';
+        return spec === '%b' ? escapes(value) : value;
+      });
+      output.push(chunk);
+      size += chunk.length;
       if (args.length === before) break;
+      // Bound the work: past the limit the remaining operands stay visible.
+      if (size > MAX_PRINTF_OUTPUT) return [output.join(''), args.join(' ')];
     } while (args.length);
-    return [output.join(''), args.join(' ')];
+    // printf writes nothing for operands that no conversion consumed.
+    return modelled ? [output.join('')] : [output.join(''), args.join(' ')];
   }
   return [];
 }

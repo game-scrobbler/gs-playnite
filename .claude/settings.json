@@ -10,7 +10,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/block-raw-pr-merge.mjs\""
+            "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/block-raw-pr-merge.mjs\""
           }
         ]
       },
@@ -19,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/guard-git-push.mjs\""
+            "command": "node \"${CLAUDE_PROJECT_DIR}/scripts/guard-git-push.mjs\""
           }
         ]
       }

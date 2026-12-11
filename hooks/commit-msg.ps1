@@ -35,13 +35,35 @@ if ($commitMsg -cmatch "^Revert") {
     exit 0
 }
 
-# The text git keeps: comment lines are stripped, and everything below the
-# scissors line (the `commit --verbose` diff) is discarded.
+# The last value of a git config key, or $null when it is unset.
+function Get-GitConfigValue([string]$Pattern) {
+    $entries = @(git config --get-regexp $Pattern 2>$null)
+    if ($LASTEXITCODE -ne 0 -or $entries.Count -eq 0) { return $null }
+    return ($entries[-1] -replace '^\S+ ?', '')
+}
+
+# The text git keeps, ported from gs-mono's scripts/check-no-dashes.mjs. The
+# hook runs before git cleans the message up. Git runs it with GIT_EDITOR=:
+# when no editor was opened (`-m`, `-F`, `--no-edit`), and then its default
+# cleanup is `whitespace`, which keeps comment lines and the scissors line
+# with the text below it. With the editor the default is `strip`, and the
+# `--verbose` diff below the scissors line is cut in every mode. `--cleanup`
+# on the command line is not visible here, only `commit.cleanup`, so an
+# explicit `--cleanup=strip` with `-m` checks more than git stores, never less.
+$editorUsed = $env:GIT_EDITOR -ne ':'
+$cleanup = Get-GitConfigValue '^commit\.cleanup$'
+$cleanupMode = if ($cleanup) { $cleanup.ToLowerInvariant() } else { 'default' }
+$stripComments = ($cleanupMode -eq 'strip') -or ($cleanupMode -eq 'default' -and $editorUsed)
+# core.commentChar and core.commentString are one setting; the last one wins.
+# `auto` picks a character per message; git prefers `#`.
+$commentString = Get-GitConfigValue '^core\.comment(char|string)$'
+if (-not $commentString -or $commentString -eq 'auto') { $commentString = '#' }
+$scissors = $commentString + ' ------------------------ >8 ------------------------'
 $messageLines = @()
 foreach ($line in ($commitMsg -split "`n")) {
     $line = $line.TrimEnd("`r")
-    if ($line -eq '# ------------------------ >8 ------------------------') { break }
-    if ($line.StartsWith('#')) { continue }
+    if ($editorUsed -and $line.TrimEnd() -ceq $scissors) { break }
+    if ($stripComments -and $line.StartsWith($commentString, [System.StringComparison]::Ordinal)) { continue }
     $messageLines += $line
 }
 

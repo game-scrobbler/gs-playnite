@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -14,6 +14,24 @@ import {
 } from './guard-git-push.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./guard-git-push.mjs', import.meta.url));
+
+// Git exports GIT_DIR, GIT_INDEX_FILE and similar variables to its hooks, and
+// they win over `git -C <dir>`. If a hook runs this suite, the temporary
+// fixtures below would commit to the checkout's branch, tag it and write
+// `core.bare` and `remote.origin.mirror` into the real repository's config
+// (a ported copy did, issue #899). Drop them before any test spawns Git.
+for (const key of Object.keys(process.env))
+  if (key.startsWith('GIT_')) delete process.env[key];
+
+// User and system Git config (push.followTags, commit.gpgSign, ...) would
+// change what the fixtures, the real lookup and the CLI children see. Point all
+// three at an empty global config and skip the system one; tests still write
+// repository-local config on purpose.
+const gitHome = mkdtempSync(join(tmpdir(), 'gs-push-guard-config-'));
+process.on('exit', () => rmSync(gitHome, { recursive: true, force: true }));
+process.env.GIT_CONFIG_GLOBAL = join(gitHome, 'empty.gitconfig');
+writeFileSync(process.env.GIT_CONFIG_GLOBAL, '');
+process.env.GIT_CONFIG_NOSYSTEM = '1';
 
 // Fake checkouts, keyed by the last path segment, so no real repository is
 // needed (the real lookup runs `git symbolic-ref` and `git config`).
@@ -34,6 +52,12 @@ const CHECKOUTS = {
     remotePush: 'remote.origin.push refs/heads/*:refs/heads/*',
   },
   mirror: { ...base, remoteMirror: true },
+  'follow-tags': { ...base, followTags: true },
+  'upstream-default': {
+    ...base,
+    pushDefault: 'upstream',
+    upstream: 'refs/heads/main',
+  },
   detached: { ...base, branch: '', upstream: '' },
 };
 const lookups = [];
@@ -147,7 +171,7 @@ test('a plain push of a work branch is silent', () => {
     'git push -o ci.skip origin feature',
     'git push --push-option=ci.skip origin feature',
     'git push --dry-run origin feature',
-    'git push --no-verify origin feature',
+    'git push --verify origin feature',
     'git push -q -u origin feature',
     'git push origin feature 2>&1',
     'git push origin feature | tee push.log',
@@ -1058,6 +1082,158 @@ test('malformed input never crashes, and a push-like one fails closed', () => {
   );
 });
 
+test('review regressions: --no-verify asks because the repository bans skipping hooks', () => {
+  for (const command of [
+    'git push --no-verify origin feature',
+    'git push --no-verify origin HEAD:refs/heads/feature',
+  ])
+    assertAsk(bash(command), /--no-verify/, command);
+  assert.equal(
+    out(run(codexBash('git push --no-verify origin feature')))
+      .permissionDecision,
+    'deny'
+  );
+  assertSilent(bash('git push --verify origin feature'));
+});
+
+test('review regressions: a short flag group cannot hide force or delete before -o', () => {
+  for (const [command, pattern] of [
+    ['git push -foci.skip origin feature', /forced/],
+    ['git push -fo ci.skip origin feature', /forced/],
+    ['git push -dofoo=bar origin feature', /deletes/],
+    ['git push -x origin feature', /unrecognized push option -x/],
+    ['git push -u. origin feature', /unrecognized push option/],
+  ])
+    assertAsk(bash(command), pattern, command);
+  for (const command of [
+    'git push -oci.skip origin feature',
+    'git push -uo ci.skip origin feature',
+    'git push -nqv4 origin feature',
+  ])
+    assertSilent(bash(command));
+});
+
+test('review regressions: a source-only refspec asks when config can map its destination', () => {
+  // Git sends `feature` through remote.<name>.push, and with
+  // push.default=upstream to branch.feature.merge, which can be main.
+  assertAsk(bash('git push origin feature', '/repo/remote-push'), /remote/);
+  assertAsk(
+    bash('git push origin feature', '/repo/upstream-default'),
+    /push\.default=upstream/
+  );
+  assertAsk(
+    bash(
+      'git -c push.default=upstream push origin feature',
+      '/repo/tracks-main'
+    ),
+    /push\.default=upstream/
+  );
+  assertAsk(
+    bash('git -c remote.origin.push=feature:main push origin feature'),
+    /remote/
+  );
+  // An explicit destination is not remapped.
+  for (const cwd of ['/repo/remote-push', '/repo/upstream-default'])
+    assertSilent(bash('git push origin feature:refs/heads/feature', cwd));
+});
+
+test('review regressions: --no-follow-tags and Git boolean spellings decide tag following', () => {
+  assertAsk(bash('git push origin feature', '/repo/follow-tags'), /followTags/);
+  assertSilent(
+    bash('git push --no-follow-tags origin feature', '/repo/follow-tags')
+  );
+  // --follow-tags anywhere still asks, whatever its order.
+  assertAsk(bash('git push --no-follow-tags --follow-tags origin feature'));
+  // `-c key=` is false to Git; `-c key` (no `=`) is true.
+  assertSilent(bash('git -c push.followTags= push origin feature'));
+  assertAsk(bash('git -c push.followTags push origin feature'), /followTags/);
+  assertSilent(bash('git -c push.followTags=0 push origin feature'));
+  assertAsk(bash('git -c push.followTags=2 push origin feature'), /followTags/);
+  // A value Git rejects is not read as false.
+  assertAsk(bash('git -c push.followTags=maybe push origin feature'));
+  assertSilent(bash('git -c remote.origin.mirror= push origin feature'));
+  assertAsk(bash('git -c remote.origin.mirror push origin feature'), /mirror/);
+});
+
+test('review regressions: substitutions and heredocs are checked in the directory they run in', () => {
+  for (const command of [
+    'cd /repo/mirror && echo "$(git push origin feature)"',
+    'cd /repo/mirror && echo `git push origin feature`',
+    'cd /repo/mirror && bash <<EOF\ngit push origin feature\nEOF',
+    'cd /repo/mirror\nx="$(git push origin feature)"',
+  ])
+    assertAsk(bash(command), /mirror/, command);
+  for (const command of [
+    'cd /repo/work && echo "$(git push origin feature)"',
+    'cd /repo/work && echo `git push origin feature`',
+    'cd /repo/work && bash <<EOF\ngit push origin feature\nEOF',
+  ])
+    assertSilent(bash(command, '/repo/mirror'), command);
+  // A substitution's own cd does not leak into the commands after it.
+  assertSilent(bash('echo "$(cd /repo/mirror)" && git push origin feature'));
+});
+
+test('review regressions: pipelines, && and || model which directory changes took effect', () => {
+  // A command feeding a pipe runs in a subshell.
+  assertSilent(bash('cd /repo/mirror | cat; git push origin feature'));
+  // The last command may run in the current shell (zsh) or not (bash).
+  assertAsk(
+    bash('echo | cd /repo/work; git push origin feature', '/repo/mirror'),
+    /working directory/
+  );
+  // PowerShell pipelines run in the current scope.
+  assertAsk(
+    powershell('Set-Location /repo/mirror | Out-Null; git push origin feature'),
+    /mirror/
+  );
+  // A skipped or failed conditional cd leaves the directory unknown.
+  for (const [command, cwd] of [
+    ['false && cd /repo/work; git push origin feature', '/repo/mirror'],
+    ['git fetch && cd /repo/work; git push origin feature', '/repo/mirror'],
+    ['cd /repo/work || echo no; git push origin feature', '/repo/mirror'],
+    ['true || cd /repo/work && git push origin feature', '/repo/mirror'],
+    ['false && cd /repo/mirror; git push origin feature', WORK],
+  ])
+    assertAsk(bash(command, cwd), /working directory/, command);
+  for (const command of [
+    'cd /repo/work && git push origin feature',
+    'git fetch && cd /repo/work && git push origin feature',
+    'cd /repo/work || exit 1; git push origin feature',
+    'cd /repo/work\ngit push origin feature',
+  ])
+    assertSilent(bash(command, '/repo/mirror'), command);
+});
+
+test('review regressions: eval shares the directory stack; child shells do not', () => {
+  assertSilent(
+    bash("pushd /repo/mirror; eval 'popd'; git push origin feature")
+  );
+  assertSilent(
+    bash(
+      '(pushd /repo/mirror); pushd /repo/work; popd; git push origin feature'
+    )
+  );
+  assertAsk(
+    bash("pushd /repo/mirror; bash -c 'popd'; git push origin feature"),
+    /mirror/
+  );
+});
+
+test('review regressions: a heredoc feeds a shell only when a shell reads it', () => {
+  for (const command of [
+    "cat > notes-for-bash.txt <<'EOF'\ngit push origin main\nEOF",
+    "tee docs/zsh-setup.md <<'EOF'\ngit push origin main\nEOF",
+  ])
+    assertSilent(bash(command), command);
+  for (const command of [
+    "bash <<'EOF'\ngit push origin main\nEOF",
+    "cat <<'EOF' | sudo sh\ngit push origin main\nEOF",
+    "env -i /bin/bash -s <<'EOF'\ngit push origin main\nEOF",
+    "source /dev/stdin <<'EOF'\ngit push origin main\nEOF",
+  ])
+    assertAsk(bash(command), /main or master/, command);
+});
+
 test('a failing real lookup is treated as undetermined, not as allowed', () => {
   const decision = decide(bash('git push', '/repo/anywhere'), {
     pushTargetOf: () => {
@@ -1121,6 +1297,39 @@ test('real Git reads the checkout, short tags and effective extra-ref settings w
     undefined
   );
   assert.equal(check('git push upstream HEAD:feature'), undefined);
+  // Git's own reading of the same settings (git-push(1), checked on 2.56).
+  git('config', 'remote.origin.mirror', 'false');
+  git('config', 'push.followTags', 'true');
+  assert.equal(
+    check('git push --no-follow-tags origin HEAD:feature'),
+    undefined
+  );
+  assert.equal(
+    check('git -c push.followTags= push origin HEAD:feature'),
+    undefined
+  );
+  git('config', 'push.followTags', 'false');
+  assert.match(
+    check('git -c push.followTags push origin HEAD:feature'),
+    /followTags/
+  );
+  git('config', 'remote.origin.push', 'refs/heads/feature:refs/heads/main');
+  assert.match(check('git push origin feature'), /remote/);
+  assert.equal(check('git push origin feature:feature'), undefined);
+  git('config', '--unset', 'remote.origin.push');
+  git('config', 'push.default', 'upstream');
+  git('config', 'branch.feature.merge', 'refs/heads/main');
+  assert.match(check('git push origin feature'), /push\.default=upstream/);
+});
+
+test('real-Git fixtures ignore user and system configuration', t => {
+  const { git } = gitFixture(t);
+  assert.equal(process.env.GIT_CONFIG_NOSYSTEM, '1');
+  assert.equal(
+    git('config', '--global', '--list', '--show-origin'),
+    '',
+    'the global config the tests use is empty'
+  );
 });
 
 const runCli = (stdin, args = []) =>
@@ -1310,9 +1519,11 @@ test('Cursor MCP writes run the same GitHub writer checks', () => {
     ['push_files', { ...repo, files: [] }, /implicit/],
     ['push_files', 'not json', /implicit/],
   ]) {
+    // Cursor does not apply `ask` to MCP calls, so the guard denies them.
     const decision = runCursor(cursorMcp(tool, args));
-    assert.equal(decision?.permission, 'ask', tool);
+    assert.equal(decision?.permission, 'deny', tool);
     assert.match(decision.user_message, pattern, tool);
+    assert.match(decision.user_message, /does not enforce approval/, tool);
   }
   assert.equal(
     runCursor(cursorMcp('push_files', { ...repo, branch: 'feature' })),
@@ -1388,7 +1599,7 @@ test("the CLI answers Cursor in Cursor's shape", t => {
     'ask'
   );
   assert.equal(runCli('not json', ['--cursor']), '');
-  const mcpAsk = JSON.parse(
+  const mcpDeny = JSON.parse(
     runCli(
       JSON.stringify(
         cursorMcp('push_files', { owner: 'o', repo: 'r', branch: 'main' })
@@ -1396,7 +1607,7 @@ test("the CLI answers Cursor in Cursor's shape", t => {
       ['--cursor']
     )
   );
-  assert.equal(mcpAsk.permission, 'ask');
+  assert.equal(mcpDeny.permission, 'deny');
   assert.equal(
     runCli(JSON.stringify(cursorMcp('get_me', {})), ['--cursor']),
     ''
@@ -1417,17 +1628,10 @@ test('.cursor/hooks.json registers the push guard for shell commands', () => {
   // case prints nothing, so failClosed would block every work-branch push.
   assert.notEqual(entry.failClosed, true);
   assert.equal(entry.type ?? 'command', 'command');
-  // The matcher must select any command that mentions git, whether Cursor
-  // anchors it or searches with it, and leave other commands alone.
-  const matcher = new RegExp('^(?:' + entry.matcher + ')$');
-  for (const command of [
-    'git push origin main',
-    'cd x && git push',
-    'C:\\Program Files\\Git\\bin\\GIT.exe push origin main',
-    'echo start\ngit push origin main',
-  ])
-    assert.ok(matcher.test(command), command);
-  assert.ok(!matcher.test('npm test'));
+  // No matcher: a text prefilter misses `g"i"t push` and backslash-newline
+  // continuations that the shell joins, so the script sees every command and
+  // stays silent for the ones that are not pushes.
+  assert.equal(entry.matcher, undefined);
 
   // MCP calls go through the same script; no matcher, since Cursor does not
   // document what a beforeMCPExecution matcher is tested against.

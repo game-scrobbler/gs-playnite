@@ -46,10 +46,14 @@ export function powerShellInput(words, name) {
     const word = original.replace(/^(?:--|\/)/, '-');
     if (word === '-') return result('-', true);
     if (
-      parameter(word, 'command', 'c') ||
       parameter(word, 'commandwithargs', 'commandwithargs') ||
       /^-cwa$/i.test(word)
     ) {
+      // Only the next operand is source; later operands bind to $args.
+      const script = words[index + 1] ?? '';
+      return result(script, script === '-');
+    }
+    if (parameter(word, 'command', 'c')) {
       const script = words.slice(index + 1).join(' ');
       return result(script, script === '-');
     }

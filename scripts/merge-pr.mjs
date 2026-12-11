@@ -49,7 +49,8 @@ export function matchesWorkflowPath(path, glob) {
       pattern += '^$+?.()|'.includes(character) ? '\\' + character : character;
     }
   }
-  return new RegExp(pattern + '$').test(path);
+  // `s`: Git filenames may contain a line feed, which `.` must match.
+  return new RegExp(pattern + '$', 's').test(path);
 }
 
 export function parseArgs(args) {
@@ -81,11 +82,18 @@ export function parseArgs(args) {
   };
 }
 
-export function ghApi(endpoint, { method = 'GET', body } = {}) {
-  const args = ['api', '--method', method];
+// REPOSITORY lives on github.com. Pin the host so GH_HOST or the current
+// checkout's remote cannot send the request to another GitHub instance.
+export function ghApiArgs(endpoint, method = 'GET') {
+  const args = ['api', '--hostname', 'github.com', '--method', method];
   if (method === 'GET') args.push('--paginate', '--slurp');
   else args.push('--input', '-');
   args.push(endpoint);
+  return args;
+}
+
+export function ghApi(endpoint, { method = 'GET', body } = {}) {
+  const args = ghApiArgs(endpoint, method);
   let raw;
   try {
     raw = execFileSync('gh', args, {

@@ -153,3 +153,15 @@ test('withDisclosure prefixes a body that carries the line only further down', (
     assert.equal(withDisclosure(once, line), once, 'second call is a no-op');
   }
 });
+
+test('withDisclosure trims a line with a long interior space run in linear time', () => {
+  // A backtracking `/\s+$/` retries from every space of the run: 100,000
+  // spaces took seconds. trimEnd() keeps this to a few milliseconds.
+  const body = 'Example' + ' '.repeat(100_000) + 'end';
+  const line = scriptDisclosure({ script: 'scripts/merge-pr.mjs' });
+  const started = performance.now();
+  const result = withDisclosure(body, line);
+  const elapsed = performance.now() - started;
+  assert.equal(result, `${line}\n\n${body}`);
+  assert.ok(elapsed < 1000, `took ${Math.round(elapsed)} ms`);
+});

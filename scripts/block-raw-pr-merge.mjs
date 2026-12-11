@@ -35,14 +35,17 @@ function shellCommands(source, literal = false, depth = 0, powershell = false) {
     if (nesting > MAX_SHELL_DEPTH) throw new Error('Shell nesting limit');
     let words = [];
     let word = '';
+    // An empty quoted word ('' or "") is still an argument.
+    let started = false;
     let quote = '';
     let escaped = false;
     let commandStart = index;
     let lineCommandIndex = commands.length;
     const heredocs = [];
     const endWord = () => {
-      if (word) words.push(word);
+      if (word || started) words.push(word);
       word = '';
+      started = false;
     };
     const endCommand = (end = index) => {
       endWord();
@@ -78,6 +81,7 @@ function shellCommands(source, literal = false, depth = 0, powershell = false) {
       ) {
         index++;
         quote = 'ansi';
+        started = true;
       } else if (
         quote !== "'" &&
         quote !== 'ansi' &&
@@ -149,8 +153,10 @@ function shellCommands(source, literal = false, depth = 0, powershell = false) {
         index = here.end;
       } else if (char === '#' && !word) {
         while (index < source.length && source[index] !== '\n') index++;
-      } else if (char === '"' || char === "'") quote = char;
-      else if (char === '<' && source.slice(index, index + 2) === '<<') {
+      } else if (char === '"' || char === "'") {
+        quote = char;
+        started = true;
+      } else if (char === '<' && source.slice(index, index + 2) === '<<') {
         endWord();
         words.push('<<<');
         index += 2;
@@ -194,10 +200,14 @@ function shellCommands(source, literal = false, depth = 0, powershell = false) {
         } else if (char === '|' && ended.length) ended.piped = true;
         if (char === '\n') {
           // Keep here-doc text out of the surrounding shell's quote state.
+          // Print and search commands only mention a shell name (grep bash).
           const runsShell = commands
             .slice(lineCommandIndex)
-            .some(command =>
-              command.some(token => SHELLS.has(basename(token)))
+            .some(
+              command =>
+                !READ_ONLY_MENTIONS.has(
+                  basename(unwrapCommand(command, powershell)[0] ?? '')
+                ) && command.some(token => SHELLS.has(basename(token)))
             );
           for (const doc of heredocs.splice(0)) {
             const start = index;
@@ -370,13 +380,15 @@ function isRawShellMerge(source, depth = 0, powershell = false) {
     const name = basename(words[0] ?? '');
     const stdin = commands[commandIndex - 1]?.piped ? output : [];
     const hereString = words.indexOf('<<<');
-    output = literalPipelineOutput(
-      hereString < 0 ? words : words.slice(0, hereString),
-      powershell || name === 'write-output',
-      stdin,
-      command.literal ?? null,
-      hereString < 0 ? undefined : words.slice(hereString + 1).join(' ')
-    );
+    output = command.piped
+      ? literalPipelineOutput(
+          hereString < 0 ? words : words.slice(0, hereString),
+          powershell || name === 'write-output',
+          stdin,
+          command.literal ?? null,
+          hereString < 0 ? undefined : words.slice(hereString + 1).join(' ')
+        )
+      : [];
     if (SHELLS.has(name)) {
       const childPowerShell = name === 'pwsh' || name === 'powershell';
       const input = shellInput(
@@ -410,16 +422,29 @@ function isRawShellMerge(source, depth = 0, powershell = false) {
       return expressionInput(words, powershell, stdin).some(script =>
         isRawShellMerge(script, depth + 1, powershell)
       );
+    let readOnlyApi = false;
     if (name === 'gh') {
-      const pr = words.indexOf('pr');
+      const subcommand = ghSubcommand(words);
+      // An unrecognized first operand may be an unknown option's value: keep
+      // the conservative search for `pr` anywhere then.
+      const pr =
+        subcommand < 0 || !GH_COMMANDS.has(words[subcommand])
+          ? words.indexOf('pr')
+          : words[subcommand] === 'pr'
+            ? subcommand
+            : -1;
       if (pr >= 0) {
         const args = words.slice(pr + 1);
         while (args[0]?.startsWith('-')) {
           const option = args.shift();
-          if (['-R', '--repo', '--hostname'].includes(option)) args.shift();
+          if (GH_VALUE_OPTIONS.has(option)) args.shift();
         }
         if (args[0] === 'merge') return true;
       }
+      readOnlyApi =
+        subcommand >= 0 &&
+        words[subcommand] === 'api' &&
+        ghApiIsGet(words.slice(subcommand + 1));
     }
     // Match the operation, independent of HTTP client and PR-number variables.
     // Text-search/print commands and git messages are allowed to mention APIs.
@@ -429,8 +454,73 @@ function isRawShellMerge(source, depth = 0, powershell = false) {
     )
       return false;
     const args = words.slice(1).join(' ');
-    return MERGE_ROUTE.test(args) || MERGE_MUTATION.test(args);
+    return (
+      (!readOnlyApi && MERGE_ROUTE.test(args)) || MERGE_MUTATION.test(args)
+    );
   });
+}
+
+// Top-level gh commands (gh help reference). Anything else falls back to the
+// conservative search.
+const GH_COMMANDS = new Set([
+  'agent-task',
+  'alias',
+  'api',
+  'attestation',
+  'auth',
+  'browse',
+  'cache',
+  'codespace',
+  'completion',
+  'config',
+  'copilot',
+  'extension',
+  'gist',
+  'gpg-key',
+  'help',
+  'issue',
+  'label',
+  'org',
+  'pr',
+  'preview',
+  'project',
+  'release',
+  'repo',
+  'ruleset',
+  'run',
+  'search',
+  'secret',
+  'ssh-key',
+  'status',
+  'variable',
+  'workflow',
+]);
+const GH_VALUE_OPTIONS = new Set(['-R', '--repo', '--hostname']);
+
+function ghSubcommand(words) {
+  for (let index = 1; index < words.length; index++) {
+    if (GH_VALUE_OPTIONS.has(words[index])) index++;
+    else if (!words[index].startsWith('-')) return index;
+  }
+  return -1;
+}
+
+// gh api sends GET unless --method says otherwise or a body parameter
+// (-f/-F/--field/--raw-field/--input) switches the default to POST.
+function ghApiIsGet(args) {
+  let method = null;
+  let body = false;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    const long = /^--method(?:=([\s\S]*))?$/.exec(arg);
+    const short = /^-X([\s\S]*)$/.exec(arg);
+    if (long || short) {
+      const value = (long ?? short)[1];
+      method = value === undefined || value === '' ? args[++index] : value;
+    } else if (/^-[fF]|^--(?:field|raw-field|input)(?:=|$)/.test(arg))
+      body = true;
+  }
+  return method === null ? !body : /^get$/i.test(method ?? '');
 }
 
 // ChatGPT's GitHub connector exposes both merge_pull_request and
@@ -438,21 +528,30 @@ function isRawShellMerge(source, depth = 0, powershell = false) {
 const MCP_MERGE =
   /^mcp__.*(?:merge_?pull_?request|enable_?(?:pull_?request_?)?auto_?merge)/i;
 
-function containsMergeRequest(value) {
+// A request object whose method is explicitly GET only reads the merge route
+// (merge status); a missing or other method stays a possible merge.
+function containsMergeRequest(value, readOnly = false) {
   if (typeof value === 'string') {
-    if (MERGE_ROUTE.test(value) || MERGE_MUTATION.test(value)) return true;
     // Generic HTTP tools may accept a JSON-encoded request body too.
     if (/^\s*[[{]/.test(value)) {
       try {
-        return containsMergeRequest(JSON.parse(value));
+        return containsMergeRequest(JSON.parse(value), readOnly);
       } catch {
-        return false;
+        // Not JSON: check the text itself.
       }
     }
+    return (!readOnly && MERGE_ROUTE.test(value)) || MERGE_MUTATION.test(value);
   }
-  return value !== null && typeof value === 'object'
-    ? Object.values(value).some(containsMergeRequest)
-    : false;
+  if (value === null || typeof value !== 'object') return false;
+  const methods = Array.isArray(value)
+    ? []
+    : Object.entries(value).filter(([key]) => /^method$/i.test(key));
+  const childReadOnly = methods.length
+    ? methods.every(([, method]) => /^get$/i.test(String(method).trim()))
+    : readOnly;
+  return Object.values(value).some(child =>
+    containsMergeRequest(child, childReadOnly)
+  );
 }
 
 export function rawMergeReason(input) {

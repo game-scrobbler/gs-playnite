@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
   assertReady,
+  ghApiArgs,
   matchesWorkflowPath,
   parseArgs,
   REPOSITORY,
@@ -116,6 +117,24 @@ function fixture(
   };
   return { api, writes };
 }
+
+test('every gh api call is pinned to github.com', () => {
+  for (const method of ['GET', 'POST', 'PUT']) {
+    const args = ghApiArgs('repos/' + REPOSITORY + '/pulls/1', method);
+    assert.deepEqual(args.slice(0, 3), ['api', '--hostname', 'github.com']);
+    assert.equal(args.at(-1), 'repos/' + REPOSITORY + '/pulls/1');
+  }
+  assert.deepEqual(ghApiArgs('graphql', 'POST'), [
+    'api',
+    '--hostname',
+    'github.com',
+    '--method',
+    'POST',
+    '--input',
+    '-',
+    'graphql',
+  ]);
+});
 
 test('default mode only checks; --merge is explicit and unknown overrides fail', () => {
   assert.deepEqual(parseArgs(['--pr', '273', '--expected-head', head]), {
@@ -260,6 +279,13 @@ test('workflow patterns include hidden files and preserve directory boundaries',
   assert.equal(matchesWorkflowPath('file.json', '**/*.json'), true);
   assert.equal(matchesWorkflowPath('.hidden/file.json', '**/*.json'), true);
   assert.throws(() => matchesWorkflowPath('file', '!file'), /Unsupported/);
+  // Git allows a line feed in a filename; ** and * must still match it.
+  assert.equal(matchesWorkflowPath('Services/a\nb.cs', 'Services/**'), true);
+  assert.equal(matchesWorkflowPath('x/a\nb/file.json', '**/*.json'), true);
+  assert.equal(
+    matchesWorkflowPath('Localization/e\nn.xaml', 'Localization/*.xaml'),
+    true
+  );
 });
 
 test('draft, closed, moved head, wrong base and unknown merge states refuse', () => {
@@ -481,37 +507,73 @@ test('checks on later pages are evaluated, including red results', async () => {
 });
 
 test('duplicate pagination entries and an outdated branch fail closed', async () => {
-  for (const kind of ['duplicate checks', 'duplicate files', 'behind']) {
-    const good = fixture();
+  // Each duplicate case keeps every count consistent, so only the uniqueness
+  // check can refuse it; the control with a fresh id or name must pass.
+  const withChecks = extra => {
     const state = green();
-    const api = async (endpoint, options) => {
-      if (kind === 'duplicate checks' && endpoint.includes('/check-runs?'))
-        return [
-          {
-            total_count: 5,
-            check_runs: [...state.checks, state.checks[0]],
-          },
-        ];
-      if (kind === 'duplicate files' && endpoint.includes('/files?'))
-        return [[state.files[0], state.files[0]]];
-      if (kind === 'duplicate files' && endpoint.endsWith('/pulls/273'))
-        return [{ ...state.pull, changed_files: 2 }];
-      if (kind === 'behind' && endpoint.includes('/compare/'))
-        return [
-          {
-            status: 'diverged',
-            behind_by: 1,
-            base_commit: { sha: base },
-            merge_base_commit: { sha: '4'.repeat(40) },
-          },
-        ];
-      return good.api(endpoint, options);
-    };
+    state.checks = [...state.checks, extra(state.checks[0])];
+    return state;
+  };
+  const withFiles = second => {
+    const state = green();
+    state.pull = { ...state.pull, changed_files: 2 };
+    state.files = [state.files[0], second(state.files[0])];
+    return state;
+  };
+  for (const [kind, duplicate, control, message] of [
+    [
+      'duplicate checks',
+      withChecks(row => row),
+      withChecks(row => ({ ...row, id: ++checkId })),
+      'Incomplete or changing check_runs response',
+    ],
+    [
+      'duplicate files',
+      withFiles(file => file),
+      withFiles(() => ({ filename: 'apps/frontend/src/other.ts' })),
+      'Incomplete or changing changed files response',
+    ],
+  ]) {
+    const bad = fixture([duplicate]);
     await assert.rejects(
-      runGuard({ api, number: '273', expectedHead: head, merge: true })
+      runGuard({
+        api: bad.api,
+        number: '273',
+        expectedHead: head,
+        merge: true,
+      }),
+      { message },
+      kind
     );
-    assert.equal(good.writes.length, 0);
+    assert.equal(bad.writes.length, 0, kind);
+    const ok = fixture([control]);
+    await runGuard({
+      api: ok.api,
+      number: '273',
+      expectedHead: head,
+      merge: true,
+    });
+    assert.equal(ok.writes.length, 1, kind + ' control');
   }
+
+  const good = fixture();
+  const api = async (endpoint, options) => {
+    if (endpoint.includes('/compare/'))
+      return [
+        {
+          status: 'diverged',
+          behind_by: 1,
+          base_commit: { sha: base },
+          merge_base_commit: { sha: '4'.repeat(40) },
+        },
+      ];
+    return good.api(endpoint, options);
+  };
+  await assert.rejects(
+    runGuard({ api, number: '273', expectedHead: head, merge: true }),
+    { message: 'PR head must include the current main commit' }
+  );
+  assert.equal(good.writes.length, 0);
 });
 
 test('an unconfirmed merge response is not reported as merged', async () => {
@@ -525,12 +587,97 @@ test('an unconfirmed merge response is not reported as merged', async () => {
 // gs-playnite's PR workflows run on every PR to main (no path filters), and
 // their job names are either a `name:` (CodeQL's per-language matrix) or the
 // job key. Check both, so renaming a job cannot silently drop a gate.
+// The events under a workflow's top-level `on` key, in any of the forms
+// GitHub accepts: a scalar, a flow list, a flow map or a block map or list.
+// Anything else throws, so a workflow the test cannot read fails the policy
+// test instead of dropping out of it.
+function workflowEvents(source, name = 'workflow') {
+  const lines = source.split(/\r?\n/);
+  const strip = line => line.replace(/\s+#.*$/, '').replace(/^#.*$/, '');
+  const start = lines.findIndex(line => /^(?:on|"on"|'on'):/.test(line));
+  if (start === -1) throw new Error(name + ': no top-level on key');
+  const inline = strip(lines[start].replace(/^[^:]*:/, '')).trim();
+  const unquote = value => value.trim().replace(/^(['"])(.*)\1$/, '$2');
+  const word = value => {
+    if (!/^[a-z_]+$/.test(value))
+      throw new Error(name + ': cannot read on value ' + value);
+    return value;
+  };
+  if (inline === '{}') return [];
+  if (inline.startsWith('['))
+    return inline
+      .replace(/^\[|\]$/g, '')
+      .split(',')
+      .map(unquote)
+      .filter(Boolean)
+      .map(word);
+  if (inline.startsWith('{'))
+    return inline
+      .replace(/^\{|\}$/g, '')
+      .split(',')
+      .map(entry => unquote(entry.split(':')[0]))
+      .filter(Boolean)
+      .map(word);
+  if (inline) return [word(unquote(inline))];
+  const events = [];
+  let indent;
+  for (const line of lines.slice(start + 1)) {
+    const text = strip(line);
+    if (!text.trim()) continue;
+    if (!/^\s/.test(text)) break;
+    const depth = text.length - text.trimStart().length;
+    indent ??= depth;
+    if (depth > indent) continue;
+    if (depth < indent) throw new Error(name + ': cannot read on block');
+    const item = text.trim();
+    const key = /^(['"]?)([^'":]+)\1:(?:\s|$)/.exec(item);
+    const entry = /^-\s+(.+)$/.exec(item);
+    if (key) events.push(word(key[2]));
+    else if (entry) events.push(word(unquote(entry[1])));
+    else throw new Error(name + ': cannot read on entry ' + item);
+  }
+  if (events.length === 0) throw new Error(name + ': empty on block');
+  return events;
+}
+
+const PR_EVENTS = new Set(['pull_request', 'pull_request_target']);
+
+test('workflow trigger discovery reads every form GitHub accepts', () => {
+  for (const [source, events] of [
+    ['on: pull_request\n', ['pull_request']],
+    ["on: [push, 'pull_request']\n", ['push', 'pull_request']],
+    ['on: { pull_request: {}, push: {} }\n', ['pull_request', 'push']],
+    ['"on":\n  - push\n  - pull_request\n', ['push', 'pull_request']],
+    [
+      'name: x\non:\n  # comment\n  pull_request: {}\n  push:\n    branches: [main]\njobs: {}\n',
+      ['pull_request', 'push'],
+    ],
+    [
+      'on:\n    pull_request_target:\n      types: [opened]\n',
+      ['pull_request_target'],
+    ],
+  ])
+    assert.deepEqual(workflowEvents(source), events, source);
+  for (const source of [
+    'name: x\n',
+    'on: ${{ x }}\n',
+    'on:\n  ? pull_request\n',
+  ])
+    assert.throws(
+      () => workflowEvents(source),
+      /cannot read|no top-level/,
+      source
+    );
+});
+
 test('policy covers every PR workflow and matches its jobs', () => {
   const directory = new URL('../.github/workflows/', import.meta.url);
   const workflows = readdirSync(directory)
-    .filter(name => name.endsWith('.yml'))
+    .filter(name => /\.ya?ml$/.test(name))
     .filter(name =>
-      /^  pull_request:/m.test(readFileSync(new URL(name, directory), 'utf8'))
+      workflowEvents(readFileSync(new URL(name, directory), 'utf8'), name).some(
+        event => PR_EVENTS.has(event)
+      )
     )
     .sort();
   assert.deepEqual(workflows, WORKFLOW_GATES.map(gate => gate.workflow).sort());

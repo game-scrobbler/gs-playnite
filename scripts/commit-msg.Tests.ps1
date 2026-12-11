@@ -7,6 +7,8 @@
     PowerShell process (pwsh elsewhere), the way git's sh wrapper does, and
     checks the exit code. Messages are written as UTF-8 without a BOM, as git
     writes them. Dashes are built from code points so this file stays ASCII.
+    Git config is isolated (no system file, an empty global file) so a
+    developer's commit.cleanup or core.commentChar cannot change the result.
 
     Run with: Invoke-Pester -Path scripts/commit-msg.Tests.ps1
 #>
@@ -16,11 +18,24 @@ BeforeAll {
     $script:ScriptHost = if ($env:OS -eq 'Windows_NT') { 'powershell.exe' } else { 'pwsh' }
     $script:EmDash = [string][char]0x2014
     $script:EnDash = [string][char]0x2013
+    $script:Scissors = ' ------------------------ >8 ------------------------'
+    $script:SavedEnv = @{}
+    foreach ($name in @('GIT_CONFIG_NOSYSTEM', 'GIT_CONFIG_GLOBAL', 'GIT_EDITOR')) {
+        $script:SavedEnv[$name] = [Environment]::GetEnvironmentVariable($name)
+    }
+    $script:EmptyGlobalConfig = Join-Path ([System.IO.Path]::GetTempPath()) ([System.Guid]::NewGuid().ToString() + '.gitconfig')
+    New-Item -ItemType File -Path $script:EmptyGlobalConfig -Force | Out-Null
+    $env:GIT_CONFIG_NOSYSTEM = '1'
+    $env:GIT_CONFIG_GLOBAL = $script:EmptyGlobalConfig
+    # The editor case is the default; tests that model -m or -F set GIT_EDITOR=:.
+    Remove-Item Env:GIT_EDITOR -ErrorAction SilentlyContinue
 
     function Invoke-CommitMsgHook {
         param(
             [Parameter(Mandatory)] [string]$Message,
-            [string]$WorkingDirectory
+            [string]$WorkingDirectory,
+            # Git sets GIT_EDITOR=: for the hook when no editor ran (-m, -F).
+            [switch]$NoEditor
         )
 
         if (-not $WorkingDirectory) {
@@ -30,14 +45,30 @@ BeforeAll {
         $messageFile = Join-Path $WorkingDirectory 'COMMIT_EDITMSG'
         [System.IO.File]::WriteAllText($messageFile, $Message, (New-Object System.Text.UTF8Encoding $false))
         Push-Location $WorkingDirectory
+        if ($NoEditor) { $env:GIT_EDITOR = ':' }
         try {
             & $script:ScriptHost -NoProfile -ExecutionPolicy Bypass -File $script:HookPath $messageFile *> $null
             return $LASTEXITCODE
         }
         finally {
+            Remove-Item Env:GIT_EDITOR -ErrorAction SilentlyContinue
             Pop-Location
         }
     }
+
+    function New-TestRepo {
+        $repo = Join-Path ([System.IO.Path]::GetTempPath()) ([System.Guid]::NewGuid())
+        New-Item -ItemType Directory -Path $repo -Force | Out-Null
+        git -C $repo init -q 2>$null
+        return $repo
+    }
+}
+
+AfterAll {
+    foreach ($name in $script:SavedEnv.Keys) {
+        [Environment]::SetEnvironmentVariable($name, $script:SavedEnv[$name])
+    }
+    Remove-Item -Path $script:EmptyGlobalConfig -Force -ErrorAction SilentlyContinue
 }
 
 Describe 'commit-msg hook' {
@@ -74,10 +105,34 @@ Describe 'commit-msg hook' {
         Invoke-CommitMsgHook $message | Should -Be 0
     }
 
+    It 'checks comment lines and text below the scissors line when no editor ran' {
+        # git commit -m / -F keep both under the default whitespace cleanup.
+        Invoke-CommitMsgHook "docs: rules`n`n# heading $script:EmDash note`n" -NoEditor | Should -Be 1
+        $message = "docs: rules`n`n#$script:Scissors`n" + "kept text $script:EnDash here`n"
+        Invoke-CommitMsgHook $message -NoEditor | Should -Be 1
+        Invoke-CommitMsgHook "docs: rules`n`n# plain comment`n" -NoEditor | Should -Be 0
+    }
+
+    It 'strips comment lines without an editor when commit.cleanup is strip' {
+        $repo = New-TestRepo
+        git -C $repo config commit.cleanup strip
+        Invoke-CommitMsgHook "docs: rules`n`n# heading $script:EmDash note`n" -WorkingDirectory $repo -NoEditor |
+            Should -Be 0
+    }
+
+    It 'uses core.commentChar for comment lines and the scissors line' {
+        $repo = New-TestRepo
+        git -C $repo config core.commentChar ';'
+        $message = "docs: rules`n`n; a comment $script:EmDash here`n;$script:Scissors`n" +
+            "+ diff line $script:EnDash here`n"
+        Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 0
+        # With ';' as the comment character a '#' line is message text.
+        Invoke-CommitMsgHook "docs: rules`n`n# kept $script:EmDash text`n" -WorkingDirectory $repo |
+            Should -Be 1
+    }
+
     It 'skips the dash check while a merge is in progress' {
-        $repo = Join-Path ([System.IO.Path]::GetTempPath()) ([System.Guid]::NewGuid())
-        New-Item -ItemType Directory -Path $repo -Force | Out-Null
-        git -C $repo init -q 2>$null
+        $repo = New-TestRepo
         Set-Content -Path (Join-Path $repo '.git\MERGE_HEAD') -Value ('1' * 40)
         Invoke-CommitMsgHook "fix: take $script:EmDash theirs`n" -WorkingDirectory $repo | Should -Be 0
     }

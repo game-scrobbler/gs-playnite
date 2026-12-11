@@ -50,6 +50,9 @@ const CLOSE = Symbol('close');
 const BLOCK_OPEN = Symbol('block open');
 const BLOCK_CLOSE = Symbol('block close');
 const PIPE = Symbol('pipe');
+const AND = Symbol('and');
+const OR = Symbol('or');
+const SEP = Symbol('separator'); // ; & or a newline: a new command list
 
 const progName = word =>
   String(word ?? '')
@@ -228,6 +231,11 @@ function stripHeredocs(source, ps) {
   const lines = source.split('\n');
   const kept = [];
   const extras = [];
+  let lineStart = 0; // offset of the current line in the returned text
+  const keep = line => {
+    kept.push(line);
+    lineStart += line.length + 1;
+  };
   let quote = null;
   const esc = ps ? '`' : '\\';
   for (let i = 0; i < lines.length; i++) {
@@ -262,6 +270,7 @@ function stripHeredocs(source, ps) {
             body,
             asCommands: false,
             expandable: true,
+            at: lineStart + j,
           });
         // Retain the value for inline command arguments and known pipeline
         // consumers. Merely printing a here-string must not execute its text.
@@ -276,15 +285,18 @@ function stripHeredocs(source, ps) {
       const tag =
         !ps && line[j - 1] !== '<' && HEREDOC_START.exec(line.slice(j));
       if (tag) {
-        tags.push({ tag: tag[3], strip: tag[1] === '-', quoted: !!tag[2] });
+        tags.push({
+          tag: tag[3],
+          strip: tag[1] === '-',
+          quoted: !!tag[2],
+          at: lineStart + j,
+        });
         j += tag[0].length - 1;
       } else if (char === "'" || char === '"') quote = char;
     }
-    kept.push(line);
-    const feedsShell = /\b(?:ba|z|da|k)?sh\b|\bpwsh\b|\bpowershell\b/i.test(
-      line
-    );
-    for (const { tag, strip, quoted } of tags) {
+    const feedsShell = tags.length > 0 && lineFeedsShell(line, ps);
+    keep(line);
+    for (const { tag, strip, quoted, at } of tags) {
       let end = i + 1;
       while (
         end < lines.length &&
@@ -293,19 +305,55 @@ function stripHeredocs(source, ps) {
         end++;
       if (end === lines.length) throw new ParseError('unterminated heredoc');
       const body = lines.slice(i + 1, end).join('\n');
-      if (feedsShell) extras.push({ body, asCommands: true });
+      if (feedsShell) extras.push({ body, asCommands: true, at });
       else if (!quoted)
-        extras.push({ body, asCommands: false, expandable: true });
+        extras.push({ body, asCommands: false, expandable: true, at });
       // Retain a valid empty heredoc for a nested substitution's own pass.
       // Dropping the terminator leaves its still-present opener unterminated.
-      kept.push(tag);
+      keep(tag);
       i = end;
     }
   }
   return { text: kept.join('\n'), extras };
 }
 
-/** Bodies of `$(...)` and backtick substitutions that the shell would run. */
+const SHELLS = new Set([
+  'sh',
+  'bash',
+  'dash',
+  'zsh',
+  'ksh',
+  'fish',
+  'pwsh',
+  'powershell',
+  'cmd',
+]);
+
+/**
+ * Whether a heredoc opened on this line can reach a shell: a word on the line
+ * names a shell (`bash <<EOF`, `cat <<EOF | sudo sh`), or the program is
+ * `source` or `.`. A file name such as notes-for-bash.txt is not a shell.
+ * A line that does not tokenize falls back to a loose text match.
+ */
+function lineFeedsShell(line, ps) {
+  try {
+    return splitSegments(line, ps).some(item => {
+      if (typeof item !== 'string') return false;
+      const { words } = stripPrefixes(tokenize(item, ps).words, ps);
+      return (
+        ['source', '.'].includes(words[0]) ||
+        words.some(word => SHELLS.has(progName(word)))
+      );
+    });
+  } catch {
+    return /\b(?:ba|z|da|k)?sh\b|\bpwsh\b|\bpowershell\b|\bcmd\b/i.test(line);
+  }
+}
+
+/**
+ * `$(...)` and backtick substitutions that the shell would run, each with the
+ * offset where it starts so it is checked in the directory it runs in.
+ */
 function substitutionBodies(text, ps, expandable = false) {
   const bodies = [];
   let quote = null;
@@ -333,7 +381,7 @@ function substitutionBodies(text, ps, expandable = false) {
     }
     if (char === '$' && text[i + 1] === '(') {
       const end = substitutionEnd(text, i + 2, ps);
-      bodies.push(text.slice(i + 2, end));
+      bodies.push({ body: text.slice(i + 2, end), at: i });
       // Analyze the body recursively, where its own quotes/heredocs apply.
       // Scanning it again in the enclosing quote context would execute text
       // that belongs to a literal heredoc inside the substitution.
@@ -341,24 +389,37 @@ function substitutionBodies(text, ps, expandable = false) {
     } else if (char === '`' && !ps) {
       const end = text.indexOf('`', i + 1);
       if (end < 0) throw new ParseError('unterminated backtick');
-      bodies.push(text.slice(i + 1, end));
+      bodies.push({ body: text.slice(i + 1, end), at: i });
       i = end;
     }
   }
   return bodies;
 }
 
-/** Splits on && || ; | & newlines and parentheses outside quotes; drops comments. */
+/**
+ * Splits on && || ; | & newlines and parentheses outside quotes; drops
+ * comments. `items.ends[k]` is the source offset where item k ends.
+ */
 function splitSegments(source, ps) {
   const esc = ps ? '`' : '\\';
   const items = [];
+  const ends = [];
+  items.ends = ends;
   let current = '';
   let quote = null;
+  let i = 0;
   const flush = () => {
-    if (current.trim()) items.push(current.trim());
+    if (current.trim()) {
+      items.push(current.trim());
+      ends.push(i);
+    }
     current = '';
   };
-  for (let i = 0; i < source.length; i++) {
+  const symbol = item => {
+    items.push(item);
+    ends.push(i + 1);
+  };
+  for (; i < source.length; i++) {
     const char = source[i];
     if (quote) {
       current += char;
@@ -388,6 +449,7 @@ function splitSegments(source, ps) {
     const two = source.slice(i, i + 2);
     if (two === '&&' || two === '||') {
       flush();
+      symbol(two === '&&' ? AND : OR);
       i++;
       continue;
     }
@@ -400,21 +462,22 @@ function splitSegments(source, ps) {
       !(ps && !current.trim());
     if (char === '(' || char === ')') {
       flush();
-      items.push(char === '(' ? OPEN : CLOSE);
+      symbol(char === '(' ? OPEN : CLOSE);
       continue;
     }
     if (ps && (char === '{' || char === '}')) {
       flush();
-      items.push(char === '{' ? BLOCK_OPEN : BLOCK_CLOSE);
+      symbol(char === '{' ? BLOCK_OPEN : BLOCK_CLOSE);
       continue;
     }
     if (char === '|') {
       flush();
-      items.push(PIPE);
+      symbol(PIPE);
       continue;
     }
     if (char === ';' || char === '\n' || char === '\r' || loneAmp) {
       flush();
+      symbol(SEP);
       continue;
     }
     current += char;
@@ -625,8 +688,10 @@ function gitInfo(words, dir, gitEnv) {
       current = resolveDir(words[i + 1], current); // each -C is relative to the previous one
       i += 2;
     } else if (word === '-c') {
+      // `-c key` (no `=`) is a valueless setting, which Git reads as boolean
+      // true; `-c key=` is an explicit empty string, which Git reads as false.
       const [key, ...value] = String(words[i + 1] ?? '').split('=');
-      overrides[key] = value.join('=');
+      overrides[key] = value.length ? value.join('=') : true;
       i += 2;
     } else if (
       (match = /^--(work-tree|git-dir)=(.*)$/.exec(word)) ||
@@ -658,6 +723,18 @@ function gitInfo(words, dir, gitEnv) {
   };
 }
 
+/**
+ * A Git boolean the way Git reads it: `true` for a valueless key, '' as false,
+ * and integers as nonzero. Returns undefined for a value Git rejects.
+ */
+function gitBoolean(value) {
+  if (value === undefined) return false;
+  if (value === true || /^(true|yes|on)$/i.test(value)) return true;
+  if (/^(false|no|off|0|)$/i.test(value)) return false;
+  if (/^[+-]?[0-9]+$/.test(value)) return Number(value) !== 0;
+  return undefined;
+}
+
 const isProtectedBranch = ref =>
   /^(?:(?:refs\/)?heads\/)?(?:main|master)$/i.test(String(ref ?? ''));
 const isHeadAlias = ref => /^(?:head|@)$/i.test(ref);
@@ -665,7 +742,6 @@ const isHeadAlias = ref => /^(?:head|@)$/i.test(ref);
 const SAFE_LONG_PUSH_OPTIONS = new Set([
   '--set-upstream',
   '--dry-run',
-  '--no-verify',
   '--verify',
   '--quiet',
   '--verbose',
@@ -676,7 +752,6 @@ const SAFE_LONG_PUSH_OPTIONS = new Set([
   '--no-atomic',
   '--signed',
   '--no-signed',
-  '--no-follow-tags',
   '--no-force',
   '--no-mirror',
   '--thin',
@@ -694,6 +769,9 @@ function parsePushArgs(args) {
     unusualRemote: false,
     refspecs: [],
     sources: [],
+    sourceOnly: false,
+    noFollowTags: false,
+    noVerify: false,
     unknownOptions: [],
   };
   const positional = [];
@@ -710,6 +788,10 @@ function parsePushArgs(args) {
     )
       out.force = true;
     else if (arg === '--delete') out.deletes = true;
+    // The repository bans skipping .husky/pre-push (AGENTS.md); ask instead.
+    else if (arg === '--no-verify') out.noVerify = true;
+    // Overrides push.followTags=true. A --follow-tags anywhere still asks.
+    else if (arg === '--no-follow-tags') out.noFollowTags = true;
     else if (
       [
         '--all',
@@ -734,17 +816,22 @@ function parsePushArgs(args) {
     // Git accepts abbreviations of long options. An unrecognized spelling
     // must not silently hide --mirror/--delete/--force or a future wide flag.
     else if (arg.startsWith('--')) out.unknownOptions.push(arg);
-    else if (/^-[A-Za-z0-9]+$/.test(arg)) {
+    else if (arg.startsWith('-') && arg !== '-') {
+      // A short group such as `-foci.skip` is `-f -o ci.skip` to Git: read
+      // every flag up to the value of -o, whatever characters the value has.
       for (let j = 1; j < arg.length; j++) {
-        if (arg[j] === 'f') out.force = true;
-        else if (arg[j] === 'd') out.deletes = true;
-        else if (arg[j] === 'o') {
+        const flag = arg[j];
+        if (flag === 'f') out.force = true;
+        else if (flag === 'd') out.deletes = true;
+        else if (flag === 'o') {
           if (j === arg.length - 1) i++; // `-o value`; `-ovalue` carries its own
+          break;
+        } else if (!'nquv46'.includes(flag)) {
+          out.unknownOptions.push(arg);
           break;
         }
       }
-    } else if (arg.startsWith('-') && arg !== '-') continue;
-    else positional.push(arg);
+    } else positional.push(arg);
   }
   // positional[0] is the remote; with --repo it is already a refspec, but
   // that case is stopped as an unusual remote anyway.
@@ -760,6 +847,7 @@ function parsePushArgs(args) {
     const src = colon < 0 ? body : body.slice(0, colon);
     const dst = colon < 0 ? body : body.slice(colon + 1);
     if (colon >= 0 && src === '') out.deletes = true; // `:branch`
+    if (colon < 0 && !isHeadAlias(body)) out.sourceOnly = true;
     out.sources.push(src);
     out.refspecs.push(dst);
   }
@@ -780,6 +868,10 @@ function pushReason(info, deps) {
     );
   if (push.unusualRemote)
     reasons.push('it uses --repo, --receive-pack or --exec');
+  if (push.noVerify)
+    reasons.push(
+      'it skips the pre-push hook with --no-verify, which this repository bans (rerun without it)'
+    );
   if (push.unknownOptions.length)
     reasons.push(`unrecognized push option ${push.unknownOptions.join(' ')}`);
   if (push.refspecs.length > 1)
@@ -831,19 +923,32 @@ function pushReason(info, deps) {
     else if (/^remote\..*\.push$/.test(key)) config.remotePush = value;
     else if (key === `branch.${config.branch}.merge`.toLowerCase())
       config.upstream = value;
+    // A value Git rejects (undefined) counts as enabled: never guess false.
     else if (key === 'push.followtags')
-      config.followTags = !/^(false|no|off|0)$/i.test(value);
+      config.followTags = gitBoolean(value) ?? true;
     else if (
       key === `remote.${push.remote ?? config.remoteName}.mirror`.toLowerCase()
     )
-      config.remoteMirror = !/^(false|no|off|0)$/i.test(value);
+      config.remoteMirror = gitBoolean(value) ?? true;
   }
+  // --no-follow-tags beats push.followTags (git-push(1)).
+  if (push.noFollowTags) config.followTags = false;
   if (config.followTags) return 'push.followTags adds tag pushes';
   if (config.remoteMirror)
     return 'the selected remote is configured to mirror refs';
   if (config.tagSources?.length) return 'a source ref resolves to a local tag';
   if (implicit && isProtectedBranch(config.branch))
     return 'the current branch is main or master';
+  // Without `:dst`, Git maps a source through remote.<name>.push, and with
+  // push.default=upstream (or tracking) through branch.<src>.merge, so
+  // `git push origin feature` can update main.
+  if (push.sourceOnly && config.remotePush)
+    return 'a remote.<name>.push setting can map the source to another destination; name it explicitly (for example feature:refs/heads/feature)';
+  if (
+    push.sourceOnly &&
+    /^(upstream|tracking)$/i.test(config.pushDefault ?? '')
+  )
+    return 'push.default=upstream maps the source to its upstream branch; name the destination explicitly (for example feature:refs/heads/feature)';
   if (push.bare) {
     // Keep specific diagnostics for unsafe upstream/default configurations,
     // even though every implicit destination requires intervention below.
@@ -868,7 +973,7 @@ export function realPushTarget(
 ) {
   const configArgs = Object.entries(overrides).flatMap(([key, value]) => [
     '-c',
-    `${key}=${value}`,
+    value === true ? key : `${key}=${value}`,
   ]);
   const git = (...args) =>
     execFileSync('git', ['-C', dir, ...configArgs, ...args], {
@@ -905,12 +1010,10 @@ export function realPushTarget(
   const config = new Map(entries);
   const get = key => config.get(key);
   const bool = key => {
-    const value = get(key);
-    if (value === undefined) return false;
-    if (value === true || /^(true|yes|on)$/i.test(value)) return true;
-    if (/^(false|no|off|0|)$/i.test(value)) return false;
-    if (/^[+-]?[0-9]+$/.test(value)) return Number(value) !== 0;
-    throw new ParseError('invalid Git boolean configuration');
+    const value = gitBoolean(get(key));
+    if (value === undefined)
+      throw new ParseError('invalid Git boolean configuration');
+    return value;
   };
   const remoteName =
     remote ||
@@ -939,18 +1042,6 @@ export function realPushTarget(
 
 // ---------------------------------------------------------------------------
 // Commands
-
-const SHELLS = new Set([
-  'sh',
-  'bash',
-  'dash',
-  'zsh',
-  'ksh',
-  'fish',
-  'pwsh',
-  'powershell',
-  'cmd',
-]);
 
 function checkSegment(segment, ps, state, deps, depth, stdin = []) {
   const { words: tokens, hereString, splatted } = tokenize(segment, ps);
@@ -1047,47 +1138,101 @@ function pipelineOutput(segment, ps, stdin) {
   );
 }
 
+/** The program a segment runs, after env prefixes and wrappers. */
+function segmentProgram(segment, ps) {
+  return progName(stripPrefixes(tokenize(segment, ps).words, ps).words[0]);
+}
+
 function analyze(source, ps, outer, deps, depth) {
   if (depth > MAX_DEPTH) throw new ParseError('nesting too deep');
   if (ps) source = stripPowerShellBlockComments(source);
   const { text, extras } = stripHeredocs(source, ps);
-  const nested = {
+  // Substitutions and heredoc bodies run when the shell reaches the command
+  // that holds them, so each is checked in the state at that position (a
+  // preceding `cd` applies). They run in a child, so their own changes do not
+  // leak back.
+  const pending = [
+    ...substitutionBodies(text, ps).map(({ body, at }) => ({
+      at,
+      scripts: [body],
+    })),
+    ...extras.map(extra => ({
+      at: extra.at,
+      scripts: extra.asCommands
+        ? [extra.body]
+        : substitutionBodies(extra.body, ps, extra.expandable).map(
+            sub => sub.body
+          ),
+    })),
+  ].sort((a, b) => a.at - b.at);
+  // `eval` shares the caller's directory stack; a new shell starts empty.
+  const state = {
     dir: outer.dir,
-    dirs: [],
+    dirs: [...(outer.dirs ?? [])],
     gitStateUnknown: outer.gitStateUnknown,
   };
-  for (const body of substitutionBodies(text, ps)) {
-    const reason = analyze(body, ps, { ...nested }, deps, depth + 1);
-    if (reason) return reason;
-  }
-  for (const extra of extras) {
-    if (extra.asCommands) {
-      const reason = analyze(extra.body, ps, { ...nested }, deps, depth + 1);
-      if (reason) return reason;
-    } else {
-      for (const body of substitutionBodies(extra.body, ps, extra.expandable)) {
-        const reason = analyze(body, ps, { ...nested }, deps, depth + 1);
+  const runPending = until => {
+    while (pending.length && pending[0].at < until) {
+      for (const script of pending.shift().scripts) {
+        const child = {
+          dir: state.dir,
+          dirs: [],
+          gitStateUnknown: state.gitStateUnknown,
+        };
+        const reason = analyze(script, ps, child, deps, depth + 1);
         if (reason) return reason;
       }
     }
-  }
-  const state = {
-    dir: outer.dir,
-    dirs: [],
-    gitStateUnknown: outer.gitStateUnknown,
+    return null;
   };
+  const items = splitSegments(text, ps);
   const saved = [];
   let piped = false;
   let output = [];
-  for (const item of splitSegments(text, ps)) {
+  // && and ||: a command after an operator may not run. Within a list, a
+  // command after `&&` alone runs only if every earlier one (any `cd`
+  // included) succeeded, so it sees their directory. After a `||`, or once the
+  // list ends, a directory change made by a command that may not have run
+  // leaves the directory unknown. `cd x || exit` keeps x.
+  let op = null; // the operator before the current pipeline, if any
+  let sawOr = false;
+  let changed = false; // some command in this list changed the directory
+  let uncertain = false; // ...and it, or the fallback after it, may not run
+  const endList = () => {
+    if (uncertain) state.dir = null;
+    op = null;
+    sawOr = false;
+    changed = false;
+    uncertain = false;
+  };
+  for (let k = 0; k < items.length; k++) {
+    const item = items[k];
+    const reason = runPending(items.ends[k]);
+    if (reason) return reason;
+    if (item === AND || item === OR) {
+      op = item;
+      sawOr ||= item === OR;
+      continue;
+    }
+    if (item !== PIPE && typeof item !== 'string') endList();
+    if (item === SEP) {
+      piped = false;
+      output = [];
+      continue;
+    }
     if (item === PIPE) {
       piped = true;
       continue;
     }
     const stdin = piped ? output : [];
+    const afterPipe = piped;
     piped = false;
     if (item === OPEN || item === BLOCK_OPEN)
-      saved.push({ dir: state.dir, gitStateUnknown: state.gitStateUnknown });
+      saved.push({
+        dir: state.dir,
+        dirs: [...state.dirs],
+        gitStateUnknown: state.gitStateUnknown,
+      });
     else if (item === CLOSE || item === BLOCK_CLOSE) {
       if (saved.length) {
         const before = saved.pop();
@@ -1102,14 +1247,43 @@ function analyze(source, ps, outer, deps, depth) {
         }
       }
     } else {
+      // A fallback may run in the directory before the change; check it
+      // there as unknown, then go on assuming the change took effect.
+      const fallback = changed && (op === OR || (op !== null && sawOr));
+      const assumed = state.dir;
+      if (fallback) state.dir = null;
+      const before = { dir: state.dir, dirs: [...state.dirs] };
       const reason = checkSegment(item, ps, state, deps, depth, stdin);
       if (reason) return reason;
+      if (fallback && state.dir === null) {
+        state.dir = assumed;
+        if (!/^(exit|return|false)$/.test(segmentProgram(item, ps)))
+          uncertain = true;
+      } else if (state.dir !== before.dir) {
+        changed = true;
+        if (op !== null) uncertain = true;
+      }
+      if (items[k + 1] !== PIPE) op = null;
+      // A POSIX pipeline runs its commands in subshells, except that zsh and
+      // ksh run the last one in the current shell. A command feeding a pipe
+      // therefore cannot change the directory; the last command of a pipeline
+      // may or may not, so a directory it changes becomes unknown. PowerShell
+      // pipelines run in the current scope. GIT_* state stays sticky either way.
+      if (!ps && items[k + 1] === PIPE) Object.assign(state, before);
+      else if (!ps && afterPipe && state.dir !== before.dir) {
+        state.dir = null;
+        state.dirs = before.dirs;
+      }
       output = pipelineOutput(item, ps, stdin);
       continue;
     }
     output = [];
   }
+  endList();
+  const reason = runPending(Infinity);
+  if (reason) return reason;
   outer.dir = state.dir;
+  outer.dirs = state.dirs;
   outer.gitStateUnknown = state.gitStateUnknown;
   return null;
 }
@@ -1258,6 +1432,15 @@ const cmdAsPosix = command =>
 // redirect, so a command that uses one cannot run in either of them.
 const POSIX_HEREDOC = /<<-?\s*['"]?[A-Za-z_]/;
 
+// Cursor's beforeMCPExecution does not apply an `ask` answer, only `deny`
+// (Cursor team reply, November 2026, at
+// https://forum.cursor.com/t/beforemcpexecution-hook-does-not-respect-ask-permission/179026),
+// so an `ask` would let the write run unprompted. Deny instead.
+function cursorMcpDenial(reason) {
+  const message = `[git push guard] ${RULE} Blocked because ${reason}. Cursor does not enforce approval prompts for MCP calls, so a human must make this write themselves (or the agent can write to a plain work branch instead).`;
+  return { permission: 'deny', user_message: message, agent_message: message };
+}
+
 /** Cursor's beforeMCPExecution: the GitHub writer checks the other hooks run. */
 function decideCursorMcp(input) {
   const server = String(input.mcp_server_name ?? '');
@@ -1272,7 +1455,7 @@ function decideCursorMcp(input) {
   }
   if (args === null || typeof args !== 'object') args = {};
   const reason = mcpWriteReason(`mcp__${server}__${tool}`, args);
-  return reason ? cursorIntervention(reason) : null;
+  return reason ? cursorMcpDenial(reason) : null;
 }
 
 /**
