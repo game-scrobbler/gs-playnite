@@ -530,7 +530,7 @@ test(
     const hook = settings.hooks.PreToolUse[0].hooks[0];
     const run = input =>
       execFileSync('sh', ['-c', hook.command], {
-        cwd: new URL('../apps/frontend/', import.meta.url),
+        cwd: new URL('../Services/', import.meta.url),
         input: JSON.stringify(input),
         encoding: 'utf8',
       });
