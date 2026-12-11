@@ -16,7 +16,8 @@ test('printf output omits operands that no conversion consumes', () => {
 
 test('printf keeps operands visible when the format or options are not modelled', () => {
   // The stream is marked incomplete, so a shell reading it is refused.
-  const incomplete = (...items) => Object.assign(items, { incomplete: true });
+  const incomplete = (...items) =>
+    Object.assign(items, { incomplete: 'format' });
   assert.deepEqual(
     printf('%5s', 'git push origin main'),
     incomplete('%5s', 'git push origin main')
@@ -34,11 +35,11 @@ test('printf expansion is bounded', () => {
 });
 
 test('escapes printf and echo -e do not model mark the stream incomplete', () => {
-  assert.equal(printf('git push origin mai\\x6e\\n').incomplete, true);
-  assert.equal(printf('git push origin %b', 'mai\\156').incomplete, true);
+  assert.equal(printf('git push origin mai\\x6e\\n').incomplete, 'format');
+  assert.equal(printf('git push origin %b', 'mai\\156').incomplete, 'format');
   assert.equal(
     literalPipelineOutput(['echo', '-e', 'mai\\x6e'], false, []).incomplete,
-    true
+    'format'
   );
   assert.equal(printf('a\\tb\\n').incomplete, undefined);
 });
@@ -46,5 +47,24 @@ test('escapes printf and echo -e do not model mark the stream incomplete', () =>
 test('a conversion-free format over the printf limit is incomplete', () => {
   const limit = 1 << 20;
   assert.equal(printf('x'.repeat(limit)).incomplete, undefined);
-  assert.equal(printf('x'.repeat(limit + 1)).incomplete, true);
+  assert.equal(printf('x'.repeat(limit + 1)).incomplete, 'size');
+});
+
+test('each backslash escape is consumed once, left to right', () => {
+  const echo = (...args) =>
+    literalPipelineOutput(['echo', '-e', ...args], false, []);
+  // \\ is one escape: the next character is plain text, not a new escape.
+  assert.deepEqual(echo('echo a\\\\path'), ['echo a\\path']);
+  assert.deepEqual(printf('echo %b\\n', 'A\\\\q'), ['echo A\\q\n']);
+  assert.deepEqual(printf('\\\\q'), ['\\q']);
+  // A real unsupported escape or a lone trailing backslash stays unknown.
+  assert.equal(echo('a\\\\\\q').incomplete, 'format');
+  assert.equal(printf('a\\').incomplete, 'format');
+});
+
+test('printf consumes many empty operands quickly', () => {
+  const started = performance.now();
+  const command = ['printf', '%s', ...Array(200000).fill('')];
+  assert.deepEqual(literalPipelineOutput(command, false, []), ['']);
+  assert.ok(performance.now() - started < 2000);
 });

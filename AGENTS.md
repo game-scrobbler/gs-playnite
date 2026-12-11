@@ -109,15 +109,20 @@ full head SHA they reviewed. Without `--merge` it only checks.
 It refuses a draft, a PR whose head is not the reviewed SHA or does not contain the
 current `main`, a scheduled auto-merge, any failing, pending or missing check
 (`build`, `Analyze (csharp)`, `Analyze (actions)`, `analyze` and every other check
-and status on the head), any unresolved review thread, bots included, and an
+and status on the head; the one exception is a failing `Vercel` status whose
+description is exactly `Deployment was blocked`, a preview blocked by Vercel's seat
+policy, which it ignores), any unresolved review thread, bots included, and an
 outstanding change request from a writer. Where GraphQL is unreachable it reads
 review threads over REST instead. With `--require-cross-model` (or
 `GS_MERGE_REQUIRE_CROSS_MODEL=true`; off by default) it also requires an
 agent-authored head to carry an approval from a trusted person or a review from a
-different model family. It merges with a merge commit, the method this repo uses.
+different model family. The gate recognizes only the agent names, models and
+address domains listed in `scripts/lib/cross-model-review.mjs`; a `Co-Authored-By`
+trailer naming any other model counts as a person, so that head needs a human
+review rather than the gate. It merges with a merge commit, the method this repo uses.
 Every `gh api` call it makes is pinned to `github.com`. The script and
-`scripts/lib/cross-model-review.mjs` are gs-mono's, unchanged except for
-`REPOSITORY` and `WORKFLOW_GATES`.
+`scripts/lib/cross-model-review.mjs` are the gs-mono profile from
+game-scrobbler/devtools, unchanged except for `REPOSITORY` and `WORKFLOW_GATES`.
 
 Never bypass a failing, pending or missing CI gate, or an unresolved review thread.
 Do not use raw merge tools (`gh pr merge`, the merge API, a GitHub MCP merge tool),
@@ -140,7 +145,7 @@ a non-GET. Keep `WORKFLOW_GATES` in
 - Commit messages follow **Conventional Commits** (`type(scope): description`). Types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `perf`, `ci`, `build`, `style`, `revert`; no `wip`. Breaking changes: add `!` after type/scope. release-please builds the version bump and changelog from them.
 - The header is 72 characters or fewer.
 - **No em dashes (U+2014) or en dashes (U+2013)** in commit messages. Use a colon, comma, parentheses or a plain hyphen. The same goes for PR bodies, comments and docs you write.
-- `hooks/commit-msg.ps1` enforces all three. The dash check skips only what git will drop: comment lines (`core.commentChar`, `#` by default) and the `--verbose` diff below the scissors line when the editor ran, but not with `git commit -m` or `-F`, whose default cleanup keeps both. This holds with `commit.cleanup` unset or set, which the hook reads; Git does not pass a `--cleanup` flag to the hook, so an editor commit with `--cleanup=whitespace` or `--cleanup=verbatim` keeps comment lines the hook skipped, and you check those yourself. The header is measured after trailing whitespace is stripped, as Git does in every mode but verbatim; `hooks/pre-commit.ps1` checks C# formatting. Install them once per clone with `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`. A worktree shares its clone's hooks.
+- `hooks/commit-msg.ps1` enforces all three. The dash check skips only what git will drop: comment lines (`core.commentChar`, `#` by default) and the `--verbose` diff below the scissors line when the editor ran (the hook cuts at the scissors line only when `commit.cleanup` is `scissors` or a `diff --git` line follows it, as with `--verbose`; text you type below a scissors line yourself is still checked), but not with `git commit -m` or `-F`, whose default cleanup keeps both. This holds with `commit.cleanup` unset or set, which the hook reads; Git does not pass a `--cleanup` flag to the hook, so an editor commit with `--cleanup=whitespace` or `--cleanup=verbatim` keeps comment lines the hook skipped, and you check those yourself. For an editor commit the header is measured after trailing ASCII whitespace is stripped, as Git does in every mode but verbatim (a `--cleanup=verbatim` flag is again invisible to the hook); without an editor Git has already cleaned the message, so it is measured as written; `hooks/pre-commit.ps1` checks C# formatting. Install them once per clone with `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`. A worktree shares its clone's hooks.
 - **Never bypass a hook**: no `--no-verify`, no `-n` on commit, no `core.hooksPath` override, no `HUSKY=0`-style environment switch, no editing or deleting the hook files in `hooks/` or `.git/hooks/` to get a commit through. If a hook fails, fix the cause; if it fails for an environmental reason you cannot fix, stop and ask your human. Never run `git stash` (push, pop, apply or drop) without your human's explicit confirmation. When a commit or other git step is blocked by unrelated local work, stop, say what blocks it, offer options (fix the blocker, change what is staged, let the human tidy up, split commits) and wait.
 - **No shortcuts**: fix the root cause of a failing build, test or hook or ask; stage only what was asked; if you cannot finish cleanly, stop and ask.
 

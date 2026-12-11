@@ -93,10 +93,19 @@ Describe 'commit-msg hook' {
     It 'measures the header after git strips trailing whitespace, except under verbatim' {
         $message = 'docs: rules' + (' ' * 70) + "`n"
         Invoke-CommitMsgHook $message | Should -Be 0
-        Invoke-CommitMsgHook $message -NoEditor | Should -Be 0
         $repo = New-TestRepo
         git -C $repo config commit.cleanup verbatim
         Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 1
+    }
+
+    It 'measures a no-editor header as written, since git cleaned it already' {
+        # Trailing spaces left in the file mean --cleanup=verbatim kept them.
+        Invoke-CommitMsgHook ('docs: rules' + (' ' * 70) + "`n") -NoEditor | Should -Be 1
+    }
+
+    It 'counts a trailing no-break space toward the header length' {
+        $message = 'chore: ' + ('a' * 65) + ([string][char]0x00A0) + "`n"
+        Invoke-CommitMsgHook $message | Should -Be 1
     }
 
     It 'rejects an em dash in the header' {
@@ -107,11 +116,22 @@ Describe 'commit-msg hook' {
         Invoke-CommitMsgHook "docs: rules`n`nPages 1$($script:EnDash)3 changed.`n" | Should -Be 1
     }
 
-    It 'ignores dashes in comment lines and below the scissors line' {
+    It 'ignores dashes in comment lines and below the --verbose scissors line' {
         $message = "docs: rules`n`n# a comment $script:EmDash here`n" +
             "# ------------------------ >8 ------------------------`n" +
+            "# Do not modify or remove the line above.`n" +
+            "# Everything below it will be ignored.`n" +
+            "diff --git a/x b/x`n" +
             "+ diff line $script:EnDash here`n"
         Invoke-CommitMsgHook $message | Should -Be 0
+    }
+
+    It 'checks text below a hand-typed scissors line unless cleanup is scissors' {
+        $message = "docs: rules`n`n#$script:Scissors`nkept text $script:EnDash here`n"
+        Invoke-CommitMsgHook $message | Should -Be 1
+        $repo = New-TestRepo
+        git -C $repo config commit.cleanup scissors
+        Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 0
     }
 
     It 'checks comment lines and text below the scissors line when no editor ran' {
@@ -133,7 +153,7 @@ Describe 'commit-msg hook' {
         $repo = New-TestRepo
         git -C $repo config core.commentChar ';'
         $message = "docs: rules`n`n; a comment $script:EmDash here`n;$script:Scissors`n" +
-            "+ diff line $script:EnDash here`n"
+            "diff --git a/x b/x`n+ diff line $script:EnDash here`n"
         Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 0
         # With ';' as the comment character a '#' line is message text.
         Invoke-CommitMsgHook "docs: rules`n`n# kept $script:EmDash text`n" -WorkingDirectory $repo |

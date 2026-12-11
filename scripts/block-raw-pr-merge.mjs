@@ -27,7 +27,7 @@ import {
   stripPowerShellBlockComments,
 } from './lib/literal-pipeline.mjs';
 import { unwrapPowerShellAssignments } from './lib/powershell-input.mjs';
-import { shellInput } from './lib/shell-input.mjs';
+import { shellInput, shellReadsStdin } from './lib/shell-input.mjs';
 
 const GUARD =
   'node scripts/merge-pr.mjs --pr <number> --expected-head <full-sha> --merge';
@@ -210,15 +210,15 @@ function shellCommands(source, literal = false, depth = 0, powershell = false) {
           // Keep here-doc text out of the surrounding shell's quote state.
           // Print and search commands only mention a shell name (grep bash).
           // The program after its wrappers reads the heredoc as code: an
-          // operand named bash (`tee bash`) is a file, and `bash -n` only
-          // checks syntax.
+          // operand named bash (`tee bash`) is a file, `bash -n` only
+          // checks syntax and `bash -c 'echo ok'` does not read stdin.
           const runsShell = commands.slice(lineCommandIndex).some(command => {
             const words = unwrapCommand(command, powershell);
             const name = basename(words[0] ?? '');
             return (
               name === 'source' ||
               name === '.' ||
-              (SHELLS.has(name) && !shellInput(words, name).noexec)
+              (SHELLS.has(name) && shellReadsStdin(words, name))
             );
           });
           for (const doc of heredocs.splice(0)) {
@@ -422,8 +422,11 @@ function isRawShellMerge(source, depth = 0, powershell = false) {
         )
       )
         return true;
-      // A truncated literal stream could hide a merge across the cut.
-      if (input.stdin && hereString < 0 && stdin.incomplete) return true;
+      // A truncated or unmodelled literal stream could hide a merge.
+      if (input.stdin && hereString < 0 && stdin.incomplete) {
+        unresolvedStream = true;
+        return true;
+      }
       // A here-string replaces the pipe as the shell's input.
       if (
         input.stdin &&
@@ -436,7 +439,10 @@ function isRawShellMerge(source, depth = 0, powershell = false) {
     }
     if (['eval', 'invoke-expression', 'iex'].includes(name)) {
       const scripts = expressionInput(words, powershell, stdin);
-      if (scripts === stdin && stdin.incomplete) return true;
+      if (scripts === stdin && stdin.incomplete) {
+        unresolvedStream = true;
+        return true;
+      }
       return scripts.some(script =>
         isRawShellMerge(script, depth + 1, powershell)
       );
@@ -529,8 +535,11 @@ function ghApiIsGet(args) {
   };
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
-    // A shell expansion can add -X PUT or a body: never a known GET.
-    if (/[$`]/.test(arg)) return false;
+    // An expansion at the start of an argument may turn it into an option
+    // (-X PUT). The fail-closed pass has already refused expansions that can
+    // split into several arguments, so a quoted route such as
+    // "repos/o/r/pulls/$pr/merge" stays one operand here.
+    if (/^[-$`]/.test(arg) && /[$`]/.test(arg)) return false;
     if (arg === '--') break;
     const long = /^--([^=]+)(?:=([\s\S]*))?$/.exec(arg);
     if (long) {
@@ -591,6 +600,10 @@ function containsMergeRequest(value, readOnly = false) {
   );
 }
 
+// Set when isRawShellMerge refuses a stream it could not model, so the
+// message does not claim a confirmed merge.
+let unresolvedStream = false;
+
 export function rawMergeReason(input) {
   const tool = input?.tool_name ?? '';
   if (MCP_MERGE.test(tool))
@@ -613,8 +626,14 @@ export function rawMergeReason(input) {
       '), so it may merge a pull request without the guard. Run the merge as' +
       ' a literal command.'
     );
+  unresolvedStream = false;
   if (isRawShellMerge(command, 0, tool === 'PowerShell'))
-    return 'This command merges a pull request without the guard.';
+    return unresolvedStream
+      ? 'The guard could not inspect the shell input (a literal pipeline' +
+          ' uses a printf option, conversion or escape it does not model, or' +
+          ' is too large), so it may merge a pull request without the guard.' +
+          ' Run the merge as a literal command.'
+      : 'This command merges a pull request without the guard.';
   return null;
 }
 

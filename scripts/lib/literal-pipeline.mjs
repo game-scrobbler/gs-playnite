@@ -140,16 +140,23 @@ export function literalPipelineOutput(
     .toLowerCase()
     .replace(/\.(?:exe|cmd|bat|ps1)$/, '');
   const args = command.slice(1);
+  // One left-to-right scan decodes \\ \n \r \t, so the second backslash of
+  // \\ is never read as the start of another escape. Any other escape (octal,
+  // \x, \c, ...) or a trailing lone backslash is not decoded: a stream that
+  // holds one is unknown, so a shell reading it is refused rather than handed
+  // text that differs from what Bash prints.
+  const ESCAPES = { '\\': '\\', n: '\n', r: '\r', t: '\t' };
+  let unmodelled = false;
   const escapes = value =>
-    value.replace(
-      /\\([\\nrt])/g,
-      (_, char) => ({ '\\': '\\', n: '\n', r: '\r', t: '\t' })[char]
-    );
-  // Escapes other than \\ \n \r \t (octal, \x, \c, ...) are not decoded: a
-  // stream that holds one is unknown, so a shell reading it is refused rather
-  // than handed text that differs from what Bash prints.
-  const UNMODELLED_ESCAPE = /\\(?![\\nrt])/;
-  const incomplete = output => Object.assign(output, { incomplete: true });
+    value.replace(/\\([\s\S]?)/g, (pair, char) => {
+      if (Object.hasOwn(ESCAPES, char)) return ESCAPES[char];
+      unmodelled = true;
+      return pair;
+    });
+  // `incomplete` says why the stream is unknown: 'size' past the printf
+  // limit, 'format' for options, conversions or escapes that are not modelled.
+  const incomplete = (output, why = 'format') =>
+    Object.assign(output, { incomplete: why });
   if (name === 'cat' && !args.length)
     return hereString === undefined ? stdin : [hereString];
   if (name === 'echo' || (powershell && name === 'write-output')) {
@@ -161,8 +168,9 @@ export function literalPipelineOutput(
         if (option.includes('E')) expand = false;
       }
     const output = args.join(' ');
-    if (expand && UNMODELLED_ESCAPE.test(output)) return incomplete([output]);
-    return [expand ? escapes(output) : output];
+    if (!expand) return [output];
+    const decoded = escapes(output);
+    return unmodelled ? incomplete([output]) : [decoded];
   }
   if (name === 'printf') {
     if (args[0] === '--') args.shift();
@@ -170,18 +178,19 @@ export function literalPipelineOutput(
     // %d, %q) and unmodelled escapes make the stream unknown.
     let unknown =
       /^-./.test(args[0] ?? '') ||
-      (args[0] ?? '').replace(/%%|%s|%b/g, '').includes('%') ||
-      UNMODELLED_ESCAPE.test(args[0] ?? '');
+      (args[0] ?? '').replace(/%%|%s|%b/g, '').includes('%');
     const format = escapes(args.shift() ?? '');
     const output = [];
     let size = 0;
+    // Operands are consumed by index: shifting would move the rest each time.
+    let next = 0;
+    const rest = () => args.slice(next).join(' ');
     do {
-      const before = args.length;
+      const before = next;
       const chunk = format.replace(/%%|%s|%b/g, spec => {
         if (spec === '%%') return '%';
-        const value = args.shift() ?? '';
+        const value = args[next++] ?? '';
         if (spec === '%s') return value;
-        if (UNMODELLED_ESCAPE.test(value)) unknown = true;
         return escapes(value);
       });
       output.push(chunk);
@@ -190,13 +199,12 @@ export function literalPipelineOutput(
       // unknown (a command may span the cut), so mark it incomplete: a shell
       // or eval reading it must be treated as running an unknown script.
       if (size > MAX_PRINTF_OUTPUT)
-        return incomplete([output.join(''), args.join(' ')]);
-      if (args.length === before) break;
-    } while (args.length);
+        return incomplete([output.join(''), rest()], 'size');
+      if (next === before) break;
+    } while (next < args.length);
+    if (unmodelled) unknown = true;
     // printf writes nothing for operands that no conversion consumed.
-    return unknown
-      ? incomplete([output.join(''), args.join(' ')])
-      : [output.join('')];
+    return unknown ? incomplete([output.join(''), rest()]) : [output.join('')];
   }
   return [];
 }

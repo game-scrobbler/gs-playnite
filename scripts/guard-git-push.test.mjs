@@ -1304,10 +1304,17 @@ test('review regressions: a shell-fed heredoc runs where its shell starts', () =
   // Two possible receivers keep the conservative check in every start.
   assertAsk(
     bash(
-      "env -C /repo/work bash <<'EOF' && env -C /repo/mirror bash -c true\ngit push origin feature\nEOF",
+      "env -C /repo/work bash <<'EOF' && env -C /repo/mirror bash -s\ngit push origin feature\nEOF",
       '/repo/work'
     ),
     /mirror/
+  );
+  // bash -c true never reads stdin, so it is not a second receiver.
+  assertSilent(
+    bash(
+      "env -C /repo/work bash <<'EOF' && env -C /repo/mirror bash -c true\ngit push origin feature\nEOF",
+      '/repo/work'
+    )
   );
 });
 
@@ -1444,11 +1451,24 @@ test('review regressions: operands forwarded into an inline script are read in p
     "bash -c 'git push origin $1' _ main",
     'sh -c \'$0 "$@"\' git push origin main',
   ])
-    assertDeny(bash(command), /computed at run time/, command);
+    assertAsk(bash(command), /main/, command);
   assertSilent(bash("pwsh -cwa 'Write-Output @args' 'git push origin main'"));
-  // Fail closed: a parameter in the push's own arguments is not literal,
-  // even when the operand bound to it is a work branch.
-  assertDeny(bash('sh -c \'git push origin "$1"\' _ feature'));
+  // Literal operands bind reliably (quote-aware), so a work-branch push
+  // through an inline script passes like the direct push.
+  for (const command of [
+    'sh -c \'git push origin "$1"\' _ feature',
+    'sh -c \'git push "$@"\' _ origin HEAD:refs/heads/x',
+    "pwsh -cwa 'git push @args' origin HEAD:refs/heads/x",
+  ])
+    assertSilent(bash(command), command);
+  // Inside a substitution or a function the parameters are not these
+  // operands, so the binding is not trusted and the push is denied.
+  for (const command of [
+    'sh -c \'git push origin "$(echo $1)"\' _ feature',
+    "sh -c 'f() { git push origin \$1; }; f main' _ feature",
+    "pwsh -cwa '& { git push origin @args } main' feature",
+  ])
+    assertDeny(bash(command), null, command);
 });
 
 test('review regressions: eval shares the directory stack; child shells do not', () => {
@@ -2009,4 +2029,64 @@ test('round 4: real Git config is read for the selected remote and tags/ sources
   // tags/v1 names the tag refs/tags/v1, as v1 does.
   git('tag', 'v1');
   assert.match(check('git push origin tags/v1'), /local tag/);
+});
+
+// Round 5 review findings.
+test('round 5: Git rejects boolean integers outside a signed 32-bit int', () => {
+  for (const value of ['2097151k', '2147483647', '-2147483648', '1g'])
+    assert.equal(gitBoolean(value), true, value);
+  for (const value of ['2097152k', '2147483648', '-2147483649', '2g'])
+    assert.equal(gitBoolean(value), undefined, value);
+  assert.equal(gitBoolean('0k'), false);
+});
+
+test('round 5: a top-level return after a failed cd does not end the shell', () => {
+  assertAsk(bash('cd work || return 1; git push origin feature', '/repo'));
+  assertSilent(bash('cd work || exit 1; git push origin feature', '/repo'));
+});
+
+test('round 5: zsh syntax checks and stdin-free shells do not run a push', () => {
+  for (const command of [
+    "zsh --no-exec -c 'git push origin main'",
+    "zsh -i -n -c 'git push origin main'",
+    "bash -c ':' <<'EOF'\ngit push origin main\nEOF",
+    "bash -c 'echo ok' <<'EOF'\ngit push origin main\nEOF",
+  ])
+    assertSilent(bash(command), command);
+  // A shell that reads stdin, or an inline script that may, still counts.
+  for (const command of [
+    "bash -s <<'EOF'\ngit push origin main\nEOF",
+    "bash -c 'sh' <<'EOF'\ngit push origin main\nEOF",
+    "zsh -n -o exec -c 'git push origin main'",
+  ])
+    assertAsk(bash(command), /main/, command);
+});
+
+test('round 5: an unmodelled printf stream says it could not be inspected', () => {
+  const reason = out(
+    run(bash("printf 'echo %02d\\n' 1 | sh"))
+  ).permissionDecisionReason;
+  assert.match(reason, /could not inspect the shell input/);
+  assert.doesNotMatch(reason, /too large/);
+  // Escaped backslashes are one supported escape each.
+  assertSilent(bash("echo -e 'echo a\\\\path' | bash"));
+});
+
+test('round 5: declare and typeset can change Git state', () => {
+  for (const command of [
+    'declare -x GIT_CONFIG_GLOBAL=/tmp/example; git push origin HEAD:refs/heads/feat/x',
+    'typeset -x GIT_DIR=/tmp/x; git push origin HEAD:refs/heads/feat/x',
+  ])
+    assertAsk(bash(command), null, command);
+});
+
+test('round 5: many substitutions and git tokens are handled in linear time', () => {
+  let started = performance.now();
+  assertSilent(
+    bash('echo ' + '$(true) '.repeat(5000) + '; git push origin feature')
+  );
+  assert.ok(performance.now() - started < 10000);
+  started = performance.now();
+  assertSilent(bash('true ' + 'git '.repeat(16000)));
+  assert.ok(performance.now() - started < 2000);
 });

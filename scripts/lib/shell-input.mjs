@@ -8,8 +8,11 @@ const doubleQuote = value => value.replace(/[\\"$`]/g, '\\$&');
 // Bind with the shell's quoting: single-quoted text stays literal, a
 // parameter inside double quotes joins its word ("mer$1" is one word), and
 // "$@" yields one word per operand.
+// Returns null when the binding would be unreliable: inside a command
+// substitution or a function body the parameters are not these operands.
 function bindPositional(script, operands) {
   if (!operands.length) return script;
+  if (/\$\(|`|\(\s*\)|\bfunction\b/.test(script)) return null;
   const values = name =>
     name === '@' || name === '*'
       ? operands.slice(1)
@@ -41,6 +44,23 @@ function bindPositional(script, operands) {
     }
     const name = match[1] ?? match[2];
     const list = values(name);
+    const end = i + match[0].length;
+    // A word that is exactly "$@" with no operands is no word at all; any
+    // adjacent text ("x$@") keeps the word.
+    if (
+      quote === '"' &&
+      name === '@' &&
+      !list.length &&
+      script[i - 1] === '"' &&
+      /^[\s;&|()]?$/.test(script[i - 2] ?? '') &&
+      script[end] === '"' &&
+      /^[\s;&|()]?$/.test(script[end + 1] ?? '')
+    ) {
+      output = output.slice(0, -1);
+      quote = '';
+      i = end;
+      continue;
+    }
     if (quote === '"')
       output +=
         name === '@'
@@ -130,11 +150,12 @@ export function shellInput(words, name, bind = true) {
   }
   let forcedStdin = false;
   let command = false;
-  // -n (noexec) only parses the input; interactive shells (-i) ignore it.
+  // -n (noexec) only parses the input. Interactive bash, sh and dash (-i)
+  // ignore it; zsh honors startup -n even when interactive.
   let noexec = false;
   let interactive = false;
   const parsed = (script, stdin) =>
-    noexec && !interactive
+    noexec && (!interactive || name === 'zsh')
       ? { ...result(null, false), noexec: true }
       : result(script, stdin);
   // zsh ignores case and underscores; `exec` is the inverse of `noexec`
@@ -148,9 +169,9 @@ export function shellInput(words, name, bind = true) {
   // merge 1` runs `gh pr merge 1`, so read them in place.
   const inline = at =>
     parsed(
-      bind
-        ? bindPositional(words[at] ?? '', words.slice(at + 1))
-        : (words[at] ?? ''),
+      (bind && bindPositional(words[at] ?? '', words.slice(at + 1))) ??
+        words[at] ??
+        '',
       false
     );
   for (let index = 1; index < words.length; index++) {
@@ -197,4 +218,17 @@ export function shellInput(words, name, bind = true) {
     }
   }
   return parsed(command ? '' : null, !command);
+}
+
+// Whether a shell started with these words can run what arrives on its stdin
+// (a heredoc or a pipe): it reads stdin as its script, or its inline script
+// starts something that might (another shell, source, eval, xargs, read,
+// cat, exec, a substitution). `bash -c ':' <<EOF` never runs the document.
+const STDIN_READER =
+  /\b(?:sh|bash|zsh|dash|ksh|mksh|fish|pwsh|powershell|cmd|source|eval|exec|xargs|read|cat|stdin|iex|invoke-expression)\b|(?:^|[\s;&|(])\.(?:\s|$)|\$\(|`|\$input/i;
+export function shellReadsStdin(words, name) {
+  const input = shellInput(words, name);
+  if (input.noexec) return false;
+  if (input.stdin) return true;
+  return input.script !== null && STDIN_READER.test(input.script);
 }

@@ -46,7 +46,7 @@ import {
   stripPowerShellBlockComments,
 } from './lib/literal-pipeline.mjs';
 import { unwrapPowerShellAssignments } from './lib/powershell-input.mjs';
-import { shellInput } from './lib/shell-input.mjs';
+import { shellInput, shellReadsStdin } from './lib/shell-input.mjs';
 
 const MAX_DEPTH = 6;
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
@@ -345,8 +345,9 @@ const SHELLS = new Set([
 function heredocReceiver(words) {
   const prog = progName(words[0]);
   if (prog === 'source' || prog === '.') return prog;
-  // `bash -n` only checks the syntax of what it reads.
-  if (SHELLS.has(prog) && !shellInput(words, prog).noexec) return prog;
+  // `bash -n` only checks the syntax of what it reads, and `bash -c ':'`
+  // never reads the document at all.
+  if (SHELLS.has(prog) && shellReadsStdin(words, prog)) return prog;
   return null;
 }
 
@@ -758,19 +759,30 @@ function gitInfo(words, dir, gitEnv) {
 /**
  * A Git boolean the way Git reads it: `true` for a valueless key, '' as false,
  * and integers as nonzero. Git parses integers with strtoimax base 0 (0x1f,
- * 017) and an optional k, m or g unit, so `0x0` and `0k` are false. Returns
- * undefined for a value Git rejects.
+ * 017) and an optional k, m or g unit, so `0x0` and `0k` are false, and the
+ * scaled value must fit a signed 32-bit int (2097151k is true, 2097152k and
+ * 2147483648 are rejected). Returns undefined for a value Git rejects.
  */
 export function gitBoolean(value) {
   if (value === undefined) return false;
   if (value === true || /^(true|yes|on)$/i.test(value)) return true;
   if (/^(false|no|off|)$/i.test(value)) return false;
   const integer =
-    /^\s*[+-]?(?:0x([0-9a-f]+)|(0[0-7]*)|([1-9][0-9]*))[kmg]?$/i.exec(value);
+    /^\s*([+-]?)(?:0x([0-9a-f]+)|(0[0-7]*)|([1-9][0-9]*))([kmg]?)$/i.exec(
+      value
+    );
   if (!integer) return undefined;
-  const [, hex, octal, decimal] = integer;
-  const digits = hex ?? decimal ?? octal;
-  return /[1-9a-f]/i.test(digits);
+  const [, sign, hex, octal, decimal, unit] = integer;
+  const scale = { '': 1n, k: 1n << 10n, m: 1n << 20n, g: 1n << 30n };
+  let number =
+    (hex !== undefined
+      ? BigInt('0x' + hex)
+      : decimal !== undefined
+        ? BigInt(decimal)
+        : BigInt('0o' + (octal.slice(1) || '0'))) * scale[unit.toLowerCase()];
+  if (sign === '-') number = -number;
+  if (number > 2147483647n || number < -2147483648n) return undefined;
+  return number !== 0n;
 }
 
 // Config keys compare section and variable names without case and the
@@ -1091,8 +1103,10 @@ export function realPushTarget(
 // ---------------------------------------------------------------------------
 // Commands
 
-const TRUNCATED_STREAM =
-  'a literal pipeline was too large to model, so the script it feeds is unknown';
+const unknownStream = stdin =>
+  stdin.incomplete === 'size'
+    ? 'a literal pipeline was too large to model, so the script it feeds is unknown'
+    : 'the guard could not inspect the shell input: a literal pipeline uses a printf option, conversion or escape it does not model, so the script it feeds is unknown';
 
 function checkSegment(segment, ps, state, deps, depth, stdin = []) {
   const { words: tokens, hereString, splatted } = tokenize(segment, ps);
@@ -1107,7 +1121,17 @@ function checkSegment(segment, ps, state, deps, depth, stdin = []) {
   // State set by an earlier command is not present in this hook's own process.
   // Do not guess its resulting repository/config when a later push is checked.
   if (
-    (['export', 'set', 'setenv', 'set-item', 'set-content'].includes(prog) &&
+    ([
+      'export',
+      'declare',
+      'typeset',
+      'local',
+      'readonly',
+      'set',
+      'setenv',
+      'set-item',
+      'set-content',
+    ].includes(prog) &&
       words
         .slice(1)
         .some(word =>
@@ -1125,7 +1149,7 @@ function checkSegment(segment, ps, state, deps, depth, stdin = []) {
   if (prog === 'eval' || prog === 'invoke-expression' || prog === 'iex') {
     const evaluated = { ...state, dirs: [...state.dirs] };
     const scripts = expressionInput(words, ps, stdin);
-    if (scripts === stdin && stdin.incomplete) return TRUNCATED_STREAM;
+    if (scripts === stdin && stdin.incomplete) return unknownStream(stdin);
     for (const script of scripts) {
       const reason = analyze(script, ps, evaluated, deps, depth + 1);
       if (reason) return reason;
@@ -1140,7 +1164,7 @@ function checkSegment(segment, ps, state, deps, depth, stdin = []) {
     const input = shellInput(words, prog);
     if (!input.stdin && input.script === null) return null;
     if (input.stdin && hereString === undefined && stdin.incomplete)
-      return TRUNCATED_STREAM;
+      return unknownStream(stdin);
     const script = input.stdin
       ? [
           input.script ?? '',
@@ -1252,9 +1276,11 @@ function analyze(source, ps, outer, deps, depth) {
     parsedLines.set(line, segments);
     return segments;
   };
+  let next = 0;
   const runPending = until => {
-    while (pending.length && pending[0].at < until) {
-      const entry = pending.shift();
+    // An index walks the sorted entries; shift() would move the rest each time.
+    while (next < pending.length && pending[next].at < until) {
+      const entry = pending[next++];
       // A heredoc that feeds a shell runs where that shell starts:
       // `env -C /x bash <<EOF` runs the body in /x, and not at all if the
       // cd fails. With one identifiable receiver, check only its directory;
@@ -1423,8 +1449,10 @@ function analyze(source, ps, outer, deps, depth) {
         state.dir = assumed;
         if (sameStack(state.dirs, [])) state.dirs = assumedDirs;
         // Only a fallback that ends the shell keeps the destination: after
-        // `cd missing || false` the next command still runs, in the old one.
-        if (!/^(exit|return)$/.test(segmentProgram(item, ps))) uncertain = true;
+        // `cd missing || false` the next command still runs, in the old one,
+        // and so it does after a top-level `return` (Bash reports an error
+        // and continues), so only `exit` counts.
+        if (segmentProgram(item, ps) !== 'exit') uncertain = true;
       } else if (
         state.dir !== before.dir ||
         !sameStack(state.dirs, before.dirs)

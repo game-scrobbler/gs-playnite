@@ -43,10 +43,11 @@ export const TRAILER_NAMES = [
 ];
 
 // Words that may follow a model keyword in a model name ("Claude Opus 5.5",
-// "GPT-5 Codex", "Gemini Code Assist", "GitHub Copilot"). A single bare
-// keyword with an unfamiliar word may be a person's name ("Claude Martin").
+// "GPT-5 Codex", "Gemini Code Assist", "GitHub Copilot", "Windsurf Cascade").
+// A single bare keyword with an unfamiliar word may be a person's name
+// ("Claude Martin").
 const MODEL_QUALIFIER =
-  /^(?:code|assist|agent|assistant|cli|github|pro|flash|lite|mini|nano|turbo|max|preview|thinking|extended|deep|think|neon|v?\d[\w.-]*)$/i;
+  /^(?:code|assist|agent|assistant|cli|github|cascade|pro|flash|lite|mini|nano|turbo|max|preview|thinking|extended|deep|think|neon|v?\d[\w.-]*)$/i;
 
 const UNAMBIGUOUS_MODEL = /^(?:chatgpt|gpt-[\w.]+|grok-[\w.]+|o[134]-[\w-]+)$/i;
 const MODEL_VERSION = /^v?\d+(?:\.\d+)+$/i;
@@ -127,8 +128,10 @@ export function parseTrailers(message) {
   let footerStart = lines.findLastIndex(line => line.trim() === '') + 1;
   // Git tools may append a trailer in its own paragraph. Include preceding
   // trailer paragraphs and generator credits without consuming unrelated prose.
+  // `git cherry-pick -x` may add its annotation in its own paragraph after
+  // the trailers; that exact line is part of the footer too.
   const footerField =
-    /^(?:[A-Za-z0-9-]+[ \t]*:|(?:\u{1F916}[ \t]+)?Generated with[ \t]+\S)/iu;
+    /^(?:[A-Za-z0-9-]+[ \t]*:|(?:\u{1F916}[ \t]+)?Generated with[ \t]+\S|\(cherry picked from commit [0-9a-f]{40}\)[ \t]*$)/iu;
   if (lines.slice(footerStart).some(line => footerField.test(line))) {
     let end = footerStart - 1;
     while (end > 1) {
@@ -146,11 +149,23 @@ export function parseTrailers(message) {
       end = start - 1;
     }
   }
+  // Git reads trailers without regard to Markdown, so a fence that the body
+  // opens and never closes must not hide the footer: it ends at the footer.
+  // A fence closed inside the footer still marks its lines as an example.
+  let scan = scanCoauthors(lines, footerStart, -1);
+  if (scan.unclosedFence !== -1 && scan.unclosedFence < footerStart)
+    scan = scanCoauthors(lines, footerStart, footerStart);
+  return scan.coauthors;
+}
+
+function scanCoauthors(lines, footerStart, closeFenceAt) {
   const coauthors = [];
   let fence;
+  let fenceStart = -1;
   // The commit subject itself is never a trailer.
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
+    if (i === closeFenceAt) fence = undefined;
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (fence) {
       if (
@@ -165,6 +180,7 @@ export function parseTrailers(message) {
     }
     if (marker && (marker[1][0] !== '`' || !marker[2].includes('`'))) {
       fence = marker[1];
+      fenceStart = i;
       continue;
     }
     if (i < footerStart) continue;
@@ -183,7 +199,7 @@ export function parseTrailers(message) {
       coauthors.push({ name: identity[1].trim(), email: identity[2] });
     }
   }
-  return coauthors;
+  return { coauthors, unclosedFence: fence ? fenceStart : -1 };
 }
 
 // Explicit automation markers only: a `[bot]` login, or a whole word `bot`,

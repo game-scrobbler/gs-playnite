@@ -600,10 +600,6 @@ test('operands forwarded into an inline script are read in place', () => {
     'pwsh -cwa \'Invoke-Expression "gh $args"\' pr merge 285',
     'sh -c \'"$@"\' _ gh pr merge 285',
     'bash -c \'gh "$@"\' _ pr merge 285',
-    // Operands forwarded into the script are read as run-time values, so
-    // even a read-only verb is refused rather than bound and trusted.
-    "pwsh -cwa 'gh @args' pr view 285",
-    'sh -c \'gh "$@"\' _ pr view 285',
     "bash -c 'gh pr $1 285' _ merge",
     'sh -c \'$0 "$@"\' gh pr merge 285',
   ])
@@ -612,7 +608,12 @@ test('operands forwarded into an inline script are read in place', () => {
       'deny',
       command
     );
-  for (const command of ["pwsh -cwa 'Write-Output @args' 'gh pr merge 285'"])
+  for (const command of [
+    "pwsh -cwa 'Write-Output @args' 'gh pr merge 285'",
+    // Literal operands bind reliably, so a forwarded read passes.
+    "pwsh -cwa 'gh @args' pr view 285",
+    'sh -c \'gh "$@"\' _ pr view 285',
+  ])
     assert.equal(decide(bash(command)), null, command);
 });
 
@@ -851,4 +852,37 @@ test('an MCP method that is not a string is a possible merge, not a crash', () =
     },
   };
   assert.equal(decide(input)?.hookSpecificOutput.permissionDecision, 'deny');
+});
+
+// Round 5 review findings.
+test('round 5: literal-safe reads pass and unresolved input is named as such', () => {
+  for (const command of [
+    'gh api --method GET "repos/o/r/pulls/$pr/merge"',
+    'gh api "repos/o/r/pulls/$pr/merge"',
+    'gh alias list',
+    "bash -c 'echo ok' <<'EOF'\ngh pr merge 285\nEOF",
+    "zsh -n -o exec -c 'gh pr view 1'",
+    "echo -e 'echo a\\\\path' | bash",
+    "printf 'echo %b\\n' 'A\\\\q' | bash",
+    // the last input redirection wins: bash reads /dev/null
+    'label=\'printf visible # merge\'; bash <<< "$label" < /dev/null',
+  ])
+    assert.equal(decide(bash(command)), null, command);
+  for (const command of [
+    'gh alias set m "pr merge"',
+    'gh api -X PUT "repos/o/r/pulls/$pr/merge"',
+    // an unquoted option value can split into -X PUT
+    'gh api --jq $q repos/o/r/pulls/285/merge',
+    "bash -c 'bash' <<'EOF'\ngh pr merge 285\nEOF",
+    'label=\'gh pr merge 1\'; bash < /dev/null <<< "$label"',
+  ])
+    assert.equal(
+      decide(bash(command))?.hookSpecificOutput.permissionDecision,
+      'deny',
+      command
+    );
+  const reason = decide(bash("printf 'echo %02d\\n' 1 | sh"))
+    ?.hookSpecificOutput.permissionDecisionReason;
+  assert.match(reason, /could not inspect the shell input/);
+  assert.doesNotMatch(reason, /^This command merges/);
 });

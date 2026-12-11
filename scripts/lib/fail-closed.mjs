@@ -357,10 +357,35 @@ export function mentions(text, guard) {
 }
 
 // The verb inside a command string or inline code (`node -e "...git push"`).
+// Each test finds the first program name, then searches only its suffix once,
+// so text with many `git` tokens and no push is not rescanned per token.
+const ordered = (first, second) => ({
+  test(text) {
+    const start = first.exec(text);
+    return (
+      start !== null && second.test(text.slice(start.index + start[0].length))
+    );
+  },
+});
 const RISK = {
-  push: /(?<![a-z])git(?:\.exe)?(?![a-z])[\s\S]*(?<![a-z])push(?![a-z])/i,
-  merge:
-    /(?<![a-z])gh(?:\.exe)?(?![a-z])[\s\S]*(?<![a-z])(?:merge|api)(?![a-z])|pulls\/[^/\s]+\/merge|mergepullrequest|enablepullrequestautomerge/i,
+  push: ordered(
+    /(?<![a-z])git(?:\.exe)?(?![a-z])/i,
+    /(?<![a-z])push(?![a-z])/i
+  ),
+  merge: {
+    gh: ordered(
+      /(?<![a-z])gh(?:\.exe)?(?![a-z])/i,
+      /(?<![a-z])(?:merge|api)(?![a-z])/i
+    ),
+    test(text) {
+      return (
+        this.gh.test(text) ||
+        /pulls\/[^/\s]+\/merge|mergepullrequest|enablepullrequestautomerge/i.test(
+          text
+        )
+      );
+    },
+  },
 };
 const VERB = { push: 'git push', merge: 'a pull request merge' };
 
@@ -378,6 +403,8 @@ const newCommand = pipeIn => ({
   redirects: [],
   docs: [],
   hereStrings: [],
+  // Input redirections in source order: the last one supplies stdin.
+  inputs: [],
   pipeIn,
 });
 
@@ -403,10 +430,13 @@ function makeBuilder(commands) {
     },
     endWord() {
       if (!b.word) return;
-      if (b.redirect === '<<<') b.cmd.hereStrings.push(b.word);
-      else if (b.redirect)
+      if (b.redirect === '<<<') {
+        b.cmd.hereStrings.push(b.word);
+        b.cmd.inputs.push({ word: b.word });
+      } else if (b.redirect) {
         b.cmd.redirects.push({ op: b.redirect, word: b.word });
-      else b.cmd.words.push(b.word);
+        if (b.redirect === '<') b.cmd.inputs.push({ file: true });
+      } else b.cmd.words.push(b.word);
       b.redirect = null;
       b.word = null;
     },
@@ -740,6 +770,7 @@ function lexPosix(src, start = 0, stop = null, depth = 0) {
           throw new Unparseable('a heredoc has no delimiter');
         const doc = { delimiter, quoted, strip, body: null, literal: true };
         b.cmd.docs.push(doc);
+        b.cmd.inputs.push({ doc });
         pendingDocs.push(doc);
         i = j;
         continue;
@@ -1475,13 +1506,13 @@ function evalInterpreter(prog, words, cmd, commands, k, ctx) {
 
 /** Text a shell, eval or interpreter reads on stdin: string, null (unknown) or undefined (none). */
 function stdinText(cmd, commands, k, ctx) {
-  if (cmd.hereStrings.length) {
-    const word = cmd.hereStrings.at(-1);
-    return word.literal ? word.value : null;
-  }
-  const doc = cmd.docs.at(-1);
-  if (doc) return doc.literal ? doc.body : null;
-  if (cmd.redirects.some(redirect => redirect.op === '<')) return undefined;
+  // Redirections apply left to right, so the last input one wins
+  // (`bash <<< "$x" < /dev/null` reads /dev/null). Substitutions in earlier
+  // operands still run; they are evaluated with the command's subs.
+  const last = cmd.inputs.at(-1);
+  if (last?.word) return last.word.literal ? last.word.value : null;
+  if (last?.doc) return last.doc.literal ? last.doc.body : null;
+  if (last?.file) return undefined;
   if (cmd.pipeIn) return producerOutput(commands, k - 1, ctx);
   return undefined;
 }
@@ -1526,9 +1557,7 @@ function producerOutput(commands, k, ctx) {
     const format = args[0];
     if (format === undefined || format.startsWith('-')) return null;
     if (format.replace(/%%|%s|%b/g, '').includes('%')) return null;
-    if (/\\(?![nt\\])/.test(format)) return null;
-    if (/%b/.test(format) && args.slice(1).some(arg => arg.includes('\\')))
-      return null;
+    // Escapes are decoded (or marked incomplete) by literalPipelineOutput.
     const output = literalPipelineOutput(['printf', ...args], false, []);
     return output.incomplete ? null : output.join('\n');
   }
@@ -1564,6 +1593,14 @@ const SAFE_SHELL_SETTINGS = new Set([
   'noexec',
 ]);
 
+// zsh spells every setting as -o name, -oname or --name (case, _ and -
+// ignored), and exec is the inverse of noexec. shellInput reads the same
+// spellings, so a script that runs again is still evaluated.
+const settingName = setting => setting.toLowerCase().replace(/[_-]/g, '');
+const safeSetting = (prog, setting) =>
+  SAFE_SHELL_SETTINGS.has(settingName(setting)) ||
+  (prog === 'zsh' && settingName(setting) === 'exec');
+
 function shellOptionsProblem(values, prog) {
   for (let i = 1; i < values.length; i++) {
     const value = values[i];
@@ -1578,6 +1615,8 @@ function shellOptionsProblem(values, prog) {
       if (!value.includes('=')) i++;
       continue;
     }
+    const long = /^[+-]-([\w-]+)$/.exec(value);
+    if (prog === 'zsh' && long && safeSetting(prog, long[1])) continue;
     if (/^[+-]-/.test(value))
       return `the ${prog} option ${value} is not understood`;
     const flags = value.slice(1);
@@ -1587,8 +1626,7 @@ function shellOptionsProblem(values, prog) {
         // zsh takes the setting attached (-oexec); bash reads -oc as -o -c.
         const attached = prog === 'zsh' ? flags.slice(f + 1) : '';
         const setting = attached || values[++i] || '';
-        const name = setting.toLowerCase().replace(/[_-]/g, '');
-        if (flag === 'o' && !SAFE_SHELL_SETTINGS.has(name))
+        if (flag === 'o' && !safeSetting(prog, setting))
           return `the ${prog} setting ${setting} is not understood`;
         if (attached) break;
         continue;
@@ -1645,7 +1683,9 @@ function evalShell(prog, words, commands, k, ctx) {
         ? 'an encoded PowerShell command hides its text from the guard'
         : null;
     }
-    const input = powerShellInput(values, prog, false);
+    // Literal operands bind into the script (quote-aware); a binding that
+    // cannot be made reliably leaves $args in place, which stays computed.
+    const input = powerShellInput(values, prog);
     if (input.script !== null && input.script !== '-') {
       const reason = evaluateText(input.script, 'powershell', ctx);
       if (reason) return reason;
@@ -1658,7 +1698,7 @@ function evalShell(prog, words, commands, k, ctx) {
     const problem = shellOptionsProblem(values, prog);
     if (problem) return ctx.mention ? problem : null;
   }
-  const input = shellInput(values, prog, false);
+  const input = shellInput(values, prog);
   if (input.script) {
     const reason = evaluateText(input.script, 'posix', ctx);
     if (reason) return reason;
@@ -1728,6 +1768,14 @@ function evalGh(words, extraArgs, ctx) {
     return ctx.mention
       ? `gh ${sub.value} is not a built-in gh command (an alias or extension can run pr merge)`
       : null;
+  // `gh alias list` only prints the aliases; set, import and delete change them.
+  if (
+    sub.value === 'alias' &&
+    !extraArgs &&
+    ['list', 'ls'].includes(words[i + 1]?.value) &&
+    words.slice(i + 1).every(word => word.literal)
+  )
+    return null;
   if (sub.value === 'alias')
     return ctx.mention
       ? 'a gh alias can run pr merge under another name'
@@ -1800,6 +1848,8 @@ function evalGhApi(args, extraArgs) {
       if (!GH_API_VALUE.has(name)) continue;
       const operand =
         inline === undefined ? args[++j] : { value: inline, literal: true };
+      if (operand?.splittable || operand?.splat)
+        return 'a gh api option value may split into several arguments at run time';
       if (name === 'method' && operand && !operand.literal)
         return 'the gh api method is computed at run time';
       if (name === 'method') method = operand?.value ?? '';
@@ -1814,6 +1864,8 @@ function evalGhApi(args, extraArgs) {
         if (!'XFfHqtp'.includes(flag)) break;
         const rest = value.slice(at + 1);
         const operand = rest ? { value: rest, literal: true } : args[++j];
+        if (operand?.splittable || operand?.splat)
+          return 'a gh api option value may split into several arguments at run time';
         if (flag === 'X' && operand && !operand.literal)
           return 'the gh api method is computed at run time';
         if (flag === 'X') method = operand?.value ?? '';

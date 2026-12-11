@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { shellInput } from './shell-input.mjs';
+import { shellInput, shellReadsStdin } from './shell-input.mjs';
 
 const input = (...words) => shellInput(words, words[0]);
 
@@ -86,4 +86,41 @@ test('only zsh attaches a value to -o; bash -oc reads -o then -c', () => {
   // The long form turns execution back on; +- turns it off.
   assert.equal(input('zsh', '-n', '--exec', '-c', 'x').script, 'x');
   assert.equal(input('zsh', '+-exec', '-c', 'x').noexec, true);
+});
+
+test('round 5: binding follows the shell exactly or not at all', () => {
+  // A word that is exactly "$@" disappears with no operands.
+  assert.equal(input('sh', '-c', 'gh "$@" x', '_').script, 'gh  x');
+  assert.equal(input('sh', '-c', 'gh "x$@"', '_').script, 'gh "x"');
+  assert.equal(input('sh', '-c', 'gh "$@"', '_', '').script, 'gh ""');
+  // Inside an expandable string @args is text and a subscript stays text.
+  assert.equal(
+    input('pwsh', '-cwa', 'Write-Output "@args"', 'sample').script,
+    'Write-Output "@args"'
+  );
+  assert.equal(
+    input('pwsh', '-cwa', 'Write-Output "$args[1]"', 'alpha', 'beta').script,
+    'Write-Output "alpha beta[1]"'
+  );
+  // A function body or substitution has its own parameters: left unbound.
+  assert.equal(
+    input('sh', '-c', 'f() { gh $1; }; f view', '_', 'merge').script,
+    'f() { gh $1; }; f view'
+  );
+  assert.equal(
+    input('pwsh', '-cwa', '& { gh @args } view', 'merge').script,
+    '& { gh @args } view'
+  );
+  // zsh honors startup -n even when interactive; bash ignores it.
+  assert.equal(input('zsh', '-i', '-n', '-c', 'x').noexec, true);
+  assert.equal(input('bash', '-i', '-n', '-c', 'x').script, 'x');
+});
+
+test('round 5: only a shell that can run stdin receives a heredoc', () => {
+  const reads = (...words) => shellReadsStdin(words, words[0]);
+  assert.equal(reads('bash'), true);
+  assert.equal(reads('bash', '-s'), true);
+  assert.equal(reads('bash', '-c', ':'), false);
+  assert.equal(reads('bash', '-c', 'sh'), true);
+  assert.equal(reads('bash', '-n'), false);
 });

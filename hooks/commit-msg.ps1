@@ -46,8 +46,11 @@ function Get-GitConfigValue([string]$Pattern) {
 # hook runs before git cleans the message up. Git runs it with GIT_EDITOR=:
 # when no editor was opened (`-m`, `-F`, `--no-edit`), and then its default
 # cleanup is `whitespace`, which keeps comment lines and the scissors line
-# with the text below it. With the editor the default is `strip`, and the
-# `--verbose` diff below the scissors line is cut in every mode. `--cleanup`
+# with the text below it. With the editor the default is `strip`, and git cuts
+# at the scissors line only in `scissors` mode or with `--verbose`; the hook
+# cannot see `--verbose`, so it cuts when commit.cleanup is `scissors` or when
+# the first line after the scissors and its comment lines is the `diff --git`
+# line `--verbose` adds. A scissors line typed by hand is checked through. `--cleanup`
 # on the command line is not visible here, only `commit.cleanup`, so an
 # explicit `--cleanup=strip` with `-m` checks more than git stores, never less.
 $editorUsed = $env:GIT_EDITOR -ne ':'
@@ -59,10 +62,16 @@ $stripComments = ($cleanupMode -eq 'strip') -or ($cleanupMode -eq 'default' -and
 $commentString = Get-GitConfigValue '^core\.comment(char|string)$'
 if (-not $commentString -or $commentString -eq 'auto') { $commentString = '#' }
 $scissors = $commentString + ' ------------------------ >8 ------------------------'
+$rawLines = @($commitMsg -split "`n" | ForEach-Object { $_.TrimEnd("`r") })
 $messageLines = @()
-foreach ($line in ($commitMsg -split "`n")) {
-    $line = $line.TrimEnd("`r")
-    if ($editorUsed -and $line.TrimEnd() -ceq $scissors) { break }
+for ($index = 0; $index -lt $rawLines.Count; $index++) {
+    $line = $rawLines[$index]
+    if ($editorUsed -and $line.TrimEnd() -ceq $scissors) {
+        if ($cleanupMode -eq 'scissors') { break }
+        $next = $index + 1
+        while ($next -lt $rawLines.Count -and $rawLines[$next].StartsWith($commentString, [System.StringComparison]::Ordinal)) { $next++ }
+        if ($next -lt $rawLines.Count -and $rawLines[$next].StartsWith('diff --git ', [System.StringComparison]::Ordinal)) { break }
+    }
     if ($stripComments -and $line.StartsWith($commentString, [System.StringComparison]::Ordinal)) { continue }
     $messageLines += $line
 }
@@ -93,12 +102,15 @@ if (-not $inProgress) {
 }
 
 # Header length, matching gs-mono's commitlint header-max-length: 72 characters.
-# Every cleanup mode except verbatim strips trailing whitespace from each line
-# and drops leading blank lines before git stores the message, so the header is
-# measured the same way; under verbatim git keeps the line as written.
+# Without an editor git has already applied its cleanup before this hook runs,
+# so the header is measured as written. After the editor, every cleanup mode
+# except verbatim strips trailing whitespace from each line (the ASCII set C's
+# isspace() matches, so U+00A0 still counts) and drops leading blank lines
+# before git stores the message, so the header is measured the same way.
 $headerLines = $messageLines
-if ($cleanupMode -ne 'verbatim') {
-    $headerLines = @($messageLines | ForEach-Object { $_.TrimEnd() } | Where-Object { $_ -ne '' } | Select-Object -First 1)
+if ($editorUsed -and $cleanupMode -ne 'verbatim') {
+    $asciiSpace = [char[]]@(' ', "`t", "`r", "`n", "`f", "`v")
+    $headerLines = @($messageLines | ForEach-Object { $_.TrimEnd($asciiSpace) } | Where-Object { $_ -ne '' } | Select-Object -First 1)
 }
 $header = if ($headerLines.Count -gt 0) { $headerLines[0] } else { '' }
 if ($header.Length -gt 72) {

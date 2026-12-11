@@ -53,9 +53,17 @@ export function matchesWorkflowPath(path, glob) {
 }
 
 export function parseArgs(args, env = process.env) {
+  // Unset (or empty) keeps the default. Any other value than true or false is
+  // refused, so a misspelled opt-in ("True", "1") cannot silently drop the gate.
+  const crossModelEnv = env?.GS_MERGE_REQUIRE_CROSS_MODEL;
+  if (![undefined, '', 'true', 'false'].includes(crossModelEnv))
+    throw new MergeGuardError(
+      'GS_MERGE_REQUIRE_CROSS_MODEL must be true or false, not ' +
+        JSON.stringify(crossModelEnv)
+    );
   const options = {
     merge: false,
-    requireCrossModel: env?.GS_MERGE_REQUIRE_CROSS_MODEL === 'true',
+    requireCrossModel: crossModelEnv === 'true',
   };
   let flagSet = false;
   for (let index = 0; index < args.length; index++) {
@@ -468,7 +476,7 @@ async function restChangesRequested(api, number) {
     }
   }
   // If author identity or order is ambiguous, keep the change request active.
-  return requests.some(review => {
+  const outstanding = requests.filter(review => {
     const submittedAt = Date.parse(review.submitted_at);
     return (
       !POSITIVE_ID(review.user?.id) ||
@@ -476,6 +484,49 @@ async function restChangesRequested(api, number) {
       !(approvals.get(review.user.id) > submittedAt)
     );
   });
+  // GraphQL counts only reviewers with write access (writersOnly), and GitHub
+  // lets read-only users request changes. Match that here: a confirmed
+  // nonwriter's request does not block. A request whose author cannot be
+  // identified, or whose write access cannot be confirmed either way, still
+  // refuses the merge.
+  const reviewers = new Map();
+  for (const review of outstanding) {
+    const login = review.user?.login;
+    if (!POSITIVE_ID(review.user?.id) || typeof login !== 'string' || !login)
+      return true;
+    reviewers.set(review.user.id, login);
+  }
+  const access = await Promise.all(
+    [...reviewers].map(([id, login]) => reviewerCanWrite(api, id, login))
+  );
+  return access.includes(true);
+}
+
+const WRITE_PERMISSIONS = new Set(['admin', 'maintain', 'write']);
+const NONWRITE_PERMISSIONS = new Set(['triage', 'read', 'none']);
+
+async function reviewerCanWrite(api, id, login) {
+  const unknown =
+    'Could not confirm whether ' +
+    login +
+    ', who requested changes, has write access; GraphQL or the collaborator permission API is required';
+  let response;
+  try {
+    response = await api(
+      'repos/' +
+        REPOSITORY +
+        '/collaborators/' +
+        encodeURIComponent(login) +
+        '/permission'
+    );
+  } catch {
+    throw new MergeGuardError(unknown);
+  }
+  const [entry] = Array.isArray(response) ? response : [];
+  if (entry?.user?.id !== id) throw new MergeGuardError(unknown);
+  if (WRITE_PERMISSIONS.has(entry.permission)) return true;
+  if (NONWRITE_PERMISSIONS.has(entry.permission)) return false;
+  throw new MergeGuardError(unknown);
 }
 
 export async function readReviewState(api, number, expectedHead) {
@@ -518,6 +569,12 @@ const REVIEWS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $af
   }
 }`;
 
+// The cross-model gate reads reviews through GraphQL only. Unlike the
+// review threads, it has no REST fallback, so a session without GraphQL
+// (Claude Code cloud sessions) cannot run with --require-cross-model.
+export const CROSS_MODEL_NEEDS_GRAPHQL =
+  'Cross-model review needs GitHub GraphQL, which this session cannot reach; run the opt-in merge from a session with GraphQL access';
+
 async function pullRequestReviews(api, number, base, head) {
   const [owner, name] = REPOSITORY.split('/');
   const reviews = [];
@@ -526,13 +583,19 @@ async function pullRequestReviews(api, number, base, head) {
   let total;
   const incomplete = 'Incomplete or changing pull request reviews response';
   for (let page = 0; page < 50; page++) {
-    const response = await api('graphql', {
-      method: 'POST',
-      body: {
-        query: REVIEWS_QUERY,
-        variables: { owner, name, number: Number(number), after },
-      },
-    });
+    let response;
+    try {
+      response = await api('graphql', {
+        method: 'POST',
+        body: {
+          query: REVIEWS_QUERY,
+          variables: { owner, name, number: Number(number), after },
+        },
+      });
+    } catch (error) {
+      if (page > 0) throw error;
+      throw new MergeGuardError(CROSS_MODEL_NEEDS_GRAPHQL);
+    }
     const pull = response?.data?.repository?.pullRequest;
     const connection = pull?.reviews;
     const pageInfo = connection?.pageInfo;
@@ -763,7 +826,16 @@ export function assertReady(
     reasons.push('PR head differs from the reviewed SHA');
   if (pull.base.ref !== 'main' || pull.base.repo?.full_name !== REPOSITORY)
     reasons.push('PR must target ' + REPOSITORY + ':main');
-  if (pull.mergeable !== true || pull.mergeable_state !== 'clean')
+  // GitHub reports `unstable` for a failing commit status, so the exempt
+  // blocked Vercel preview never lets a PR reach `clean`. Accept `unstable`
+  // only when that status is present; the loops below still refuse every
+  // other failing or pending check and status.
+  const mergeStateOk =
+    pull.mergeable_state === 'clean' ||
+    (pull.mergeable_state === 'unstable' &&
+      Array.isArray(statuses) &&
+      statuses.some(isBlockedVercelPreview));
+  if (pull.mergeable !== true || !mergeStateOk)
     reasons.push('GitHub merge state is not clean: ' + pull.mergeable_state);
   if (changesRequested === true) reasons.push('A reviewer requested changes');
   const paths = files.flatMap(file =>

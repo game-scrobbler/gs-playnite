@@ -38,11 +38,15 @@ const BOOLEAN_PARAMETERS = [
 // Read them in place, so `pwsh -cwa 'gh @args' pr merge 1` is checked as
 // `gh pr merge 1` and not as a bare `gh`. Single-quoted text stays literal,
 // `$args[1]` selects one operand and a double-quoted reference joins them.
+// Inside an expandable string `@args` is plain text and `"$args[1]"` expands
+// `$args` followed by the text `[1]`. A script block or subexpression has
+// its own `$args` (or code inside a string), so binding returns null there.
 const quoteLiteral = value => `'${value.replace(/'/g, "''")}'`;
 const ARGS =
   /^[$@]\{?(?:(?:global|local|script|private):)?args\}?(?:\[(-?\d+)\])?(?![\w:])/i;
 function bindArguments(script, operands) {
   if (!operands.length) return script;
+  if (/(?<!\$)\{|\$\(|@\(/.test(script)) return null;
   let output = '';
   let quote = '';
   for (let i = 0; i < script.length; i++) {
@@ -72,16 +76,20 @@ function bindArguments(script, operands) {
       continue;
     }
     const match = ARGS.exec(script.slice(i));
-    if (!match) {
+    if (!match || (quote === '"' && char === '@')) {
       output += char;
+      continue;
+    }
+    if (quote === '"') {
+      // Only the variable expands; a subscript stays literal text.
+      const variable = match[0].replace(/\[-?\d+\]$/, '');
+      output += operands.map(value => value.replace(/[`"$]/g, '`$&')).join(' ');
+      i += variable.length - 1;
       continue;
     }
     const list =
       match[1] === undefined ? operands : [operands.at(Number(match[1])) ?? ''];
-    output +=
-      quote === '"'
-        ? list.map(value => value.replace(/[`"$]/g, '`$&')).join(' ')
-        : list.map(quoteLiteral).join(' ');
+    output += list.map(quoteLiteral).join(' ');
     i += match[0].length - 1;
   }
   return output;
@@ -105,7 +113,7 @@ export function powerShellInput(words, name, bind = true) {
       // Only the next operand is source; later operands bind to $args.
       const script = words[index + 1] ?? '';
       return result(
-        bind ? bindArguments(script, words.slice(index + 2)) : script,
+        (bind && bindArguments(script, words.slice(index + 2))) ?? script,
         script === '-'
       );
     }
