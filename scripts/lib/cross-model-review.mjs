@@ -33,10 +33,23 @@ export const TRAILER_DOMAINS = {
  * model family varies per run (Copilot, Windsurf, Devin) map to `FAMILY_UNKNOWN`,
  * so they still count as agent authors and need a trusted user account approval.
  */
+// Hyphenated model IDs (`claude-opus-5-5`, `gemini-2.5-pro`, `gpt-5-codex`,
+// `codex-mini-latest`, `grok-4`) count as their family. A word that only
+// begins with a shared model word, such as `gemini-smith` or `opus-magnum`,
+// is not a model ID: those words take a version or a known tier first.
 export const TRAILER_NAMES = [
-  [/^(?:claude(?:-[\w.]+)*|anthropic|sonnet|opus|haiku|fable)$/i, 'anthropic'],
-  [/^(?:gpt(?:-[\w.]+)*|chatgpt|codex|openai|o[134](?:-[\w]+)*)$/i, 'openai'],
-  [/^(?:gemini|google|antigravity|jules)$/i, 'google'],
+  [
+    /^(?:claude(?:-[\w.]+)*|anthropic|(?:sonnet|opus|haiku)(?:-\d[\w.]*(?:-[\w.]+)*)?|fable)$/i,
+    'anthropic',
+  ],
+  [
+    /^(?:gpt(?:-[\w.]+)*|chatgpt|codex(?:-[\w.]+)*|openai|o[134](?:-[\w]+)*)$/i,
+    'openai',
+  ],
+  [
+    /^(?:gemini(?:-(?:\d[\w.]*|pro|flash|ultra|nano|exp)(?:-[\w.]+)*)?|google|antigravity|jules)$/i,
+    'google',
+  ],
   [/^cursor$/i, 'cursor'],
   [/^(?:grok(?:-[\w.]+)*|xai)$/i, 'xai'],
   [/^(?:copilot|windsurf|devin)$/i, FAMILY_UNKNOWN],
@@ -49,7 +62,8 @@ export const TRAILER_NAMES = [
 const MODEL_QUALIFIER =
   /^(?:code|assist|agent|assistant|cli|github|cascade|pro|flash|lite|mini|nano|turbo|max|preview|thinking|extended|deep|think|neon|v?\d[\w.-]*)$/i;
 
-const UNAMBIGUOUS_MODEL = /^(?:chatgpt|gpt-[\w.]+|grok-[\w.]+|o[134]-[\w-]+)$/i;
+const UNAMBIGUOUS_MODEL =
+  /^(?:chatgpt|gpt-[\w.]+|grok-[\w.]+|o[134]-[\w-]+|(?:claude|gemini|sonnet|opus|haiku)-\d[\w.-]*)$/i;
 const MODEL_VERSION = /^v?\d+(?:\.\d+)+$/i;
 
 function keywordFamily(word) {

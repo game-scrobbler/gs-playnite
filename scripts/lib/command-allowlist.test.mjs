@@ -751,3 +751,53 @@ test('blank lines are scanned once when looking for dot sourcing', () => {
   ])
     assert.equal(isSensitive(command), true, command);
 });
+
+test('turning signing off is denied like skipping hooks, but not as text', () => {
+  for (const command of [
+    'git commit --no-gpg-sign -m x',
+    'git commit -m x --no-gpg',
+    'git merge --no-gpg-sign feature',
+    'git rebase --no-gpg-sign main',
+    'git cherry-pick --no-gpg-sign abc123',
+    'git revert --no-gpg-sign abc123',
+    'git am --no-gpg-sign x.patch',
+    'git tag --no-sign v1',
+    'git tag -a --no-sign -m x v1',
+  ])
+    denied(command, /signing are never bypassed/);
+  for (const command of [
+    'git -c commit.gpgsign=false commit -m x',
+    'git -c tag.gpgSign=false tag v1',
+    'git config commit.gpgsign false',
+    'GIT_CONFIG_PARAMETERS=x git commit -m x',
+  ])
+    denied(command);
+  for (const command of [
+    'git commit -S -m x',
+    'git commit -m --no-gpg-sign',
+    'git tag -m --no-sign v1',
+    'git log --grep=--no-gpg-sign',
+    'git grep -e --no-gpg-sign',
+  ])
+    allowed(command);
+});
+
+test('gh option values are text, not repository or auto-merge options', () => {
+  for (const command of [
+    "gh issue comment 1 --body '-R'",
+    'gh issue comment 1 --body -R',
+    'gh issue comment 1 -b --repo',
+    'gh pr comment 1 --body --auto',
+    'gh issue create --title --hostname --body x',
+  ])
+    allowed(command);
+  for (const command of [
+    'gh issue comment 1 -R x --body y',
+    'gh issue comment 1 --body y -R x',
+    'gh pr create -f -R example.com/o/r',
+    'gh pr create --title x --auto',
+    'gh issue list --hostname example.com',
+  ])
+    denied(command);
+  allowed('gh issue comment 1 --body y -R o/r');
+});

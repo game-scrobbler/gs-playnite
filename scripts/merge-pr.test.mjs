@@ -1087,11 +1087,25 @@ const BLOCK_SCALAR =
 
 // The value of a literal (|) or folded (>) block scalar with its chomping
 // (- strip, + keep, default clip) and optional indentation indicator.
-function blockScalarValue(style, chomp, explicit, parentIndent, raw) {
+// `endsWithBreak` is false when the file ends on the block's last line without
+// a line break: that line then contributes no line break to the value.
+function blockScalarValue(
+  style,
+  chomp,
+  explicit,
+  parentIndent,
+  raw,
+  endsWithBreak = true
+) {
   let end = raw.length;
   while (end > 0 && !raw[end - 1].trim()) end--;
   const content = raw.slice(0, end);
-  const trailing = raw.length - end;
+  let trailing = raw.length - end;
+  let contentBreak = true;
+  if (!endsWithBreak) {
+    if (trailing) trailing--;
+    else contentBreak = false;
+  }
   const first = content.find(line => line.trim());
   const indent = explicit
     ? parentIndent + Number(explicit)
@@ -1124,26 +1138,36 @@ function blockScalarValue(style, chomp, explicit, parentIndent, raw) {
   }
   if (chomp === '-' || !body)
     return chomp === '+' ? '\n'.repeat(trailing) : body;
-  return body + '\n' + (chomp === '+' ? '\n'.repeat(trailing) : '');
+  return (
+    body +
+    (contentBreak ? '\n' : '') +
+    (chomp === '+' ? '\n'.repeat(trailing) : '')
+  );
 }
 
 function yamlLines(source) {
   const lines = [];
   let block = null;
-  const finishBlock = () => {
+  // Each element is one physical line; a final line break ends the last
+  // line rather than starting an empty one.
+  const physical = source.split(/\r?\n/);
+  const endsWithBreak = physical.at(-1) === '';
+  if (endsWithBreak) physical.pop();
+  const finishBlock = (atEnd = false) => {
     const value = blockScalarValue(
       block.style,
       block.chomp,
       block.explicit,
       block.parent,
-      block.raw
+      block.raw,
+      !atEnd || endsWithBreak
     );
     block.entry.text = block.prefix + JSON.stringify(value);
     block = null;
   };
   // A quoted scalar that spans lines: its text so far and where it started.
   let open = null;
-  for (const raw of source.split(/\r?\n/)) {
+  for (const raw of physical) {
     let indent = /^ */.exec(raw)[0].length;
     if (block) {
       if (!raw.trim() || indent > block.parent) {
@@ -1204,7 +1228,7 @@ function yamlLines(source) {
       };
     }
   }
-  if (block) finishBlock();
+  if (block) finishBlock(true);
   if (open) throw new Error('cannot read the unclosed quote in ' + open.text);
   return lines;
 }
@@ -1330,7 +1354,7 @@ function parseFlow(text) {
           if (text[index] !== ',' && text[index] !== '}') entry = value();
         }
         if (Object.hasOwn(collection, key)) fail();
-        collection[key] = entry;
+        defineEntry(collection, key, entry);
       }
       space();
       end();
@@ -1447,6 +1471,17 @@ function childValue(lines, position, indent, sequenceAtIndent) {
   return { value: null, position };
 }
 
+// A YAML key is always an own entry: assignment would make `__proto__` set
+// the map's prototype and drop that key from Object.keys and Object.entries.
+function defineEntry(map, key, value) {
+  Object.defineProperty(map, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
+
 function parseYamlMap(lines, position, indent) {
   const map = {};
   while (
@@ -1461,7 +1496,7 @@ function parseYamlMap(lines, position, indent) {
     const result = entry.rest
       ? inlineValue(entry.rest, lines, position + 1, indent)
       : childValue(lines, position + 1, indent, true);
-    map[entry.key] = result.value;
+    defineEntry(map, entry.key, result.value);
     position = result.position;
   }
   return { value: map, position };
@@ -1718,7 +1753,9 @@ function matrixCombinations(matrix) {
       )
     );
     if (matches.length)
-      for (const match of matches) Object.assign(match.values, entry);
+      for (const match of matches)
+        for (const [key, value] of Object.entries(entry))
+          defineEntry(match.values, key, value);
     else standalone.push({ ...entry });
   }
   const all = [...combinations.map(({ values }) => values), ...standalone];
@@ -4524,4 +4561,72 @@ test('unsupported workflow path patterns are refused before comparing', () => {
   for (const gate of WORKFLOW_GATES)
     for (const glob of gate.paths ?? [])
       assert.doesNotThrow(() => matchesWorkflowPath('', glob), glob);
+});
+
+test('hyphenated model IDs keep their family in every family', () => {
+  for (const [name, family] of [
+    ['gemini-2.5-pro', 'google'],
+    ['gemini-2-5-pro', 'google'],
+    ['Gemini-2.0-Flash-Exp', 'google'],
+    ['gemini-pro', 'google'],
+    ['codex-mini-latest', 'openai'],
+    ['gpt-5-codex', 'openai'],
+    ['o4-mini', 'openai'],
+    ['opus-4-1', 'anthropic'],
+    ['sonnet-4.5', 'anthropic'],
+    ['grok-4', 'xai'],
+  ]) {
+    assert.deepEqual(
+      trailerFamilies({ name, email: 'x@example.com' }),
+      [family],
+      name
+    );
+    assert.deepEqual(
+      trailerFamilies({
+        name: `Cursor (${name})`,
+        email: 'cursoragent@cursor.com',
+      }),
+      [family, 'cursor'].sort(),
+      name
+    );
+  }
+  // A word that merely begins with a model word is not a model ID.
+  for (const name of ['gemini-smith', 'opus-magnum', 'Gemini Smith'])
+    assert.deepEqual(
+      trailerFamilies({ name, email: 'x@example.com' }),
+      [],
+      name
+    );
+});
+
+test('a block scalar keeps exactly the line breaks written at the end of the file', () => {
+  const name = source => parseWorkflowYaml(source).name;
+  for (const [chomp, none, one, two] of [
+    ['+', 'Build', 'Build\n', 'Build\n\n'],
+    ['', 'Build', 'Build\n', 'Build\n'],
+    ['-', 'Build', 'Build', 'Build'],
+  ]) {
+    const source = `name: |${chomp}\n  Build`;
+    assert.equal(name(source), none, chomp + ' none');
+    assert.equal(name(source + '\n'), one, chomp + ' one');
+    assert.equal(name(source + '\n\n'), two, chomp + ' two');
+  }
+  // A block followed by another key keeps its own line break.
+  assert.deepEqual(parseWorkflowYaml('a: |+\n  Build\n\nb: c'), {
+    a: 'Build\n\n',
+    b: 'c',
+  });
+});
+
+test('every YAML key, __proto__ included, is an own entry', () => {
+  const source =
+    'on: pull_request\njobs:\n  test:\n    runs-on: x\n  __proto__:\n    runs-on: x\n';
+  const document = parseWorkflowYaml(source);
+  assert.deepEqual(Object.keys(document.jobs), ['test', '__proto__']);
+  assert.equal(Object.getPrototypeOf(document.jobs), Object.prototype);
+  assert.deepEqual(workflowJobChecks(source), ['test', '__proto__']);
+  const flow = parseWorkflowYaml(
+    'on: pull_request\njobs: { test: { runs-on: x }, __proto__: { runs-on: x } }\n'
+  );
+  assert.deepEqual(Object.keys(flow.jobs), ['test', '__proto__']);
 });

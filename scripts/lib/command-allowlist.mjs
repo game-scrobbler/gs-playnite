@@ -1097,7 +1097,10 @@ function classifyGit(tokens, dir, mode = {}) {
   if (!sub) return deny('git without a subcommand');
   const args = tokens.slice(index + 1).map(token => token.value);
   const skip = hookSkipOption(sub, args);
-  if (skip) return deny(`${skip}, which AGENTS.md prohibits (--no-verify)`);
+  if (skip)
+    return deny(
+      `${skip}, which AGENTS.md prohibits (hooks and signing are never bypassed: --no-verify, --no-gpg-sign)`
+    );
   if (sub === 'push') {
     const reason = pushFormReason(tokens.slice(index + 1));
     if (reason) return deny(reason);
@@ -1295,6 +1298,28 @@ const HOOK_SKIPPING = new Map([
     },
   ],
   ['push', { short: '', long: [] }],
+  [
+    'tag',
+    {
+      short: 'mFu',
+      long: [
+        'message',
+        'file',
+        'local-user',
+        'cleanup',
+        'trailer',
+        'sort',
+        'format',
+        'contains',
+        'no-contains',
+        'merged',
+        'no-merged',
+        'points-at',
+        'color',
+        'column',
+      ],
+    },
+  ],
 ]);
 
 /**
@@ -1314,6 +1339,11 @@ function hookSkipOption(sub, args) {
     if (arg.startsWith('--')) {
       const name = arg.slice(2).split('=')[0];
       if (name.length >= 5 && 'no-verify'.startsWith(name)) return arg;
+      // Turning commit or tag signing off (`--no-gpg-sign`, tag's
+      // `--no-sign`, and the prefixes Git accepts).
+      if (name.length >= 4 && 'no-gpg-sign'.startsWith(name)) return arg;
+      if (sub === 'tag' && name.length >= 5 && 'no-sign'.startsWith(name))
+        return arg;
       if (
         !arg.includes('=') &&
         name &&
@@ -1409,11 +1439,22 @@ const GH_FORMS = {
 const MERGE_HINT =
   'merge through `node scripts/merge-pr.mjs --pr <number> --expected-head <full-sha> --merge`';
 
+// gh options that take the next word as their value (a body, a title, a
+// label, a jq filter...). That word is text, never an option: `--body -R`
+// is a comment saying -R.
+const GH_VALUE_OPTION =
+  /^(?:-[btFlamprBHqTLsSAX]|--(?:body|title|body-file|label|assignee|milestone|project|base|head|reviewer|jq|template|json|limit|state|search|author|add-label|remove-label|add-assignee|remove-assignee|add-reviewer|remove-reviewer|add-project|remove-project|method|field|raw-field|header|input|preview|cache|branch|commit|workflow|event|user|status|created|job|name|description|color|ref|env|org|repos|visibility|body-text|subject))$/;
+
 function classifyGh(tokens) {
   const args = [];
+  const values = new Set();
   for (let index = 1; index < tokens.length; index++) {
     const value = tokens[index].value;
-    if (value === '-R' || value === '--repo') {
+    if (GH_VALUE_OPTION.test(value) && index + 1 < tokens.length) {
+      args.push(tokens[index], tokens[index + 1]);
+      values.add(tokens[index + 1]);
+      index++;
+    } else if (value === '-R' || value === '--repo') {
       const repo = tokens[index + 1]?.value;
       if (!repo || !GH_REPO.test(repo))
         return deny('gh --repo without owner/repo');
@@ -1431,7 +1472,7 @@ function classifyGh(tokens) {
   // gs-playnite documents no `gh variable set` or `gh workflow run`, so
   // gs-mono's TEAM_DIGEST_MENTIONS and team-digest.yml exceptions are dropped.
   if (group && GH_FORMS[group]?.includes(action)) {
-    if (args.some(token => /^--auto$/.test(token.value)))
+    if (args.some(token => !values.has(token) && /^--auto$/.test(token.value)))
       return deny('gh --auto');
     return { ok: true };
   }

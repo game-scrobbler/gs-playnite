@@ -1319,6 +1319,21 @@ test(
   }
 );
 
+// The real git executable, for a PATH that has Git but not node.
+const gitExe = (() => {
+  if (process.platform !== 'win32') return null;
+  try {
+    return (
+      execFileSync('where.exe', ['git'], { encoding: 'utf8' })
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .find(line => /git\.exe$/i.test(line)) ?? null
+    );
+  } catch {
+    return null;
+  }
+})();
+
 const windowsPowerShell = (() => {
   const path = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
   return process.platform === 'win32' && existsSync(path) ? path : null;
@@ -1326,7 +1341,7 @@ const windowsPowerShell = (() => {
 
 test(
   'the Codex commandWindows forms run under Windows PowerShell 5.1',
-  { skip: !windowsPowerShell },
+  { skip: !windowsPowerShell || !gitExe },
   () => {
     const run = (command, input, env = process.env) =>
       spawnSync(
@@ -1353,17 +1368,36 @@ test(
       });
       assert.equal(silent.status, 0, silent.stderr);
       assert.equal(silent.stdout.trim(), '');
-      // Without node: exit 2 with the reason on stderr.
-      const missing = run(
-        hook.commandWindows,
-        {},
-        {
+      // Without node but with Git: the checkout is found, launching node
+      // fails, and the command exits 2 with the reason on stderr.
+      const gitBin = mkdtempSync(join(tmpdir(), 'gs-push-guard-gitbin-'));
+      try {
+        writeFileSync(join(gitBin, 'git.cmd'), `@"${gitExe}" %*\r\n`);
+        const env = {
           ...process.env,
-          PATH: `${process.env.SystemRoot ?? 'C:/Windows'}/System32`,
-        }
-      );
-      assert.equal(missing.status, 2, hook.commandWindows);
-      assert.match(missing.stderr, /Blocked because the guard could not run/);
+          PATH: `${gitBin};${process.env.SystemRoot ?? 'C:/Windows'}/System32`,
+        };
+        const found = run('git rev-parse --show-toplevel', {}, env);
+        assert.equal(
+          found.stdout.trim().replace(/\\/g, '/').toLowerCase(),
+          repoRoot.replace(/\\/g, '/').replace(/\/$/, '').toLowerCase(),
+          'Git finds the checkout with this PATH'
+        );
+        assert.notEqual(
+          run('node --version', {}, env).status,
+          0,
+          'node is absent'
+        );
+        const missing = run(hook.commandWindows, {}, env);
+        assert.equal(missing.status, 2, hook.commandWindows);
+        assert.match(
+          missing.stderr,
+          /'?node'? is not recognized|CommandNotFound/
+        );
+        assert.match(missing.stderr, /Blocked because the guard could not run/);
+      } finally {
+        rmSync(gitBin, { recursive: true, force: true });
+      }
     }
   }
 );
