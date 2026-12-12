@@ -13,9 +13,12 @@ import {
 import {
   assertReady,
   CROSS_MODEL_NEEDS_GRAPHQL,
+  GH_API_TIMEOUT_MS,
+  ghApi,
   ghApiArgs,
   MergeGuardError,
   matchesWorkflowPath,
+  requiredWorkflowChecks,
   parseArgs,
   REPOSITORY,
   reviewThreads,
@@ -219,6 +222,34 @@ function fixture(
   };
   return { api, writes };
 }
+
+test('a stalled gh api call is bounded and fails the request', () => {
+  let options;
+  const timedOut = (command, args, given) => {
+    options = given;
+    throw Object.assign(new Error('spawnSync gh ETIMEDOUT'), {
+      code: 'ETIMEDOUT',
+    });
+  };
+  assert.throws(
+    () => ghApi('repos/' + REPOSITORY + '/pulls/1', {}, timedOut),
+    /GitHub API request timed out: repos\/.*\/pulls\/1/
+  );
+  assert.ok(Number.isFinite(GH_API_TIMEOUT_MS) && GH_API_TIMEOUT_MS > 0);
+  assert.equal(options.timeout, GH_API_TIMEOUT_MS);
+  assert.equal(options.killSignal, 'SIGKILL');
+  assert.throws(
+    () =>
+      ghApi('repos/' + REPOSITORY + '/pulls/1', {}, () => {
+        throw new Error('exit 1');
+      }),
+    /GitHub API request failed: /
+  );
+  assert.deepEqual(
+    ghApi('repos/' + REPOSITORY + '/pulls/1', {}, () => '{"number":1}'),
+    { number: 1 }
+  );
+});
 
 test('every gh api call is pinned to github.com', () => {
   for (const method of ['GET', 'POST', 'PUT']) {
@@ -922,8 +953,12 @@ test('a lost merge response is resolved from the PR, or reported as unknown', as
   for (const [after, outcome] of [
     // GitHub merged before the response was lost: the merge is verified.
     [{ merged: true, merge_commit_sha: mergedSha, state: 'closed' }, 'merged'],
-    // Not merged: a plain failure.
-    [{ merged: false, state: 'open' }, /reports the PR as open and not merged/],
+    // Still open and unmerged: GitHub may yet merge it, so the outcome is
+    // unknown rather than a plain failure.
+    [
+      { merged: false, state: 'open' },
+      /MERGE OUTCOME UNKNOWN: .*still reports the PR as open and not merged.*Check PR 273/,
+    ],
     // The PR cannot be read either: unknown.
     [new Error('offline'), /MERGE OUTCOME UNKNOWN: .*Check PR 273/],
   ]) {
@@ -1021,6 +1056,11 @@ class YamlUnclosed extends Error {}
 const QUOTE_START = /(?:^\s*|[[{,]\s*|:\s+|^\s*(?:-\s+)+)(?:[&!]\S*\s+)?$/;
 
 function stripYamlComment(line) {
+  return scanYamlLine(line).stripped;
+}
+
+// A line without its comment, or null with the quote character left open.
+function scanYamlLine(line) {
   let quote = null;
   for (let index = 0; index < line.length; index++) {
     const char = line[index];
@@ -1036,10 +1076,10 @@ function stripYamlComment(line) {
     )
       quote = char;
     else if (char === '#' && (index === 0 || /\s/.test(line[index - 1])))
-      return line.slice(0, index).trimEnd();
+      return { stripped: line.slice(0, index).trimEnd(), quote: null };
   }
   // An open quote continues on the next line (a multi-line quoted scalar).
-  return quote ? null : line.trimEnd();
+  return { stripped: quote ? null : line.trimEnd(), quote };
 }
 
 const BLOCK_SCALAR =
@@ -1095,7 +1135,7 @@ function yamlLines(source) {
       block.style,
       block.chomp,
       block.explicit,
-      block.entry.indent,
+      block.parent,
       block.raw
     );
     block.entry.text = block.prefix + JSON.stringify(value);
@@ -1106,7 +1146,7 @@ function yamlLines(source) {
   for (const raw of source.split(/\r?\n/)) {
     let indent = /^ */.exec(raw)[0].length;
     if (block) {
-      if (!raw.trim() || indent > block.entry.indent) {
+      if (!raw.trim() || indent > block.parent) {
         block.raw.push(raw);
         continue;
       }
@@ -1116,6 +1156,7 @@ function yamlLines(source) {
     if (open) {
       // YAML folding inside quotes: a line break is a space, an empty line
       // a line feed, and in double quotes a trailing \ joins with nothing.
+      // In single quotes a backslash is an ordinary character.
       const piece = raw.trim();
       if (!piece) {
         open.text += '\n';
@@ -1123,7 +1164,11 @@ function yamlLines(source) {
         continue;
       }
       let joiner = open.blank ? '' : ' ';
-      if (!open.blank && /(?:^|[^\\])(?:\\\\)*\\$/.test(open.text)) {
+      if (
+        open.quote === '"' &&
+        !open.blank &&
+        /(?:^|[^\\])(?:\\\\)*\\$/.test(open.text)
+      ) {
         open.text = open.text.slice(0, -1);
         joiner = '';
       }
@@ -1131,9 +1176,9 @@ function yamlLines(source) {
       indent = open.indent;
     } else if (/^ *\t/.test(raw))
       throw new Error('cannot read tab indentation');
-    const stripped = stripYamlComment(joined);
+    const { stripped, quote } = scanYamlLine(joined);
     if (stripped === null) {
-      open = { indent, text: joined.trimEnd(), blank: false };
+      open = { indent, text: joined.trimEnd(), blank: false, quote };
       continue;
     }
     open = null;
@@ -1145,8 +1190,12 @@ function yamlLines(source) {
     const scalar = BLOCK_SCALAR.exec(text);
     if (scalar) {
       if (scalar[3] && scalar[5]) throw new Error('cannot read ' + text);
+      // In `- key: |` the block belongs to the key, so it ends at the key's
+      // column, not the dash's; in `- |` it is the item itself.
+      const dashes = /^(?:-\s+)+(?=[^\s|>])/.exec(text);
       block = {
         entry,
+        parent: indent + (dashes ? dashes[0].length : 0),
         prefix: scalar[1],
         style: scalar[2],
         chomp: scalar[3] || scalar[5],
@@ -1335,9 +1384,13 @@ function inlineValue(rest, lines, position, indent) {
   if (/^[[{]/.test(rest)) {
     let text = rest;
     for (;;) {
+      // An unclosed attempt may already have defined anchors from text that
+      // the retry reads again, so each attempt starts from the same anchors.
+      const anchors = new Map(yamlAnchors);
       try {
         return { value: parseFlow(text), position };
       } catch (error) {
+        yamlAnchors = anchors;
         if (
           !(error instanceof YamlUnclosed) ||
           position >= lines.length ||
@@ -1539,6 +1592,20 @@ function prTriggerProblems(config, gatePaths) {
     : [];
   if (missing.length) problems.push('types omits ' + missing.join(', '));
   if (config['paths-ignore']) problems.push('paths-ignore skips runs');
+  // The guard reads only literal paths, * and **: a workflow pattern it
+  // cannot read (such as `!docs/**`) is refused before the lists compare.
+  const unsupported = [...(config.paths ?? []), ...(gatePaths ?? [])].filter(
+    pattern => {
+      try {
+        matchesWorkflowPath('', pattern);
+        return false;
+      } catch {
+        return true;
+      }
+    }
+  );
+  if (unsupported.length)
+    problems.push('unsupported path patterns: ' + unsupported.join(', '));
   if (JSON.stringify(config.paths ?? null) !== JSON.stringify(gatePaths))
     problems.push('paths differ from the gate');
   return problems;
@@ -4341,4 +4408,120 @@ test('cross-model review: third round of review-thread regressions from PR #475'
     assert.equal(result.merged, true);
     assert.equal(writes.length, 1);
   }
+});
+
+test('a nested parenthesized model name keeps its family', () => {
+  assert.deepEqual(
+    trailerFamilies({
+      name: 'Cursor (claude-opus-5-5 (1M context))',
+      email: 'cursoragent@cursor.com',
+    }),
+    ['anthropic', 'cursor']
+  );
+  assert.deepEqual(
+    trailerFamilies({
+      name: 'Cursor (Claude)',
+      email: 'cursoragent@cursor.com',
+    }),
+    ['anthropic', 'cursor']
+  );
+  // An unmatched parenthesis stays text around the closed groups.
+  assert.ok(
+    trailerFamilies({
+      name: 'Cursor (claude-opus-5-5 (1M context)',
+      email: 'cursoragent@cursor.com',
+    }).includes('cursor')
+  );
+});
+
+test('a separate sign-off after a prose-led coauthor footer keeps the coauthor', () => {
+  const coauthor = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>';
+  assert.deepEqual(
+    parseTrailers(
+      `fix: x\n\nBody.\n\nJoint work.\nAdditional note.\n${coauthor}\n\nSigned-off-by: Jo <jo@example.com>`
+    ),
+    [{ name: 'Claude Opus 5.5', email: 'noreply@anthropic.com' }]
+  );
+  assert.equal(
+    parseTrailers(
+      `fix: x\n\nJoint work.\n${coauthor}\nRefs: #1\n\nSigned-off-by: Jo <jo@example.com>`
+    ).length,
+    1
+  );
+  // Prose after the field, a fenced example, or an unrelated paragraph
+  // between keeps the field outside the footer.
+  for (const message of [
+    `docs: x\n\nAdd a line such as\n${coauthor}\nto each agent commit.\n\nSigned-off-by: Jo <jo@example.com>`,
+    `docs: x\n\n\`\`\`\n${coauthor}\n\`\`\`\n\nSigned-off-by: Jo <jo@example.com>`,
+    `docs: x\n\nJoint work.\n${coauthor}\n\nUnrelated prose.\n\nSigned-off-by: Jo <jo@example.com>`,
+  ])
+    assert.deepEqual(parseTrailers(message), [], message);
+});
+
+test('a backslash ending a single-quoted line is kept as text', () => {
+  const config = triggerConfig(
+    workflowTriggers(
+      "on:\n  pull_request:\n    branches: ['Build \\\n      Test']\n"
+    ).get('pull_request')
+  );
+  assert.deepEqual(config.branches, ['Build \\ Test']);
+  // In double quotes it still joins the lines with nothing.
+  const doubled = triggerConfig(
+    workflowTriggers(
+      'on:\n  pull_request:\n    branches: ["Build \\\n      Test"]\n'
+    ).get('pull_request')
+  );
+  assert.deepEqual(doubled.branches, ['Build Test']);
+});
+
+test('a retried flow list does not keep anchors from the unclosed attempt', () => {
+  const config = triggerConfig(
+    workflowTriggers(
+      'x: &x main\non:\n  pull_request:\n    branches-ignore: [*x, &x release,\n      *x]\n'
+    ).get('pull_request')
+  );
+  assert.deepEqual(config['branches-ignore'], ['main', 'release', 'release']);
+});
+
+test('a block scalar in a sequence-item map ends at the key column', () => {
+  const parsed = parseWorkflowYaml(
+    'items:\n  - build-mode: |-\n      manual\n    language: java-kotlin\n  - build-mode: >\n      a\n      b\n    language: c\n'
+  );
+  assert.deepEqual(parsed.items, [
+    { 'build-mode': 'manual', language: 'java-kotlin' },
+    { 'build-mode': 'a b\n', language: 'c' },
+  ]);
+  // A block that is the item itself still ends at the dash.
+  assert.deepEqual(
+    parseWorkflowYaml('items:\n  - |\n    text\n  - next\n').items,
+    ['text\n', 'next']
+  );
+});
+
+test('unsupported workflow path patterns are refused before comparing', () => {
+  const config = { paths: ['docs/**', '!docs/private/**'] };
+  assert.deepEqual(prTriggerProblems(config, ['docs/**', '!docs/private/**']), [
+    'unsupported path patterns: !docs/private/**, !docs/private/**',
+  ]);
+  assert.deepEqual(prTriggerProblems({ paths: ['docs/**'] }, ['docs/**']), []);
+  // The guard validates every gate pattern, even with no matching path.
+  const gates = [
+    { paths: ['apps/a/**'], checks: ['a'] },
+    { paths: ['!docs/**'], checks: ['b'] },
+  ];
+  assert.throws(
+    () => requiredWorkflowChecks(['apps/a/x'], gates),
+    /Unsupported workflow path pattern: !docs/
+  );
+  assert.throws(() => requiredWorkflowChecks([], gates), /Unsupported/);
+  assert.deepEqual(
+    requiredWorkflowChecks(
+      ['apps/a/x'],
+      [gates[0], { paths: null, checks: ['c'] }]
+    ),
+    ['a', 'c']
+  );
+  for (const gate of WORKFLOW_GATES)
+    for (const glob of gate.paths ?? [])
+      assert.doesNotThrow(() => matchesWorkflowPath('', glob), glob);
 });

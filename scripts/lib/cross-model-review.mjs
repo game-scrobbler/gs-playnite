@@ -77,23 +77,26 @@ function modelNameFamilies(name, knownAddress) {
 }
 
 // Split a name into its text outside parentheses and each closed
-// parenthesized group, in one forward pass. An unmatched `(` stays text.
+// parenthesized group, in one forward pass, nested groups included. An
+// unmatched `(` stays text.
 function nameParts(name) {
   let outer = '';
   const groups = [];
-  let group = null;
+  // Each open parenthesis starts a group; a nested group is a part of its
+  // own, so `Cursor (claude-opus-5-5 (1M context))` yields `claude-opus-5-5`
+  // and `1M context`. A parenthesis never closed stays in the text around it.
+  const open = [];
   for (const char of name) {
     if (char === '(') {
-      if (group !== null) outer += '(' + group;
-      group = '';
-    } else if (char === ')' && group !== null) {
-      groups.push(group);
-      outer += ' ';
-      group = null;
-    } else if (group !== null) group += char;
+      open.push('');
+    } else if (char === ')' && open.length) {
+      groups.push(open.pop());
+      if (open.length) open[open.length - 1] += ' ';
+      else outer += ' ';
+    } else if (open.length) open[open.length - 1] += char;
     else outer += char;
   }
-  if (group !== null) outer += '(' + group;
+  for (const text of open) outer += '(' + text;
   return { outer, groups };
 }
 
@@ -169,7 +172,8 @@ export function parseTrailers(message) {
   // paragraph of its own when the final paragraph is not a trailer block,
   // such as a coauthor field followed by a generator note. When the message
   // ends in such a paragraph of sign-offs and annotations and the paragraph
-  // before it opens with a field, drop the appended paragraph so the
+  // before it opens with a field or ends in coauthor and other fields, drop
+  // the appended paragraph so the
   // message's own final paragraph is read as written. A prose paragraph
   // that merely quotes a field stays outside the footer.
   const lastBlank = lines.findLastIndex(line => !line.trim());
@@ -183,7 +187,19 @@ export function parseTrailers(message) {
     while (end > 1 && !lines[end - 1].trim()) end--;
     let start = end;
     while (start > 1 && lines[start - 1].trim()) start--;
-    if (end > start && footerField.test(lines[start])) lines.length = end;
+    // The paragraph before is the message's own footer when it opens with a
+    // field or ends in a run of fields that starts with a coauthor field.
+    const tail = lines.slice(start, end);
+    const coauthor = tail.findIndex(line => CO_AUTHOR_FIELD.test(line));
+    if (
+      tail.length &&
+      (footerField.test(tail[0]) ||
+        (coauthor !== -1 &&
+          tail
+            .slice(coauthor)
+            .every(line => footerField.test(line) || /^[ \t]/.test(line))))
+    )
+      lines.length = end;
   }
   for (let index = lines.length - 1; index > 0; index--) {
     if (

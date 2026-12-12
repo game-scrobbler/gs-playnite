@@ -86,26 +86,38 @@ export function rawMergeReason(input) {
   if (mcp) return { reason: mcp, merge: true };
   // Claude Code's PowerShell tool (Windows) carries the same tool_input.command.
   if (tool !== 'Bash' && tool !== 'PowerShell') return null;
+  // A missing or null command is malformed shell input: evaluate refuses
+  // anything that is not text.
   const command = input?.tool_input?.command;
-  if (command === undefined || command === null) return null;
   // A non-text command reaches evaluate as it is, which refuses it.
-  const text = typeof command === 'string' ? command : JSON.stringify(command);
+  const text =
+    typeof command === 'string' ? command : String(JSON.stringify(command));
   const result = evaluate(command, { powershell: tool === 'PowerShell' });
   if (!result.deny) return null;
   return {
     reason:
       'This command is refused because ' + result.deny + '. ' + FORMS_TEXT,
-    merge: mentionsMerge(text),
+    merge: looksLikeMerge(text),
   };
 }
 
-// Whether a refused command names a merge at all (quotes, escapes and carets
-// removed). Only then does the denial point at the merge guard; a pipe in
-// `git status | head` gets the syntax reason and the allowed forms alone.
-const mentionsMerge = text =>
-  /merge/i.test(
-    text.replace(/['"\x60^\\\u2018\u2019\u201a\u201b\u201c\u201d\u201e]/g, '')
+// Whether a refused command is a merge attempt (quotes, escapes and carets
+// removed): gh with merge (`gh pr merge`, also wrapped or quoted), the REST
+// merge route, a merge mutation name or auto-merge. Only then does the
+// denial point at the merge guard; `git log --grep=merge | head` gets the
+// syntax reason and the allowed forms alone.
+function looksLikeMerge(text) {
+  const plain = text.replace(
+    /['"\x60^\\\u2018\u2019\u201a\u201b\u201c\u201d\u201e]/g,
+    ''
   );
+  return (
+    /(?<![A-Za-z0-9])gh(?![A-Za-z0-9])[\s\S]*merge/i.test(plain) ||
+    MERGE_ROUTE.test(plain) ||
+    MERGE_MUTATION.test(plain) ||
+    /auto-?merge/i.test(plain)
+  );
+}
 
 export function decide(input) {
   const found = rawMergeReason(input);

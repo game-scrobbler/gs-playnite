@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/scripts/block-raw-pr-merge.mjs\" || exit 2"
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/block-raw-pr-merge.mjs\" || { echo '[merge guard] Blocked because the guard could not run (node missing or the guard failed); run the command again once it works.' >&2; exit 2; }",
+            "commandWindows": "node \"$(git rev-parse --show-toplevel)/scripts/block-raw-pr-merge.mjs\"; if (-not $? -or $LASTEXITCODE -ne 0) { [Console]::Error.WriteLine('[merge guard] Blocked because the guard could not run (node missing or the guard failed); run the command again once it works.'); exit 2 }"
           }
         ]
       },
@@ -15,7 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/scripts/guard-git-push.mjs\" --codex || exit 2"
+            "command": "node \"$(git rev-parse --show-toplevel)/scripts/guard-git-push.mjs\" --codex || { echo '[git push guard] Blocked because the guard could not run (node missing or the guard failed); run the command again once it works.' >&2; exit 2; }",
+            "commandWindows": "node \"$(git rev-parse --show-toplevel)/scripts/guard-git-push.mjs\" --codex; if (-not $? -or $LASTEXITCODE -ne 0) { [Console]::Error.WriteLine('[git push guard] Blocked because the guard could not run (node missing or the guard failed); run the command again once it works.'); exit 2 }"
           }
         ]
       }

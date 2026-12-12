@@ -88,7 +88,9 @@ const remoteKey = (rawKey, variable) => {
   return match && match[2].toLowerCase() === variable ? match[1] : null;
 };
 
-const isHeadAlias = ref => /^(?:head|@)$/i.test(ref);
+// Exactly HEAD or @: Git reads a differently cased `head` as a ref name (a
+// local tag called head on a case-sensitive filesystem), so it is looked up.
+const isHeadAlias = ref => ref === 'HEAD' || ref === '@';
 
 // remote.<name>.mirror as Git reads it: the last value in config order
 // (local overrides global), and any value Git would reject keeps the push
@@ -384,8 +386,9 @@ export function decide(input, options = {}) {
   const mcpReason = mcpWriteReason(tool, input?.tool_input);
   if (mcpReason) return intervention(mcpReason, codex);
   if (!SHELL_TOOLS.has(tool)) return null;
+  // A missing or null command is malformed shell input, refused like any
+  // other command that is not text.
   const command = input?.tool_input?.command;
-  if (command === undefined || command === null) return null;
   if (typeof command !== 'string')
     return allowlistDenial('the command is not text');
   const verdict = shellVerdict(

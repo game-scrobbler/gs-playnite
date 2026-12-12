@@ -27,6 +27,22 @@ export const WORKFLOW_GATES = [
 
 export class MergeGuardError extends Error {}
 
+// The checks the changed paths require. Every gate pattern is validated first,
+// so an unsupported pattern refuses even when no changed path reaches it.
+export function requiredWorkflowChecks(paths, gates = WORKFLOW_GATES) {
+  for (const gate of gates)
+    for (const glob of gate.paths ?? []) matchesWorkflowPath('', glob);
+  return gates
+    .filter(
+      gate =>
+        gate.paths === null ||
+        paths.some(path =>
+          gate.paths.some(glob => matchesWorkflowPath(path, glob))
+        )
+    )
+    .flatMap(gate => gate.checks);
+}
+
 // The checked-in filters use only literal paths, * and **. GitHub path filters
 // include dotfiles; Node's filesystem glob matcher excludes them by default.
 // Refuse unsupported syntax if the workflow policy changes in the future.
@@ -110,18 +126,34 @@ export function ghApiArgs(endpoint, method = 'GET') {
   return args;
 }
 
-export function ghApi(endpoint, { method = 'GET', body } = {}) {
+// A stalled `gh` process must not hold the guard forever: each call is killed
+// after this bound. A timed-out read fails the check; a timed-out merge
+// request is resolved by reading the PR, or reported as unknown.
+export const GH_API_TIMEOUT_MS = 120_000;
+
+export function ghApi(
+  endpoint,
+  { method = 'GET', body } = {},
+  exec = execFileSync
+) {
   const args = ghApiArgs(endpoint, method);
   let raw;
   try {
-    raw = execFileSync('gh', args, {
+    raw = exec('gh', args, {
       input: body === undefined ? undefined : JSON.stringify(body),
       encoding: 'utf8',
       maxBuffer: 32 * 1024 * 1024,
       windowsHide: true,
+      timeout: GH_API_TIMEOUT_MS,
+      killSignal: 'SIGKILL',
     });
-  } catch {
-    throw new MergeGuardError('GitHub API request failed: ' + endpoint);
+  } catch (error) {
+    throw new MergeGuardError(
+      'GitHub API request ' +
+        (error?.code === 'ETIMEDOUT' ? 'timed out' : 'failed') +
+        ': ' +
+        endpoint
+    );
   }
   try {
     return JSON.parse(raw);
@@ -916,13 +948,7 @@ export function assertReady(
       ? [file.filename, file.previous_filename]
       : [file.filename]
   );
-  const required = WORKFLOW_GATES.filter(
-    gate =>
-      gate.paths === null ||
-      paths.some(path =>
-        gate.paths.some(glob => matchesWorkflowPath(path, glob))
-      )
-  ).flatMap(gate => gate.checks);
+  const required = requiredWorkflowChecks(paths);
   for (const name of required) {
     const trusted = checks.filter(
       check => check.name === name && check.app?.slug === 'github-actions'
@@ -1015,9 +1041,13 @@ async function mergeOutcome(api, root, number) {
   }
   if (pull?.merged === true && SHA.test(pull.merge_commit_sha ?? ''))
     return { merged: true, sha: pull.merge_commit_sha };
+  // An open, unmerged PR does not prove the merge failed: GitHub may still
+  // be processing a request whose response was lost. Only a merge is proof.
   if (pull?.merged === false && pull.state === 'open')
     throw new MergeGuardError(
-      'The merge request failed and GitHub reports the PR as open and not merged'
+      'MERGE OUTCOME UNKNOWN: the merge request failed and GitHub still reports the PR as open and not merged, which may change while GitHub processes the request. Check PR ' +
+        number +
+        ' on GitHub before retrying'
     );
   throw new MergeGuardError(
     'MERGE OUTCOME UNKNOWN: the merge request failed and the PR state could not be confirmed. Check PR ' +

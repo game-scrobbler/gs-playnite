@@ -10,7 +10,7 @@
 // exits 2 (a block) when node fails. Cursor still fails open then: its
 // failClosed option also blocks on empty output, which is how this hook says
 // "no objection".
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 
 // Below every host's hook timeout (30 s in .claude/settings.json, 20 s in
 // .cursor/hooks.json, Codex's 600 s default), with room for the Git calls the
@@ -83,12 +83,16 @@ export function decideFailClosed({
 }) {
   return new Promise(resolveDecision => {
     let settled = false;
+    let closed = false;
     let child;
     const finish = decision => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (child && child.exitCode === null && child.signalCode === null) {
+      // A decision that did not end with the process closing (a timeout, a
+      // spawn error): stop everything it started. Normal replies come after
+      // close and need no cleanup.
+      if (child && !closed) {
         killTree(child);
         child.unref();
         child.stdout?.destroy();
@@ -125,6 +129,7 @@ export function decideFailClosed({
     child.stdout.on('data', chunk => (out += chunk));
     child.once('error', error => fail(String(error?.message ?? error)));
     child.once('close', (code, signal) => {
+      closed = true;
       // A process that crashed or exited non-zero may have printed a
       // complete answer first; it does not count.
       if (code !== 0) {
@@ -152,25 +157,29 @@ export function decideFailClosed({
   });
 }
 
-// Kills the decision process and every process it started (the Git
-// lookups), which would otherwise run on to their own timeouts.
+// Stops the decision process and every process it started (the Git
+// lookups), which would otherwise run on to their own timeouts, without
+// waiting on anything, so the denial still goes out on time.
+// POSIX: the decision process leads its own process group; the group is
+// signalled even when the leader has already exited, since a helper it
+// started may still hold the group open.
+// Windows: Node puts every process it spawns in a job object that kills the
+// job's processes when its last handle closes, so terminating the decision
+// process also ends the Git processes it started (and this process's own
+// exit would end the decision process). No synchronous taskkill.
 function killTree(child) {
-  try {
-    if (process.platform === 'win32')
-      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
-        stdio: 'ignore',
-        windowsHide: true,
-        timeout: 5000,
-      });
-    else process.kill(-child.pid, 'SIGKILL');
-  } catch {
-    // Already gone.
-  }
-  try {
-    child.kill('SIGKILL');
-  } catch {
-    // Already gone.
-  }
+  if (process.platform !== 'win32')
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      // The group is already gone.
+    }
+  if (child.exitCode === null && child.signalCode === null)
+    try {
+      child.kill('SIGKILL');
+    } catch {
+      // Already gone.
+    }
 }
 
 /** Reads stdin to its end, or rejects at the deadline. */

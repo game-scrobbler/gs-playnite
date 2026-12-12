@@ -664,3 +664,90 @@ test('a git -C path with .. that does not resolve is an unknown directory', () =
   // Without .. the textual path is the one Git uses.
   assert.notEqual(dir('git -C some/dir push origin feature'), null);
 });
+
+test('a bare relative cd target is unknown (CDPATH); ./, ../, ~ and absolute paths are not', () => {
+  const dir = command => evaluate(command, { cwd: '/repo' }).pushes[0].dir;
+  assert.equal(dir('cd work && git push origin feature'), null);
+  assert.equal(dir('cd apps/work && git push origin feature'), null);
+  for (const command of [
+    'cd ./work && git push origin feature',
+    'cd ../work && git push origin feature',
+    'cd .. && git push origin feature',
+    'cd /repo/work && git push origin feature',
+    'cd ~/work && git push origin feature',
+  ])
+    assert.notEqual(dir(command), null, command);
+});
+
+test('tag and branch writes are found even when a value looks like a listing flag', () => {
+  const marked = command =>
+    evaluate(`${command} && git push origin feature`, {
+      cwd: '/repo',
+    }).pushes[0].afterRefChange === true;
+  for (const command of [
+    'git tag -m --list feature',
+    'git tag -F --list feature',
+    'git tag --message --list feature',
+    'git tag --file=--list feature',
+    'git tag -am x feature',
+    'git tag --annotate -m x v1',
+    'git tag -d v1',
+    'git tag feature',
+    'git branch -m --list feature',
+    'git branch -D old',
+    'git branch --delete old',
+    'git branch --unknown-option x',
+    'git branch feature',
+  ])
+    assert.equal(marked(command), true, command);
+  for (const command of [
+    'git tag',
+    'git tag -l',
+    'git tag -l v1',
+    'git tag --list --sort=-creatordate',
+    'git tag -n5',
+    'git branch',
+    'git branch -a',
+    'git branch -vv',
+    'git branch --show-current',
+    'git branch --contains HEAD',
+    'git branch --list feature',
+  ])
+    assert.equal(marked(command), false, command);
+});
+
+test('one option scan decides --no-verify and -n, as Git parses them', () => {
+  for (const command of [
+    'git commit --fil --no-verify',
+    'git commit --file --no-verify',
+    'git commit --allow-empty --message -n',
+    'git commit -m -n',
+    'git commit -mn',
+    'git commit -F -n',
+    'git commit -- -n',
+    'git merge -m -n feature',
+  ])
+    allowed(command);
+  for (const command of [
+    'git commit -n -m x',
+    'git commit -an -m x',
+    'git commit -nm x',
+    'git commit -m x -n',
+    'git commit --fil x --no-verify',
+    'git commit --no-verif -m x',
+  ])
+    denied(command, /no-verify/);
+});
+
+test('blank lines are scanned once when looking for dot sourcing', () => {
+  const blank = '\n'.repeat(40_000) + 'echo ok';
+  const started = Date.now();
+  assert.equal(isSensitive(blank), false);
+  assert.ok(Date.now() - started < 500, `${Date.now() - started} ms`);
+  for (const command of [
+    '. ./env.sh',
+    'x;\n  . ./env.sh',
+    'x &&\n\n. ./env.sh',
+  ])
+    assert.equal(isSensitive(command), true, command);
+});

@@ -138,16 +138,24 @@ test('generic MCP API tools cannot send REST or multiline GraphQL merges', () =>
   );
 });
 
-test('other tools and malformed input are ignored', () => {
+test('other tools are ignored; a shell tool without a text command is denied', () => {
   for (const input of [
     undefined,
     null,
     {},
     { tool_name: 'Read', tool_input: { file_path: 'gh pr merge 1' } },
-    { tool_name: 'Bash' },
-    { tool_name: 'Bash', tool_input: { command: null } },
   ])
     assert.equal(decide(input), null, JSON.stringify(input));
+  for (const input of [
+    { tool_name: 'Bash' },
+    { tool_name: 'Bash', tool_input: {} },
+    { tool_name: 'Bash', tool_input: { command: null } },
+    { tool_name: 'PowerShell', tool_input: { command: undefined } },
+  ]) {
+    const output = decide(input).hookSpecificOutput;
+    assert.equal(output.permissionDecision, 'deny', JSON.stringify(input));
+    assert.match(output.permissionDecisionReason, /not text/);
+  }
   assert.equal(
     verdict({
       tool_name: 'Bash',
@@ -182,6 +190,9 @@ test('an unsupported form is refused without implying a merge', () => {
     'git status | head',
     'git status\r',
     'git\u00a0status',
+    // A search for the word merge is not a merge (betamuncher :99).
+    'git log --grep=merge | head',
+    'git merge feature | tee merge.log',
   ]) {
     assert.match(reason(command), /Allowed forms/, command);
     assert.doesNotMatch(reason(command), /Merge with|may merge/, command);
@@ -222,7 +233,10 @@ test(
     const settings = JSON.parse(
       readFileSync(new URL('../.codex/hooks.json', import.meta.url), 'utf8')
     );
-    const hook = settings.hooks.PreToolUse[0].hooks[0];
+    // Find the merge hook by its script, not by its position.
+    const hook = settings.hooks.PreToolUse.flatMap(entry => entry.hooks).find(
+      entry => entry.command.includes('block-raw-pr-merge.mjs')
+    );
     const run = input =>
       execFileSync('sh', ['-c', hook.command], {
         cwd: new URL('../Services/', import.meta.url),
@@ -339,13 +353,14 @@ test('any mention of a merge mutation name in a GraphQL document is denied', () 
 });
 
 test('a non-text shell command is denied, not read as text', () => {
-  for (const command of [42, true, ['gh', 'pr', 'merge', '1'], { cmd: 'x' }])
-    assert.match(
-      decide({ tool_name: 'Bash', tool_input: { command } }).hookSpecificOutput
-        .permissionDecisionReason,
-      /not text/,
-      JSON.stringify(command)
-    );
+  for (const command of [42, true, ['gh', 'pr', 'merge', '1'], { cmd: 'x' }]) {
+    const output = decide({
+      tool_name: 'Bash',
+      tool_input: { command },
+    }).hookSpecificOutput;
+    assert.equal(output.permissionDecision, 'deny', JSON.stringify(command));
+    assert.match(output.permissionDecisionReason, /not text/);
+  }
 });
 
 test('the PowerShell tool gets the PowerShell reading (@name splats)', () => {

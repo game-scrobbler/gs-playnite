@@ -196,7 +196,9 @@ const EVAL_FLAG =
 // Expansion and grouping syntax: variables, substitutions, script blocks,
 // brace expansion, PowerShell expressions and the call or background `&`.
 const EXPANSION = /[$`(){}]|(?<!&)&(?!&)/;
-const DOT_SOURCE = /(?:^|[\r\n;&|(]\s*)\.\s/;
+// Blanks after a separator stop at a line break, so a run of blank lines is
+// scanned once, not once per line.
+const DOT_SOURCE = /(?:^|[\r\n;&|(])[^\S\r\n]*\.\s/;
 const CMD_VARIABLE = /%[^%\s]+%|![^!\s]+!/;
 const WRAPPERS_FOR_POSITION = new Set([
   'time',
@@ -649,6 +651,15 @@ function targetDir(token, base, mode) {
   return resolveDir(token.value, base);
 }
 
+// Bash searches CDPATH for a bare relative cd operand (`cd work`), and
+// PowerShell's Set-Location can resolve one against other providers, so only
+// an absolute path, ~, or a path starting with ./ or ../ has a known target.
+function cdTarget(token, base, mode) {
+  const value = token.value;
+  if (!/^(?:[/\\~]|[A-Za-z]:|\.\.?(?:[/\\]|$))/.test(value)) return null;
+  return targetDir(token, base, mode);
+}
+
 const hasParentStep = path => /(?:^|[/\\])\.\.(?:[/\\]|$)/.test(path);
 
 // Git changes into a -C directory with chdir, so on POSIX `link/..` is the
@@ -838,7 +849,7 @@ function classify(tokens, dir, mode = {}) {
           ? mode.cmd
             ? null // cmd.exe's bare cd prints the directory
             : homedir()
-          : targetDir(tokens[1], dir, mode),
+          : cdTarget(tokens[1], dir, mode),
     };
   }
   if (KEYWORDS.has(program.value.toLowerCase()))
@@ -1105,19 +1116,6 @@ function classifyGit(tokens, dir, mode = {}) {
     )
       return deny('git clone with -u, -c, --config or --template');
   }
-  if (sub === 'commit' && has(/^-[A-Za-z]*n[A-Za-z]*$/) && !has(/^-m$/))
-    return deny('git commit -n (--no-verify)');
-  if (sub === 'commit') {
-    for (let at = 0; at < args.length; at++) {
-      // -m takes the next word as the message; a short group with n skips hooks.
-      if (/^-m$|^-F$|^-C$|^-c$/.test(args[at])) {
-        at++;
-        continue;
-      }
-      if (/^-[A-Za-z]*n[A-Za-z]*$/.test(args[at]))
-        return deny('git commit -n (--no-verify)');
-    }
-  }
   if (sub === 'rebase' && has(/^(?:--exec(?:=|$)|-[A-Za-z]*x)/))
     return deny('git rebase --exec');
   if (sub === 'bisect' && args[0] === 'run') return deny('git bisect run');
@@ -1146,14 +1144,48 @@ function classifyGit(tokens, dir, mode = {}) {
 // runs, so a push chained after one of these is checked against stale state.
 // Committing, merging or rebasing in place only moves the current branch tip,
 // which no push check reads.
-const LISTING =
-  /^(?:-a|-r|-v|-vv|-l|--all|--remotes|--list|--verbose|--show-current|--no-color|--color(?:=.*)?|--sort=.*|--format=.*|--contains|--no-contains|--merged|--no-merged|--points-at)$/;
+// For branch and tag: the long options that only list (anything else may
+// create, delete, move, copy or re-point a ref), and those that take a value.
+const LISTING_LONG =
+  /^--(?:list|show-current|all|remotes|verbose|quiet|no-color|color(?:=.*)?|column(?:=.*)?|no-column|sort=.*|format=.*|ignore-case|omit-empty|abbrev(?:=.*)?|no-abbrev|contains(?:=.*)?|no-contains(?:=.*)?|merged(?:=.*)?|no-merged(?:=.*)?|points-at(?:=.*)?)$/;
+const LISTING_VALUE =
+  /^--(?:contains|no-contains|merged|no-merged|points-at|sort|format)$/;
 function changesRefs(sub, args) {
-  if (['branch', 'tag'].includes(sub))
-    return (
-      args.some(arg => !LISTING.test(arg)) &&
-      !args.some(arg => /^(?:-l|--list|--show-current)$/.test(arg))
-    );
+  if (['branch', 'tag'].includes(sub)) {
+    // Any write option counts, wherever it is: `git tag -m --list v1`
+    // creates v1, whatever `--list` looks like.
+    let listing = false;
+    let positional = false;
+    for (let at = 0; at < args.length; at++) {
+      const arg = args[at];
+      if (arg === '--') {
+        positional ||= at + 1 < args.length;
+        break;
+      }
+      if (/^-[^-]/.test(arg)) {
+        // -n<num> (tag) and -vv are listing; anything else in the group may write.
+        if (sub === 'tag' && /^-n\d*$/.test(arg)) continue;
+        if (
+          /^-[lrv]+$/.test(arg) ||
+          (sub === 'branch' && /^-[alrv]+$/.test(arg))
+        ) {
+          if (arg.includes('l')) listing = true;
+          continue;
+        }
+        // Any other short group (-m, -d, -am, an unknown letter) may write.
+        return true;
+      }
+      if (arg.startsWith('--')) {
+        if (!LISTING_LONG.test(arg)) return true;
+        if (/^--(?:list|show-current)$/.test(arg)) listing = true;
+        if (LISTING_VALUE.test(arg)) at++;
+        continue;
+      }
+      positional = true;
+    }
+    // A name without -l/--list creates a branch or tag.
+    return positional && !listing;
+  }
   return [
     'checkout',
     'switch',
@@ -1171,46 +1203,134 @@ function changesRefs(sub, args) {
 }
 
 // Subcommands with a --no-verify option (it skips the pre-commit,
-// commit-msg, pre-merge-commit, pre-rebase or pre-push hook), and the options
-// of each that take the next word as a value (a message is not an option).
+// commit-msg, pre-merge-commit, pre-rebase or pre-push hook): their short
+// options that take a value, their long options that take a value, and
+// whether a short -n means --no-verify (commit only; elsewhere it is
+// --no-stat or --dry-run).
 const HOOK_SKIPPING = new Map([
   [
     'commit',
-    /^(?:-[mFCct]|--(?:message|file|reuse-message|reedit-message|template|author|date|trailer|fixup|squash|cleanup|pathspec-from-file))$/,
+    {
+      short: 'mFCct',
+      long: [
+        'message',
+        'file',
+        'reuse-message',
+        'reedit-message',
+        'template',
+        'author',
+        'date',
+        'trailer',
+        'fixup',
+        'squash',
+        'cleanup',
+        'pathspec-from-file',
+      ],
+      n: true,
+    },
   ],
   [
     'merge',
-    /^(?:-[mFsX]|--(?:message|file|strategy|strategy-option|cleanup|into-name))$/,
+    {
+      short: 'mFsX',
+      long: [
+        'message',
+        'file',
+        'strategy',
+        'strategy-option',
+        'cleanup',
+        'into-name',
+      ],
+    },
   ],
   [
     'pull',
-    /^(?:-[sX]|--(?:strategy|strategy-option|upload-pack|depth|deepen|shallow-since|shallow-exclude|negotiation-tip))$/,
+    {
+      short: 'sX',
+      long: [
+        'strategy',
+        'strategy-option',
+        'upload-pack',
+        'depth',
+        'deepen',
+        'shallow-since',
+        'shallow-exclude',
+        'negotiation-tip',
+      ],
+    },
   ],
-  ['rebase', /^(?:-[sXx]|--(?:onto|strategy|strategy-option|exec|empty))$/],
+  [
+    'rebase',
+    {
+      short: 'sXx',
+      long: ['onto', 'strategy', 'strategy-option', 'exec', 'empty'],
+    },
+  ],
   [
     'am',
-    /^(?:-[pC]|--(?:directory|exclude|include|whitespace|resolvemsg|patch-format))$/,
+    {
+      short: 'pC',
+      long: [
+        'directory',
+        'exclude',
+        'include',
+        'whitespace',
+        'resolvemsg',
+        'patch-format',
+      ],
+    },
   ],
   [
     'cherry-pick',
-    /^(?:-[mX]|--(?:mainline|strategy|strategy-option|cleanup))$/,
+    {
+      short: 'mX',
+      long: ['mainline', 'strategy', 'strategy-option', 'cleanup'],
+    },
   ],
-  ['revert', /^(?:-[mX]|--(?:mainline|strategy|strategy-option|cleanup))$/],
-  ['push', /^$/],
+  [
+    'revert',
+    {
+      short: 'mX',
+      long: ['mainline', 'strategy', 'strategy-option', 'cleanup'],
+    },
+  ],
+  ['push', { short: '', long: [] }],
 ]);
 
-// The hook-skipping option a git command passes, or null. Git accepts any
-// unambiguous prefix of a long option (`--no-verif`). Search patterns and
-// other operands (`git grep -e --no-verify`) are not options.
+/**
+ * The hook-skipping option a git command passes, or null. One scan, as Git
+ * parses: an option's value is skipped (`--message -n` is a subject), a
+ * short group ends at its first value-taking letter (`-mn` is message "n",
+ * `-an` is -a -n), a long option may be any prefix Git accepts (`--fil`,
+ * `--no-verif`), and `--` ends the options. A prefix of a value-taking option
+ * that is also a prefix of another option is ambiguous, and Git refuses it.
+ */
 function hookSkipOption(sub, args) {
-  const takesValue = HOOK_SKIPPING.get(sub);
-  if (!takesValue) return null;
+  const spec = HOOK_SKIPPING.get(sub);
+  if (!spec) return null;
   for (let at = 0; at < args.length; at++) {
     const arg = args[at];
     if (arg === '--') return null;
-    if (/^--no-veri(?:fy?)?$/.test(arg) || arg.startsWith('--no-verify='))
-      return arg;
-    if (takesValue.test(arg)) at++;
+    if (arg.startsWith('--')) {
+      const name = arg.slice(2).split('=')[0];
+      if (name.length >= 5 && 'no-verify'.startsWith(name)) return arg;
+      if (
+        !arg.includes('=') &&
+        name &&
+        spec.long.some(option => option.startsWith(name))
+      )
+        at++;
+      continue;
+    }
+    if (!/^-[^-]/.test(arg)) continue;
+    for (let letter = 1; letter < arg.length; letter++) {
+      const char = arg[letter];
+      if (spec.n && char === 'n') return `git commit ${arg}`;
+      if (spec.short.includes(char)) {
+        if (letter === arg.length - 1) at++; // the value is the next word
+        break;
+      }
+    }
   }
   return null;
 }

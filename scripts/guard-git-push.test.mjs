@@ -367,12 +367,16 @@ test('tools other than the shell tools are ignored, and malformed input never cr
       tool_name: 'apply_patch',
       tool_input: { command: '+git push origin main' },
     },
+  ])
+    assert.equal(run(input), null, JSON.stringify(input));
+  // A shell tool without a text command is malformed input: denied.
+  for (const input of [
     { tool_name: 'Bash' },
     { tool_name: 'Bash', tool_input: {} },
     { tool_name: 'Bash', tool_input: { command: null } },
     { tool_name: 'PowerShell', tool_input: { description: 'git push' } },
   ])
-    assert.equal(run(input), null, JSON.stringify(input));
+    assertDeny(input, /not text/, JSON.stringify(input));
   for (const input of [undefined, null, 42, 'git push origin main', [], {}])
     assert.doesNotThrow(() => run(input));
   assertSilent(bash('echo "oops'));
@@ -852,7 +856,16 @@ for (const path of ['.claude/settings.json', '.codex/hooks.json'])
       if (path.startsWith('.claude')) {
         assert.equal(hook.onFailure, 'block');
         assert.ok(hook.timeout >= 20);
-      } else assert.match(hook.command, / \|\| exit 2$/);
+      } else {
+        // POSIX shells, and Windows PowerShell 5.1 (no `||`) through
+        // commandWindows: both exit 2 with a reason on stderr.
+        assert.match(
+          hook.command,
+          / \|\| \{ echo '.+Blocked.+' >&2; exit 2; \}$/
+        );
+        assert.doesNotMatch(hook.commandWindows, /\|\||&&/);
+        assert.match(hook.commandWindows, /exit 2 \}$/);
+      }
     }
     assert.equal(
       entry.hooks[0].command.includes('--codex'),
@@ -940,11 +953,15 @@ test('rounds 1-6: every push or bypass the old guard stopped is still stopped', 
       });
     if (entry.old === null) continue;
     checked++;
-    if (
-      kindOf(decision) === null &&
-      !PASSES_AS_LITERAL.has(JSON.stringify([entry.kind, entry.input]))
-    )
-      failures.push(JSON.stringify(entry.input));
+    if (PASSES_AS_LITERAL.has(JSON.stringify([entry.kind, entry.input])))
+      continue;
+    // A historical denial stays a denial (an ask would let a person approve
+    // it); a historical ask may now be an ask or a denial, never silence.
+    const now = kindOf(decision);
+    const ok =
+      entry.old === 'deny' ? now === 'deny' : now === 'ask' || now === 'deny';
+    if (!ok)
+      failures.push(`${entry.old} -> ${now}: ${JSON.stringify(entry.input)}`);
   }
   assert.ok(checked > 500, `checked ${checked}`);
   assert.deepEqual(failures, []);
@@ -1044,24 +1061,45 @@ function runnerFixture(t, body) {
   );
   return cli;
 }
-const timed = (cli, stdin) =>
+// Runs a hook CLI. The time is taken when the process exits; the result is
+// read when its stdout has closed, so no output is cut short. A watchdog
+// closes stdin and kills the hook if it never exits (a hook that ignores
+// its deadline must fail the test, not hang it).
+const timed = (cli, stdin, watchdogMs = 8000) =>
   new Promise(done => {
     const started = Date.now();
     const child = spawn(process.execPath, [cli], {
       stdio: ['pipe', 'pipe', 'inherit'],
     });
     let out = '';
+    let ms;
     child.stdout.on('data', chunk => (out += chunk));
-    child.once('exit', code => done({ code, out, ms: Date.now() - started }));
+    const watchdog = setTimeout(() => {
+      child.stdin.destroy();
+      child.kill('SIGKILL');
+    }, watchdogMs);
+    child.once('exit', () => (ms = Date.now() - started));
+    child.once('close', (code, signal) => {
+      clearTimeout(watchdog);
+      done({ code, signal, out, ms });
+    });
     stdin(child.stdin);
   });
 
+// Whether a process can still run. Only ESRCH proves it is gone; a zombie
+// (killed, not yet reaped by its parent, state Z in /proc on Linux) is
+// stopped too.
 const alive = pid => {
   try {
     process.kill(pid, 0);
-    return true;
+  } catch (error) {
+    return error.code !== 'ESRCH';
+  }
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return stat.slice(stat.lastIndexOf(')') + 2)[0] !== 'Z';
   } catch {
-    return false;
+    return true; // no /proc: signal 0 succeeded, so it exists
   }
 };
 
@@ -1088,7 +1126,8 @@ test('a timeout denies at once and kills the decision process with its children'
   const result = await timed(cli, stdin => stdin.end('{}'));
   assert.equal(result.code, 0);
   assert.match(JSON.parse(result.out).user_message, /no decision within/);
-  assert.ok(result.ms < 5000, `exited after ${result.ms} ms`);
+  // The 1500 ms deadline plus start-up: cleanup adds no second wait.
+  assert.ok(result.ms < 3500, `exited after ${result.ms} ms`);
   // The Git-like grandchild is gone too, not left to its own timeout.
   const pid = Number(readFileSync(pidFile, 'utf8'));
   const until = Date.now() + 3000;
@@ -1096,6 +1135,41 @@ test('a timeout denies at once and kills the decision process with its children'
     await new Promise(done => setTimeout(done, 50));
   assert.equal(alive(pid), false, `grandchild ${pid} still running`);
 });
+
+test(
+  'a timeout kills the decision process group even after its leader exited',
+  { skip: process.platform === 'win32' },
+  async t => {
+    const pidFile = join(
+      mkdtempSync(join(tmpdir(), 'gs-push-guard-pid-')),
+      'helper.pid'
+    );
+    t.after(() => rmSync(dirname(pidFile), { recursive: true, force: true }));
+    // The decision answers and exits at once, but leaves a helper holding its
+    // stdout, so the process never closes before the deadline.
+    const cli = runnerFixture(
+      t,
+      [
+        "import { spawn } from 'node:child_process';",
+        'export const decide = () => {',
+        '  spawn(',
+        '    process.execPath,',
+        "    ['-e', \"require('node:fs').writeFileSync(process.env.PID_FILE, String(process.pid)); setTimeout(() => {}, 8000)\"],",
+        `    { stdio: ['ignore', 'inherit', 'ignore'], env: { ...process.env, PID_FILE: ${JSON.stringify(pidFile)} } }`,
+        '  ).unref();',
+        '  return null;',
+        '};',
+      ].join('\n')
+    );
+    const result = await timed(cli, stdin => stdin.end('{}'));
+    assert.match(JSON.parse(result.out).user_message, /no decision within/);
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    const until = Date.now() + 3000;
+    while (alive(pid) && Date.now() < until)
+      await new Promise(done => setTimeout(done, 50));
+    assert.equal(alive(pid), false, `helper ${pid} still running`);
+  }
+);
 
 test('an answer from a decision process that exited non-zero is not accepted', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'gs-push-guard-exit-'));
@@ -1133,6 +1207,7 @@ test('the deadline covers reading stdin: open input is denied in time', async t 
     held = stdin; // never ended
   });
   held.destroy();
+  assert.equal(result.signal, null, 'the watchdog had to kill the hook');
   assert.equal(result.code, 0);
   assert.match(
     JSON.parse(result.out).user_message,
@@ -1212,21 +1287,107 @@ const shPath = (() => {
   return null;
 })();
 
+const codexHooks = () =>
+  JSON.parse(
+    readFileSync(new URL('../.codex/hooks.json', import.meta.url), 'utf8')
+  ).hooks.PreToolUse.flatMap(entry => entry.hooks);
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+
 test(
-  'the Codex registrations exit 2 (a block) when node cannot start',
+  'the Codex registrations exit 2 with a reason when node cannot start',
   { skip: !shPath },
-  () => {
-    const settings = JSON.parse(
-      readFileSync(new URL('../.codex/hooks.json', import.meta.url), 'utf8')
+  t => {
+    // A PATH with a git shim that finds the checkout and no node, so the
+    // command gets as far as launching node.
+    const bin = mkdtempSync(join(tmpdir(), 'gs-push-guard-bin-'));
+    t.after(() => rmSync(bin, { recursive: true, force: true }));
+    writeFileSync(
+      join(bin, 'git'),
+      `#!/bin/sh\necho '${repoRoot.replace(/\\/g, '/').replace(/\/$/, '')}'\n`,
+      { mode: 0o755 }
     );
-    for (const entry of settings.hooks.PreToolUse)
-      for (const hook of entry.hooks) {
-        const result = spawnSync(shPath, ['-c', hook.command], {
-          input: '{}',
-          encoding: 'utf8',
-          env: { PATH: '/nonexistent' },
-        });
-        assert.equal(result.status, 2, hook.command);
-      }
+    for (const hook of codexHooks()) {
+      const result = spawnSync(shPath, ['-c', hook.command], {
+        input: '{}',
+        encoding: 'utf8',
+        env: { PATH: bin },
+      });
+      assert.equal(result.status, 2, hook.command);
+      assert.match(result.stderr, /node/, 'node was launched');
+      assert.match(result.stderr, /Blocked because the guard could not run/);
+    }
   }
 );
+
+const windowsPowerShell = (() => {
+  const path = 'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+  return process.platform === 'win32' && existsSync(path) ? path : null;
+})();
+
+test(
+  'the Codex commandWindows forms run under Windows PowerShell 5.1',
+  { skip: !windowsPowerShell },
+  () => {
+    const run = (command, input, env = process.env) =>
+      spawnSync(
+        windowsPowerShell,
+        ['-NoProfile', '-NonInteractive', '-Command', command],
+        { input: JSON.stringify(input), encoding: 'utf8', env }
+      );
+    for (const hook of codexHooks()) {
+      // The guard runs and its verdict passes through.
+      const denied = run(hook.commandWindows, {
+        tool_name: 'Bash',
+        tool_input: {
+          command: 'gh pr merge 1 && git push --force origin main',
+        },
+      });
+      assert.equal(denied.status, 0, denied.stderr);
+      assert.equal(
+        JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision,
+        'deny'
+      );
+      const silent = run(hook.commandWindows, {
+        tool_name: 'Bash',
+        tool_input: { command: 'git status' },
+      });
+      assert.equal(silent.status, 0, silent.stderr);
+      assert.equal(silent.stdout.trim(), '');
+      // Without node: exit 2 with the reason on stderr.
+      const missing = run(
+        hook.commandWindows,
+        {},
+        {
+          ...process.env,
+          PATH: `${process.env.SystemRoot ?? 'C:/Windows'}/System32`,
+        }
+      );
+      assert.equal(missing.status, 2, hook.commandWindows);
+      assert.match(missing.stderr, /Blocked because the guard could not run/);
+    }
+  }
+);
+
+test('only HEAD skips the tag lookup; head in another case is a ref name', () => {
+  const seen = [];
+  const lookup = (dir, { sources = [] } = {}) => {
+    seen.push(sources);
+    return {
+      branch: 'feature',
+      remotes: ['origin'],
+      tagSources: sources.filter(src => src === 'head'),
+    };
+  };
+  for (const src of ['HEAD', 'head', 'Head'])
+    decide(bash(`git push origin ${src}:refs/heads/feature`), {
+      pushTargetOf: lookup,
+    });
+  assert.deepEqual(seen, [[], ['head'], ['Head']]);
+  // A local tag named head makes the push ask.
+  assert.match(
+    decide(bash('git push origin head:refs/heads/feature'), {
+      pushTargetOf: lookup,
+    }).hookSpecificOutput.permissionDecisionReason,
+    /local tag/
+  );
+});
