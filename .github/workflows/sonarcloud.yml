@@ -81,6 +81,10 @@ jobs:
           if ($result.Result -ne 'Passed') { throw "Pester tests failed" }
           ./scripts/convert-pester-coverage.ps1 -JaCoCoPath pester-coverage.jacoco.xml -OutputPath pester-coverage.xml -SourceRoot $Env:GITHUB_WORKSPACE
 
+      # scripts/**/*.mjs is agent tooling ported from gs-mono (merge and push guards),
+      # tested by node --test in build.yml; it is not plugin code, so it is not analyzed.
+      # hooks/** end with exit, so scripts/commit-msg.Tests.ps1 runs them in a child
+      # process, which Pester cannot measure; they are left out of coverage, not analysis.
       # The scanner has to wrap the full MSBuild build: dotnet build cannot compile the WPF
       # project, and the analysis only sees what the begin/end pair observed being compiled.
       - name: Build, Test and Analyze
@@ -94,7 +98,8 @@ jobs:
             /d:sonar.host.url="https://sonarcloud.io" `
             /d:sonar.cs.vscoveragexml.reportsPaths="coverage.xml" `
             /d:sonar.coverageReportPaths="pester-coverage.xml" `
-            /d:sonar.coverage.exclusions="GsPlugin.Tests/**,**/*.Tests.ps1"
+            /d:sonar.coverage.exclusions="GsPlugin.Tests/**,**/*.Tests.ps1,hooks/**" `
+            /d:sonar.exclusions="scripts/**/*.mjs"
           if ($LASTEXITCODE -ne 0) { throw "SonarScanner begin failed" }
           msbuild $Env:GITHUB_WORKSPACE\GsPlugin.sln -p:Configuration=Release -restore -clp:ErrorsOnly
           if ($LASTEXITCODE -ne 0) { throw "Build failed" }

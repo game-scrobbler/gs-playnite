@@ -15,7 +15,10 @@ if (-not (Test-Path $CommitMsgFile)) {
     exit 1
 }
 
-$commitMsg = Get-Content $CommitMsgFile -Raw
+# Read as UTF-8 explicitly: git writes the message as UTF-8 without a BOM, and
+# Windows PowerShell 5.1's Get-Content would decode it with the ANSI code page,
+# turning an em dash into three unrelated characters the dash check never sees.
+$commitMsg = [System.IO.File]::ReadAllText((Resolve-Path $CommitMsgFile).Path, [System.Text.Encoding]::UTF8)
 
 # Skip validation for the merge and revert commits git generates itself, which are
 # always capitalized.
@@ -32,16 +35,106 @@ if ($commitMsg -cmatch "^Revert") {
     exit 0
 }
 
+# The last value of a git config key, or $null when it is unset.
+function Get-GitConfigValue([string]$Pattern) {
+    $entries = @(git config --get-regexp $Pattern 2>$null)
+    if ($LASTEXITCODE -ne 0 -or $entries.Count -eq 0) { return $null }
+    return ($entries[-1] -replace '^\S+ ?', '')
+}
+
+# The text git keeps, ported from gs-mono's scripts/check-no-dashes.mjs. The
+# hook runs before git cleans the message up. Git runs it with GIT_EDITOR=:
+# when no editor was opened (`-m`, `-F`, `--no-edit`), and then its default
+# cleanup is `whitespace`, which keeps comment lines and the scissors line
+# with the text below it. With the editor the default is `strip`, and git cuts
+# at the scissors line only in `scissors` mode or with `--verbose`; the hook
+# cannot see `--verbose`, so it cuts when commit.cleanup is `scissors` or when
+# the first line after the scissors and its comment lines is the `diff --git`
+# line `--verbose` adds. A scissors line typed by hand is checked through. `--cleanup`
+# on the command line is not visible here, only `commit.cleanup`, so an
+# explicit `--cleanup=strip` with `-m` checks more than git stores, never less.
+$editorUsed = $env:GIT_EDITOR -ne ':'
+$cleanup = Get-GitConfigValue '^commit\.cleanup$'
+$cleanupMode = if ($cleanup) { $cleanup.ToLowerInvariant() } else { 'default' }
+$stripComments = ($cleanupMode -eq 'strip') -or ($cleanupMode -eq 'default' -and $editorUsed)
+# core.commentChar and core.commentString are one setting; the last one wins.
+# `auto` picks a character per message; git prefers `#`.
+$commentString = Get-GitConfigValue '^core\.comment(char|string)$'
+if (-not $commentString -or $commentString -eq 'auto') { $commentString = '#' }
+$scissors = $commentString + ' ------------------------ >8 ------------------------'
+$rawLines = @($commitMsg -split "`n" | ForEach-Object { $_.TrimEnd("`r") })
+$messageLines = @()
+for ($index = 0; $index -lt $rawLines.Count; $index++) {
+    $line = $rawLines[$index]
+    if ($editorUsed -and $line.TrimEnd() -ceq $scissors) {
+        if ($cleanupMode -eq 'scissors') { break }
+        $next = $index + 1
+        while ($next -lt $rawLines.Count -and $rawLines[$next].StartsWith($commentString, [System.StringComparison]::Ordinal)) { $next++ }
+        if ($next -lt $rawLines.Count -and $rawLines[$next].StartsWith('diff --git ', [System.StringComparison]::Ordinal)) { break }
+    }
+    if ($stripComments -and $line.StartsWith($commentString, [System.StringComparison]::Ordinal)) { continue }
+    $messageLines += $line
+}
+
+# No em dashes (U+2014) or en dashes (U+2013), ported from gs-mono's
+# scripts/check-no-dashes.mjs. They arrive unnoticed from smart-punctuation
+# editors and generated text; plain punctuation reads the same everywhere.
+# A merge, cherry-pick or revert in progress carries other people's text, so
+# it is skipped.
+$inProgress = $false
+foreach ($marker in @('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD')) {
+    $markerPath = git rev-parse --git-path $marker 2>$null
+    if ($LASTEXITCODE -eq 0 -and $markerPath -and (Test-Path $markerPath)) { $inProgress = $true }
+}
+if (-not $inProgress) {
+    $dashLines = @()
+    for ($i = 0; $i -lt $messageLines.Count; $i++) {
+        if ($messageLines[$i] -match '[\u2013\u2014]') { $dashLines += "  line $($i + 1): $($messageLines[$i])" }
+    }
+    if ($dashLines.Count -gt 0) {
+        Write-Host "" -ForegroundColor White
+        Write-Host "Commit message contains an em dash (U+2014) or en dash (U+2013):" -ForegroundColor Red
+        $dashLines | ForEach-Object { Write-Host $_ -ForegroundColor Gray }
+        Write-Host "Replace each em/en dash with a colon, comma, parentheses, or a plain hyphen (-)." -ForegroundColor Yellow
+        Write-Host "" -ForegroundColor White
+        exit 1
+    }
+}
+
+# Header length, matching gs-mono's commitlint header-max-length: 72 characters.
+# Without an editor git has already applied its cleanup before this hook runs,
+# so the header is measured as written. After the editor, every cleanup mode
+# except verbatim strips trailing whitespace from each line (the ASCII set C's
+# isspace() matches, so U+00A0 still counts) and drops leading blank lines
+# before git stores the message, so the header is measured the same way.
+$headerLines = $messageLines
+if ($editorUsed -and $cleanupMode -ne 'verbatim') {
+    $asciiSpace = [char[]]@(' ', "`t", "`r", "`n", "`f", "`v")
+    $headerLines = @($messageLines | ForEach-Object { $_.TrimEnd($asciiSpace) } | Where-Object { $_ -ne '' } | Select-Object -First 1)
+}
+$header = if ($headerLines.Count -gt 0) { $headerLines[0] } else { '' }
+if ($header.Length -gt 72) {
+    Write-Host "" -ForegroundColor White
+    Write-Host "Commit header is $($header.Length) characters; the limit is 72:" -ForegroundColor Red
+    Write-Host "  $header" -ForegroundColor Gray
+    Write-Host "Shorten the subject and move detail into the body." -ForegroundColor Yellow
+    Write-Host "" -ForegroundColor White
+    exit 1
+}
+
 # Conventional Commits pattern
 # Format: <type>[optional scope]: <description>
 # Optional: body and footer with BREAKING CHANGE
-$conventionalCommitPattern = '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\(.+\))?(!)?:\s.+'
+# The pattern is matched against the header git will store (see above), and
+# the description must contain a non-space character, so `fix:  ` (which git
+# stores as `fix:`) is rejected.
+$conventionalCommitPattern = '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\(.+\))?(!)?:\s+\S'
 
 # Check if commit message matches the pattern.
 # -cnotmatch, not -notmatch: the type must be lowercase. Case-insensitive matching
 # accepted "Feat: x" here, which release-please does not parse as a release-worthy
 # commit, so the version bump would go missing with nothing reporting an error.
-if ($commitMsg -cnotmatch $conventionalCommitPattern) {
+if ($header -cnotmatch $conventionalCommitPattern) {
     Write-Host "" -ForegroundColor White
     Write-Host "============================================" -ForegroundColor Red
     Write-Host "  COMMIT MESSAGE DOES NOT FOLLOW" -ForegroundColor Red
@@ -77,8 +170,8 @@ if ($commitMsg -cnotmatch $conventionalCommitPattern) {
     Write-Host "  Add '!' after type or include 'BREAKING CHANGE:' in footer" -ForegroundColor Gray
     Write-Host "  Example: feat!: redesign API (MAJOR version bump)" -ForegroundColor Gray
     Write-Host "" -ForegroundColor White
-    Write-Host "To bypass this check (NOT RECOMMENDED):" -ForegroundColor Yellow
-    Write-Host "  git commit --no-verify" -ForegroundColor Gray
+    Write-Host "Fix the message and commit again. Never bypass this hook (--no-verify," -ForegroundColor Yellow
+    Write-Host "core.hooksPath or editing the hook); see AGENTS.md." -ForegroundColor Yellow
     Write-Host "" -ForegroundColor White
     Write-Host "============================================" -ForegroundColor Red
 

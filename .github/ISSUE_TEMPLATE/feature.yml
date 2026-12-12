@@ -1,0 +1,43 @@
+name: Feature
+description: Ship a user-visible slice of the plugin
+title: '[feat] '
+labels: ['triage']
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: One sentence. What can a Playnite user see or do when this is done?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checklist the PR must satisfy.
+      placeholder: |
+        - [ ] a user can ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent policy
+      description: After triage, a human sets the matching label.
+      options:
+        - agent-ready (an agent may open a draft PR)
+        - human-only
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: Human owner
+      description: Also assign the issue to this person.
+      options:
+        - Ebrahim
+        - Mehrad
+        - Farzad
+    validations:
+      required: true

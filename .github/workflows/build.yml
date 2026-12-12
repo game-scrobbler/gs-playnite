@@ -64,6 +64,11 @@ jobs:
           $cfg.Output.CIFormat = 'GithubActions'
           Invoke-Pester -Configuration $cfg
 
+      # The agent merge and push guards (scripts/*.mjs, see AGENTS.md) run as Claude Code,
+      # Codex and Cursor hooks. Their node:test suites need no dependencies.
+      - name: Run Agent Guard Script Tests (Node)
+        run: node --test (Get-ChildItem scripts -Recurse -Filter *.test.mjs).FullName
+
       - name: Setup Playnite
         run: |
           Invoke-WebRequest -Uri "https://github.com/JosefNemec/Playnite/releases/download/${{ env.PLAYNITE_VERSION }}/${{ env.PLAYNITE_ZIP }}" -OutFile "$Env:GITHUB_WORKSPACE\Playnite.zip"

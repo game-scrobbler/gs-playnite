@@ -267,7 +267,10 @@ PackingOutput/
 # Tool config
 /qodana.yaml
 /.sentryclirc
-.claude/
+# Local Claude Code state stays out; the shared project settings (attribution and
+# the merge and push guard hooks, see AGENTS.md) are tracked.
+.claude/*
+!.claude/settings.json
 
 # MSBuild binary logs
 *.binlog
