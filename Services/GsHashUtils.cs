@@ -59,13 +59,13 @@ namespace GsPlugin.Services {
         /// Computes a SHA-256 hex digest of per-game metadata for diff detection.
         /// Operates over the slim v3 GameSyncDto field set — the server's IGDB
         /// canonical layer owns genre/theme/company/score/release-date metadata
-        /// (per ADR-011 in gs-mono), so those fields are not sent or hashed.
+        /// (per backend ADR-011), so those fields are not sent or hashed.
         /// Includes all DTO fields except activity fields (playtime, play_count,
         /// last_activity) which are already covered by the library-level hash key.
         ///
         /// Must produce the **exact same output** as server-side
         /// computeGameMetadataHashV3() in
-        /// gs-mono/apps/backend/src/services/playnite/playniteUtils/hashUtils.ts.
+        /// the backend's playnite hashUtils.ts.
         /// </summary>
         public static string ComputeGameMetadataHash(GameSyncDto g) {
             var sb = new StringBuilder();

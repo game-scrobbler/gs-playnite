@@ -147,7 +147,7 @@ namespace GsPlugin.Tests {
         /// achievement_count_total); booleans default to "0".
         ///
         /// Verified against Node.js reference implementation (server-side
-        /// createLibraryHashV3 in gs-mono).
+        /// createLibraryHashV3 in the backend).
         /// </summary>
         [Fact]
         public void ComputeLibraryHash_KnownInput_MatchesExpectedHash() {
