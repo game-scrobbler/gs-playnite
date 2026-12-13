@@ -1,0 +1,6 @@
+---
+description: No shortcuts; git stash and hook bypass require explicit user confirmation
+alwaysApply: true
+---
+
+The workflow rules (stash, hooks, no shortcuts) are in `AGENTS.md`; follow them there.

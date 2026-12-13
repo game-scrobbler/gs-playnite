@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**Read [AGENTS.md](AGENTS.md) first.** It is the single source of the team's working rules for every agent and tool: start from an `agent-ready` issue, one issue / one branch / one draft PR, the session-end status comment, the AI disclosure line on every post, stop-and-ask before merge or release, the guarded merge command (`node scripts/merge-pr.mjs`), and the commit rules. This file is the repository map; do not copy those rules here.
+
 ## Overview
 
 Game Scrobbler is a Playnite plugin that tracks game sessions and provides statistics visualization. It's the official Playnite plugin for GameScrobbler. It's built as a .NET Framework 4.6.2 C# project using the Playnite SDK.
@@ -251,9 +253,11 @@ All code must be formatted before commits, via `powershell -ExecutionPolicy Bypa
 ### Git Hooks
 Hook scripts in `hooks/` are installed to `.git/hooks/` via `scripts/setup-hooks.ps1`:
 - **pre-commit**: Verifies code formatting on staged `.cs` files
-- **commit-msg**: Validates conventional commit message format (`feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`)
+- **commit-msg**: Validates conventional commit message format (`feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`, no `wip`), a header of at most 72 characters, and no em/en dashes (U+2014, U+2013) in the message. Covered by `scripts/commit-msg.Tests.ps1`.
 
-**Never use `--no-verify` when pushing or committing.** Git hooks enforce formatting and commit message standards; bypassing them is not allowed.
+**Never use `--no-verify` when pushing or committing**, and never get around a hook another way (`core.hooksPath`, editing the hook files). Git hooks enforce formatting and commit message standards; bypassing them is not allowed. See AGENTS.md.
+
+Agent-tool hooks (Node.js) live in `scripts/` and are registered in `.claude/settings.json`, `.codex/hooks.json` and `.cursor/hooks.json`: `guard-git-push.mjs` (push guard), `block-raw-pr-merge.mjs` (denies raw merges) and `merge-pr.mjs` (the guarded merge). CI runs their `node:test` suites in `build.yml`.
 
 ### Pull Request Titles
 - **PR titles are plain English, without a conventional-commit prefix** ("Fail the highlights job when a release has no Highlights", not `fix(release): ...`). Commits keep the prefix; the commit-msg hook enforces it, and release-please builds the changelog and version bump from the commits alone.
