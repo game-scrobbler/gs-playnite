@@ -53,7 +53,7 @@ namespace GsPlugin.Infrastructure {
                 }
 
                 var options = Options.Create(new PostHogOptions {
-                    ProjectApiKey = ApiKey,
+                    ProjectToken = ApiKey,
                     HostUrl = new Uri(HostUrl)
                 });
 
