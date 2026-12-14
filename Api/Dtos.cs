@@ -158,7 +158,7 @@ namespace GsPlugin.Api {
     /// <summary>
     /// Slim sync DTO sent to the v3 library sync endpoints.
     ///
-    /// Per ADR-011 (gs-mono), IGDB is the single source of truth for game
+    /// Per ADR-011 (backend), IGDB is the single source of truth for game
     /// metadata (genres, themes, companies, scores, release dates, etc.).
     /// The server reads those fields from the canonical `games` layer via
     /// IGDB joins; the plugin no longer needs to send them.

@@ -439,7 +439,7 @@ namespace GsPlugin.Services {
         /// <summary>
         /// Maps a Playnite Game to the slim v3 sync DTO.
         /// Genre/theme/company/score/release-date metadata is intentionally
-        /// not mapped — see ADR-011 in gs-mono.
+        /// not mapped — see backend ADR-011.
         /// </summary>
         private GameSyncDto MapGameToDto(Playnite.SDK.Models.Game g, bool syncAchievements) {
             var achievementCounts = syncAchievements
@@ -448,7 +448,7 @@ namespace GsPlugin.Services {
 
             // v3 slim DTO — IGDB owns genre/theme/company/score/release-date
             // metadata server-side, so we only ship identity, activity, and
-            // per-user state fields. See ADR-011 in gs-mono.
+            // per-user state fields. See backend ADR-011.
             return new GameSyncDto {
                 game_id = g.GameId,
                 plugin_id = g.PluginId.ToString(),
