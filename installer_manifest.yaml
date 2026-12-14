@@ -1,6 +1,15 @@
 AddonId: 32975fed-6915-4dd3-a230-030cdc5265ae
 
 Packages:
+  - Version: 2.9.3
+    RequiredApiVersion: 6.12.0
+    ReleaseDate: 2026-12-14
+    PackageUrl: https://github.com/game-scrobbler/gs-playnite/releases/download/GsPlugin-v2.9.3/GsPlugin-v2.9.3.pext
+    Changelog:
+      - "Your game sync is now much more resilient: play time and achievement uploads recover properly after dropped connections, app crashes, or interrupted syncs instead of silently going stale."
+      - "Library and achievement syncs no longer get stuck waiting on each other, so your stats stay up to date even when both are syncing at once."
+      - "Fixed a case where tracking could resume sending data too early after you opted back in, before Playnite restarted."
+      - "Updated screenshots and descriptions in the extension listing to match the current Game Scrobbler dashboard."
   - Version: 2.9.2
     RequiredApiVersion: 6.12.0
     ReleaseDate: 2026-10-06
