@@ -3,6 +3,14 @@
 ## [2.9.3](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.9.2...GsPlugin-v2.9.3) (2026-12-14)
 
 
+### Highlights
+
+* Your game sync is now much more resilient: play time and achievement uploads recover properly after dropped connections, app crashes, or interrupted syncs instead of silently going stale.
+* Library and achievement syncs no longer get stuck waiting on each other, so your stats stay up to date even when both are syncing at once.
+* Fixed a case where tracking could resume sending data too early after you opted back in, before Playnite restarted.
+* Updated screenshots and descriptions in the extension listing to match the current Game Scrobbler dashboard.
+
+
 ### Bug Fixes
 
 * **analytics:** keep ProjectApiKey for the PostHog client ([d7148d4](https://github.com/game-scrobbler/gs-playnite/commit/d7148d4868a34bab26b6e9804e82dc86b883d3bd)), closes [#133](https://github.com/game-scrobbler/gs-playnite/issues/133)
