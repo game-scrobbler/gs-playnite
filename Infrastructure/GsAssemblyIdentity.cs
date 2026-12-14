@@ -18,9 +18,10 @@ namespace GsPlugin.Infrastructure {
         /// the version we actually ship, as "{simple name}/{requested version}".
         ///
         /// These exist because a coherent package set is not a version-aligned one: Sentry 6.1.0
-        /// references System.Text.Json 8.0.0.5, System.Collections.Immutable 5.0.0.0 and
-        /// System.Reflection.Metadata 5.0.0.0, PostHog references System.Text.Json 8.0.0.0, and the
-        /// set we resolve to and test with is 9.0.0.9. Playnite ignores plugin-level binding
+        /// references System.Text.Json 8.0.0.5, Microsoft.Bcl.AsyncInterfaces 8.0.0.0,
+        /// System.Collections.Immutable 5.0.0.0 and System.Reflection.Metadata 5.0.0.0, while the
+        /// set we resolve to and test with is 10.0.0.16 for the first two and 9.0.0.9 for the
+        /// last two. Playnite ignores plugin-level binding
         /// redirects, so papering over exactly this skew is the whole reason the resolve handler
         /// exists.
         ///
@@ -32,7 +33,6 @@ namespace GsPlugin.Infrastructure {
             "Microsoft.Bcl.AsyncInterfaces/8.0.0.0",
             "System.Collections.Immutable/5.0.0.0",
             "System.Reflection.Metadata/5.0.0.0",
-            "System.Text.Json/8.0.0.0",
             "System.Text.Json/8.0.0.5",
         };
 

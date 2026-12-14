@@ -58,12 +58,12 @@ namespace GsPlugin {
                 // shared AppDomain, so it is asked to resolve every extension's failures too.
                 // The plugin ships very common assemblies (System.Text.Json, System.Memory,
                 // Sentry, Microsoft.Extensions.*), and answering another extension's request
-                // for, say, System.Text.Json 4.0.1.0 with our 9.x is a silent downgrade or
+                // for, say, System.Text.Json 4.0.1.0 with our 10.x is a silent downgrade or
                 // upgrade of a dependency that extension was never compiled against.
                 //
                 // Our own package set is the exception, and must be, because it legitimately spans
                 // majors: Sentry 6.1.0 asks for System.Text.Json 8.0.0.5 while the set we package
-                // resolves to 9.0.0.9. Refusing that request is what made 2.8.3 unloadable.
+                // resolves to 10.0.0.16. Refusing that request is what made 2.8.3 unloadable.
                 // GsAssemblyIdentity.CanServe holds the whole policy, including why the requesting
                 // assembly cannot be used to tell the two apart.
                 try {

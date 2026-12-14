@@ -28,13 +28,12 @@ namespace GsPlugin.Tests {
             new AssemblyName(name + ", Version=" + version + ", Culture=neutral, PublicKeyToken=" + token);
 
         // The 2.8.3 regression, pinned. Sentry 6.1.0 references System.Text.Json 8.0.0.5 and the
-        // package set we ship resolves to 9.0.0.9. Refusing that request threw
+        // package set we ship resolves to 10.0.0.16. Refusing that request threw
         // FileNotFoundException out of the GsPlugin constructor, so the extension did not load at
         // all -- no settings, no opt-out, no "Delete My Data".
         [Theory]
-        [InlineData("System.Text.Json", "8.0.0.5", "9.0.0.9")]
-        [InlineData("System.Text.Json", "8.0.0.0", "9.0.0.9")]
-        [InlineData("Microsoft.Bcl.AsyncInterfaces", "8.0.0.0", "9.0.0.9")]
+        [InlineData("System.Text.Json", "8.0.0.5", "10.0.0.16")]
+        [InlineData("Microsoft.Bcl.AsyncInterfaces", "8.0.0.0", "10.0.0.16")]
         public void CanServe_CrossMajorReferenceFromOurOwnSet_IsServed(string name, string want, string have) {
             Assert.True(GsAssemblyIdentity.CanServe(Named(want, name: name), Named(have, name: name)));
         }
