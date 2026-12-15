@@ -59,45 +59,20 @@ $cleanupMode = if ($cleanup) { $cleanup.ToLowerInvariant() } else { 'default' }
 $stripComments = ($cleanupMode -eq 'strip') -or ($cleanupMode -eq 'default' -and $editorUsed)
 # core.commentChar and core.commentString are one setting; the last one wins.
 # `auto` makes git pick, per message, the first of these characters that no
-# line starts with before the editor opens; lines typed in the editor can
-# still start with it. Git's own hint line ("Lines starting with '#' will be
-# ignored") names the character it picked, so the hook reads it from there
-# and then treats it as core.commentChar. Git writes that line in its own
-# block at the end, so a line counts only when every line after it, up to a
-# scissors line, is blank or starts with the same character; a line typed
-# above the message, like `; note ';'`, does not. Without it the choice is
-# unknown: the hook strips no comment lines (checking more than git stores,
-# never less), accepts a scissors line written with any of the characters,
-# and takes the first non-blank line as the header, as git keeps it when it
-# picked another character.
+# line starts with before the editor opens, so a line typed in the editor can
+# start with another one and stay in the message. Nothing in the message
+# proves which character git picked (any hint line can be typed by hand), so
+# with `auto` the hook strips no comment lines (checking more than git
+# stores, never less), accepts a scissors line written with any of the
+# characters, and takes the first non-blank line as the header. Remove a
+# comment line typed above the header, or set core.commentChar.
 $commentString = Get-GitConfigValue '^core\.comment(char|string)$'
 $autoComment = $commentString -and $commentString.ToLowerInvariant() -eq 'auto'
 if (-not $commentString) { $commentString = '#' }
 $scissorsTail = ' ------------------------ >8 ------------------------'
 $commentCandidates = if ($autoComment) { @('#', ';', '@', '!', '$', '%', '^', '&', '|', ':') } else { @($commentString) }
+if ($autoComment) { $stripComments = $false }
 $rawLines = @($commitMsg -split "`n" | ForEach-Object { $_.TrimEnd("`r") })
-if ($autoComment) {
-    $chosenComment = $null
-    for ($index = 0; $index -lt $rawLines.Count; $index++) {
-        $line = $rawLines[$index]
-        foreach ($candidate in $commentCandidates) {
-            if (-not ($line.StartsWith($candidate, [System.StringComparison]::Ordinal) -and $line.Contains("'" + $candidate + "'"))) { continue }
-            $inGitBlock = $true
-            for ($next = $index + 1; $next -lt $rawLines.Count; $next++) {
-                $after = $rawLines[$next]
-                if ($after.TrimEnd() -ceq ($candidate + $scissorsTail)) { break }
-                if ($after.Trim() -ne '' -and -not $after.StartsWith($candidate, [System.StringComparison]::Ordinal)) { $inGitBlock = $false; break }
-            }
-            if ($inGitBlock) { $chosenComment = $candidate }
-        }
-    }
-    if ($chosenComment) {
-        $commentString = $chosenComment
-        $commentCandidates = @($chosenComment)
-        $autoComment = $false
-    }
-    else { $stripComments = $false }
-}
 $messageLines = @()
 for ($index = 0; $index -lt $rawLines.Count; $index++) {
     $line = $rawLines[$index]

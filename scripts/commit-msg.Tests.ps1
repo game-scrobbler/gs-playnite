@@ -170,24 +170,20 @@ Describe 'commit-msg hook' {
         $message = "docs: rules`n`n;$script:Scissors`n; comment`n" +
             "diff --git a/x b/x`n+ diff line $script:EnDash here`n"
         Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 0
-        # Without git's hint line the choice is unknown, and git may keep a
-        # line above the message as the header, so that line is checked.
+        # Git may keep a line above the message as the header, so that line is checked.
         Invoke-CommitMsgHook "; note`ndocs: rules`n" -WorkingDirectory $repo | Should -Be 1
     }
 
-    It 'reads the character git chose for auto from its hint line' {
+    It 'takes no line as proof of the character git chose for auto' {
         $repo = New-TestRepo
         git -C $repo config core.commentChar auto
-        # Git chose ';': its lines are stripped, dash included.
-        $message = "; note`ndocs: rules`n`n; Please enter the commit message. Lines starting`n" +
-            "; with ';' will be ignored.`n; aside $script:EmDash here`n"
-        Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 0
-        # Git chose '#': the ';' line is kept and is the header.
-        $message = "; note`ndocs: rules`n`n# Please enter the commit message. Lines starting`n" +
-            "# with '#' will be ignored.`n"
-        Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 1
-        # A line above the message that only looks like the hint names nothing.
+        # A line that looks like git's hint, typed by hand, names nothing.
         Invoke-CommitMsgHook "; note ';'`ndocs: rules`n" -WorkingDirectory $repo | Should -Be 1
+        Invoke-CommitMsgHook "; note`ndocs: rules`n`n; note ';'`n" -WorkingDirectory $repo | Should -Be 1
+        # Git's own block below the message leaves the header alone.
+        $message = "docs: rules`n`n# Please enter the commit message. Lines starting`n" +
+            "# with '#' will be ignored.`n"
+        Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 0
     }
 
     It 'rejects a header whose description is only spaces' {
