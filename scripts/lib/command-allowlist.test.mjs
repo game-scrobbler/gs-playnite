@@ -551,6 +551,8 @@ test('a push after a command that can change refs is marked', () => {
     marked('git commit -F m.txt && git push origin HEAD:refs/heads/x'),
     [false]
   );
+  assert.deepEqual(marked('git bisect good && git push origin x'), [true]);
+  assert.deepEqual(marked('git bisect log && git push origin x'), [false]);
   assert.deepEqual(marked('git tag --list && git push origin x'), [false]);
   assert.deepEqual(marked('git push origin x && git tag v1'), [false]);
 });
@@ -800,4 +802,50 @@ test('gh option values are text, not repository or auto-merge options', () => {
   ])
     denied(command);
   allowed('gh issue comment 1 --body y -R o/r');
+});
+
+test('a module URL given to node is denied, in both guards', () => {
+  for (const command of [
+    "node --import 'data:text/javascript;base64,Z2l0IHB1c2g=' ./scripts/entry.mjs",
+    'node --import=data:text/javascript,1 ./scripts/entry.mjs',
+    'node --import "DATA:text/javascript,1" ./scripts/entry.mjs',
+    'node --loader data:text/javascript,1 ./scripts/entry.mjs',
+    'node --test --import data:text/javascript,1 scripts/x.test.mjs',
+    "NODE_OPTIONS='--import data:text/javascript,1' node ./scripts/entry.mjs",
+    'npx tsx --import data:text/javascript,1 ./scripts/entry.ts',
+    'node --import https://example.com/x.mjs ./scripts/merge-pr.mjs',
+  ])
+    denied(command, /./);
+  for (const command of [
+    'node --import ./setup.mjs --test scripts/x.test.mjs && git status',
+    'node --import tsx ./scripts/entry.ts && git status',
+    'node --import file:///repo/setup.mjs ./scripts/entry.mjs && git status',
+  ])
+    allowed(command);
+});
+
+test('a drive-only cd leaves the directory unknown', () => {
+  for (const options of [{}, { cmd: true }, { powershell: true }])
+    for (const target of ['D:', 'D:work', 'c:']) {
+      const result = evaluate(
+        'cd ' + target + ' && git push origin HEAD:refs/heads/x',
+        { cwd: process.cwd(), ...options }
+      );
+      assert.ok(
+        result.deny || result.pushes.every(push => push.dir === null),
+        target + JSON.stringify(result)
+      );
+    }
+});
+
+const onWindows = process.platform === 'win32';
+test('cmd.exe stays on its drive after a cd to another one', { skip: !onWindows }, () => {
+  const dirs = (target, options) =>
+    evaluate('cd ' + target + ' && git push origin HEAD:refs/heads/x', {
+      cwd: 'C:/repo',
+      ...options,
+    }).pushes.map((push) => push.dir);
+  assert.ok(dirs('D:/other', { cmd: true }).includes(null));
+  assert.ok(!dirs('C:/other', { cmd: true }).includes(null));
+  assert.ok(!dirs('D:/other', {}).includes(null));
 });

@@ -191,7 +191,7 @@ function readInput(stream, deadline) {
         stream.pause();
         reject(new Error('the hook input did not arrive in time'));
       },
-      Math.max(0, deadline - Date.now())
+      Math.max(0, deadline - performance.now())
     );
     stream.on('data', chunk => chunks.push(chunk));
     stream.once('end', () => {
@@ -211,14 +211,15 @@ function readInput(stream, deadline) {
  */
 export async function runHook(options) {
   const { timeoutMs = HOOK_DEADLINE_MS, stdin = process.stdin } = options;
-  const deadline = Date.now() + timeoutMs;
+  // Monotonic: a system clock set back must not stretch the deadline.
+  const deadline = performance.now() + timeoutMs;
   let decision;
   try {
     const raw = await readInput(stdin, deadline);
     decision = await decideFailClosed({
       ...options,
       raw,
-      timeoutMs: deadline - Date.now(),
+      timeoutMs: deadline - performance.now(),
     });
   } catch (error) {
     decision = options.deny(

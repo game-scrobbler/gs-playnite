@@ -443,6 +443,16 @@ test('real Git reads remotes, tags and the settings that widen a push, without p
   assert.match(check('git push origin tags/v1'), /local tag/);
   git('config', 'push.followTags', 'true');
   assert.match(check('git push origin HEAD:refs/heads/feature'), /followTags/);
+  // GIT_CONFIG redirects `git config` but not `git push`.
+  process.env.GIT_CONFIG = process.env.GIT_CONFIG_GLOBAL;
+  try {
+    assert.match(
+      check('git push origin HEAD:refs/heads/feature'),
+      /followTags/
+    );
+  } finally {
+    delete process.env.GIT_CONFIG;
+  }
   assert.equal(
     check('git push --no-follow-tags origin HEAD:refs/heads/feature'),
     undefined
