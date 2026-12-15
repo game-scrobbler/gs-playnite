@@ -58,18 +58,28 @@ $cleanup = Get-GitConfigValue '^commit\.cleanup$'
 $cleanupMode = if ($cleanup) { $cleanup.ToLowerInvariant() } else { 'default' }
 $stripComments = ($cleanupMode -eq 'strip') -or ($cleanupMode -eq 'default' -and $editorUsed)
 # core.commentChar and core.commentString are one setting; the last one wins.
-# `auto` picks a character per message; git prefers `#`.
+# `auto` makes git pick, per message, the first of these characters that no
+# line starts with. The hook cannot see that choice, so with `auto` it strips
+# no comment lines (checking more than git stores, never less) and accepts a
+# scissors line written with any of the characters.
 $commentString = Get-GitConfigValue '^core\.comment(char|string)$'
-if (-not $commentString -or $commentString -eq 'auto') { $commentString = '#' }
-$scissors = $commentString + ' ------------------------ >8 ------------------------'
+$autoComment = $commentString -and $commentString.ToLowerInvariant() -eq 'auto'
+if (-not $commentString) { $commentString = '#' }
+$scissorsTail = ' ------------------------ >8 ------------------------'
+$commentCandidates = if ($autoComment) { @('#', ';', '@', '!', '$', '%', '^', '&', '|', ':') } else { @($commentString) }
+if ($autoComment) { $stripComments = $false }
 $rawLines = @($commitMsg -split "`n" | ForEach-Object { $_.TrimEnd("`r") })
 $messageLines = @()
 for ($index = 0; $index -lt $rawLines.Count; $index++) {
     $line = $rawLines[$index]
-    if ($editorUsed -and $line.TrimEnd() -ceq $scissors) {
+    $lineComment = $null
+    foreach ($candidate in $commentCandidates) {
+        if ($line.TrimEnd() -ceq ($candidate + $scissorsTail)) { $lineComment = $candidate; break }
+    }
+    if ($editorUsed -and $lineComment) {
         if ($cleanupMode -eq 'scissors') { break }
         $next = $index + 1
-        while ($next -lt $rawLines.Count -and $rawLines[$next].StartsWith($commentString, [System.StringComparison]::Ordinal)) { $next++ }
+        while ($next -lt $rawLines.Count -and $rawLines[$next].StartsWith($lineComment, [System.StringComparison]::Ordinal)) { $next++ }
         if ($next -lt $rawLines.Count -and $rawLines[$next].StartsWith('diff --git ', [System.StringComparison]::Ordinal)) { break }
     }
     if ($stripComments -and $line.StartsWith($commentString, [System.StringComparison]::Ordinal)) { continue }
@@ -110,7 +120,11 @@ if (-not $inProgress) {
 $headerLines = $messageLines
 if ($editorUsed -and $cleanupMode -ne 'verbatim') {
     $asciiSpace = [char[]]@(' ', "`t", "`r", "`n", "`f", "`v")
-    $headerLines = @($messageLines | ForEach-Object { $_.TrimEnd($asciiSpace) } | Where-Object { $_ -ne '' } | Select-Object -First 1)
+    # With `auto` the comment lines are kept for the dash check, but none can be
+    # the header: no conventional header starts with one of those characters.
+    $headerLines = @($messageLines | ForEach-Object { $_.TrimEnd($asciiSpace) } |
+        Where-Object { $_ -ne '' -and -not ($autoComment -and $commentCandidates -contains $_.Substring(0, 1)) } |
+        Select-Object -First 1)
 }
 $header = if ($headerLines.Count -gt 0) { $headerLines[0] } else { '' }
 if ($header.Length -gt 72) {

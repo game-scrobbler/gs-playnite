@@ -160,6 +160,20 @@ Describe 'commit-msg hook' {
             Should -Be 1
     }
 
+    It 'strips no comment lines when core.commentChar is auto' {
+        $repo = New-TestRepo
+        git -C $repo config core.commentChar auto
+        # Git may pick ';' and keep a '#' line as text, so a dash there is checked.
+        Invoke-CommitMsgHook "docs: rules`n`n# kept $script:EnDash text`n" -WorkingDirectory $repo |
+            Should -Be 1
+        # The --verbose diff below a scissors line in git's chosen character is still cut.
+        $message = "docs: rules`n`n;$script:Scissors`n; comment`n" +
+            "diff --git a/x b/x`n+ diff line $script:EnDash here`n"
+        Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 0
+        # A comment line above the message is not taken for the header.
+        Invoke-CommitMsgHook "; note`ndocs: rules`n" -WorkingDirectory $repo | Should -Be 0
+    }
+
     It 'rejects a header whose description is only spaces' {
         # git stores `fix:  ` as `fix:`, which has no description.
         Invoke-CommitMsgHook "fix:  `n" | Should -Be 1
