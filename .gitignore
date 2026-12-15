@@ -267,8 +267,8 @@ PackingOutput/
 # Tool config
 /qodana.yaml
 /.sentryclirc
-# Local Claude Code state stays out; the shared project settings (attribution and
-# the merge and push guard hooks, see AGENTS.md) are tracked.
+# Local Claude Code state stays out; the shared project settings (attribution,
+# see AGENTS.md) are tracked.
 .claude/*
 !.claude/settings.json
 

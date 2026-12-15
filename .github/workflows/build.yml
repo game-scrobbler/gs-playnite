@@ -64,13 +64,12 @@ jobs:
           $cfg.Output.CIFormat = 'GithubActions'
           Invoke-Pester -Configuration $cfg
 
-      # The agent merge and push guards (scripts/*.mjs, see AGENTS.md) run as Claude Code,
-      # Codex and Cursor hooks. Only the merge guard test
-      # needs a package (yaml, to read the workflows), pinned in scripts/package-lock.json.
-      - name: Install the Agent Guard Test Dependency
+      # The guarded merge (scripts/merge-pr.mjs, see AGENTS.md). Only its test needs a
+      # package (yaml, to read the workflows), pinned in scripts/package-lock.json.
+      - name: Install the Merge Guard Test Dependency
         run: npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
 
-      - name: Run Agent Guard Script Tests (Node)
+      - name: Run Merge Guard Script Tests (Node)
         run: node --test (Get-ChildItem scripts -Recurse -Filter *.test.mjs).FullName
 
       - name: Setup Playnite

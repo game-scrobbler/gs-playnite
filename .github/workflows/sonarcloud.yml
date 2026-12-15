@@ -81,7 +81,7 @@ jobs:
           if ($result.Result -ne 'Passed') { throw "Pester tests failed" }
           ./scripts/convert-pester-coverage.ps1 -JaCoCoPath pester-coverage.jacoco.xml -OutputPath pester-coverage.xml -SourceRoot $Env:GITHUB_WORKSPACE
 
-      # scripts/**/*.mjs is agent tooling (merge and push guards),
+      # scripts/**/*.mjs is agent tooling (the guarded merge),
       # tested by node --test in build.yml; it is not plugin code, so it is not analyzed.
       # hooks/** end with exit, so scripts/commit-msg.Tests.ps1 runs them in a child
       # process, which Pester cannot measure; they are left out of coverage, not analysis.
