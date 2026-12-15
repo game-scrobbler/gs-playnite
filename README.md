@@ -327,8 +327,9 @@ Release Please automatically updates version files, generates changelogs, and pu
 powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1
 ```
 
-4. All commits must follow [Conventional Commits](https://www.conventionalcommits.org/) (enforced by the `commit-msg` hook). The `pre-commit` hook checks that staged C# files are formatted.
+4. All commits must follow [Conventional Commits](https://www.conventionalcommits.org/), with a header of at most 72 characters and no em or en dashes (enforced by the `commit-msg` hook). The `pre-commit` hook checks that staged C# files are formatted.
 5. Give your pull request a plain-English title, without a `fix:`-style prefix. Pull requests land as merge commits, and a prefixed title would add a duplicate entry to the changelog.
+6. Fill in the pull request template, including `Fixes #<issue>`. Team members and AI agents follow the working agreement in [AGENTS.md](AGENTS.md): issues, labels, status comments and the guarded merge.
 
 ---
 

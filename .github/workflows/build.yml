@@ -64,6 +64,14 @@ jobs:
           $cfg.Output.CIFormat = 'GithubActions'
           Invoke-Pester -Configuration $cfg
 
+      # The guarded merge (scripts/merge-pr.mjs, see AGENTS.md). Only its test needs a
+      # package (yaml, to read the workflows), pinned in scripts/package-lock.json.
+      - name: Install the Merge Guard Test Dependency
+        run: npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
+
+      - name: Run Merge Guard Script Tests (Node)
+        run: node --test (Get-ChildItem scripts -Recurse -Filter *.test.mjs).FullName
+
       - name: Setup Playnite
         run: |
           Invoke-WebRequest -Uri "https://github.com/JosefNemec/Playnite/releases/download/${{ env.PLAYNITE_VERSION }}/${{ env.PLAYNITE_ZIP }}" -OutFile "$Env:GITHUB_WORKSPACE\Playnite.zip"

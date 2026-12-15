@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**Read [AGENTS.md](AGENTS.md) first.** It is the single source of the team's working rules for every agent and tool: start from an `agent-ready` issue, one issue / one branch / one draft PR, the session-end status comment, the AI disclosure line on every post, stop-and-ask before merge or release, the guarded merge command (`node scripts/merge-pr.mjs`), and the commit rules. This file is the repository map; do not copy those rules here.
+
 ## Overview
 
 Game Scrobbler is a Playnite plugin that tracks game sessions and provides statistics visualization. It's the official Playnite plugin for GameScrobbler. It's built as a .NET Framework 4.6.2 C# project using the Playnite SDK.
@@ -251,9 +253,11 @@ All code must be formatted before commits, via `powershell -ExecutionPolicy Bypa
 ### Git Hooks
 Hook scripts in `hooks/` are installed to `.git/hooks/` via `scripts/setup-hooks.ps1`:
 - **pre-commit**: Verifies code formatting on staged `.cs` files
-- **commit-msg**: Validates conventional commit message format (`feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`)
+- **commit-msg**: Validates conventional commit message format (`feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`, no `wip`), a header of at most 72 characters, and no em/en dashes (U+2014, U+2013) in the message. Covered by `scripts/commit-msg.Tests.ps1`.
 
-**Never use `--no-verify` when pushing or committing.** Git hooks enforce formatting and commit message standards; bypassing them is not allowed.
+**Never use `--no-verify` when pushing or committing**, and never get around a hook another way (`core.hooksPath`, editing the hook files). Git hooks enforce formatting and commit message standards; bypassing them is not allowed. See AGENTS.md.
+
+The repository registers no agent-tool hooks, because it is public and a hook would run the script of whichever branch is checked out. `scripts/merge-pr.mjs` (Node.js) is the guarded merge, see AGENTS.md. CI runs its `node:test` suite in `build.yml`. To run it locally, first run `npm ci --prefix scripts --ignore-scripts` (the merge guard test reads the workflows with the `yaml` package). The script itself needs Node and an installed GitHub CLI signed in with `gh auth login`, because it reads and merges through `gh api`.
 
 ### Pull Request Titles
 - **PR titles are plain English, without a conventional-commit prefix** ("Fail the highlights job when a release has no Highlights", not `fix(release): ...`). Commits keep the prefix; the commit-msg hook enforces it, and release-please builds the changelog and version bump from the commits alone.
@@ -285,7 +289,7 @@ Hook scripts in `hooks/` are installed to `.git/hooks/` via `scripts/setup-hooks
 - `.github/workflows/release-highlights.yml` runs on pushes to release-please branches (`release-please--**`): `scripts/generate-release-highlights.ps1` calls the Anthropic API (repo secret `ANTHROPIC_API_KEY`, model `claude-sonnet-5`) with the commits and diff since the last release tag, and inserts a `### Highlights` section under the new version heading in CHANGELOG.md, committed back to the release PR.
 - Highlights are reviewed/edited in the release PR like any other change: edit the bullets there before merging to change what users see in Playnite.
 - The script is idempotent (no-ops when `### Highlights` already exists for the version, which also stops the job's own commit from re-triggering it in a loop) and best-effort: missing API key, API failure, or bad output warns and exits 0.
-- **A release without Highlights fails the job.** The workflow's last step, `scripts/assert-release-highlights.ps1`, fails when the version's CHANGELOG entry has no `### Highlights` bullet, which is how an API failure, exhausted credit or unusable answer becomes a failed check on the release PR (not required, so it does not block merging). Both 2.9.1 runs logged "Model returned 0 bullet lines" and went green before this existed. The check lives in this job, not a `pull_request` workflow, because a `pull_request` check would run on release-please's own push before the section is added and fail on every release PR update. The consequence is that if this workflow never runs, nothing goes red.
+- **A release without Highlights fails the job.** The workflow's last step, `scripts/assert-release-highlights.ps1`, fails when the version's CHANGELOG entry has no `### Highlights` bullet, which is how an API failure, exhausted credit or unusable answer becomes a failed check on the release PR. Branch protection does not require it, so GitHub would merge, but `scripts/merge-pr.mjs` refuses while a failed check is on the PR's head; a release PR with no highlights check at all is not blocked by it. Both 2.9.1 runs logged "Model returned 0 bullet lines" and went green before this existed. The check lives in this job, not a `pull_request` workflow, because a `pull_request` check would run on release-please's own push before the section is added and fail on every release PR update. The consequence is that if this workflow never runs, nothing goes red.
 - "Out of credit" has no single status: it can be a 402 `billing_error`, a 400 `invalid_request_error` when a spend limit is reached, or a 429 with no `retry-after` at the monthly tier cap. `Invoke-RestMethod`'s exception message holds only the status line; the API's error type and message are in `ErrorDetails.Message`, which `Format-AnthropicFailure` (in `scripts/release-highlights-helpers.ps1`) reads. Every call logs `stop_reason` and token usage, and an unusable answer logs the model's text.
 - A release with nothing a player would notice is answered with the line `NO_PLAYER_FACING_CHANGES`, which the script replaces with the `GenericHighlight` bullet ("Bug fixes and under-the-hood improvements for a smoother experience."). Without it, an internal-only release has no Highlights and the manifest shows the raw commit bullets.
 - `max_tokens` is 16000 because `claude-sonnet-5` thinks by default and thinking counts toward it. Anything but `stop_reason: end_turn` is rejected, since a cut-off answer can end mid-bullet.

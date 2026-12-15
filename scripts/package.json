@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Test dependency of the agent scripts. The scripts themselves need only Node.",
+  "devDependencies": {
+    "yaml": "^2.9.1"
+  }
+}
