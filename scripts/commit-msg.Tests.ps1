@@ -186,6 +186,8 @@ Describe 'commit-msg hook' {
         $message = "; note`ndocs: rules`n`n# Please enter the commit message. Lines starting`n" +
             "# with '#' will be ignored.`n"
         Invoke-CommitMsgHook $message -WorkingDirectory $repo | Should -Be 1
+        # A line above the message that only looks like the hint names nothing.
+        Invoke-CommitMsgHook "; note ';'`ndocs: rules`n" -WorkingDirectory $repo | Should -Be 1
     }
 
     It 'rejects a header whose description is only spaces' {

@@ -62,7 +62,10 @@ $stripComments = ($cleanupMode -eq 'strip') -or ($cleanupMode -eq 'default' -and
 # line starts with before the editor opens; lines typed in the editor can
 # still start with it. Git's own hint line ("Lines starting with '#' will be
 # ignored") names the character it picked, so the hook reads it from there
-# and then treats it as core.commentChar. Without that line the choice is
+# and then treats it as core.commentChar. Git writes that line in its own
+# block at the end, so a line counts only when every line after it, up to a
+# scissors line, is blank or starts with the same character; a line typed
+# above the message, like `; note ';'`, does not. Without it the choice is
 # unknown: the hook strips no comment lines (checking more than git stores,
 # never less), accepts a scissors line written with any of the characters,
 # and takes the first non-blank line as the header, as git keeps it when it
@@ -75,9 +78,17 @@ $commentCandidates = if ($autoComment) { @('#', ';', '@', '!', '$', '%', '^', '&
 $rawLines = @($commitMsg -split "`n" | ForEach-Object { $_.TrimEnd("`r") })
 if ($autoComment) {
     $chosenComment = $null
-    foreach ($line in $rawLines) {
+    for ($index = 0; $index -lt $rawLines.Count; $index++) {
+        $line = $rawLines[$index]
         foreach ($candidate in $commentCandidates) {
-            if ($line.StartsWith($candidate, [System.StringComparison]::Ordinal) -and $line.Contains("'" + $candidate + "'")) { $chosenComment = $candidate }
+            if (-not ($line.StartsWith($candidate, [System.StringComparison]::Ordinal) -and $line.Contains("'" + $candidate + "'"))) { continue }
+            $inGitBlock = $true
+            for ($next = $index + 1; $next -lt $rawLines.Count; $next++) {
+                $after = $rawLines[$next]
+                if ($after.TrimEnd() -ceq ($candidate + $scissorsTail)) { break }
+                if ($after.Trim() -ne '' -and -not $after.StartsWith($candidate, [System.StringComparison]::Ordinal)) { $inGitBlock = $false; break }
+            }
+            if ($inGitBlock) { $chosenComment = $candidate }
         }
     }
     if ($chosenComment) {
