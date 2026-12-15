@@ -1,5 +1,5 @@
 ---
-description: No shortcuts; git stash and hook bypass require explicit user confirmation
+description: No shortcuts; never bypass a hook; git stash requires explicit user confirmation
 alwaysApply: true
 ---
 

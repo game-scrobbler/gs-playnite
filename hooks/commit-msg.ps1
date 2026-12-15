@@ -59,16 +59,34 @@ $cleanupMode = if ($cleanup) { $cleanup.ToLowerInvariant() } else { 'default' }
 $stripComments = ($cleanupMode -eq 'strip') -or ($cleanupMode -eq 'default' -and $editorUsed)
 # core.commentChar and core.commentString are one setting; the last one wins.
 # `auto` makes git pick, per message, the first of these characters that no
-# line starts with. The hook cannot see that choice, so with `auto` it strips
-# no comment lines (checking more than git stores, never less) and accepts a
-# scissors line written with any of the characters.
+# line starts with before the editor opens; lines typed in the editor can
+# still start with it. Git's own hint line ("Lines starting with '#' will be
+# ignored") names the character it picked, so the hook reads it from there
+# and then treats it as core.commentChar. Without that line the choice is
+# unknown: the hook strips no comment lines (checking more than git stores,
+# never less), accepts a scissors line written with any of the characters,
+# and takes the first non-blank line as the header, as git keeps it when it
+# picked another character.
 $commentString = Get-GitConfigValue '^core\.comment(char|string)$'
 $autoComment = $commentString -and $commentString.ToLowerInvariant() -eq 'auto'
 if (-not $commentString) { $commentString = '#' }
 $scissorsTail = ' ------------------------ >8 ------------------------'
 $commentCandidates = if ($autoComment) { @('#', ';', '@', '!', '$', '%', '^', '&', '|', ':') } else { @($commentString) }
-if ($autoComment) { $stripComments = $false }
 $rawLines = @($commitMsg -split "`n" | ForEach-Object { $_.TrimEnd("`r") })
+if ($autoComment) {
+    $chosenComment = $null
+    foreach ($line in $rawLines) {
+        foreach ($candidate in $commentCandidates) {
+            if ($line.StartsWith($candidate, [System.StringComparison]::Ordinal) -and $line.Contains("'" + $candidate + "'")) { $chosenComment = $candidate }
+        }
+    }
+    if ($chosenComment) {
+        $commentString = $chosenComment
+        $commentCandidates = @($chosenComment)
+        $autoComment = $false
+    }
+    else { $stripComments = $false }
+}
 $messageLines = @()
 for ($index = 0; $index -lt $rawLines.Count; $index++) {
     $line = $rawLines[$index]
@@ -120,11 +138,8 @@ if (-not $inProgress) {
 $headerLines = $messageLines
 if ($editorUsed -and $cleanupMode -ne 'verbatim') {
     $asciiSpace = [char[]]@(' ', "`t", "`r", "`n", "`f", "`v")
-    # With `auto` the comment lines are kept for the dash check, but none can be
-    # the header: no conventional header starts with one of those characters.
     $headerLines = @($messageLines | ForEach-Object { $_.TrimEnd($asciiSpace) } |
-        Where-Object { $_ -ne '' -and -not ($autoComment -and $commentCandidates -contains $_.Substring(0, 1)) } |
-        Select-Object -First 1)
+        Where-Object { $_ -ne '' } | Select-Object -First 1)
 }
 $header = if ($headerLines.Count -gt 0) { $headerLines[0] } else { '' }
 if ($header.Length -gt 72) {
