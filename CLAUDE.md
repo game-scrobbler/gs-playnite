@@ -257,7 +257,7 @@ Hook scripts in `hooks/` are installed to `.git/hooks/` via `scripts/setup-hooks
 
 **Never use `--no-verify` when pushing or committing**, and never get around a hook another way (`core.hooksPath`, editing the hook files). Git hooks enforce formatting and commit message standards; bypassing them is not allowed. See AGENTS.md.
 
-Agent-tool hooks (Node.js) live in `scripts/` and are registered in `.claude/settings.json`, `.codex/hooks.json` and `.cursor/hooks.json`: `guard-git-push.mjs` (push guard), `block-raw-pr-merge.mjs` (denies raw merges) and `merge-pr.mjs` (the guarded merge). CI runs their `node:test` suites in `build.yml`.
+Agent-tool hooks (Node.js) live in `scripts/` and are registered in `.claude/settings.json`, `.codex/hooks.json` and `.cursor/hooks.json`: `guard-git-push.mjs` (push guard), `block-raw-pr-merge.mjs` (denies raw merges) and `merge-pr.mjs` (the guarded merge). CI runs their `node:test` suites in `build.yml`. To run them locally, first run `npm ci --prefix scripts --ignore-scripts` (the merge guard test reads the workflows with the `yaml` package; the scripts themselves need only Node).
 
 ### Pull Request Titles
 - **PR titles are plain English, without a conventional-commit prefix** ("Fail the highlights job when a release has no Highlights", not `fix(release): ...`). Commits keep the prefix; the commit-msg hook enforces it, and release-please builds the changelog and version bump from the commits alone.

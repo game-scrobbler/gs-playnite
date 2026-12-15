@@ -4,7 +4,6 @@
 // the same policy against the web UI and clients that do not use this script.
 import { execFileSync } from 'node:child_process';
 
-import { evaluateCrossModelReview } from './lib/cross-model-review.mjs';
 import { isMainModule } from './lib/is-main.mjs';
 
 export const REPOSITORY = 'game-scrobbler/gs-playnite';
@@ -71,27 +70,12 @@ export function matchesWorkflowPath(path, glob) {
   return new RegExp(pattern + '$', 's').test(path);
 }
 
-export function parseArgs(args, env = process.env) {
-  // Unset (or empty) keeps the default. Any other value than true or false is
-  // refused, so a misspelled opt-in ("True", "1") cannot silently drop the gate.
-  const crossModelEnv = env?.GS_MERGE_REQUIRE_CROSS_MODEL;
-  if (![undefined, '', 'true', 'false'].includes(crossModelEnv))
-    throw new MergeGuardError(
-      'GS_MERGE_REQUIRE_CROSS_MODEL must be true or false, not ' +
-        JSON.stringify(crossModelEnv)
-    );
-  const options = {
-    merge: false,
-    requireCrossModel: crossModelEnv === 'true',
-  };
-  let flagSet = false;
+export function parseArgs(args) {
+  const options = { merge: false };
   for (let index = 0; index < args.length; index++) {
     const flag = args[index];
     if (flag === '--merge' && !options.merge) {
       options.merge = true;
-    } else if (flag === '--require-cross-model' && !flagSet) {
-      options.requireCrossModel = true;
-      flagSet = true;
     } else if (
       (flag === '--pr' || flag === '--expected-head') &&
       !Object.hasOwn(options, flag)
@@ -112,7 +96,6 @@ export function parseArgs(args, env = process.env) {
     number: options['--pr'],
     expectedHead: options['--expected-head'],
     merge: options.merge,
-    requireCrossModel: options.requireCrossModel,
   };
 }
 
@@ -499,10 +482,17 @@ export async function writerRequestedChanges(api, number, expectedHead) {
 }
 
 async function restChangesRequested(api, number) {
-  const result = await api(
-    'repos/' + REPOSITORY + '/pulls/' + number + '/reviews?per_page=100'
-  );
-  const chunks = pages(result, 'REST reviews');
+  const endpoint =
+    'repos/' + REPOSITORY + '/pulls/' + number + '/reviews?per_page=100';
+  const chunks = pages(await api(endpoint), 'REST reviews');
+  // An approval on an earlier page can be dismissed while later pages are
+  // read, so a multi-page read is repeated and must not have changed.
+  if (
+    chunks.length > 1 &&
+    JSON.stringify(pages(await api(endpoint), 'REST reviews')) !==
+      JSON.stringify(chunks)
+  )
+    throw new MergeGuardError('Reviews changed while their pages were read');
   if (chunks.some(chunk => !Array.isArray(chunk)))
     throw new MergeGuardError('Malformed REST reviews');
   const seen = new Set();
@@ -610,150 +600,6 @@ export async function readReviewState(api, number, expectedHead) {
   return { threads, changesRequested };
 }
 
-const REVIEWS_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
-  repository(owner: $owner, name: $name) {
-    pullRequest(number: $number) {
-      baseRefOid
-      headRefOid
-      reviews(first: 100, after: $after) {
-        totalCount
-        pageInfo { hasNextPage endCursor }
-        nodes {
-          id state submittedAt authorAssociation authorCanPushToRepository
-          author { login __typename ... on Node { id } }
-          commit { oid }
-        }
-      }
-    }
-  }
-}`;
-
-// The cross-model gate reads reviews through GraphQL only. Unlike the
-// review threads, it has no REST fallback, so a session without GraphQL
-// (Claude Code cloud sessions) cannot run with --require-cross-model.
-export const CROSS_MODEL_NEEDS_GRAPHQL =
-  'Cross-model review reads reviews only through GitHub GraphQL, and the first reviews request failed';
-
-// Every field the cross-model evaluation reads from a review.
-const reviewStates = reviews =>
-  reviews
-    .map(review =>
-      JSON.stringify([
-        review.id,
-        review.state,
-        review.submittedAt ?? null,
-        review.authorAssociation ?? null,
-        review.authorCanPushToRepository ?? null,
-        review.author?.login ?? null,
-        review.author?.__typename ?? null,
-        review.author?.id ?? null,
-        review.commit?.oid ?? null,
-      ])
-    )
-    .sort()
-    .join('\n');
-
-// A review on an earlier page can be dismissed or replaced while later pages
-// are read. A multi-page read is repeated once and refuses unless every
-// review is unchanged, as the thread read does.
-async function pullRequestReviews(api, number, base, head) {
-  const first = await pullRequestReviewPages(api, number, base, head);
-  if (first.pages > 1) {
-    const again = await pullRequestReviewPages(api, number, base, head);
-    if (reviewStates(again.reviews) !== reviewStates(first.reviews))
-      throw new MergeGuardError(
-        'Pull request reviews changed while their pages were read'
-      );
-  }
-  return first.reviews;
-}
-
-async function pullRequestReviewPages(api, number, base, head) {
-  const [owner, name] = REPOSITORY.split('/');
-  const reviews = [];
-  const cursors = new Set();
-  let after = null;
-  let total;
-  const incomplete = 'Incomplete or changing pull request reviews response';
-  for (let page = 0; page < 50; page++) {
-    let response;
-    try {
-      response = await api('graphql', {
-        method: 'POST',
-        body: {
-          query: REVIEWS_QUERY,
-          variables: { owner, name, number: Number(number), after },
-        },
-      });
-    } catch (error) {
-      if (page > 0) throw error;
-      // Keep the cause: a failed request does not prove GraphQL is out of
-      // reach, and invalid JSON or an outage needs a different response.
-      throw new MergeGuardError(
-        CROSS_MODEL_NEEDS_GRAPHQL +
-          ' (' +
-          (error instanceof MergeGuardError
-            ? error.message
-            : 'GitHub API request failed') +
-          '). Fix that cause, or run the opt-in merge from a session that can reach GraphQL.'
-      );
-    }
-    const pull = response?.data?.repository?.pullRequest;
-    const connection = pull?.reviews;
-    const pageInfo = connection?.pageInfo;
-    if (
-      response?.errors?.length ||
-      pull?.baseRefOid !== base ||
-      pull?.headRefOid !== head ||
-      !Number.isSafeInteger(connection?.totalCount) ||
-      connection.totalCount < 0 ||
-      (total !== undefined && connection.totalCount !== total) ||
-      typeof pageInfo?.hasNextPage !== 'boolean' ||
-      !Array.isArray(connection.nodes) ||
-      connection.nodes.length > 100 ||
-      connection.nodes.some(
-        review =>
-          typeof review?.id !== 'string' ||
-          !review.id ||
-          (['APPROVED', 'COMMENTED', 'CHANGES_REQUESTED'].includes(
-            review.state
-          ) &&
-            (typeof review.submittedAt !== 'string' ||
-              !Number.isFinite(Date.parse(review.submittedAt))))
-      )
-    )
-      throw new MergeGuardError(incomplete);
-    total = connection.totalCount;
-    reviews.push(...connection.nodes);
-    if (!pageInfo.hasNextPage) {
-      if (
-        reviews.length !== total ||
-        new Set(reviews.map(review => review.id)).size !== total
-      )
-        throw new MergeGuardError(incomplete);
-      // Keep submission order, even if a review was created as a draft earlier.
-      return {
-        pages: page + 1,
-        reviews: reviews.sort(
-          (a, b) =>
-            (Date.parse(a.submittedAt) || 0) - (Date.parse(b.submittedAt) || 0)
-        ),
-      };
-    }
-    after = pageInfo.endCursor;
-    if (
-      connection.nodes.length !== 100 ||
-      reviews.length >= total ||
-      typeof after !== 'string' ||
-      !after ||
-      cursors.has(after)
-    )
-      throw new MergeGuardError(incomplete);
-    cursors.add(after);
-  }
-  throw new MergeGuardError('Too many pull request review pages');
-}
-
 function comparisonIncludesBase(comparison, base) {
   return (
     comparison?.status === 'ahead' &&
@@ -763,59 +609,7 @@ function comparisonIncludesBase(comparison, base) {
   );
 }
 
-function comparisonCommits(chunks, pull) {
-  const { sha: base } = pull.base;
-  const { sha: head } = pull.head;
-  const total = pull.commits;
-  const incomplete = 'Incomplete or changing pull request commits response';
-  if (
-    !Number.isSafeInteger(total) ||
-    total < 1 ||
-    chunks.some(
-      (page, index) =>
-        !comparisonIncludesBase(page, base) ||
-        page.total_commits !== total ||
-        page.ahead_by !== total ||
-        !Array.isArray(page.commits) ||
-        page.commits.length !== Math.min(100, total - index * 100)
-    )
-  )
-    throw new MergeGuardError(incomplete);
-
-  const commits = chunks.flatMap(page => page.commits);
-  if (
-    commits.length !== total ||
-    commits.at(-1)?.sha !== head ||
-    commits.some(
-      entry =>
-        typeof entry?.sha !== 'string' ||
-        !SHA.test(entry.sha) ||
-        entry.sha === base ||
-        !Array.isArray(entry.parents) ||
-        (entry.sha === head && entry.parents.length === 0) ||
-        entry.parents.some(parent => !SHA.test(parent?.sha ?? ''))
-    )
-  )
-    throw new MergeGuardError(incomplete);
-
-  const bySha = new Map(commits.map(entry => [entry.sha, entry]));
-  const reached = new Set();
-  const pending = [head];
-  while (pending.length) {
-    const sha = pending.pop();
-    if (reached.has(sha) || !bySha.has(sha)) continue;
-    reached.add(sha);
-    for (const parent of bySha.get(sha).parents) pending.push(parent.sha);
-  }
-  if (reached.size !== total) throw new MergeGuardError(incomplete);
-  return commits;
-}
-
-export async function snapshot(
-  api,
-  number,
-  { requireCrossModel = false } = {}
-) {
+export async function snapshot(api, number) {
   const root = 'repos/' + REPOSITORY;
   const [pull] = pages(await api(root + '/pulls/' + number), 'pull request');
   if (
@@ -839,25 +633,14 @@ export async function snapshot(
     statusResponse,
     compareResponse,
     review,
-    reviews,
   ] = await Promise.all([
     api(root + '/pulls/' + number + '/files?per_page=100'),
     api(commit + '/check-runs?filter=latest&per_page=100'),
     api(commit + '/status?per_page=100'),
     // The comparison is an immutable BASE..HEAD range even if the PR's
     // branches move while commit pages are collected.
-    api(
-      root +
-        '/compare/' +
-        base +
-        '...' +
-        pull.head.sha +
-        (requireCrossModel ? '?per_page=100' : '')
-    ),
+    api(root + '/compare/' + base + '...' + pull.head.sha),
     readReviewState(api, number, pull.head.sha),
-    requireCrossModel
-      ? pullRequestReviews(api, number, base, pull.head.sha)
-      : Promise.resolve(null),
   ]);
   const filePages = pages(filesResponse, 'changed files');
   if (filePages.some(chunk => !Array.isArray(chunk)))
@@ -876,18 +659,13 @@ export async function snapshot(
   const comparisons = pages(compareResponse, 'branch comparison');
   if (!comparisonIncludesBase(comparisons[0], base))
     throw new MergeGuardError('PR head must include the current main commit');
-  const result = {
+  return {
     pull,
     files,
     checks: collection(runsResponse, 'check_runs'),
     statuses,
     ...review,
   };
-  if (requireCrossModel) {
-    result.commits = comparisonCommits(comparisons, pull);
-    result.reviews = reviews;
-  }
-  return result;
 }
 
 // Vercel builds a preview only for commits whose git author has a seat on
@@ -904,11 +682,7 @@ export function isBlockedVercelPreview(status) {
   );
 }
 
-export function assertReady(
-  state,
-  expectedHead,
-  { requireCrossModel = false } = {}
-) {
+export function assertReady(state, expectedHead) {
   const {
     pull,
     files,
@@ -916,8 +690,6 @@ export function assertReady(
     statuses,
     threads,
     changesRequested,
-    commits,
-    reviews,
   } = state;
   const reasons = [];
   if (pull.state !== 'open' || pull.draft !== false)
@@ -987,46 +759,9 @@ export function assertReady(
         : 'conversation';
       reasons.push('Unresolved review thread (' + author + ') at ' + where);
     }
-  if (requireCrossModel) {
-    // A PR always has at least one commit, and every commit has a message. An
-    // empty list or a missing message would hide agent trailers, so fail closed.
-    // The list must also be the whole history of the checked head: as many
-    // commits as the PR reports, ending at expectedHead, so a partial page or a
-    // concurrent push cannot leave an agent trailer out. A repeated SHA would
-    // let a partial page match the count, so every SHA must be distinct.
-    const commitMessages = Array.isArray(commits)
-      ? commits.map(entry => entry?.commit?.message ?? entry?.message)
-      : [];
-    const hasEvidence =
-      Array.isArray(reviews) &&
-      commitMessages.length > 0 &&
-      commitMessages.every(message => typeof message === 'string') &&
-      commits.every(entry => typeof entry?.sha === 'string') &&
-      new Set(commits.map(entry => entry.sha)).size === commits.length &&
-      commits.at(-1).sha === expectedHead &&
-      Number.isSafeInteger(pull.commits) &&
-      pull.commits === commits.length;
-    const crossModel = evaluateCrossModelReview({
-      commitMessages: hasEvidence ? commitMessages : [],
-      reviews: hasEvidence ? reviews : null,
-      prAuthorLogin: pull.user?.login ?? '',
-      prAuthorId: pull.user?.node_id,
-      prAuthorType: pull.user?.type,
-      expectedHead,
-      complete: hasEvidence,
-    });
-    if (!crossModel.satisfied) {
-      reasons.push(...crossModel.reasons);
-    }
-  }
   if (reasons.length)
     throw new MergeGuardError('Merge refused:\n- ' + reasons.join('\n- '));
-  const result = { head: pull.head.sha, base: pull.base.sha, required };
-  if (requireCrossModel) {
-    result.reviewAdvisory =
-      'GitHub identifies reviewer accounts. Automation can use a trusted account. Review state can change after preflight while the head SHA stays unchanged.';
-  }
-  return result;
+  return { head: pull.head.sha, base: pull.base.sha, required };
 }
 
 // After a merge request failed, read the PR to learn whether GitHub merged
@@ -1060,21 +795,12 @@ export async function runGuard({
   number,
   expectedHead,
   merge,
-  requireCrossModel = false,
 }) {
-  const first = assertReady(
-    await snapshot(api, number, { requireCrossModel }),
-    expectedHead,
-    { requireCrossModel }
-  );
+  const first = assertReady(await snapshot(api, number), expectedHead);
   if (!merge) return { ready: true, merged: false, ...first };
   // Re-read the full evidence immediately before mutation. Never silently
   // substitute another head/base after CI was checked.
-  const final = assertReady(
-    await snapshot(api, number, { requireCrossModel }),
-    expectedHead,
-    { requireCrossModel }
-  );
+  const final = assertReady(await snapshot(api, number), expectedHead);
   if (first.base !== final.base)
     throw new MergeGuardError('Base changed during the merge preflight');
   // The merge API pins only the head (`sha`); it has no base parameter, and

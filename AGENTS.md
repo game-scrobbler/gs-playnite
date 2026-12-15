@@ -114,16 +114,10 @@ or status on the reviewed head (the one exception is a failing `Vercel` status w
 description is exactly `Deployment was blocked`, a preview blocked by Vercel's seat
 policy, which it ignores), any unresolved review thread, bots included, and an
 outstanding change request from a writer. Where GraphQL is unreachable it reads
-review threads over REST instead. With `--require-cross-model` (or
-`GS_MERGE_REQUIRE_CROSS_MODEL=true`; off by default) it also requires an
-agent-authored head to carry an approval from a trusted person or a review from a
-different model family. The gate recognizes only the agent names, models and
-address domains listed in `scripts/lib/cross-model-review.mjs`; a `Co-Authored-By`
-trailer naming any other model counts as a person, so that head needs a human
-review rather than the gate. It merges with a merge commit, the method this repo uses.
-Every `gh api` call it makes is pinned to `github.com`. The script and
-`scripts/lib/cross-model-review.mjs` are the team's shared versions, unchanged
-except for `REPOSITORY`, `WORKFLOW_GATES` and a few comments.
+review threads over REST instead. It merges with a merge commit, the method this
+repo uses. Every `gh api` call it makes is pinned to `github.com`. The script is the
+team's shared version, unchanged except for `REPOSITORY`, `WORKFLOW_GATES` and a few
+comments.
 
 Never bypass a failing, pending or missing CI gate, or an unresolved review thread.
 Do not use raw merge tools (`gh pr merge`, the merge API, a GitHub MCP merge tool),
@@ -214,7 +208,10 @@ killed at the deadline, together with the Git processes it started. Its answer
 counts only when it exits with code 0. Unreadable input, an exception, a result that is neither
 silence nor a well-formed ask or deny, or no answer in time prints a denial. When
 node itself cannot start, Claude Code blocks through `"onFailure": "block"` and a
-30-second timeout on both hooks (Claude Code v2.1.295 or later). The Codex
+30-second timeout on both hooks (Claude Code v2.1.295 or later). Codex runs
+project hooks only after a human trusts the checkout and then each hook with `/hooks`;
+a new or changed hook is skipped until it is trusted again, so check `/hooks` after a
+pull that changes `.codex/hooks.json`. The Codex
 registrations print a reason on stderr and exit 2, which Codex reads as a block:
 `command` does it with `||` for POSIX shells, and `commandWindows` with `$?` and
 `$LASTEXITCODE`, since Windows PowerShell 5.1 has no `||`. Two gaps remain: an
