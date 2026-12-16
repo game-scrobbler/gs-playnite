@@ -128,76 +128,34 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
         run: gh release upload ${{ steps.release.outputs.tag_name }} .\${{ steps.release.outputs.tag_name }}.pext
 
-      # The manifest steps key off repository state, not release_created. release-please reports
-      # release_created only on the run that creates the release, so a manifest update that failed
-      # after the release was published could not be retried: re-running the job skipped these
-      # steps and went green while Playnite still could not see the new version. Now any later
-      # main run, including a re-run, finishes the job once the release's .pext is published.
-      # A re-run checks out its original commit, which main may have moved past, so the decision
-      # and the update both work from current main: the release version, installer_manifest.yaml,
-      # and the CHANGELOG.md highlights the update script reads.
-      - name: Check Installer Manifest
-        id: manifest
+      # Runs on every build of main, not only when a release was created, so an update that
+      # failed earlier is completed by the next build. See installer-manifest.yml.
+      # repository_dispatch needs only the contents permission this job already has;
+      # workflow_dispatch would need `actions: write`, which pull request builds would get too.
+      # The step waits for the result, so a failed update fails this build and is not missed.
+      - name: Update the Installer Manifest
         if: github.ref == 'refs/heads/main'
+        timeout-minutes: 20
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
-          git fetch --no-tags origin main
-          if ($LASTEXITCODE -ne 0) { throw "Fetching main failed" }
-          git checkout --force -B manifest-update FETCH_HEAD
-          if ($LASTEXITCODE -ne 0) { throw "Checking out main failed" }
-          $version = (Get-Content -Raw .release-please-manifest.json | ConvertFrom-Json).'.'
-          $tag = "GsPlugin-v$version"
-          if (Select-String -Path installer_manifest.yaml -Pattern "^\s*- Version: $([regex]::Escape($version))\s*$" -Quiet) {
-            Write-Host "installer_manifest.yaml already lists $version"
-            exit 0
+          gh api "repos/$Env:GITHUB_REPOSITORY/dispatches" -f event_type=update-installer-manifest -f "client_payload[build]=$Env:BUILD"
+          if ($LASTEXITCODE -ne 0) { throw "Starting the installer manifest update failed" }
+          # The run's title carries $BUILD (run-name in installer-manifest.yml). A failed
+          # lookup is retried until the step times out.
+          $url = "repos/$Env:GITHUB_REPOSITORY/actions/workflows/installer-manifest.yml/runs?event=repository_dispatch&per_page=20"
+          while ($true) {
+            Start-Sleep -Seconds 10
+            $json = gh api $url
+            if ($LASTEXITCODE -ne 0) { continue }
+            $run = ($json | ConvertFrom-Json).workflow_runs |
+              Where-Object { $_.display_title -eq "Installer Manifest $Env:BUILD" } |
+              Select-Object -First 1
+            if ($run -and $run.status -eq 'completed') { break }
           }
-          $lookup = @(gh release view $tag --json assets --jq '.assets[].name' 2>&1 | ForEach-Object { "$_" })
-          if ($LASTEXITCODE -ne 0) {
-            if ($lookup -match 'release not found') {
-              Write-Host "$tag has no release yet, leaving installer_manifest.yaml alone"
-              exit 0
-            }
-            throw "Looking up release ${tag} failed: $($lookup -join ' ')"
-          }
-          if ($lookup -notcontains "$tag.pext") {
-            Write-Host "$tag has no published .pext, leaving installer_manifest.yaml alone"
-            exit 0
-          }
-          Write-Host "installer_manifest.yaml is missing released version $version"
-          "needed=true" >> $Env:GITHUB_OUTPUT
-          "version=$version" >> $Env:GITHUB_OUTPUT
-          "tag=$tag" >> $Env:GITHUB_OUTPUT
-
-      - name: Update Installer Manifest
-        if: steps.manifest.outputs.needed == 'true'
-        run: |
-          Write-Host "Updating installer manifest for version ${{ steps.manifest.outputs.version }}"
-          powershell -ExecutionPolicy Bypass -File "$Env:GITHUB_WORKSPACE\scripts\update-installer-manifest.ps1" -Version "${{ steps.manifest.outputs.version }}" -TagName "${{ steps.manifest.outputs.tag }}"
-
-      # A merge that lands on main while this job builds would reject a plain push, so rebase onto
-      # it and retry. A rebase conflict still fails the job. Both steps branch on $LASTEXITCODE,
-      # so native command failures must not throw.
-      - name: Commit and Push Manifest Changes
-        if: steps.manifest.outputs.needed == 'true'
-        env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $false
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add installer_manifest.yaml
-          git diff --cached --quiet
-          if ($LASTEXITCODE -ne 0) {
-            git commit -m "chore: update installer_manifest.yaml for ${{ steps.manifest.outputs.tag }}"
-            if ($LASTEXITCODE -ne 0) { throw "Committing installer_manifest.yaml failed" }
-          }
-          for ($attempt = 1; $attempt -le 3; $attempt++) {
-            git push origin HEAD:main
-            if ($LASTEXITCODE -eq 0) { exit 0 }
-            if ($attempt -eq 3) { break }
-            git pull --rebase origin main
-            if ($LASTEXITCODE -ne 0) { throw "Rebasing the manifest commit onto main failed" }
-          }
-          throw "Could not push installer_manifest.yaml after 3 attempts"
+          Write-Host "$($run.html_url): $($run.conclusion)"
+          # Cancelled counts as failed: nothing shows that another run did this update. A newer
+          # build's update can cancel a waiting one; re-running this build then settles it.
+          if ($run.conclusion -ne 'success') { throw "The installer manifest update ended as $($run.conclusion), see $($run.html_url)" }

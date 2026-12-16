@@ -120,9 +120,11 @@ comments.
 
 Never bypass a failing, pending or missing CI gate, or an unresolved review thread.
 Do not use raw merge tools (`gh pr merge`, the merge API, a GitHub MCP merge tool),
-auto-merge (turned off for this repository) or direct pushes to `main`. `main` has no
-branch protection and no hook enforces this: the repository is public, and a hook
-registered here would run the script of whichever branch is checked out, so a
+auto-merge (turned off for this repository) or direct pushes to `main`. A ruleset on
+`main` requires a pull request and the checks `build`, `Analyze (csharp)` and
+`Analyze (actions)`; only the deploy key that pushes `installer_manifest.yaml` is exempt.
+It does not cover review threads or the other checks, and no hook does either: the
+repository is public, and a hook registered here would run the script of whichever branch is checked out, so a
 contributor's branch could run code in a maintainer's session. Keep `WORKFLOW_GATES` in
 `scripts/merge-pr.mjs` in sync with the PR workflows; its test reads every
 `.yml`/`.yaml` workflow with a `pull_request` or `pull_request_target` trigger, in any
