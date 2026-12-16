@@ -9,12 +9,10 @@ name: Installer Manifest
 # cannot read it. This is a separate workflow because build.yml also runs for pull
 # requests, and every job there must succeed on a pull request to pass the merge guard.
 #
-# To retry a failed update, re-run this workflow or start it by hand on main.
+# The last step of build.yml starts it after every successful build of main. It does not
+# use a workflow_run trigger, which also fires for pull requests from forks. To retry a
+# failed update, re-run this workflow or start it by hand on main.
 on:
-  workflow_run:
-    workflows: ["Release Build"]
-    types: [completed]
-    branches: ["main"]
   workflow_dispatch:
 
 concurrency:
@@ -26,12 +24,6 @@ permissions:
 
 jobs:
   update:
-    # `event == 'push'` matters: a pull request from a fork's own main branch also
-    # passes the branch filter above.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push')
     runs-on: windows-2022
     environment: installer-manifest
     steps:

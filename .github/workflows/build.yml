@@ -14,6 +14,7 @@ jobs:
   build:
     runs-on: windows-2022
     permissions:
+      actions: write # starts installer-manifest.yml
       contents: write
       pull-requests: write
     steps:
@@ -127,3 +128,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
         run: gh release upload ${{ steps.release.outputs.tag_name }} .\${{ steps.release.outputs.tag_name }}.pext
+
+      # Runs on every build of main, not only when a release was created, so an update that
+      # failed earlier is completed by the next build. See installer-manifest.yml.
+      - name: Start the Installer Manifest Update
+        if: github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: gh workflow run installer-manifest.yml --ref main
