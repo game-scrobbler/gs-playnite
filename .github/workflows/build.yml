@@ -156,9 +156,6 @@ jobs:
             if ($run -and $run.status -eq 'completed') { break }
           }
           Write-Host "$($run.html_url): $($run.conclusion)"
-          if ($run.conclusion -eq 'cancelled') {
-            # A newer build's update replaces a waiting one and covers the same release.
-            Write-Host "::warning::The installer manifest update was cancelled, see $($run.html_url)"
-            exit 0
-          }
-          if ($run.conclusion -ne 'success') { throw "The installer manifest update failed, see $($run.html_url)" }
+          # Cancelled counts as failed: nothing shows that another run did this update. A newer
+          # build's update can cancel a waiting one; re-running this build then settles it.
+          if ($run.conclusion -ne 'success') { throw "The installer manifest update ended as $($run.conclusion), see $($run.html_url)" }
