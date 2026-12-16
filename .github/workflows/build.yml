@@ -14,7 +14,6 @@ jobs:
   build:
     runs-on: windows-2022
     permissions:
-      actions: write # starts installer-manifest.yml
       contents: write
       pull-requests: write
     steps:
@@ -131,8 +130,35 @@ jobs:
 
       # Runs on every build of main, not only when a release was created, so an update that
       # failed earlier is completed by the next build. See installer-manifest.yml.
-      - name: Start the Installer Manifest Update
+      # repository_dispatch needs only the contents permission this job already has;
+      # workflow_dispatch would need `actions: write`, which pull request builds would get too.
+      # The step waits for the result, so a failed update fails this build and is not missed.
+      - name: Update the Installer Manifest
         if: github.ref == 'refs/heads/main'
+        timeout-minutes: 20
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: gh workflow run installer-manifest.yml --ref main
+          BUILD: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          gh api "repos/$Env:GITHUB_REPOSITORY/dispatches" -f event_type=update-installer-manifest -f "client_payload[build]=$Env:BUILD"
+          if ($LASTEXITCODE -ne 0) { throw "Starting the installer manifest update failed" }
+          # The run's title carries $BUILD (run-name in installer-manifest.yml). A failed
+          # lookup is retried until the step times out.
+          $url = "repos/$Env:GITHUB_REPOSITORY/actions/workflows/installer-manifest.yml/runs?event=repository_dispatch&per_page=20"
+          while ($true) {
+            Start-Sleep -Seconds 10
+            $json = gh api $url
+            if ($LASTEXITCODE -ne 0) { continue }
+            $run = ($json | ConvertFrom-Json).workflow_runs |
+              Where-Object { $_.display_title -eq "Installer Manifest $Env:BUILD" } |
+              Select-Object -First 1
+            if ($run -and $run.status -eq 'completed') { break }
+          }
+          Write-Host "$($run.html_url): $($run.conclusion)"
+          if ($run.conclusion -eq 'cancelled') {
+            # A newer build's update replaces a waiting one and covers the same release.
+            Write-Host "::warning::The installer manifest update was cancelled, see $($run.html_url)"
+            exit 0
+          }
+          if ($run.conclusion -ne 'success') { throw "The installer manifest update failed, see $($run.html_url)" }

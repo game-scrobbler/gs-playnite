@@ -1,4 +1,6 @@
 name: Installer Manifest
+# build.yml finds its run by this title.
+run-name: Installer Manifest ${{ github.event.client_payload.build }}
 
 # Adds the latest release to installer_manifest.yaml, the file Playnite reads for
 # update discovery, and pushes it to main.
@@ -9,10 +11,13 @@ name: Installer Manifest
 # cannot read it. This is a separate workflow because build.yml also runs for pull
 # requests, and every job there must succeed on a pull request to pass the merge guard.
 #
-# The last step of build.yml starts it after every successful build of main. It does not
-# use a workflow_run trigger, which also fires for pull requests from forks. To retry a
-# failed update, re-run this workflow or start it by hand on main.
+# The last step of build.yml starts it on every build of main and waits for the result,
+# so a failure here fails the release build too. It does not use a workflow_run trigger,
+# which also fires for pull requests from forks. To retry a failed update, re-run the
+# failed build or this workflow, or start this one by hand on main.
 on:
+  repository_dispatch: # always runs on main
+    types: [update-installer-manifest]
   workflow_dispatch:
 
 concurrency:
