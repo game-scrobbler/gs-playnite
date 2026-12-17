@@ -3,6 +3,14 @@
 ## [2.10.0](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.9.3...GsPlugin-v2.10.0) (2026-12-17)
 
 
+### Highlights
+
+* Give your PC a custom name so your gaming stats are easier to tell apart across multiple computers.
+* Linking or unlinking your account now refreshes your dashboard instantly, no more restarting Playnite.
+* New installs get a friendly one-time nudge to link their account if they haven't already.
+* Re-linking the same account or recovering from a dropped connection during account linking now works more reliably.
+
+
 ### Features
 
 * **linking:** reload hub on link and improve onboarding UX ([e954d56](https://github.com/game-scrobbler/gs-playnite/commit/e954d563f3ff723bab526672a3bbf8a81a4bab27)), closes [#140](https://github.com/game-scrobbler/gs-playnite/issues/140)
