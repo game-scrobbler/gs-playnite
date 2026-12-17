@@ -1160,6 +1160,8 @@ namespace GsPlugin.Tests {
             public Task<RegisterInstallTokenRes> RegisterInstallToken(string installId) =>
                 Task.FromResult(new RegisterInstallTokenRes { success = true, token = "t" });
             public Task<string> GetDashboardToken() => Task.FromResult("tok");
+            public Task<DeviceLabelRes> UpdateDeviceLabel(string label) =>
+                Task.FromResult(new DeviceLabelRes { success = true, label = label });
             public Task<PlayniteNotificationsRes> GetNotifications() =>
                 Task.FromResult(new PlayniteNotificationsRes());
             public Task<QueueStatusRes> GetQueueStatus(string queueId) =>

@@ -359,6 +359,16 @@ namespace GsPlugin.Api {
         public int? expires_in { get; set; }
     }
 
+    public class DeviceLabelReq {
+        public string label { get; set; }
+    }
+
+    public class DeviceLabelRes {
+        public bool success { get; set; }
+        public string label { get; set; }
+        public string error { get; set; }
+    }
+
     // ──────────────────────────────────────────────────────────
     // Allowed Plugins DTOs
     // ──────────────────────────────────────────────────────────

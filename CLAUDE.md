@@ -199,6 +199,7 @@ Achievement data comes from two optional addons via an aggregator pattern:
 - Settings view uses localized strings from `Localization/en_US.xaml` resource dictionary, organized into card-based sections.
 - `GsDataManager.DiagnosticsStateChanged` event fires (outside the lock) when install-token or pending-scrobble state changes; the settings UI subscribes for live status updates.
 - `GsPluginSettingsViewModel` exposes diagnostic properties: `IsInstallTokenActive`, `PendingScrobbleCount`, `HasPendingScrobbles`.
+- Optional user-editable `DeviceLabel` (max 50 trimmed chars, never auto-populated from `Environment.MachineName`) is stored in `GsPluginSettings` / `GsData` (preserved across `ClearIdentityBoundState`) and synced to `POST /api/playnite/v2/device-label` on `EndEdit()` when changed while tracking is active and an `InstallToken` is present.
 
 ### Test Project
 - **GsPlugin.Tests/**: xUnit test project (SDK-style .csproj, net462)

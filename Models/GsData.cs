@@ -91,6 +91,13 @@ namespace GsPlugin.Models {
         public string InstallID { get; set; } = null;
 
         /// <summary>
+        /// Optional user-defined PC / device label synced to the server.
+        /// Never auto-populated from machine name; preserved across <see cref="ClearIdentityBoundState"/>.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string DeviceLabel { get; set; } = null;
+
+        /// <summary>
         /// Active scrobble session IDs keyed by Playnite game ID. Playnite allows
         /// multiple games to run simultaneously, so a single shared field would let
         /// one game's stop event finish a different game's session.

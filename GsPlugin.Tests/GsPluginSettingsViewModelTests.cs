@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Runtime.Serialization;
 using GsPlugin.Models;
 using Xunit;
 
@@ -102,6 +104,79 @@ namespace GsPlugin.Tests {
         public void LastSyncStatus_FormatsZeroGames() {
             SetSyncData(DateTime.UtcNow.AddSeconds(-10), 0);
             Assert.Equal("Last synced: 0 games · just now", GsPluginSettingsViewModel.LastSyncStatus);
+        }
+
+        [Fact]
+        public void DeviceLabel_DefaultOnSettings_IsEmptyString() {
+            var settings = new GsPluginSettings();
+            Assert.Equal("", settings.DeviceLabel);
+        }
+
+        [Theory]
+        [InlineData(null, null)]
+        [InlineData("", null)]
+        [InlineData("   \t  ", null)]
+        [InlineData("Gaming PC", "Gaming PC")]
+        [InlineData("  Living Room  ", "Living Room")]
+        public void NormalizeDeviceLabel_TrimsOrReturnsNull(string raw, string expected) {
+            Assert.Equal(expected, GsPluginSettingsViewModel.NormalizeDeviceLabel(raw));
+        }
+
+        [Theory]
+        [InlineData(null, "Gaming PC", false, "token-1", true)]
+        [InlineData("Gaming PC", "Steam Deck", false, "token-1", true)]
+        [InlineData("Gaming PC", null, false, "token-1", true)]
+        [InlineData("Gaming PC", "   ", false, "token-1", true)]
+        [InlineData("Gaming PC", "Gaming PC", false, "token-1", false)]
+        [InlineData("Gaming PC", "  Gaming PC  ", false, "token-1", false)]
+        [InlineData(null, null, false, "token-1", false)]
+        [InlineData(null, "   ", false, "token-1", false)]
+        [InlineData(null, "Gaming PC", true, "token-1", false)]
+        [InlineData(null, "Gaming PC", false, null, false)]
+        [InlineData(null, "Gaming PC", false, "", false)]
+        public void ShouldSyncDeviceLabel_ReturnsExpected(
+            string previousLabel,
+            string newLabel,
+            bool isTrackingPaused,
+            string installToken,
+            bool expected) {
+            Assert.Equal(
+                expected,
+                GsPluginSettingsViewModel.ShouldSyncDeviceLabel(
+                    previousLabel, newLabel, isTrackingPaused, installToken));
+        }
+
+        private static GsPluginSettingsViewModel CreateViewModelForValidation(string deviceLabel, string theme = "Dark") {
+            var vm = (GsPluginSettingsViewModel)FormatterServices.GetUninitializedObject(typeof(GsPluginSettingsViewModel));
+            vm.AvailableThemes = new List<string> { "Dark", "Light", "System" };
+            vm.Settings = new GsPluginSettings {
+                Theme = theme,
+                DeviceLabel = deviceLabel
+            };
+            return vm;
+        }
+
+        [Fact]
+        public void VerifySettings_AcceptsEmptyAndMaxLengthDeviceLabel() {
+            var vmEmpty = CreateViewModelForValidation("");
+            Assert.True(vmEmpty.VerifySettings(out var emptyErrors));
+            Assert.Empty(emptyErrors);
+
+            var vmMax = CreateViewModelForValidation(new string('a', 50));
+            Assert.True(vmMax.VerifySettings(out var maxErrors));
+            Assert.Empty(maxErrors);
+
+            var vmPaddedMax = CreateViewModelForValidation("  " + new string('b', 50) + "  ");
+            Assert.True(vmPaddedMax.VerifySettings(out var paddedErrors));
+            Assert.Empty(paddedErrors);
+        }
+
+        [Fact]
+        public void VerifySettings_RejectsDeviceLabelLongerThan50Chars() {
+            var vm = CreateViewModelForValidation(new string('x', 51));
+            Assert.False(vm.VerifySettings(out var errors));
+            Assert.Single(errors);
+            Assert.Contains("50", errors[0]);
         }
     }
 }

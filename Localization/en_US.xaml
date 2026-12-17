@@ -7,6 +7,9 @@
     <sys:String x:Key="LOCGsPluginInstallIdDescription">Your unique plugin installation identifier, used to link your account.</sys:String>
     <sys:String x:Key="LOCGsPluginInstallIdCopyHint">Click the ID above to copy it to your clipboard.</sys:String>
     <sys:String x:Key="LOCGsPluginInstallIdCopyTooltip">Click to copy ID to clipboard</sys:String>
+    <sys:String x:Key="LOCGsPluginDeviceLabelTitle">PC / Device Name (optional)</sys:String>
+    <sys:String x:Key="LOCGsPluginDeviceLabelDescription">Give this Playnite installation a friendly name to identify it on gamescrobbler.com (e.g., Gaming PC, Living Room, Steam Deck). Leave blank to omit.</sys:String>
+    <sys:String x:Key="LOCGsPluginDeviceLabelTooltip">Optional label for this PC or device (max 50 characters)</sys:String>
 
     <!-- ── Section 2: Theme &amp; Features ── -->
     <sys:String x:Key="LOCGsPluginThemeSectionTitle">Theme &amp; Features</sys:String>

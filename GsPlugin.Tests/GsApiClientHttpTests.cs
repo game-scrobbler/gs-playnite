@@ -1132,5 +1132,82 @@ namespace GsPlugin.Tests {
                 Assert.True(handler.LastRequest.Headers.Contains("x-playnite-token"));
             }
         }
+
+        // --- UpdateDeviceLabel Tests ---
+
+        [Fact]
+        public async Task UpdateDeviceLabel_ReturnsResponseAndAttachesToken_When200WithLabel() {
+            using (TempPluginDir.CreateWithDataManager("device-label-token")) {
+                var handler = new MockHttpHandler {
+                    StatusCode = HttpStatusCode.OK,
+                    ResponseBody = "{\"success\":true,\"label\":\"Living Room PC\"}"
+                };
+                var client = new GsApiClient(new HttpClient(handler));
+
+                var result = await client.UpdateDeviceLabel("Living Room PC");
+
+                Assert.NotNull(result);
+                Assert.True(result.success);
+                Assert.Equal("Living Room PC", result.label);
+                Assert.Null(result.error);
+                Assert.Equal(1, handler.CallCount);
+                Assert.Equal(HttpMethod.Post, handler.LastRequest.Method);
+                Assert.Equal("https://api.gamescrobbler.com/api/playnite/v2/device-label",
+                    handler.LastRequest.RequestUri.ToString());
+                Assert.True(handler.LastRequest.Headers.Contains("x-playnite-token"));
+                Assert.Contains("device-label-token", handler.LastRequest.Headers.GetValues("x-playnite-token"));
+                Assert.Contains("\"label\":\"Living Room PC\"", handler.LastRequestBody);
+            }
+        }
+
+        [Fact]
+        public async Task UpdateDeviceLabel_SendsNullLabelAndReturnsResponse_WhenClearing() {
+            using (TempPluginDir.CreateWithDataManager("device-label-token")) {
+                var handler = new MockHttpHandler {
+                    StatusCode = HttpStatusCode.OK,
+                    ResponseBody = "{\"success\":true,\"label\":null}"
+                };
+                var client = new GsApiClient(new HttpClient(handler));
+
+                var result = await client.UpdateDeviceLabel(null);
+
+                Assert.NotNull(result);
+                Assert.True(result.success);
+                Assert.Null(result.label);
+                Assert.Equal(1, handler.CallCount);
+                Assert.Contains("\"label\":null", handler.LastRequestBody);
+            }
+        }
+
+        [Theory]
+        [InlineData(HttpStatusCode.NotFound, "{\"success\":false,\"error\":\"Not found\"}")]
+        [InlineData(HttpStatusCode.InternalServerError, "{\"success\":false,\"error\":\"Server error\"}")]
+        public async Task UpdateDeviceLabel_ReturnsNull_OnErrorStatus(HttpStatusCode statusCode, string body) {
+            using (TempPluginDir.CreateWithDataManager("device-label-token")) {
+                var handler = new MockHttpHandler {
+                    StatusCode = statusCode,
+                    ResponseBody = body
+                };
+                var client = new GsApiClient(new HttpClient(handler));
+
+                var result = await client.UpdateDeviceLabel("Gaming PC");
+
+                Assert.Null(result);
+                Assert.Equal(1, handler.CallCount);
+            }
+        }
+
+        [Fact]
+        public async Task UpdateDeviceLabel_ReturnsNullWithoutHttpCall_WhenInstallTokenMissing() {
+            using (TempPluginDir.CreateWithDataManager()) {
+                var handler = new MockHttpHandler();
+                var client = new GsApiClient(new HttpClient(handler));
+
+                var result = await client.UpdateDeviceLabel("Gaming PC");
+
+                Assert.Null(result);
+                Assert.Equal(0, handler.CallCount);
+            }
+        }
     }
 }
