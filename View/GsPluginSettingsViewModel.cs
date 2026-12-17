@@ -160,18 +160,7 @@ namespace GsPlugin.Models {
         /// </summary>
         private void LoadExistingSettings(GsPluginSettings savedSettings) {
             Settings = savedSettings;
-            var normalizedLabel = NormalizeDeviceLabel(savedSettings.DeviceLabel);
-
-            // Sync settings to GsDataManager
-            GsDataManager.MutateAndSave(d => {
-                d.Theme = savedSettings.Theme;
-                d.UpdateFlags(savedSettings.DisableSentry, savedSettings.DisableScrobbling, savedSettings.DisablePostHog);
-                d.NewDashboardExperience = savedSettings.NewDashboardExperience;
-                d.SyncAchievements = savedSettings.SyncAchievements;
-                d.ShowUpdateNotifications = savedSettings.ShowUpdateNotifications;
-                d.ShowImportantNotifications = savedSettings.ShowImportantNotifications;
-                d.DeviceLabel = normalizedLabel;
-            });
+            ApplySettingsToData(savedSettings);
 
             // Log successful load for debugging
             GsSentry.AddBreadcrumb(
@@ -234,23 +223,26 @@ namespace GsPlugin.Models {
             _plugin.SavePluginSettings(Settings);
 
             // Update global data manager
-            var s = Settings;
-            GsDataManager.MutateAndSave(d => {
-                d.Theme = s.Theme;
-                d.UpdateFlags(s.DisableSentry, s.DisableScrobbling, s.DisablePostHog);
-                d.NewDashboardExperience = s.NewDashboardExperience;
-                d.SyncAchievements = s.SyncAchievements;
-                d.ShowUpdateNotifications = s.ShowUpdateNotifications;
-                d.ShowImportantNotifications = s.ShowImportantNotifications;
-                d.DeviceLabel = normalizedLabel;
-            });
-
+            ApplySettingsToData(Settings);
             SyncDeviceLabelIfNeeded(_apiClient, previousLabel, normalizedLabel);
 
             GsSentry.ApplyPreferences();
             GsPostHog.ApplyPreferences();
 
             GsLogger.ShowDebugInfoBox($"Settings saved:\nTheme: {Settings.Theme}\nNew Dashboard: {Settings.NewDashboardExperience}\nFlags: {string.Join(", ", GsDataManager.Data.Flags)}", "Debug - Settings Saved");
+        }
+
+        internal static void ApplySettingsToData(GsPluginSettings settings) {
+            var normalizedLabel = NormalizeDeviceLabel(settings.DeviceLabel);
+            GsDataManager.MutateAndSave(d => {
+                d.Theme = settings.Theme;
+                d.UpdateFlags(settings.DisableSentry, settings.DisableScrobbling, settings.DisablePostHog);
+                d.NewDashboardExperience = settings.NewDashboardExperience;
+                d.SyncAchievements = settings.SyncAchievements;
+                d.ShowUpdateNotifications = settings.ShowUpdateNotifications;
+                d.ShowImportantNotifications = settings.ShowImportantNotifications;
+                d.DeviceLabel = normalizedLabel;
+            });
         }
 
         internal static string NormalizeDeviceLabel(string raw) {

@@ -223,5 +223,25 @@ namespace GsPlugin.Tests {
             Assert.Same(handler.Called.Task, completed);
             Assert.Equal(1, handler.Calls);
         }
+
+        [Fact]
+        public void ApplySettingsToData_NormalizesAndPersistsDeviceLabel() {
+            GsPluginSettingsViewModel.ApplySettingsToData(new GsPluginSettings {
+                Theme = "Light",
+                DeviceLabel = "  Living Room HTPC  ",
+                SyncAchievements = false
+            });
+
+            Assert.Equal("Light", GsDataManager.Data.Theme);
+            Assert.Equal("Living Room HTPC", GsDataManager.Data.DeviceLabel);
+            Assert.False(GsDataManager.Data.SyncAchievements);
+
+            GsPluginSettingsViewModel.ApplySettingsToData(new GsPluginSettings {
+                Theme = "Dark",
+                DeviceLabel = "   "
+            });
+
+            Assert.Null(GsDataManager.Data.DeviceLabel);
+        }
     }
 }
