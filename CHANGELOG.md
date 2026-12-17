@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.10.0](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.9.3...GsPlugin-v2.10.0) (2026-12-17)
+
+
+### Highlights
+
+* Give your PC a custom name so your gaming stats are easier to tell apart across multiple computers.
+* Linking or unlinking your account now refreshes your dashboard instantly, no more restarting Playnite.
+* New installs get a friendly one-time nudge to link their account if they haven't already.
+* Re-linking the same account or recovering from a dropped connection during account linking now works more reliably.
+
+
+### Features
+
+* **linking:** reload hub on link and improve onboarding UX ([e954d56](https://github.com/game-scrobbler/gs-playnite/commit/e954d563f3ff723bab526672a3bbf8a81a4bab27)), closes [#140](https://github.com/game-scrobbler/gs-playnite/issues/140)
+* **settings:** add optional PC/device label setting ([09e9f79](https://github.com/game-scrobbler/gs-playnite/commit/09e9f79f358d23114808546cdc4b786e6bd4c661))
+
+
+### Bug Fixes
+
+* **agent:** close gaps in the push guard ([e581bad](https://github.com/game-scrobbler/gs-playnite/commit/e581badf45d6479e8fa2e70672f29b582b98b708))
+* **hooks:** check comment lines when core.commentChar is auto ([f7706e5](https://github.com/game-scrobbler/gs-playnite/commit/f7706e5e8c2bd94ed760b9ce1b5ca2762d78fba3))
+* **hooks:** infer nothing about the auto comment character ([eae42b0](https://github.com/game-scrobbler/gs-playnite/commit/eae42b03a79da813cdabd88b5d1edb3b83c90ac2))
+* **hooks:** read the auto comment character from git's hint line ([21c9a33](https://github.com/game-scrobbler/gs-playnite/commit/21c9a3383bbdf059394dd85a1c1f159f93564479))
+* **hooks:** take the auto hint only from git's trailing block ([081a95d](https://github.com/game-scrobbler/gs-playnite/commit/081a95da5b0ea9372c68b287138388533700acd3))
+* **linking:** address PR review findings ([94c3ff6](https://github.com/game-scrobbler/gs-playnite/commit/94c3ff62227708622fe4f251f6ae7ef20d08a697))
+* **settings:** address PR review findings on device label sync ([b8a9a45](https://github.com/game-scrobbler/gs-playnite/commit/b8a9a45571a6c3c1692bb4ffe405587359256345))
+
 ## [2.9.3](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.9.2...GsPlugin-v2.9.3) (2026-12-14)
 
 
