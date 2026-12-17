@@ -29,12 +29,40 @@ namespace GsPlugin.View {
     /// do not replace an already-loaded Hub.
     /// </summary>
     internal sealed class GsDashboardNavigationController {
+        private readonly IGsApiClient _apiClient;
         private int _navigationId;
+
+        public GsDashboardNavigationController(IGsApiClient apiClient) {
+            _apiClient = apiClient;
+        }
 
         public bool HasNavigated { get; private set; }
         public DateTime LastNavigatedAtUtc { get; private set; } = DateTime.MinValue;
 
-        public async Task NavigateAsync(
+        public Task NavigateAsync(
+            bool isRefresh,
+            Func<bool> cannotLoadHub,
+            Action showOptedOut,
+            Func<bool> isWebViewReady,
+            Action restoreWebView,
+            Action<string> navigate,
+            Action<string> showError) {
+            return NavigateAsync(
+                isRefresh,
+                cannotLoadHub,
+                showOptedOut,
+                () => !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken),
+                () => GsDataManager.Data.Theme,
+                () => _apiClient != null
+                    ? _apiClient.GetDashboardToken()
+                    : Task.FromResult<string>(null),
+                isWebViewReady,
+                restoreWebView,
+                navigate,
+                showError);
+        }
+
+        internal async Task NavigateAsync(
             bool isRefresh,
             Func<bool> cannotLoadHub,
             Action showOptedOut,

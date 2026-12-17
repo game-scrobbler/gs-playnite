@@ -14,7 +14,7 @@ namespace GsPlugin.View {
         private readonly IGsApiClient _apiClient;
         private readonly string _userDataFolder;
         private readonly Action _openSettings;
-        private readonly GsDashboardNavigationController _navigationController = new GsDashboardNavigationController();
+        private readonly GsDashboardNavigationController _navigationController;
         private bool _webView2Ready;
         private bool _disposed;
         private bool _optedOutUiShown;
@@ -29,6 +29,7 @@ namespace GsPlugin.View {
         public MySidebarView(IGsApiClient apiClient, string userDataFolder = null, Action openSettings = null) {
             InitializeComponent();
             _apiClient = apiClient;
+            _navigationController = new GsDashboardNavigationController(apiClient);
             _userDataFolder = userDataFolder;
             _openSettings = openSettings;
 
@@ -198,18 +199,9 @@ namespace GsPlugin.View {
         /// </summary>
         private System.Threading.Tasks.Task NavigateToDashboard(bool isRefresh = false) {
             return _navigationController.NavigateAsync(
-                isRefresh,
-                CannotLoadHub,
-                ShowOptedOutState,
-                () => !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken),
-                () => GsDataManager.Data.Theme,
-                () => _apiClient != null
-                    ? _apiClient.GetDashboardToken()
-                    : System.Threading.Tasks.Task.FromResult<string>(null),
-                () => MyWebView2?.CoreWebView2 != null,
-                RestoreWebViewIfNeeded,
-                url => MyWebView2.CoreWebView2.Navigate(url),
-                ShowErrorMessage);
+                isRefresh, CannotLoadHub, ShowOptedOutState,
+                () => MyWebView2?.CoreWebView2 != null, RestoreWebViewIfNeeded,
+                url => MyWebView2.CoreWebView2.Navigate(url), ShowErrorMessage);
         }
 
         private void OnDiagnosticsStateChanged(object sender, EventArgs e) {
@@ -225,21 +217,14 @@ namespace GsPlugin.View {
                 return;
             }
 
-            try {
-                Dispatcher.BeginInvoke(new Action(RefreshDashboardOnLinkingChange));
-            }
-            catch (Exception ex) {
-                GsLogger.Warn($"Failed to schedule dashboard refresh after linking status change: {ex.Message}");
-            }
+            Dispatcher.BeginInvoke(new Action(RefreshDashboardOnLinkingChange));
         }
 
         private async void RefreshDashboardOnLinkingChange() {
-            if (!_webView2Ready || CannotLoadHub()) {
-                return;
+            if (_webView2Ready && !CannotLoadHub()) {
+                GsLogger.Info("Account linking status changed — refreshing dashboard");
+                await NavigateToDashboard(isRefresh: true);
             }
-
-            GsLogger.Info("Account linking status changed — refreshing dashboard");
-            await NavigateToDashboard(isRefresh: true);
         }
 
         private bool CannotLoadHub() {
@@ -301,14 +286,9 @@ namespace GsPlugin.View {
         }
 
         private void RestoreWebViewIfNeeded() {
-            try {
-                if (Content is Grid grid && MyWebView2 != null && !grid.Children.Contains(MyWebView2)) {
-                    grid.Children.Clear();
-                    grid.Children.Add(MyWebView2);
-                }
-            }
-            catch (Exception ex) {
-                GsLogger.Warn($"Failed to restore sidebar WebView2: {ex.Message}");
+            if (Content is Grid grid && MyWebView2 != null && !grid.Children.Contains(MyWebView2)) {
+                grid.Children.Clear();
+                grid.Children.Add(MyWebView2);
             }
         }
 

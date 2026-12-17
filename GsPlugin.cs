@@ -785,11 +785,7 @@ namespace GsPlugin {
 
         private static void OpenLinkingPageInBrowser() {
             try {
-                var url = BuildLinkPageUrl(GsDataManager.DataOrNull?.InstallID);
-                Process.Start(new ProcessStartInfo {
-                    FileName = url,
-                    UseShellExecute = true
-                });
+                Process.Start(new ProcessStartInfo(BuildLinkPageUrl(GsDataManager.DataOrNull?.InstallID)) { UseShellExecute = true });
             }
             catch (Exception ex) {
                 _logger.Warn(ex, "Failed to open linking page from first-run notification");

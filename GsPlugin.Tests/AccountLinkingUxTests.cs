@@ -348,7 +348,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public async Task DashboardNavigationController_OverlappingNavigations_DiscardsSupersededToken() {
-            var controller = new GsDashboardNavigationController();
+            var controller = new GsDashboardNavigationController(null);
             var firstToken = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             var secondToken = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             int call = 0;
@@ -396,7 +396,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public async Task DashboardNavigationController_RefreshFailureAfterLoad_PreservesHubAndRecovers() {
-            var controller = new GsDashboardNavigationController();
+            var controller = new GsDashboardNavigationController(null);
             var navigatedUrls = new List<string>();
             var errors = new List<string>();
             int restoreCount = 0;
@@ -472,7 +472,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public async Task DashboardNavigationController_CannotLoadHub_ShowsOptedOut() {
-            var controller = new GsDashboardNavigationController();
+            var controller = new GsDashboardNavigationController(null);
             int optedOutCount = 0;
 
             await controller.NavigateAsync(
@@ -582,6 +582,82 @@ namespace GsPlugin.Tests {
 
             var other = LinkingResult.CreateError("Some error", LinkingContext.ManualSettings);
             Assert.Equal("Some error", GsPluginSettingsViewModel.FormatManualLinkResultMessage(other, null));
+        }
+
+        [Fact]
+        public async Task LinkAccountAsync_DifferentAccountWithoutNameAndNotLinked_ClearsStoredDisplayName() {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                GsDataManager.MutateAndSave(d => {
+                    d.LinkedUserId = "old-user";
+                    d.LinkedUserName = "OldName";
+                });
+
+                var switchService = CreateService(
+                    _ => JsonResponse(HttpStatusCode.OK, "{\"success\":true,\"userId\":\"new-user\"}"),
+                    out _);
+                var switchResult = await switchService.LinkAccountAsync("valid-token", LinkingContext.AutomaticUri);
+                Assert.True(switchResult.Success);
+                Assert.False(switchResult.AlreadyLinkedToSameAccount);
+                Assert.Null(GsDataManager.Data.LinkedUserName);
+
+                GsDataManager.MutateAndSave(d => d.LinkedUserName = "TempName");
+                var notLinkedService = CreateService(
+                    _ => JsonResponse(HttpStatusCode.OK, "{\"success\":true,\"userId\":\"not_linked\"}"),
+                    out _);
+                var notLinkedResult = await notLinkedService.LinkAccountAsync("valid-token", LinkingContext.AutomaticUri);
+                Assert.False(notLinkedResult.Success);
+                Assert.Null(GsDataManager.Data.LinkedUserId);
+                Assert.Null(GsDataManager.Data.LinkedUserName);
+            }
+        }
+
+        [Fact]
+        public async Task DashboardNavigationController_PublicOverloadAndInitialFailures_HandledCleanly() {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                GsDataManager.SetInstallTokenIfActive("install-token");
+                var apiClient = new GsApiClient(new HttpClient(new StubHttpHandler(
+                    _ => JsonResponse(HttpStatusCode.OK, "{\"success\":true,\"token\":\"dash-tok\"}"))));
+                var controller = new GsDashboardNavigationController(apiClient);
+                var navigated = new List<string>();
+                var errors = new List<string>();
+
+                await controller.NavigateAsync(
+                    isRefresh: false,
+                    cannotLoadHub: () => false,
+                    showOptedOut: () => { },
+                    isWebViewReady: () => true,
+                    restoreWebView: () => { },
+                    navigate: url => navigated.Add(url),
+                    showError: msg => errors.Add(msg));
+                Assert.Single(navigated);
+                Assert.Contains("dash-tok", navigated[0]);
+
+                // Null client, null token, webview not ready, and exception on initial load all show error
+                var fresh = new GsDashboardNavigationController(null);
+                await fresh.NavigateAsync(false, () => false, () => { }, () => true, () => { }, _ => { }, msg => errors.Add(msg));
+                await fresh.NavigateAsync(false, () => false, () => { }, () => true, () => "Dark", () => Task.FromResult("tok"), () => false, () => { }, _ => { }, msg => errors.Add(msg));
+                await fresh.NavigateAsync(false, () => false, () => { }, () => true, () => "Dark", () => Task.FromException<string>(new InvalidOperationException("err")), () => true, () => { }, _ => { }, msg => errors.Add(msg));
+                Assert.Equal(3, errors.Count);
+
+                // Opted out during exception calls showOptedOut instead of showError
+                int optedOut = 0;
+                bool paused = false;
+                await fresh.NavigateAsync(false, () => paused, () => optedOut++, () => true, () => "Dark", () => {
+                    paused = true;
+                    return Task.FromException<string>(new InvalidOperationException("err"));
+                }, () => true, () => { }, _ => { }, msg => errors.Add(msg));
+                Assert.Equal(1, optedOut);
+                Assert.Equal(3, errors.Count);
+
+                // Superseded exception is ignored
+                var slowFail = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var t1 = fresh.NavigateAsync(false, () => false, () => { }, () => true, () => "Dark", () => slowFail.Task, () => true, () => { }, _ => { }, msg => errors.Add(msg));
+                var t2 = fresh.NavigateAsync(false, () => false, () => { }, () => true, () => "Dark", () => Task.FromResult("win"), () => true, () => { }, url => navigated.Add(url), msg => errors.Add(msg));
+                await t2;
+                slowFail.SetException(new InvalidOperationException("late"));
+                await t1;
+                Assert.Equal(3, errors.Count);
+            }
         }
     }
 }
