@@ -1,6 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
 using System.Runtime.Serialization;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using GsPlugin.Api;
 using GsPlugin.Models;
 using Xunit;
 
@@ -177,6 +183,45 @@ namespace GsPlugin.Tests {
             Assert.False(vm.VerifySettings(out var errors));
             Assert.Single(errors);
             Assert.Contains("50", errors[0]);
+        }
+
+        private sealed class CapturingDeviceLabelHandler : HttpMessageHandler {
+            public int Calls;
+            public TaskCompletionSource<bool> Called { get; } =
+                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
+                Interlocked.Increment(ref Calls);
+                Called.TrySetResult(true);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
+                    Content = new StringContent("{\"success\":true,\"label\":\"Desk PC\"}", Encoding.UTF8, "application/json")
+                });
+            }
+        }
+
+        [Fact]
+        public async Task SyncDeviceLabelIfNeeded_CallsApiOnlyWhenChangedAndEligible() {
+            var handler = new CapturingDeviceLabelHandler();
+            var client = new GsApiClient(new HttpClient(handler));
+
+            // No install token -> does not call API
+            GsPluginSettingsViewModel.SyncDeviceLabelIfNeeded(client, null, "Desk PC");
+            Assert.Equal(0, handler.Calls);
+
+            // With install token and unchanged label -> does not call API
+            GsDataManager.SetInstallTokenIfActive("install-token");
+            GsPluginSettingsViewModel.SyncDeviceLabelIfNeeded(client, "Desk PC", "Desk PC");
+            Assert.Equal(0, handler.Calls);
+
+            // Null client -> safe no-op
+            GsPluginSettingsViewModel.SyncDeviceLabelIfNeeded(null, null, "Desk PC");
+            Assert.Equal(0, handler.Calls);
+
+            // Changed label with active token -> calls API
+            GsPluginSettingsViewModel.SyncDeviceLabelIfNeeded(client, null, "Desk PC");
+            var completed = await Task.WhenAny(handler.Called.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+            Assert.Same(handler.Called.Task, completed);
+            Assert.Equal(1, handler.Calls);
         }
     }
 }

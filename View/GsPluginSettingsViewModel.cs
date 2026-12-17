@@ -245,13 +245,7 @@ namespace GsPlugin.Models {
                 d.DeviceLabel = normalizedLabel;
             });
 
-            if (ShouldSyncDeviceLabel(
-                previousLabel,
-                normalizedLabel,
-                GsDataManager.IsTrackingPaused,
-                GsDataManager.DataOrNull?.InstallToken)) {
-                _ = _apiClient.UpdateDeviceLabel(normalizedLabel).LogFaults("Failed to update device label");
-            }
+            SyncDeviceLabelIfNeeded(_apiClient, previousLabel, normalizedLabel);
 
             GsSentry.ApplyPreferences();
             GsPostHog.ApplyPreferences();
@@ -265,6 +259,19 @@ namespace GsPlugin.Models {
             }
 
             return raw.Trim();
+        }
+
+        internal static void SyncDeviceLabelIfNeeded(
+            IGsApiClient apiClient,
+            string previousLabel,
+            string normalizedLabel) {
+            if (apiClient != null && ShouldSyncDeviceLabel(
+                previousLabel,
+                normalizedLabel,
+                GsDataManager.IsTrackingPaused,
+                GsDataManager.DataOrNull?.InstallToken)) {
+                _ = apiClient.UpdateDeviceLabel(normalizedLabel).LogFaults("Failed to update device label");
+            }
         }
 
         internal static bool ShouldSyncDeviceLabel(
