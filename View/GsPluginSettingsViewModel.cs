@@ -316,15 +316,10 @@ namespace GsPlugin.Models {
             try {
                 var result = await _linkingService.LinkAccountAsync(Settings.LinkToken, LinkingContext.ManualSettings);
 
-                if (result.Success) {
-                    Settings.LinkStatusMessage = result.AlreadyLinkedToSameAccount
-                        ? GsAccountLinkingService.FormatAlreadyLinkedSameAccountMessage(result.DisplayName)
-                        : GsLocalization.Get("LOCGsPluginLinkSuccess", "Successfully linked account!");
+                if (result.Success || result.IsAlreadyLinkedConflict) {
+                    Settings.LinkStatusMessage = FormatManualLinkResultMessage(result, GsDataManager.Data.LinkedUserName);
 
                     // Note: OnLinkingStatusChanged() is already called inside LinkAccountAsync
-                }
-                else if (result.IsAlreadyLinkedConflict) {
-                    Settings.LinkStatusMessage = GsAccountLinkingService.FormatAlreadyLinkedConflictMessage(GsDataManager.Data.LinkedUserName);
                 }
                 else if (result.IsTokenExpiry) {
                     Settings.LinkStatusMessage = GsLocalization.Get("LOCGsPluginStatusTokenExpired", "Token expired — click \"Open website to link\" to get a new one.");
@@ -352,6 +347,20 @@ namespace GsPlugin.Models {
                     Settings.LinkToken = "";
                 }
             }
+        }
+
+        internal static string FormatManualLinkResultMessage(LinkingResult result, string linkedUserName) {
+            if (result.Success) {
+                return result.AlreadyLinkedToSameAccount
+                    ? GsAccountLinkingService.FormatAlreadyLinkedSameAccountMessage(result.DisplayName)
+                    : GsLocalization.Get("LOCGsPluginLinkSuccess", "Successfully linked account!");
+            }
+
+            if (result.IsAlreadyLinkedConflict) {
+                return GsAccountLinkingService.FormatAlreadyLinkedConflictMessage(linkedUserName);
+            }
+
+            return result.ErrorMessage;
         }
 
         /// <summary>

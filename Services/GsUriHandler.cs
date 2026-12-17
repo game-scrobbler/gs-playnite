@@ -49,6 +49,10 @@ namespace GsPlugin.Services {
         /// </summary>
         /// <param name="args">URI arguments containing the token</param>
         private async void HandleUriRequest(PlayniteUriEventArgs args) {
+            await HandleUriRequestAsync(args);
+        }
+
+        internal async Task HandleUriRequestAsync(PlayniteUriEventArgs args) {
             try {
                 if (GsDataManager.IsTrackingPaused) {
                     GsLogger.Info("URI request ignored: tracking is paused");

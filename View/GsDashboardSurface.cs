@@ -1,6 +1,8 @@
 using System;
+using System.Threading.Tasks;
 using System.Windows.Controls;
 using GsPlugin.Api;
+using GsPlugin.Infrastructure;
 using GsPlugin.Models;
 
 namespace GsPlugin.View {
@@ -18,6 +20,108 @@ namespace GsPlugin.View {
             }
 
             return new MySidebarView(apiClient, webViewUserDataFolder, openSettings);
+        }
+    }
+
+    /// <summary>
+    /// Coordinates dashboard token fetches and WebView2 navigation so overlapping
+    /// refreshes cannot overwrite a newer account state and transient refresh errors
+    /// do not replace an already-loaded Hub.
+    /// </summary>
+    internal sealed class GsDashboardNavigationController {
+        private int _navigationId;
+
+        public bool HasNavigated { get; private set; }
+        public DateTime LastNavigatedAtUtc { get; private set; } = DateTime.MinValue;
+
+        public async Task NavigateAsync(
+            bool isRefresh,
+            Func<bool> cannotLoadHub,
+            Action showOptedOut,
+            Func<bool> hasInstallToken,
+            Func<string> getTheme,
+            Func<Task<string>> getDashboardToken,
+            Func<bool> isWebViewReady,
+            Action restoreWebView,
+            Action<string> navigate,
+            Action<string> showError) {
+            int navigationId = ++_navigationId;
+            try {
+                if (cannotLoadHub()) {
+                    showOptedOut();
+                    return;
+                }
+
+                string theme = Uri.EscapeDataString((getTheme() ?? "Dark").ToLower());
+                string url;
+
+                if (hasInstallToken()) {
+                    var dashboardToken = await getDashboardToken();
+
+                    if (navigationId != _navigationId) {
+                        return;
+                    }
+
+                    if (cannotLoadHub()) {
+                        showOptedOut();
+                        return;
+                    }
+
+                    if (!string.IsNullOrEmpty(dashboardToken)) {
+                        url = $"https://gamescrobbler.com/dashboard/hub?access_token={Uri.EscapeDataString(dashboardToken)}&theme={theme}";
+                        GsLogger.Info("Dashboard URL built with access_token (install UUID not in URL)");
+                    }
+                    else {
+                        GsLogger.Error("GetDashboardToken failed for a registered install; aborting dashboard navigation");
+                        if (!isRefresh || !HasNavigated) {
+                            showError("Failed to load Game Scrobbler dashboard. Please try again later.");
+                        }
+
+                        return;
+                    }
+                }
+                else {
+                    GsLogger.Error("NavigateToDashboard called without install token; aborting");
+                    if (!isRefresh || !HasNavigated) {
+                        showError("Failed to load Game Scrobbler dashboard. Please try again later.");
+                    }
+
+                    return;
+                }
+
+                if (navigationId != _navigationId) {
+                    return;
+                }
+
+                if (!isWebViewReady()) {
+                    if (!isRefresh || !HasNavigated) {
+                        showError("Failed to load Game Scrobbler dashboard. Please try again later.");
+                    }
+
+                    return;
+                }
+
+                restoreWebView();
+                HasNavigated = true;
+                LastNavigatedAtUtc = DateTime.UtcNow;
+                navigate(url);
+            }
+            catch (Exception ex) {
+                if (navigationId != _navigationId) {
+                    return;
+                }
+
+                if (cannotLoadHub()) {
+                    showOptedOut();
+                    return;
+                }
+
+                GsLogger.Error("Failed to navigate to dashboard", ex);
+                GsSentry.CaptureException(ex, "Failed to navigate to dashboard");
+                if (!isRefresh || !HasNavigated) {
+                    showError("Failed to load Game Scrobbler dashboard. Please try again later.");
+                }
+            }
         }
     }
 }

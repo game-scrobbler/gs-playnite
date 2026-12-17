@@ -14,10 +14,8 @@ namespace GsPlugin.View {
         private readonly IGsApiClient _apiClient;
         private readonly string _userDataFolder;
         private readonly Action _openSettings;
+        private readonly GsDashboardNavigationController _navigationController = new GsDashboardNavigationController();
         private bool _webView2Ready;
-        private bool _hasNavigated;
-        private int _dashboardNavigationId;
-        private DateTime _lastNavigatedAtUtc = DateTime.MinValue;
         private bool _disposed;
         private bool _optedOutUiShown;
 
@@ -174,7 +172,7 @@ namespace GsPlugin.View {
                 return;
             }
 
-            if ((DateTime.UtcNow - _lastNavigatedAtUtc).TotalMinutes > 8) {
+            if ((DateTime.UtcNow - _navigationController.LastNavigatedAtUtc).TotalMinutes > 8) {
                 GsLogger.Info("Sidebar became visible after token likely expired — refreshing dashboard");
                 await NavigateToDashboard(isRefresh: true);
             }
@@ -198,88 +196,20 @@ namespace GsPlugin.View {
         /// Only theme is passed as a URL param (cosmetic, needed for instant rendering).
         /// All other context is sent server-side via the POST /v2/dashboard-token body.
         /// </summary>
-        private async System.Threading.Tasks.Task NavigateToDashboard(bool isRefresh = false) {
-            int navigationId = ++_dashboardNavigationId;
-            try {
-                if (CannotLoadHub()) {
-                    ShowOptedOutState();
-                    return;
-                }
-
-                string theme = Uri.EscapeDataString((GsDataManager.Data.Theme ?? "Dark").ToLower());
-
-                string url;
-                bool hasInstallToken = !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
-
-                if (hasInstallToken) {
-                    var dashboardToken = _apiClient != null
-                        ? await _apiClient.GetDashboardToken()
-                        : null;
-
-                    if (navigationId != _dashboardNavigationId) {
-                        return;
-                    }
-
-                    if (CannotLoadHub()) {
-                        ShowOptedOutState();
-                        return;
-                    }
-
-                    if (!string.IsNullOrEmpty(dashboardToken)) {
-                        url = $"https://gamescrobbler.com/dashboard/hub?access_token={Uri.EscapeDataString(dashboardToken)}&theme={theme}";
-                        GsLogger.Info("Dashboard URL built with access_token (install UUID not in URL)");
-                    }
-                    else {
-                        GsLogger.Error("GetDashboardToken failed for a registered install; aborting dashboard navigation");
-                        if (!isRefresh || !_hasNavigated) {
-                            ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
-                        }
-
-                        return;
-                    }
-                }
-                else {
-                    GsLogger.Error("NavigateToDashboard called without install token; aborting");
-                    if (!isRefresh || !_hasNavigated) {
-                        ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
-                    }
-
-                    return;
-                }
-
-                if (navigationId != _dashboardNavigationId) {
-                    return;
-                }
-
-                if (MyWebView2?.CoreWebView2 == null) {
-                    if (!isRefresh || !_hasNavigated) {
-                        ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
-                    }
-
-                    return;
-                }
-
-                RestoreWebViewIfNeeded();
-                _hasNavigated = true;
-                _lastNavigatedAtUtc = DateTime.UtcNow;
-                MyWebView2.CoreWebView2.Navigate(url);
-            }
-            catch (Exception ex) {
-                if (navigationId != _dashboardNavigationId) {
-                    return;
-                }
-
-                if (CannotLoadHub()) {
-                    ShowOptedOutState();
-                    return;
-                }
-
-                GsLogger.Error("Failed to navigate to dashboard", ex);
-                GsSentry.CaptureException(ex, "Failed to navigate to dashboard");
-                if (!isRefresh || !_hasNavigated) {
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
-                }
-            }
+        private System.Threading.Tasks.Task NavigateToDashboard(bool isRefresh = false) {
+            return _navigationController.NavigateAsync(
+                isRefresh,
+                CannotLoadHub,
+                ShowOptedOutState,
+                () => !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken),
+                () => GsDataManager.Data.Theme,
+                () => _apiClient != null
+                    ? _apiClient.GetDashboardToken()
+                    : System.Threading.Tasks.Task.FromResult<string>(null),
+                () => MyWebView2?.CoreWebView2 != null,
+                RestoreWebViewIfNeeded,
+                url => MyWebView2.CoreWebView2.Navigate(url),
+                ShowErrorMessage);
         }
 
         private void OnDiagnosticsStateChanged(object sender, EventArgs e) {

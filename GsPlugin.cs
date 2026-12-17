@@ -421,25 +421,7 @@ namespace GsPlugin {
             finally {
                 if (isFirstRun) {
                     PlayniteApi.Notifications.Remove("gs-first-run-setup");
-                    try {
-                        if (ShouldShowFirstRunLinkPrompt(isFirstRun, GsDataManager.IsAccountLinked, GsDataManager.IsTrackingPaused)) {
-                            PlayniteApi.Notifications.Add(new NotificationMessage(
-                                FirstRunLinkNotificationId,
-                                GsLocalization.Get(
-                                    "LOCGsPluginFirstRunLinkPrompt",
-                                    "Already use GameScrobbler? Link this PC in your browser to sync with your existing account."),
-                                NotificationType.Info,
-                                OpenLinkingPageInBrowser));
-
-                            // Re-check in case account linking completed concurrently before Add().
-                            if (GsDataManager.IsAccountLinked) {
-                                PlayniteApi.Notifications.Remove(FirstRunLinkNotificationId);
-                            }
-                        }
-                    }
-                    catch (Exception notifyEx) {
-                        _logger.Warn(notifyEx, "Failed to display first-run link notification");
-                    }
+                    TryShowFirstRunLinkNotification(PlayniteApi.Notifications, isFirstRun, OpenLinkingPageInBrowser);
                 }
 
                 base.OnApplicationStarted(args);
@@ -814,17 +796,47 @@ namespace GsPlugin {
             }
         }
 
-        private void OnLinkingStatusChanged(object sender, EventArgs e) {
-            if (!GsDataManager.IsAccountLinked) {
+        internal static void TryShowFirstRunLinkNotification(INotificationsAPI notifications, bool isFirstRun, Action onClick) {
+            if (notifications == null) {
                 return;
             }
 
             try {
-                PlayniteApi.Notifications.Remove(FirstRunLinkNotificationId);
+                if (ShouldShowFirstRunLinkPrompt(isFirstRun, GsDataManager.IsAccountLinked, GsDataManager.IsTrackingPaused)) {
+                    notifications.Add(new NotificationMessage(
+                        FirstRunLinkNotificationId,
+                        GsLocalization.Get(
+                            "LOCGsPluginFirstRunLinkPrompt",
+                            "Already use GameScrobbler? Link this PC in your browser to sync with your existing account."),
+                        NotificationType.Info,
+                        onClick));
+
+                    // Re-check in case account linking completed concurrently before Add().
+                    if (GsDataManager.IsAccountLinked) {
+                        notifications.Remove(FirstRunLinkNotificationId);
+                    }
+                }
+            }
+            catch (Exception notifyEx) {
+                _logger.Warn(notifyEx, "Failed to display first-run link notification");
+            }
+        }
+
+        internal static void TryDismissFirstRunLinkNotification(INotificationsAPI notifications) {
+            if (notifications == null || !GsDataManager.IsAccountLinked) {
+                return;
+            }
+
+            try {
+                notifications.Remove(FirstRunLinkNotificationId);
             }
             catch (Exception ex) {
                 _logger.Warn(ex, "Failed to remove first-run link notification after account linking");
             }
+        }
+
+        private void OnLinkingStatusChanged(object sender, EventArgs e) {
+            TryDismissFirstRunLinkNotification(PlayniteApi.Notifications);
         }
 
         private static string GetPendingLibrarySyncMessage() =>
