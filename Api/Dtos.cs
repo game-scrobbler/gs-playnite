@@ -389,6 +389,8 @@ namespace GsPlugin.Api {
         public bool success { get; set; }
         public string message { get; set; }
         public string userId { get; set; }
+        public string userName { get; set; }
+        public string displayName { get; set; }
         public string error { get; set; }
         public string errorCode { get; set; }
 

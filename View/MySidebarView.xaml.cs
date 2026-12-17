@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
 using GsPlugin.Models;
+using GsPlugin.Services;
 using Microsoft.Web.WebView2.Core;
 
 namespace GsPlugin.View {
@@ -13,8 +14,8 @@ namespace GsPlugin.View {
         private readonly IGsApiClient _apiClient;
         private readonly string _userDataFolder;
         private readonly Action _openSettings;
+        private readonly GsDashboardNavigationController _navigationController;
         private bool _webView2Ready;
-        private DateTime _lastNavigatedAtUtc = DateTime.MinValue;
         private bool _disposed;
         private bool _optedOutUiShown;
 
@@ -28,6 +29,7 @@ namespace GsPlugin.View {
         public MySidebarView(IGsApiClient apiClient, string userDataFolder = null, Action openSettings = null) {
             InitializeComponent();
             _apiClient = apiClient;
+            _navigationController = new GsDashboardNavigationController(apiClient);
             _userDataFolder = userDataFolder;
             _openSettings = openSettings;
 
@@ -35,6 +37,7 @@ namespace GsPlugin.View {
             this.IsVisibleChanged += MySidebarView_IsVisibleChanged;
             this.Unloaded += MySidebarView_Unloaded;
             GsDataManager.DiagnosticsStateChanged += OnDiagnosticsStateChanged;
+            GsAccountLinkingService.LinkingStatusChanged += OnLinkingStatusChanged;
         }
 
         private async void MySidebarView_Loaded(object sender, RoutedEventArgs e) {
@@ -170,9 +173,9 @@ namespace GsPlugin.View {
                 return;
             }
 
-            if ((DateTime.UtcNow - _lastNavigatedAtUtc).TotalMinutes > 8) {
+            if ((DateTime.UtcNow - _navigationController.LastNavigatedAtUtc).TotalMinutes > 8) {
                 GsLogger.Info("Sidebar became visible after token likely expired — refreshing dashboard");
-                await NavigateToDashboard();
+                await NavigateToDashboard(isRefresh: true);
             }
         }
 
@@ -194,62 +197,11 @@ namespace GsPlugin.View {
         /// Only theme is passed as a URL param (cosmetic, needed for instant rendering).
         /// All other context is sent server-side via the POST /v2/dashboard-token body.
         /// </summary>
-        private async System.Threading.Tasks.Task NavigateToDashboard() {
-            try {
-                if (CannotLoadHub()) {
-                    ShowOptedOutState();
-                    return;
-                }
-
-                string theme = Uri.EscapeDataString((GsDataManager.Data.Theme ?? "Dark").ToLower());
-
-                string url;
-                bool hasInstallToken = !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
-
-                if (hasInstallToken) {
-                    var dashboardToken = _apiClient != null
-                        ? await _apiClient.GetDashboardToken()
-                        : null;
-
-                    if (CannotLoadHub()) {
-                        ShowOptedOutState();
-                        return;
-                    }
-
-                    if (!string.IsNullOrEmpty(dashboardToken)) {
-                        url = $"https://gamescrobbler.com/dashboard/hub?access_token={Uri.EscapeDataString(dashboardToken)}&theme={theme}";
-                        GsLogger.Info("Dashboard URL built with access_token (install UUID not in URL)");
-                    }
-                    else {
-                        GsLogger.Error("GetDashboardToken failed for a registered install; aborting dashboard navigation");
-                        ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
-                        return;
-                    }
-                }
-                else {
-                    GsLogger.Error("NavigateToDashboard called without install token; aborting");
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
-                    return;
-                }
-
-                if (MyWebView2?.CoreWebView2 == null) {
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
-                    return;
-                }
-
-                _lastNavigatedAtUtc = DateTime.UtcNow;
-                MyWebView2.CoreWebView2.Navigate(url);
-            }
-            catch (Exception ex) {
-                if (CannotLoadHub()) {
-                    ShowOptedOutState();
-                    return;
-                }
-
-                GsLogger.Error("Failed to navigate to dashboard", ex);
-                GsSentry.CaptureException(ex, "Failed to navigate to dashboard");
-                ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
-            }
+        private System.Threading.Tasks.Task NavigateToDashboard(bool isRefresh = false) {
+            return _navigationController.NavigateAsync(
+                isRefresh, CannotLoadHub, ShowOptedOutState,
+                () => MyWebView2?.CoreWebView2 != null, RestoreWebViewIfNeeded,
+                url => MyWebView2.CoreWebView2.Navigate(url), ShowErrorMessage);
         }
 
         private void OnDiagnosticsStateChanged(object sender, EventArgs e) {
@@ -258,6 +210,18 @@ namespace GsPlugin.View {
             }
 
             Dispatcher.BeginInvoke(new Action(ShowOptedOutState));
+        }
+
+        private void OnLinkingStatusChanged(object sender, EventArgs e) {
+            GsDashboardNavigationController.ScheduleRefreshOnLinkingChange(
+                _disposed, action => Dispatcher.BeginInvoke(action), RefreshDashboardOnLinkingChange);
+        }
+
+        private async void RefreshDashboardOnLinkingChange() {
+            if (_webView2Ready && !CannotLoadHub()) {
+                GsLogger.Info("Account linking status changed — refreshing dashboard");
+                await NavigateToDashboard(isRefresh: true);
+            }
         }
 
         private bool CannotLoadHub() {
@@ -291,6 +255,7 @@ namespace GsPlugin.View {
             _disposed = true;
 
             try {
+                GsAccountLinkingService.LinkingStatusChanged -= OnLinkingStatusChanged;
                 GsDataManager.DiagnosticsStateChanged -= OnDiagnosticsStateChanged;
                 this.Loaded -= MySidebarView_Loaded;
                 this.IsVisibleChanged -= MySidebarView_IsVisibleChanged;
@@ -314,6 +279,12 @@ namespace GsPlugin.View {
             }
             catch (Exception ex) {
                 GsLogger.Warn($"Error tearing down sidebar WebView2: {ex.Message}");
+            }
+        }
+
+        private void RestoreWebViewIfNeeded() {
+            if (Content is Grid grid) {
+                GsDashboardNavigationController.RestoreWebViewChild(grid.Children, MyWebView2);
             }
         }
 

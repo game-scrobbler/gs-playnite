@@ -37,8 +37,8 @@
 
 Продолжайте, только если вы только что сами нажали «Привязать Playnite» на gamescrobbler.com.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkSuccessDialogTitle">Привязка успешна</sys:String>
-    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">Учётная запись успешно привязана!
-ID пользователя: {0}</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">Ваша учётная запись GameScrobbler теперь привязана к этому ПК.</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogNamedBody">Этот ПК теперь привязан к {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedDialogTitle">Ошибка привязки</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetryDialogTitle">Ошибка привязки — повторить?</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetriesBody">Привязка не удалась после нескольких попыток:
@@ -160,10 +160,18 @@ ID пользователя: {0}</sys:String>
     <sys:String x:Key="LOCGsPluginLinkingErrorFormat">Ошибка при привязке: {0}</sys:String>
     <sys:String x:Key="LOCGsPluginNetworkError">Сетевая ошибка — не удалось связаться с сервером. Попробуйте ещё раз.</sys:String>
     <sys:String x:Key="LOCGsPluginUnlinkFailed">Не удалось отвязать учётную запись.</sys:String>
-    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">Учётная запись уже привязана к User ID: {0}
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">Этот ПК уже привязан к {0}.
 
-Хотите привязать другую учётную запись?</sys:String>
+Хотите переключить его на другую учётную запись?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedGenericBody">Этот ПК уже привязан к другой учётной записи GameScrobbler.
+
+Хотите переключить его на другую учётную запись?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountBody">Этот ПК уже привязан к этой учётной записи GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountNamedBody">Этот ПК уже привязан к {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictBody">Этот ПК уже привязан к другой учётной записи GameScrobbler. Сначала отключите текущую учётную запись в настройках Game Scrobbler, если хотите привязать другую.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictNamedBody">Этот ПК уже привязан к {0}. Сначала отключите текущую учётную запись в настройках Game Scrobbler, если хотите привязать другую.</sys:String>
     <sys:String x:Key="LOCGsPluginAlreadyLinkedTitle">Учётная запись уже привязана</sys:String>
+    <sys:String x:Key="LOCGsPluginFirstRunLinkPrompt">Уже пользуетесь GameScrobbler? Привяжите этот ПК в браузере, чтобы синхронизироваться с вашей учётной записью.</sys:String>
 
     <!-- ── Data Deletion: Status Messages ── -->
     <sys:String x:Key="LOCGsPluginDeletingRequesting">Запрос на удаление данных...</sys:String>

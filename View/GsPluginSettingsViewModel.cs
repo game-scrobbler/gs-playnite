@@ -316,8 +316,8 @@ namespace GsPlugin.Models {
             try {
                 var result = await _linkingService.LinkAccountAsync(Settings.LinkToken, LinkingContext.ManualSettings);
 
-                if (result.Success) {
-                    Settings.LinkStatusMessage = GsLocalization.Get("LOCGsPluginLinkSuccess", "Successfully linked account!");
+                if (result.Success || result.IsAlreadyLinkedConflict) {
+                    Settings.LinkStatusMessage = FormatManualLinkResultMessage(result, GsDataManager.Data.LinkedUserName);
 
                     // Note: OnLinkingStatusChanged() is already called inside LinkAccountAsync
                 }
@@ -347,6 +347,20 @@ namespace GsPlugin.Models {
                     Settings.LinkToken = "";
                 }
             }
+        }
+
+        internal static string FormatManualLinkResultMessage(LinkingResult result, string linkedUserName) {
+            if (result.Success) {
+                return result.AlreadyLinkedToSameAccount
+                    ? GsAccountLinkingService.FormatAlreadyLinkedSameAccountMessage(result.DisplayName)
+                    : GsLocalization.Get("LOCGsPluginLinkSuccess", "Successfully linked account!");
+            }
+
+            if (result.IsAlreadyLinkedConflict) {
+                return GsAccountLinkingService.FormatAlreadyLinkedConflictMessage(linkedUserName);
+            }
+
+            return result.ErrorMessage;
         }
 
         /// <summary>

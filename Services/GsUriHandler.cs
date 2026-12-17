@@ -49,6 +49,10 @@ namespace GsPlugin.Services {
         /// </summary>
         /// <param name="args">URI arguments containing the token</param>
         private async void HandleUriRequest(PlayniteUriEventArgs args) {
+            await HandleUriRequestAsync(args);
+        }
+
+        internal async Task HandleUriRequestAsync(PlayniteUriEventArgs args) {
             try {
                 if (GsDataManager.IsTrackingPaused) {
                     GsLogger.Info("URI request ignored: tracking is paused");
@@ -94,18 +98,14 @@ namespace GsPlugin.Services {
                         GsLogger.Info("Deep link expires_at suggests token may have expired; proceeding with server verification");
                     }
 
-                    // Check if already linked and get user confirmation if needed
-                    bool isLinked = GsDataManager.IsAccountLinked;
-                    if (isLinked) {
-                        if (!_linkingService.ShouldProceedWithRelinking()) {
-                            return;
-                        }
-                    }
-                    else if (!ConfirmLinking()) {
-                        // Without this, any deep link (from any website, not necessarily one
-                        // the user just visited) would silently link this install to whatever
-                        // account the token belongs to — including an attacker's account.
-                        GsLogger.Info("User declined account linking confirmation for unlinked install");
+                    // Always ask for explicit confirmation before sending a deep-link token to the
+                    // server — even when the install looks linked locally, because the link could
+                    // have been removed on the website (making local state stale) or an unlink
+                    // could be in progress. Once confirmed, verifying with the server distinguishes
+                    // same-account re-links (200) from different-account conflicts (409) without
+                    // ever exposing a raw UUID or asking to switch accounts on a same-account link.
+                    if (!ConfirmLinking()) {
+                        GsLogger.Info("User declined account linking confirmation");
                         return;
                     }
 
@@ -160,9 +160,31 @@ namespace GsPlugin.Services {
                     var result = await _linkingService.LinkAccountAsync(token, LinkingContext.AutomaticUri);
 
                     if (result.Success) {
+                        if (result.AlreadyLinkedToSameAccount) {
+                            _playniteApi?.Dialogs?.ShowMessage(
+                                GsAccountLinkingService.FormatAlreadyLinkedSameAccountMessage(result.DisplayName),
+                                GsLocalization.Get("LOCGsPluginAlreadyLinkedTitle", "Account Already Linked"),
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Information);
+                            return;
+                        }
+
+                        var successBody = !string.IsNullOrWhiteSpace(result.DisplayName)
+                            ? GsLocalization.Format("LOCGsPluginLinkSuccessDialogNamedBody", "This PC is now linked to {0}.", result.DisplayName)
+                            : GsLocalization.Get("LOCGsPluginLinkSuccessDialogBody", "Your GameScrobbler account is now linked to this PC.");
+
                         _playniteApi?.Dialogs?.ShowMessage(
-                            GsLocalization.Format("LOCGsPluginLinkSuccessDialogBody", "Account successfully linked!\nUser ID: {0}", result.UserId),
+                            successBody,
                             GsLocalization.Get("LOCGsPluginLinkSuccessDialogTitle", "Account Linking Success"),
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                        return;
+                    }
+
+                    if (result.IsAlreadyLinkedConflict) {
+                        _playniteApi?.Dialogs?.ShowMessage(
+                            GsAccountLinkingService.FormatAlreadyLinkedConflictMessage(GsDataManager.Data.LinkedUserName),
+                            GsLocalization.Get("LOCGsPluginAlreadyLinkedTitle", "Account Already Linked"),
                             MessageBoxButton.OK,
                             MessageBoxImage.Information);
                         return;

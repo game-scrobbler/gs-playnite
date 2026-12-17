@@ -37,8 +37,8 @@ Deseja abrir a página de vinculação para obter um novo?</sys:String>
 
 Continue apenas se você acabou de clicar em "Vincular Playnite" no gamescrobbler.com.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkSuccessDialogTitle">Vinculação Bem-sucedida</sys:String>
-    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">Conta vinculada com sucesso!
-ID do usuário: {0}</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">Sua conta GameScrobbler agora está vinculada a este PC.</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogNamedBody">Este PC agora está vinculado a {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedDialogTitle">Falha na Vinculação</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetryDialogTitle">Falha na Vinculação — Tentar novamente?</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetriesBody">A vinculação falhou após várias tentativas:
@@ -160,10 +160,18 @@ Será necessário reiniciar o Playnite para retomar todas as funcionalidades.</s
     <sys:String x:Key="LOCGsPluginLinkingErrorFormat">Erro durante a vinculação: {0}</sys:String>
     <sys:String x:Key="LOCGsPluginNetworkError">Erro de rede — não foi possível conectar ao servidor. Tente novamente.</sys:String>
     <sys:String x:Key="LOCGsPluginUnlinkFailed">Falha ao desvincular conta.</sys:String>
-    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">A conta já está vinculada ao User ID: {0}
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">Este PC já está vinculado a {0}.
 
-Deseja vincular a uma conta diferente?</sys:String>
+Deseja trocar para uma conta diferente?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedGenericBody">Este PC já está vinculado a outra conta GameScrobbler.
+
+Deseja trocar para uma conta diferente?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountBody">Este PC já está vinculado a esta conta GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountNamedBody">Este PC já está vinculado a {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictBody">Este PC já está vinculado a outra conta GameScrobbler. Desconecte sua conta atual nas configurações do Game Scrobbler primeiro se quiser vincular uma conta diferente.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictNamedBody">Este PC já está vinculado a {0}. Desconecte sua conta atual nas configurações do Game Scrobbler primeiro se quiser vincular uma conta diferente.</sys:String>
     <sys:String x:Key="LOCGsPluginAlreadyLinkedTitle">Conta Já Vinculada</sys:String>
+    <sys:String x:Key="LOCGsPluginFirstRunLinkPrompt">Já usa o GameScrobbler? Vincule este PC no navegador para sincronizar com sua conta existente.</sys:String>
 
     <!-- ── Data Deletion: Status Messages ── -->
     <sys:String x:Key="LOCGsPluginDeletingRequesting">Solicitando exclusão de dados...</sys:String>

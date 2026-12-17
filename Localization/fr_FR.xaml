@@ -37,8 +37,8 @@ Voulez-vous ouvrir la page d'association pour en obtenir un nouveau ?</sys:Strin
 
 Continuez uniquement si vous venez de cliquer vous-même sur « Associer Playnite » sur gamescrobbler.com.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkSuccessDialogTitle">Association réussie</sys:String>
-    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">Compte associé avec succès !
-ID utilisateur : {0}</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">Votre compte GameScrobbler est maintenant associé à ce PC.</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogNamedBody">Ce PC est maintenant associé à {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedDialogTitle">Échec de l'association</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetryDialogTitle">Échec de l'association — Réessayer ?</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetriesBody">L'association a échoué après plusieurs tentatives :
@@ -160,10 +160,18 @@ Vous devrez redémarrer Playnite pour que toutes les fonctionnalités reprennent
     <sys:String x:Key="LOCGsPluginLinkingErrorFormat">Erreur lors de l'association : {0}</sys:String>
     <sys:String x:Key="LOCGsPluginNetworkError">Erreur réseau — impossible de contacter le serveur. Veuillez réessayer.</sys:String>
     <sys:String x:Key="LOCGsPluginUnlinkFailed">Échec de la dissociation du compte.</sys:String>
-    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">Le compte est déjà associé à l'ID utilisateur : {0}
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">Ce PC est déjà associé à {0}.
 
-Voulez-vous associer un autre compte ?</sys:String>
+Voulez-vous passer à un autre compte ?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedGenericBody">Ce PC est déjà associé à un autre compte GameScrobbler.
+
+Voulez-vous passer à un autre compte ?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountBody">Ce PC est déjà associé à ce compte GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountNamedBody">Ce PC est déjà associé à {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictBody">Ce PC est déjà associé à un autre compte GameScrobbler. Dissociez d'abord votre compte actuel dans les paramètres de Game Scrobbler si vous souhaitez associer un autre compte.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictNamedBody">Ce PC est déjà associé à {0}. Dissociez d'abord votre compte actuel dans les paramètres de Game Scrobbler si vous souhaitez associer un autre compte.</sys:String>
     <sys:String x:Key="LOCGsPluginAlreadyLinkedTitle">Compte déjà associé</sys:String>
+    <sys:String x:Key="LOCGsPluginFirstRunLinkPrompt">Vous utilisez déjà GameScrobbler ? Associez ce PC dans votre navigateur pour synchroniser votre compte existant.</sys:String>
 
     <!-- ── Data Deletion: Status Messages ── -->
     <sys:String x:Key="LOCGsPluginDeletingRequesting">Demande de suppression en cours...</sys:String>

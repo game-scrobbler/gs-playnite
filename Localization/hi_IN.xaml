@@ -37,8 +37,8 @@
 
 केवल तभी आगे बढ़ें जब आपने अभी-अभी gamescrobbler.com पर खुद "Playnite लिंक करें" पर क्लिक किया हो।</sys:String>
     <sys:String x:Key="LOCGsPluginLinkSuccessDialogTitle">खाता लिंकिंग सफल</sys:String>
-    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">खाता सफलतापूर्वक लिंक हो गया!
-यूज़र ID: {0}</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">आपका GameScrobbler खाता अब इस PC से लिंक है।</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogNamedBody">यह PC अब {0} से लिंक है।</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedDialogTitle">खाता लिंकिंग विफल</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetryDialogTitle">खाता लिंकिंग विफल — पुनः प्रयास करें?</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetriesBody">कई प्रयासों के बाद खाता लिंकिंग विफल:
@@ -160,10 +160,18 @@
     <sys:String x:Key="LOCGsPluginLinkingErrorFormat">लिंकिंग त्रुटि: {0}</sys:String>
     <sys:String x:Key="LOCGsPluginNetworkError">नेटवर्क त्रुटि — सर्वर से संपर्क नहीं हो सका। कृपया पुनः प्रयास करें।</sys:String>
     <sys:String x:Key="LOCGsPluginUnlinkFailed">खाता अनलिंक करने में विफल।</sys:String>
-    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">खाता पहले से यूज़र ID से लिंक है: {0}
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">यह PC पहले से {0} से लिंक है।
 
-क्या आप किसी अन्य खाते से लिंक करना चाहते हैं?</sys:String>
+क्या आप इसे किसी अन्य खाते पर स्विच करना चाहते हैं?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedGenericBody">यह PC पहले से किसी अन्य GameScrobbler खाते से लिंक है।
+
+क्या आप इसे किसी अन्य खाते पर स्विच करना चाहते हैं?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountBody">यह PC पहले से इस GameScrobbler खाते से लिंक है।</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountNamedBody">यह PC पहले से {0} से लिंक है।</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictBody">यह PC पहले से किसी अन्य GameScrobbler खाते से लिंक है। यदि आप कोई अलग खाता लिंक करना चाहते हैं, तो पहले Game Scrobbler सेटिंग्स में अपना वर्तमान खाता डिस्कनेक्ट करें।</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictNamedBody">यह PC पहले से {0} से लिंक है। यदि आप कोई अलग खाता लिंक करना चाहते हैं, तो पहले Game Scrobbler सेटिंग्स में अपना वर्तमान खाता डिस्कनेक्ट करें।</sys:String>
     <sys:String x:Key="LOCGsPluginAlreadyLinkedTitle">खाता पहले से लिंक है</sys:String>
+    <sys:String x:Key="LOCGsPluginFirstRunLinkPrompt">क्या आप पहले से GameScrobbler उपयोग करते हैं? अपने मौजूदा खाते के साथ सिंक करने के लिए अपने ब्राउज़र में इस PC को लिंक करें।</sys:String>
 
     <!-- ── Data Deletion: Status Messages ── -->
     <sys:String x:Key="LOCGsPluginDeletingRequesting">डेटा हटाने का अनुरोध किया जा रहा है...</sys:String>

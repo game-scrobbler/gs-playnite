@@ -117,6 +117,7 @@ namespace GsPlugin.Models {
         public string Theme { get; set; } = "Dark";
         public List<string> Flags { get; set; } = new List<string>();
         public string LinkedUserId { get; set; } = null;
+        public string LinkedUserName { get; set; } = null;
         public bool NewDashboardExperience { get; set; } = false;
         public bool SyncAchievements { get; set; } = true;
         public List<string> AllowedPlugins { get; set; } = new List<string>();
@@ -282,6 +283,7 @@ namespace GsPlugin.Models {
         /// <param name="scope">Extras to clear beyond the base set.</param>
         public void ClearIdentityBoundState(IdentityClearScope scope) {
             LinkedUserId = null;
+            LinkedUserName = null;
             ActiveSessionsByGameId.Clear();
             ActiveSessionStartsByGameId.Clear();
             PendingStartGameIds.Clear();
