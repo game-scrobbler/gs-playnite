@@ -28,6 +28,7 @@ namespace GsPlugin.Api {
         Task<OptInRes> RequestOptIn(OptInReq req);
         Task<RegisterInstallTokenRes> RegisterInstallToken(string installId);
         Task<string> GetDashboardToken();
+        Task<DeviceLabelRes> UpdateDeviceLabel(string label);
         Task<PlayniteNotificationsRes> GetNotifications();
         Task<QueueStatusRes> GetQueueStatus(string queueId);
     }

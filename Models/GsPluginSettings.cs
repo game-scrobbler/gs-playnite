@@ -16,6 +16,12 @@ namespace GsPlugin.Models {
             set => SetValue(ref _theme, value);
         }
 
+        private string _deviceLabel = "";
+        public string DeviceLabel {
+            get => _deviceLabel;
+            set => SetValue(ref _deviceLabel, value);
+        }
+
         private bool _disableSentry = false;
         public bool DisableSentry {
             get => _disableSentry;

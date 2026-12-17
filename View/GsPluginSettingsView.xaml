@@ -248,6 +248,23 @@
                                    VerticalAlignment="Center"/>
                     </StackPanel>
 
+                    <!-- Optional PC / Device Name -->
+                    <TextBlock FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}"
+                               Margin="0,12,0,4"
+                               Text="{DynamicResource LOCGsPluginDeviceLabelTitle}"/>
+
+                    <TextBlock Style="{StaticResource MutedTextStyle}"
+                               Margin="0,0,0,6"
+                               Text="{DynamicResource LOCGsPluginDeviceLabelDescription}"/>
+
+                    <TextBox x:Name="DeviceLabelTextBox"
+                             Style="{StaticResource DarkTextBoxStyle}"
+                             MaxLength="50"
+                             Text="{Binding Settings.DeviceLabel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="{DynamicResource LOCGsPluginDeviceLabelTooltip}"/>
+
                 </StackPanel>
             </HeaderedContentControl>
 

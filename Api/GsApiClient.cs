@@ -714,6 +714,31 @@ namespace GsPlugin.Api {
             return tokenRes?.token;
         }
 
+        /// <summary>
+        /// Syncs the optional user-defined PC / device label to the server.
+        /// Passing null clears the stored label server-side.
+        /// Requires a valid InstallToken (x-playnite-token header); returns null when no token is available.
+        /// </summary>
+        public async Task<DeviceLabelRes> UpdateDeviceLabel(string label) {
+            var installToken = GsDataManager.DataOrNull?.InstallToken;
+            if (string.IsNullOrEmpty(installToken)) {
+                _logger.Warn("UpdateDeviceLabel: no install token available, skipping sync");
+                return null;
+            }
+
+            return await SendAndParseAsync<DeviceLabelRes>(
+                HttpMethod.Post,
+                $"{_apiBaseUrl}/api/playnite/v2/device-label",
+                new DeviceLabelReq { label = label },
+                attachToken: true,
+                logName: nameof(UpdateDeviceLabel),
+                onNonSuccess: (response, responseBody) => {
+                    _logger.Warn($"UpdateDeviceLabel returned {(int)response.StatusCode}");
+                    return null;
+                },
+                captureExceptions: false);
+        }
+
         #endregion
 
         #region Notifications

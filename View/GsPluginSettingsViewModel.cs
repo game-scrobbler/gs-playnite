@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using GsPlugin.Api;
@@ -24,6 +25,8 @@ namespace GsPlugin.Models {
         private GsPluginSettings _settings;
 
         private static readonly TimeSpan TokenTtl = TimeSpan.FromMinutes(5);
+        private static readonly SemaphoreSlim DeviceLabelSyncGate = new SemaphoreSlim(1, 1);
+        internal const int MaxDeviceLabelLength = 50;
         private DispatcherTimer _countdownTimer;
         private DateTimeOffset _countdownDeadline;
 
@@ -159,16 +162,7 @@ namespace GsPlugin.Models {
         /// </summary>
         private void LoadExistingSettings(GsPluginSettings savedSettings) {
             Settings = savedSettings;
-
-            // Sync settings to GsDataManager
-            GsDataManager.MutateAndSave(d => {
-                d.Theme = savedSettings.Theme;
-                d.UpdateFlags(savedSettings.DisableSentry, savedSettings.DisableScrobbling, savedSettings.DisablePostHog);
-                d.NewDashboardExperience = savedSettings.NewDashboardExperience;
-                d.SyncAchievements = savedSettings.SyncAchievements;
-                d.ShowUpdateNotifications = savedSettings.ShowUpdateNotifications;
-                d.ShowImportantNotifications = savedSettings.ShowImportantNotifications;
-            });
+            ApplySettingsToData(savedSettings);
 
             // Log successful load for debugging
             GsSentry.AddBreadcrumb(
@@ -223,19 +217,15 @@ namespace GsPlugin.Models {
         /// Commits the changes and saves settings to storage.
         /// </summary>
         public void EndEdit() {
+            var normalizedLabel = NormalizeDeviceLabel(Settings.DeviceLabel);
+            Settings.DeviceLabel = normalizedLabel ?? "";
+
             // Save settings to Playnite storage
             _plugin.SavePluginSettings(Settings);
 
             // Update global data manager
-            var s = Settings;
-            GsDataManager.MutateAndSave(d => {
-                d.Theme = s.Theme;
-                d.UpdateFlags(s.DisableSentry, s.DisableScrobbling, s.DisablePostHog);
-                d.NewDashboardExperience = s.NewDashboardExperience;
-                d.SyncAchievements = s.SyncAchievements;
-                d.ShowUpdateNotifications = s.ShowUpdateNotifications;
-                d.ShowImportantNotifications = s.ShowImportantNotifications;
-            });
+            ApplySettingsToData(Settings);
+            _ = SyncDeviceLabelAsync(_apiClient).LogFaults("Failed to update device label");
 
             GsSentry.ApplyPreferences();
             GsPostHog.ApplyPreferences();
@@ -243,11 +233,90 @@ namespace GsPlugin.Models {
             GsLogger.ShowDebugInfoBox($"Settings saved:\nTheme: {Settings.Theme}\nNew Dashboard: {Settings.NewDashboardExperience}\nFlags: {string.Join(", ", GsDataManager.Data.Flags)}", "Debug - Settings Saved");
         }
 
+        internal static void ApplySettingsToData(GsPluginSettings settings) {
+            var normalizedLabel = NormalizeDeviceLabel(settings.DeviceLabel);
+            GsDataManager.MutateAndSave(d => {
+                d.Theme = settings.Theme;
+                d.UpdateFlags(settings.DisableSentry, settings.DisableScrobbling, settings.DisablePostHog);
+                d.NewDashboardExperience = settings.NewDashboardExperience;
+                d.SyncAchievements = settings.SyncAchievements;
+                d.ShowUpdateNotifications = settings.ShowUpdateNotifications;
+                d.ShowImportantNotifications = settings.ShowImportantNotifications;
+                d.DeviceLabel = normalizedLabel;
+            });
+        }
+
+        internal static string NormalizeDeviceLabel(string raw) {
+            if (string.IsNullOrWhiteSpace(raw)) {
+                return null;
+            }
+
+            return raw.Trim();
+        }
+
+        internal static async Task SyncDeviceLabelAsync(IGsApiClient apiClient) {
+            if (apiClient == null) {
+                return;
+            }
+
+            await DeviceLabelSyncGate.WaitAsync();
+            try {
+                var data = GsDataManager.DataOrNull;
+                if (data == null) {
+                    return;
+                }
+
+                var currentLabel = NormalizeDeviceLabel(data.DeviceLabel);
+                if (!ShouldSyncDeviceLabel(
+                    data.LastSyncedDeviceLabel,
+                    currentLabel,
+                    GsDataManager.IsTrackingPaused,
+                    data.InstallToken)) {
+                    return;
+                }
+
+                var expectedInstallId = data.InstallID;
+                var expectedGeneration = data.IdentityGeneration;
+                var res = await apiClient.UpdateDeviceLabel(currentLabel);
+                if (res != null && res.success) {
+                    GsDataManager.TryMutateIfActiveIdentity(expectedInstallId, expectedGeneration, d => {
+                        d.LastSyncedDeviceLabel = currentLabel;
+                    });
+                }
+            }
+            finally {
+                DeviceLabelSyncGate.Release();
+            }
+        }
+
+        internal static bool ShouldSyncDeviceLabel(
+            string previousLabel,
+            string newLabel,
+            bool isTrackingPaused,
+            string installToken) {
+            if (isTrackingPaused || string.IsNullOrEmpty(installToken)) {
+                return false;
+            }
+
+            return !string.Equals(
+                NormalizeDeviceLabel(previousLabel),
+                NormalizeDeviceLabel(newLabel),
+                StringComparison.Ordinal);
+        }
+
         public bool VerifySettings(out List<string> errors) {
             errors = new List<string>();
 
             if (string.IsNullOrEmpty(Settings.Theme) || !AvailableThemes.Contains(Settings.Theme)) {
                 errors.Add($"Invalid theme. Valid options: {string.Join(", ", AvailableThemes)}");
+            }
+
+            var normalizedLabel = NormalizeDeviceLabel(Settings.DeviceLabel);
+            if (normalizedLabel != null && normalizedLabel.Length > MaxDeviceLabelLength) {
+                errors.Add(GsLocalization.Format(
+                    "LOCGsPluginDeviceLabelTooLongFormat",
+                    $"Device label must be {MaxDeviceLabelLength} characters or fewer.",
+                    MaxDeviceLabelLength));
             }
 
             return errors.Count == 0;

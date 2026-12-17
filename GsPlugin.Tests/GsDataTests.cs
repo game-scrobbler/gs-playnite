@@ -325,5 +325,42 @@ namespace GsPlugin.Tests {
             Assert.Equal("finish", deserialized.PendingScrobbles[1].Type);
             Assert.Equal("session-abc", deserialized.PendingScrobbles[1].FinishData.session_id);
         }
+
+        [Fact]
+        public void DeviceLabel_DefaultIsNullAndOmittedFromJsonWhenNull() {
+            var data = new GsData();
+            Assert.Null(data.DeviceLabel);
+
+            var json = JsonSerializer.Serialize(data);
+            Assert.DoesNotContain("DeviceLabel", json);
+        }
+
+        [Fact]
+        public void DeviceLabel_SerializationRoundtrip_PreservesValue() {
+            var data = new GsData { DeviceLabel = "Living Room PC" };
+
+            var json = JsonSerializer.Serialize(data);
+            Assert.Contains("\"DeviceLabel\":\"Living Room PC\"", json);
+
+            var deserialized = JsonSerializer.Deserialize<GsData>(json);
+            Assert.Equal("Living Room PC", deserialized.DeviceLabel);
+        }
+
+        [Theory]
+        [InlineData(IdentityClearScope.None)]
+        [InlineData(IdentityClearScope.InstallToken)]
+        [InlineData(IdentityClearScope.InstallToken | IdentityClearScope.ShownNotifications)]
+        public void DeviceLabel_SurvivesClearIdentityBoundState(IdentityClearScope scope) {
+            var data = new GsData {
+                InstallToken = "tok-1",
+                LinkedUserId = "user-1",
+                DeviceLabel = "Gaming Rig"
+            };
+
+            data.ClearIdentityBoundState(scope);
+
+            Assert.Equal("Gaming Rig", data.DeviceLabel);
+            Assert.Null(data.LinkedUserId);
+        }
     }
 }
