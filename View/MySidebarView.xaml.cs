@@ -213,11 +213,8 @@ namespace GsPlugin.View {
         }
 
         private void OnLinkingStatusChanged(object sender, EventArgs e) {
-            if (_disposed) {
-                return;
-            }
-
-            Dispatcher.BeginInvoke(new Action(RefreshDashboardOnLinkingChange));
+            GsDashboardNavigationController.ScheduleRefreshOnLinkingChange(
+                _disposed, action => Dispatcher.BeginInvoke(action), RefreshDashboardOnLinkingChange);
         }
 
         private async void RefreshDashboardOnLinkingChange() {
@@ -286,9 +283,8 @@ namespace GsPlugin.View {
         }
 
         private void RestoreWebViewIfNeeded() {
-            if (Content is Grid grid && MyWebView2 != null && !grid.Children.Contains(MyWebView2)) {
-                grid.Children.Clear();
-                grid.Children.Add(MyWebView2);
+            if (Content is Grid grid) {
+                GsDashboardNavigationController.RestoreWebViewChild(grid.Children, MyWebView2);
             }
         }
 

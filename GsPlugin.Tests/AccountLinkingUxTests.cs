@@ -659,5 +659,42 @@ namespace GsPlugin.Tests {
                 Assert.Equal(3, errors.Count);
             }
         }
+
+        [Fact]
+        public void DashboardNavigationController_RestoreWebViewChildAndScheduleRefresh_WorkAsExpected() {
+            var webView = new object();
+            var children = new List<object> { "error-text" };
+
+            Assert.True(GsDashboardNavigationController.RestoreWebViewChild(children, webView));
+            Assert.Single(children);
+            Assert.Same(webView, children[0]);
+            Assert.False(GsDashboardNavigationController.RestoreWebViewChild(children, webView));
+            Assert.False(GsDashboardNavigationController.RestoreWebViewChild(null, webView));
+            Assert.False(GsDashboardNavigationController.RestoreWebViewChild(children, null));
+
+            int dispatched = 0;
+            GsDashboardNavigationController.ScheduleRefreshOnLinkingChange(true, a => a(), () => dispatched++);
+            Assert.Equal(0, dispatched);
+            GsDashboardNavigationController.ScheduleRefreshOnLinkingChange(false, a => a(), () => dispatched++);
+            Assert.Equal(1, dispatched);
+        }
+
+        [Fact]
+        public void OpenLinkingPageInBrowser_LaunchesLinkUrlAndSwallowsErrors() {
+            using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                System.Diagnostics.ProcessStartInfo captured = null;
+                GsPlugin.OpenLinkingPageInBrowser(psi => captured = psi);
+                Assert.NotNull(captured);
+                Assert.True(captured.UseShellExecute);
+                Assert.StartsWith("https://gamescrobbler.com/link", captured.FileName);
+
+                // Exceptions from launcher are swallowed cleanly
+                GsPlugin.OpenLinkingPageInBrowser(_ => throw new InvalidOperationException("no browser"));
+
+                // Null notifications API is a safe no-op
+                GsPlugin.TryShowFirstRunLinkNotification(null, isFirstRun: true, onClick: () => { });
+                GsPlugin.TryDismissFirstRunLinkNotification(null);
+            }
+        }
     }
 }

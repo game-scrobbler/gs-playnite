@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Threading.Tasks;
 using System.Windows.Controls;
 using GsPlugin.Api;
@@ -38,6 +39,22 @@ namespace GsPlugin.View {
 
         public bool HasNavigated { get; private set; }
         public DateTime LastNavigatedAtUtc { get; private set; } = DateTime.MinValue;
+
+        internal static bool RestoreWebViewChild(IList children, object webView) {
+            if (children == null || webView == null || children.Contains(webView)) {
+                return false;
+            }
+
+            children.Clear();
+            children.Add(webView);
+            return true;
+        }
+
+        internal static void ScheduleRefreshOnLinkingChange(bool disposed, Action<Action> dispatch, Action refresh) {
+            if (!disposed) {
+                dispatch(refresh);
+            }
+        }
 
         public Task NavigateAsync(
             bool isRefresh,

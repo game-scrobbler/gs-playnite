@@ -421,7 +421,7 @@ namespace GsPlugin {
             finally {
                 if (isFirstRun) {
                     PlayniteApi.Notifications.Remove("gs-first-run-setup");
-                    TryShowFirstRunLinkNotification(PlayniteApi.Notifications, isFirstRun, OpenLinkingPageInBrowser);
+                    TryShowFirstRunLinkNotification(PlayniteApi.Notifications, isFirstRun, () => OpenLinkingPageInBrowser());
                 }
 
                 base.OnApplicationStarted(args);
@@ -783,9 +783,17 @@ namespace GsPlugin {
                 : "https://gamescrobbler.com/link";
         }
 
-        private static void OpenLinkingPageInBrowser() {
+        internal static void OpenLinkingPageInBrowser(Action<ProcessStartInfo> launcher = null) {
             try {
-                Process.Start(new ProcessStartInfo(BuildLinkPageUrl(GsDataManager.DataOrNull?.InstallID)) { UseShellExecute = true });
+                var startInfo = new ProcessStartInfo(BuildLinkPageUrl(GsDataManager.DataOrNull?.InstallID)) {
+                    UseShellExecute = true
+                };
+                if (launcher != null) {
+                    launcher(startInfo);
+                }
+                else {
+                    Process.Start(startInfo);
+                }
             }
             catch (Exception ex) {
                 _logger.Warn(ex, "Failed to open linking page from first-run notification");
