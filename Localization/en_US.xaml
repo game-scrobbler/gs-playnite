@@ -37,8 +37,8 @@ Would you like to open the linking page to get a new one?</sys:String>
 
 Only continue if you just clicked "Link Playnite" on gamescrobbler.com yourself.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkSuccessDialogTitle">Account Linking Success</sys:String>
-    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">Account successfully linked!
-User ID: {0}</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">Your GameScrobbler account is now linked to this PC.</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogNamedBody">This PC is now linked to {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedDialogTitle">Account Linking Failed</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetryDialogTitle">Account Linking Failed — Retry?</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetriesBody">Account linking failed after multiple attempts:
@@ -160,10 +160,18 @@ You will need to restart Playnite for all features to resume.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkingErrorFormat">Error during linking: {0}</sys:String>
     <sys:String x:Key="LOCGsPluginNetworkError">Network error — could not reach the server. Please try again.</sys:String>
     <sys:String x:Key="LOCGsPluginUnlinkFailed">Failed to disconnect account.</sys:String>
-    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">Account is already linked to User ID: {0}
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">This PC is already linked to {0}.
 
-Do you want to link to a different account?</sys:String>
+Do you want to switch it to a different account?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedGenericBody">This PC is already linked to another GameScrobbler account.
+
+Do you want to switch it to a different account?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountBody">This PC is already linked to this GameScrobbler account.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountNamedBody">This PC is already linked to {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictBody">This PC is already linked to another GameScrobbler account. Disconnect your current account in Game Scrobbler settings first if you want to link a different account.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictNamedBody">This PC is already linked to {0}. Disconnect your current account in Game Scrobbler settings first if you want to link a different account.</sys:String>
     <sys:String x:Key="LOCGsPluginAlreadyLinkedTitle">Account Already Linked</sys:String>
+    <sys:String x:Key="LOCGsPluginFirstRunLinkPrompt">Already use GameScrobbler? Link this PC in your browser to sync with your existing account.</sys:String>
 
     <!-- ── Data Deletion: Status Messages ── -->
     <sys:String x:Key="LOCGsPluginDeletingRequesting">Requesting data deletion...</sys:String>

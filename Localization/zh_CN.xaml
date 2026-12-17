@@ -37,8 +37,8 @@
 
 仅当您刚刚自己在 gamescrobbler.com 上点击了"关联 Playnite"时才继续。</sys:String>
     <sys:String x:Key="LOCGsPluginLinkSuccessDialogTitle">关联成功</sys:String>
-    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">账户关联成功！
-用户 ID：{0}</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">您的 GameScrobbler 账户现已关联到此电脑。</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogNamedBody">此电脑现已关联到 {0}。</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedDialogTitle">关联失败</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetryDialogTitle">关联失败——重试？</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetriesBody">多次尝试后关联失败：
@@ -160,10 +160,18 @@
     <sys:String x:Key="LOCGsPluginLinkingErrorFormat">关联错误：{0}</sys:String>
     <sys:String x:Key="LOCGsPluginNetworkError">网络错误——无法连接到服务器。请重试。</sys:String>
     <sys:String x:Key="LOCGsPluginUnlinkFailed">解除关联失败。</sys:String>
-    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">账户已关联到用户 ID：{0}
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">此电脑已关联到 {0}。
 
-是否关联到其他账户？</sys:String>
+是否要切换到其他账户？</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedGenericBody">此电脑已关联到另一个 GameScrobbler 账户。
+
+是否要切换到其他账户？</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountBody">此电脑已关联到此 GameScrobbler 账户。</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountNamedBody">此电脑已关联到 {0}。</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictBody">此电脑已关联到另一个 GameScrobbler 账户。如果要关联其他账户，请先在 Game Scrobbler 设置中断开当前账户。</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictNamedBody">此电脑已关联到 {0}。如果要关联其他账户，请先在 Game Scrobbler 设置中断开当前账户。</sys:String>
     <sys:String x:Key="LOCGsPluginAlreadyLinkedTitle">账户已关联</sys:String>
+    <sys:String x:Key="LOCGsPluginFirstRunLinkPrompt">已经在使用 GameScrobbler？在浏览器中关联此电脑以同步您的现有账户。</sys:String>
 
     <!-- ── Data Deletion: Status Messages ── -->
     <sys:String x:Key="LOCGsPluginDeletingRequesting">正在请求删除数据...</sys:String>

@@ -128,5 +128,30 @@ namespace GsPlugin.Tests {
             Assert.True(result.IsTokenExpiry);
             Assert.False(result.IsNetworkError);
         }
+
+        [Fact]
+        public void CreateSuccess_WithDisplayNameAndSameAccount_SetsProperties() {
+            var result = LinkingResult.CreateSuccess(
+                "user-123",
+                LinkingContext.AutomaticUri,
+                displayName: "PlayerOne",
+                alreadyLinkedToSameAccount: true);
+            Assert.True(result.Success);
+            Assert.Equal("PlayerOne", result.DisplayName);
+            Assert.True(result.AlreadyLinkedToSameAccount);
+            Assert.False(result.IsAlreadyLinkedConflict);
+        }
+
+        [Fact]
+        public void CreateError_WithIsAlreadyLinkedConflict_SetsFlag() {
+            var result = LinkingResult.CreateError(
+                "Already linked",
+                LinkingContext.AutomaticUri,
+                isAlreadyLinkedConflict: true);
+            Assert.False(result.Success);
+            Assert.True(result.IsAlreadyLinkedConflict);
+            Assert.False(result.IsTokenExpiry);
+            Assert.False(result.IsNetworkError);
+        }
     }
 }

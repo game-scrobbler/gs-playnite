@@ -37,8 +37,8 @@ Möchten Sie die Verknüpfungsseite öffnen, um einen neuen zu erhalten?</sys:St
 
 Fahren Sie nur fort, wenn Sie gerade selbst auf gamescrobbler.com auf "Playnite verknüpfen" geklickt haben.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkSuccessDialogTitle">Kontoverknüpfung erfolgreich</sys:String>
-    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">Konto erfolgreich verknüpft!
-Benutzer-ID: {0}</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogBody">Ihr GameScrobbler-Konto ist jetzt mit diesem PC verknüpft.</sys:String>
+    <sys:String x:Key="LOCGsPluginLinkSuccessDialogNamedBody">Dieser PC ist jetzt mit {0} verknüpft.</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedDialogTitle">Kontoverknüpfung fehlgeschlagen</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetryDialogTitle">Kontoverknüpfung fehlgeschlagen — Erneut versuchen?</sys:String>
     <sys:String x:Key="LOCGsPluginLinkFailedRetriesBody">Kontoverknüpfung nach mehreren Versuchen fehlgeschlagen:
@@ -160,10 +160,18 @@ Sie müssen Playnite neu starten, damit alle Funktionen fortgesetzt werden.</sys
     <sys:String x:Key="LOCGsPluginLinkingErrorFormat">Fehler bei der Verknüpfung: {0}</sys:String>
     <sys:String x:Key="LOCGsPluginNetworkError">Netzwerkfehler — Server nicht erreichbar. Bitte versuchen Sie es erneut.</sys:String>
     <sys:String x:Key="LOCGsPluginUnlinkFailed">Konto konnte nicht getrennt werden.</sys:String>
-    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">Konto ist bereits mit Benutzer-ID verknüpft: {0}
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedBody">Dieser PC ist bereits mit {0} verknüpft.
 
-Möchten Sie ein anderes Konto verknüpfen?</sys:String>
+Möchten Sie zu einem anderen Konto wechseln?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedGenericBody">Dieser PC ist bereits mit einem anderen GameScrobbler-Konto verknüpft.
+
+Möchten Sie zu einem anderen Konto wechseln?</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountBody">Dieser PC ist bereits mit diesem GameScrobbler-Konto verknüpft.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedSameAccountNamedBody">Dieser PC ist bereits mit {0} verknüpft.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictBody">Dieser PC ist bereits mit einem anderen GameScrobbler-Konto verknüpft. Trennen Sie zuerst Ihr aktuelles Konto in den Game Scrobbler-Einstellungen, wenn Sie ein anderes Konto verknüpfen möchten.</sys:String>
+    <sys:String x:Key="LOCGsPluginAlreadyLinkedConflictNamedBody">Dieser PC ist bereits mit {0} verknüpft. Trennen Sie zuerst Ihr aktuelles Konto in den Game Scrobbler-Einstellungen, wenn Sie ein anderes Konto verknüpfen möchten.</sys:String>
     <sys:String x:Key="LOCGsPluginAlreadyLinkedTitle">Konto bereits verknüpft</sys:String>
+    <sys:String x:Key="LOCGsPluginFirstRunLinkPrompt">Sie nutzen GameScrobbler bereits? Verknüpfen Sie diesen PC im Browser, um mit Ihrem bestehenden Konto zu synchronisieren.</sys:String>
 
     <!-- ── Data Deletion: Status Messages ── -->
     <sys:String x:Key="LOCGsPluginDeletingRequesting">Datenlöschung wird angefordert...</sys:String>

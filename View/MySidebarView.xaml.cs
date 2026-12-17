@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
 using GsPlugin.Models;
+using GsPlugin.Services;
 using Microsoft.Web.WebView2.Core;
 
 namespace GsPlugin.View {
@@ -35,6 +36,7 @@ namespace GsPlugin.View {
             this.IsVisibleChanged += MySidebarView_IsVisibleChanged;
             this.Unloaded += MySidebarView_Unloaded;
             GsDataManager.DiagnosticsStateChanged += OnDiagnosticsStateChanged;
+            GsAccountLinkingService.LinkingStatusChanged += OnLinkingStatusChanged;
         }
 
         private async void MySidebarView_Loaded(object sender, RoutedEventArgs e) {
@@ -260,6 +262,28 @@ namespace GsPlugin.View {
             Dispatcher.BeginInvoke(new Action(ShowOptedOutState));
         }
 
+        private void OnLinkingStatusChanged(object sender, EventArgs e) {
+            if (_disposed) {
+                return;
+            }
+
+            try {
+                Dispatcher.BeginInvoke(new Action(RefreshDashboardOnLinkingChange));
+            }
+            catch (Exception ex) {
+                GsLogger.Warn($"Failed to schedule dashboard refresh after linking status change: {ex.Message}");
+            }
+        }
+
+        private async void RefreshDashboardOnLinkingChange() {
+            if (!_webView2Ready || CannotLoadHub()) {
+                return;
+            }
+
+            GsLogger.Info("Account linking status changed — refreshing dashboard");
+            await NavigateToDashboard();
+        }
+
         private bool CannotLoadHub() {
             return _optedOutUiShown || _disposed || GsDataManager.IsTrackingPaused;
         }
@@ -291,6 +315,7 @@ namespace GsPlugin.View {
             _disposed = true;
 
             try {
+                GsAccountLinkingService.LinkingStatusChanged -= OnLinkingStatusChanged;
                 GsDataManager.DiagnosticsStateChanged -= OnDiagnosticsStateChanged;
                 this.Loaded -= MySidebarView_Loaded;
                 this.IsVisibleChanged -= MySidebarView_IsVisibleChanged;

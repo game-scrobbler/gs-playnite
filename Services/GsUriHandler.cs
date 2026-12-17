@@ -94,14 +94,12 @@ namespace GsPlugin.Services {
                         GsLogger.Info("Deep link expires_at suggests token may have expired; proceeding with server verification");
                     }
 
-                    // Check if already linked and get user confirmation if needed
-                    bool isLinked = GsDataManager.IsAccountLinked;
-                    if (isLinked) {
-                        if (!_linkingService.ShouldProceedWithRelinking()) {
-                            return;
-                        }
-                    }
-                    else if (!ConfirmLinking()) {
+                    // For unlinked installs, ask for explicit confirmation before binding this PC
+                    // to whatever account the deep-link token belongs to. For already-linked
+                    // installs, verify with the server first: the server returns 200 for the same
+                    // account (idempotent) and refuses a different account with 409 Conflict
+                    // without modifying the existing link.
+                    if (!GsDataManager.IsAccountLinked && !ConfirmLinking()) {
                         // Without this, any deep link (from any website, not necessarily one
                         // the user just visited) would silently link this install to whatever
                         // account the token belongs to — including an attacker's account.
@@ -160,9 +158,31 @@ namespace GsPlugin.Services {
                     var result = await _linkingService.LinkAccountAsync(token, LinkingContext.AutomaticUri);
 
                     if (result.Success) {
+                        if (result.AlreadyLinkedToSameAccount) {
+                            _playniteApi?.Dialogs?.ShowMessage(
+                                GsAccountLinkingService.FormatAlreadyLinkedSameAccountMessage(result.DisplayName),
+                                GsLocalization.Get("LOCGsPluginAlreadyLinkedTitle", "Account Already Linked"),
+                                MessageBoxButton.OK,
+                                MessageBoxImage.Information);
+                            return;
+                        }
+
+                        var successBody = !string.IsNullOrWhiteSpace(result.DisplayName)
+                            ? GsLocalization.Format("LOCGsPluginLinkSuccessDialogNamedBody", "This PC is now linked to {0}.", result.DisplayName)
+                            : GsLocalization.Get("LOCGsPluginLinkSuccessDialogBody", "Your GameScrobbler account is now linked to this PC.");
+
                         _playniteApi?.Dialogs?.ShowMessage(
-                            GsLocalization.Format("LOCGsPluginLinkSuccessDialogBody", "Account successfully linked!\nUser ID: {0}", result.UserId),
+                            successBody,
                             GsLocalization.Get("LOCGsPluginLinkSuccessDialogTitle", "Account Linking Success"),
+                            MessageBoxButton.OK,
+                            MessageBoxImage.Information);
+                        return;
+                    }
+
+                    if (result.IsAlreadyLinkedConflict) {
+                        _playniteApi?.Dialogs?.ShowMessage(
+                            GsAccountLinkingService.FormatAlreadyLinkedConflictMessage(GsDataManager.Data.LinkedUserName),
+                            GsLocalization.Get("LOCGsPluginAlreadyLinkedTitle", "Account Already Linked"),
                             MessageBoxButton.OK,
                             MessageBoxImage.Information);
                         return;

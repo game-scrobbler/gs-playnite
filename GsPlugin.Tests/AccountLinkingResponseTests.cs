@@ -92,5 +92,85 @@ namespace GsPlugin.Tests {
                 "{\"success\":false,\"statusCode\":418}");
             Assert.Equal(0, parsed.statusCode);
         }
+
+        [Fact]
+        public void ResolveDisplayName_PrefersDisplayNameOverUserName() {
+            var res = new TokenVerificationRes {
+                displayName = "  Display Name  ",
+                userName = "username"
+            };
+            Assert.Equal("Display Name", GsAccountLinkingService.ResolveDisplayName(res));
+        }
+
+        [Fact]
+        public void ResolveDisplayName_FallsBackToUserName() {
+            var res = new TokenVerificationRes {
+                displayName = "   ",
+                userName = "  PlayerOne  "
+            };
+            Assert.Equal("PlayerOne", GsAccountLinkingService.ResolveDisplayName(res));
+        }
+
+        [Fact]
+        public void ResolveDisplayName_ReturnsNullWhenMissingOrTooLong() {
+            Assert.Null(GsAccountLinkingService.ResolveDisplayName(null));
+            Assert.Null(GsAccountLinkingService.ResolveDisplayName(new TokenVerificationRes()));
+            Assert.Null(GsAccountLinkingService.ResolveDisplayName(new TokenVerificationRes {
+                displayName = new string('a', 129)
+            }));
+        }
+
+        [Fact]
+        public void FormatAlreadyLinkedSwitchPrompt_UsesDisplayNameOrGenericWithoutUuid() {
+            var named = GsAccountLinkingService.FormatAlreadyLinkedSwitchPrompt("PlayerOne");
+            Assert.Contains("PlayerOne", named);
+            Assert.DoesNotContain("User ID", named);
+
+            var generic = GsAccountLinkingService.FormatAlreadyLinkedSwitchPrompt(null);
+            Assert.Contains("another GameScrobbler account", generic);
+            Assert.DoesNotContain("User ID", generic);
+        }
+
+        [Fact]
+        public void FormatAlreadyLinkedSameAccountMessage_UsesDisplayNameOrGeneric() {
+            var named = GsAccountLinkingService.FormatAlreadyLinkedSameAccountMessage("PlayerOne");
+            Assert.Contains("PlayerOne", named);
+            Assert.DoesNotContain("different account", named);
+
+            var generic = GsAccountLinkingService.FormatAlreadyLinkedSameAccountMessage(null);
+            Assert.Contains("already linked", generic);
+            Assert.DoesNotContain("different account", generic);
+        }
+
+        [Fact]
+        public void FormatAlreadyLinkedConflictMessage_UsesDisplayNameOrGeneric() {
+            var named = GsAccountLinkingService.FormatAlreadyLinkedConflictMessage("PlayerOne");
+            Assert.Contains("PlayerOne", named);
+
+            var generic = GsAccountLinkingService.FormatAlreadyLinkedConflictMessage(null);
+            Assert.Contains("another GameScrobbler account", generic);
+        }
+
+        [Theory]
+        [InlineData(true, false, false, true)]
+        [InlineData(false, false, false, false)]
+        [InlineData(true, true, false, false)]
+        [InlineData(true, false, true, false)]
+        public void ShouldShowFirstRunLinkPrompt_OnlyWhenFirstRunUnlinkedAndActive(
+            bool isFirstRun,
+            bool isAccountLinked,
+            bool isTrackingPaused,
+            bool expected) {
+            Assert.Equal(expected, GsPlugin.ShouldShowFirstRunLinkPrompt(isFirstRun, isAccountLinked, isTrackingPaused));
+        }
+
+        [Fact]
+        public void BuildLinkPageUrl_AppendsEscapedInstallIdWhenPresent() {
+            Assert.Equal("https://gamescrobbler.com/link", GsPlugin.BuildLinkPageUrl(null));
+            Assert.Equal("https://gamescrobbler.com/link", GsPlugin.BuildLinkPageUrl("   "));
+            Assert.Equal(
+                "https://gamescrobbler.com/link?install_id=abc-123",
+                GsPlugin.BuildLinkPageUrl("abc-123"));
+        }
     }
 }

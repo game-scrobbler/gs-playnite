@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -19,6 +20,8 @@ using Playnite.SDK.Plugins;
 
 namespace GsPlugin {
     public class GsPlugin : GenericPlugin {
+        internal const string FirstRunLinkNotificationId = "gs-first-run-link";
+
         private static readonly ILogger _logger = LogManager.GetLogger();
 
         /// <summary>
@@ -211,6 +214,7 @@ namespace GsPlugin {
             // Initialize and register URI handler for automatic account linking
             _uriHandler = new GsUriHandler(api, _linkingService);
             _uriHandler.RegisterUriHandler();
+            GsAccountLinkingService.LinkingStatusChanged += OnLinkingStatusChanged;
 
             // Initialize update checker
             _updateChecker = new GsUpdateChecker(api);
@@ -396,6 +400,16 @@ namespace GsPlugin {
                             "gs-first-run-error",
                             "Game Scrobbler: First-time sync failed. It will retry automatically on next launch.",
                             NotificationType.Error));
+                    }
+
+                    if (ShouldShowFirstRunLinkPrompt(isFirstRun, GsDataManager.IsAccountLinked, GsDataManager.IsTrackingPaused)) {
+                        PlayniteApi.Notifications.Add(new NotificationMessage(
+                            FirstRunLinkNotificationId,
+                            GsLocalization.Get(
+                                "LOCGsPluginFirstRunLinkPrompt",
+                                "Already use GameScrobbler? Link this PC in your browser to sync with your existing account."),
+                            NotificationType.Info,
+                            OpenLinkingPageInBrowser));
                     }
                 }
 
@@ -768,6 +782,42 @@ namespace GsPlugin {
             }
         }
 
+        internal static bool ShouldShowFirstRunLinkPrompt(bool isFirstRun, bool isAccountLinked, bool isTrackingPaused) {
+            return isFirstRun && !isAccountLinked && !isTrackingPaused;
+        }
+
+        internal static string BuildLinkPageUrl(string installId) {
+            return !string.IsNullOrWhiteSpace(installId)
+                ? $"https://gamescrobbler.com/link?install_id={Uri.EscapeDataString(installId)}"
+                : "https://gamescrobbler.com/link";
+        }
+
+        private static void OpenLinkingPageInBrowser() {
+            try {
+                var url = BuildLinkPageUrl(GsDataManager.DataOrNull?.InstallID);
+                Process.Start(new ProcessStartInfo {
+                    FileName = url,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex) {
+                _logger.Warn(ex, "Failed to open linking page from first-run notification");
+            }
+        }
+
+        private void OnLinkingStatusChanged(object sender, EventArgs e) {
+            if (!GsDataManager.IsAccountLinked) {
+                return;
+            }
+
+            try {
+                PlayniteApi.Notifications.Remove(FirstRunLinkNotificationId);
+            }
+            catch (Exception ex) {
+                _logger.Warn(ex, "Failed to remove first-run link notification after account linking");
+            }
+        }
+
         private static string GetPendingLibrarySyncMessage() =>
             GsLocalization.Get("LOCGsPluginSyncPending", "Your library sync is awaiting confirmation from GameScrobbler.");
 
@@ -831,6 +881,8 @@ namespace GsPlugin {
             }
 
             if (!alreadyDisposed) {
+                GsAccountLinkingService.LinkingStatusChanged -= OnLinkingStatusChanged;
+
                 try {
                     GsPostHog.Shutdown();
                 }

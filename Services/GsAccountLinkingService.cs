@@ -25,6 +25,8 @@ namespace GsPlugin.Services {
     public class LinkingResult {
         public bool Success { get; set; }
         public string UserId { get; set; }
+        public string DisplayName { get; set; }
+        public bool AlreadyLinkedToSameAccount { get; set; }
         public string ErrorMessage { get; set; }
         public Exception Exception { get; set; }
         public LinkingContext Context { get; set; }
@@ -41,22 +43,41 @@ namespace GsPlugin.Services {
         /// </summary>
         public bool IsTokenExpiry { get; set; }
 
-        public static LinkingResult CreateSuccess(string userId, LinkingContext context) {
+        /// <summary>
+        /// True when the server rejected linking with 409 Conflict because this installation
+        /// is already linked to a different GameScrobbler account.
+        /// </summary>
+        public bool IsAlreadyLinkedConflict { get; set; }
+
+        public static LinkingResult CreateSuccess(
+            string userId,
+            LinkingContext context,
+            string displayName = null,
+            bool alreadyLinkedToSameAccount = false) {
             return new LinkingResult {
                 Success = true,
                 UserId = userId,
+                DisplayName = displayName,
+                AlreadyLinkedToSameAccount = alreadyLinkedToSameAccount,
                 Context = context
             };
         }
 
-        public static LinkingResult CreateError(string errorMessage, LinkingContext context, Exception exception = null, bool isNetworkError = false, bool isTokenExpiry = false) {
+        public static LinkingResult CreateError(
+            string errorMessage,
+            LinkingContext context,
+            Exception exception = null,
+            bool isNetworkError = false,
+            bool isTokenExpiry = false,
+            bool isAlreadyLinkedConflict = false) {
             return new LinkingResult {
                 Success = false,
                 ErrorMessage = errorMessage,
                 Context = context,
                 Exception = exception,
                 IsNetworkError = isNetworkError,
-                IsTokenExpiry = isTokenExpiry
+                IsTokenExpiry = isTokenExpiry,
+                IsAlreadyLinkedConflict = isAlreadyLinkedConflict
             };
         }
     }
@@ -186,7 +207,10 @@ namespace GsPlugin.Services {
                     // user to fetch a fresh token (same recovery path as an expired token).
                     if (!IsLinkedUserId(response.userId)) {
                         if (!GsDataManager.TryMutateIfActiveIdentity(expectedInstallId, expectedGeneration,
-                            d => d.LinkedUserId = null)) {
+                            d => {
+                                d.LinkedUserId = null;
+                                d.LinkedUserName = null;
+                            })) {
                             return IdentityChangedResult(context);
                         }
 
@@ -220,17 +244,37 @@ namespace GsPlugin.Services {
                         return LinkingResult.CreateError(errorMessage, context);
                     }
 
+                    var previousLinkedUserId = GsDataManager.Data.LinkedUserId;
+                    bool isSameAccount = IsLinkedUserId(previousLinkedUserId)
+                        && string.Equals(previousLinkedUserId, response.userId, StringComparison.Ordinal);
+                    var responseDisplayName = ResolveDisplayName(response);
+                    string effectiveDisplayName = null;
+
                     if (!GsDataManager.TryMutateIfActiveIdentity(expectedInstallId, expectedGeneration,
-                        d => d.LinkedUserId = response.userId)) {
+                        d => {
+                            d.LinkedUserId = response.userId;
+                            if (!string.IsNullOrEmpty(responseDisplayName)) {
+                                d.LinkedUserName = responseDisplayName;
+                            }
+                            else if (!isSameAccount) {
+                                d.LinkedUserName = null;
+                            }
+
+                            effectiveDisplayName = d.LinkedUserName;
+                        })) {
                         return IdentityChangedResult(context);
                     }
 
-                    // Notify listeners of status change
+                    // Notify listeners of status change (also refreshes an open Hub tab)
                     OnLinkingStatusChanged();
 
-                    GsLogger.Info($"Account successfully linked via {context} to User ID: {response.userId} (install_id={GsDataManager.Data.InstallID})");
+                    GsLogger.Info(isSameAccount
+                        ? $"Account already linked via {context} to User ID: {response.userId} (install_id={GsDataManager.Data.InstallID})"
+                        : $"Account successfully linked via {context} to User ID: {response.userId} (install_id={GsDataManager.Data.InstallID})");
                     GsSentry.AddBreadcrumb(
-                        message: $"{context} account linking successful",
+                        message: isSameAccount
+                            ? $"{context} account already linked to same user"
+                            : $"{context} account linking successful",
                         category: "linking",
                         data: new Dictionary<string, string> {
                             { "Context", context.ToString() },
@@ -239,11 +283,17 @@ namespace GsPlugin.Services {
                         }
                     );
 
-                    GsPostHog.Capture("account_linked", new Dictionary<string, object> {
-                        { "context", context.ToString() }
-                    });
+                    if (!isSameAccount) {
+                        GsPostHog.Capture("account_linked", new Dictionary<string, object> {
+                            { "context", context.ToString() }
+                        });
+                    }
 
-                    return LinkingResult.CreateSuccess(response.userId, context);
+                    return LinkingResult.CreateSuccess(
+                        response.userId,
+                        context,
+                        displayName: effectiveDisplayName,
+                        alreadyLinkedToSameAccount: isSameAccount);
                 }
                 else {
                     string serverMessage = response?.message ?? GsLocalization.Get("LOCGsPluginUnknownLinkingError", "Unknown error occurred during linking");
@@ -263,7 +313,8 @@ namespace GsPlugin.Services {
                     // account state (slow to click, reusing an old link, this install already
                     // belongs to another account), not a plugin fault. They are breadcrumbs.
                     // The 409 carries no errorCode, so its status is the only reliable signal.
-                    if (isTokenExpiry || IsExpectedLinkingRejection(response)) {
+                    bool isAlreadyLinkedConflict = IsExpectedLinkingRejection(response);
+                    if (isTokenExpiry || isAlreadyLinkedConflict) {
                         GsSentry.AddBreadcrumb(
                             message: $"{context} account linking rejected",
                             category: "linking",
@@ -291,7 +342,11 @@ namespace GsPlugin.Services {
                         );
                     }
 
-                    return LinkingResult.CreateError(serverMessage, context, isTokenExpiry: isTokenExpiry);
+                    return LinkingResult.CreateError(
+                        serverMessage,
+                        context,
+                        isTokenExpiry: isTokenExpiry,
+                        isAlreadyLinkedConflict: isAlreadyLinkedConflict);
                 }
             }
             catch (Exception ex) {
@@ -342,6 +397,55 @@ namespace GsPlugin.Services {
             LinkingResult.CreateError(GsLocalization.Get("LOCGsPluginIdentityChangedDuringRequest",
                 "The installation changed or was disabled during this request. Please try again."), context);
 
+        internal static string ResolveDisplayName(TokenVerificationRes response) {
+            if (response == null) {
+                return null;
+            }
+
+            string candidate = !string.IsNullOrWhiteSpace(response.displayName)
+                ? response.displayName.Trim()
+                : (!string.IsNullOrWhiteSpace(response.userName) ? response.userName.Trim() : null);
+
+            if (string.IsNullOrEmpty(candidate) || candidate.Length > 128) {
+                return null;
+            }
+
+            return candidate;
+        }
+
+        internal static string FormatAlreadyLinkedSwitchPrompt(string displayName) {
+            if (!string.IsNullOrWhiteSpace(displayName)) {
+                return GsLocalization.Format("LOCGsPluginAlreadyLinkedBody",
+                    $"This PC is already linked to {displayName}.\n\nDo you want to switch it to a different account?",
+                    displayName);
+            }
+
+            return GsLocalization.Get("LOCGsPluginAlreadyLinkedGenericBody",
+                "This PC is already linked to another GameScrobbler account.\n\nDo you want to switch it to a different account?");
+        }
+
+        internal static string FormatAlreadyLinkedSameAccountMessage(string displayName) {
+            if (!string.IsNullOrWhiteSpace(displayName)) {
+                return GsLocalization.Format("LOCGsPluginAlreadyLinkedSameAccountNamedBody",
+                    $"This PC is already linked to {displayName}.",
+                    displayName);
+            }
+
+            return GsLocalization.Get("LOCGsPluginAlreadyLinkedSameAccountBody",
+                "This PC is already linked to this GameScrobbler account.");
+        }
+
+        internal static string FormatAlreadyLinkedConflictMessage(string displayName) {
+            if (!string.IsNullOrWhiteSpace(displayName)) {
+                return GsLocalization.Format("LOCGsPluginAlreadyLinkedConflictNamedBody",
+                    $"This PC is already linked to {displayName}. Disconnect your current account in Game Scrobbler settings first if you want to link a different account.",
+                    displayName);
+            }
+
+            return GsLocalization.Get("LOCGsPluginAlreadyLinkedConflictBody",
+                "This PC is already linked to another GameScrobbler account. Disconnect your current account in Game Scrobbler settings first if you want to link a different account.");
+        }
+
         /// <summary>
         /// Checks if the user wants to proceed with relinking to a different account.
         /// </summary>
@@ -352,9 +456,7 @@ namespace GsPlugin.Services {
             }
 
             var result = _playniteApi.Dialogs.ShowMessage(
-                GsLocalization.Format("LOCGsPluginAlreadyLinkedBody",
-                    $"Account is already linked to User ID: {GsDataManager.Data.LinkedUserId}\n\nDo you want to link to a different account?",
-                    GsDataManager.Data.LinkedUserId),
+                FormatAlreadyLinkedSwitchPrompt(GsDataManager.Data.LinkedUserName),
                 GsLocalization.Get("LOCGsPluginAlreadyLinkedTitle", "Account Already Linked"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question

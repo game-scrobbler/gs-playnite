@@ -317,9 +317,14 @@ namespace GsPlugin.Models {
                 var result = await _linkingService.LinkAccountAsync(Settings.LinkToken, LinkingContext.ManualSettings);
 
                 if (result.Success) {
-                    Settings.LinkStatusMessage = GsLocalization.Get("LOCGsPluginLinkSuccess", "Successfully linked account!");
+                    Settings.LinkStatusMessage = result.AlreadyLinkedToSameAccount
+                        ? GsAccountLinkingService.FormatAlreadyLinkedSameAccountMessage(result.DisplayName)
+                        : GsLocalization.Get("LOCGsPluginLinkSuccess", "Successfully linked account!");
 
                     // Note: OnLinkingStatusChanged() is already called inside LinkAccountAsync
+                }
+                else if (result.IsAlreadyLinkedConflict) {
+                    Settings.LinkStatusMessage = GsAccountLinkingService.FormatAlreadyLinkedConflictMessage(GsDataManager.Data.LinkedUserName);
                 }
                 else if (result.IsTokenExpiry) {
                     Settings.LinkStatusMessage = GsLocalization.Get("LOCGsPluginStatusTokenExpired", "Token expired — click \"Open website to link\" to get a new one.");
