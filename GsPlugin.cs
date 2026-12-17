@@ -401,16 +401,6 @@ namespace GsPlugin {
                             "Game Scrobbler: First-time sync failed. It will retry automatically on next launch.",
                             NotificationType.Error));
                     }
-
-                    if (ShouldShowFirstRunLinkPrompt(isFirstRun, GsDataManager.IsAccountLinked, GsDataManager.IsTrackingPaused)) {
-                        PlayniteApi.Notifications.Add(new NotificationMessage(
-                            FirstRunLinkNotificationId,
-                            GsLocalization.Get(
-                                "LOCGsPluginFirstRunLinkPrompt",
-                                "Already use GameScrobbler? Link this PC in your browser to sync with your existing account."),
-                            NotificationType.Info,
-                            OpenLinkingPageInBrowser));
-                    }
                 }
 
                 // Wait for the library job before syncing achievements that reference its games.
@@ -431,6 +421,25 @@ namespace GsPlugin {
             finally {
                 if (isFirstRun) {
                     PlayniteApi.Notifications.Remove("gs-first-run-setup");
+                    try {
+                        if (ShouldShowFirstRunLinkPrompt(isFirstRun, GsDataManager.IsAccountLinked, GsDataManager.IsTrackingPaused)) {
+                            PlayniteApi.Notifications.Add(new NotificationMessage(
+                                FirstRunLinkNotificationId,
+                                GsLocalization.Get(
+                                    "LOCGsPluginFirstRunLinkPrompt",
+                                    "Already use GameScrobbler? Link this PC in your browser to sync with your existing account."),
+                                NotificationType.Info,
+                                OpenLinkingPageInBrowser));
+
+                            // Re-check in case account linking completed concurrently before Add().
+                            if (GsDataManager.IsAccountLinked) {
+                                PlayniteApi.Notifications.Remove(FirstRunLinkNotificationId);
+                            }
+                        }
+                    }
+                    catch (Exception notifyEx) {
+                        _logger.Warn(notifyEx, "Failed to display first-run link notification");
+                    }
                 }
 
                 base.OnApplicationStarted(args);

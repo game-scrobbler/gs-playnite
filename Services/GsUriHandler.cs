@@ -94,16 +94,14 @@ namespace GsPlugin.Services {
                         GsLogger.Info("Deep link expires_at suggests token may have expired; proceeding with server verification");
                     }
 
-                    // For unlinked installs, ask for explicit confirmation before binding this PC
-                    // to whatever account the deep-link token belongs to. For already-linked
-                    // installs, verify with the server first: the server returns 200 for the same
-                    // account (idempotent) and refuses a different account with 409 Conflict
-                    // without modifying the existing link.
-                    if (!GsDataManager.IsAccountLinked && !ConfirmLinking()) {
-                        // Without this, any deep link (from any website, not necessarily one
-                        // the user just visited) would silently link this install to whatever
-                        // account the token belongs to — including an attacker's account.
-                        GsLogger.Info("User declined account linking confirmation for unlinked install");
+                    // Always ask for explicit confirmation before sending a deep-link token to the
+                    // server — even when the install looks linked locally, because the link could
+                    // have been removed on the website (making local state stale) or an unlink
+                    // could be in progress. Once confirmed, verifying with the server distinguishes
+                    // same-account re-links (200) from different-account conflicts (409) without
+                    // ever exposing a raw UUID or asking to switch accounts on a same-account link.
+                    if (!ConfirmLinking()) {
+                        GsLogger.Info("User declined account linking confirmation");
                         return;
                     }
 

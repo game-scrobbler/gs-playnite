@@ -15,6 +15,8 @@ namespace GsPlugin.View {
         private readonly string _userDataFolder;
         private readonly Action _openSettings;
         private bool _webView2Ready;
+        private bool _hasNavigated;
+        private int _dashboardNavigationId;
         private DateTime _lastNavigatedAtUtc = DateTime.MinValue;
         private bool _disposed;
         private bool _optedOutUiShown;
@@ -174,7 +176,7 @@ namespace GsPlugin.View {
 
             if ((DateTime.UtcNow - _lastNavigatedAtUtc).TotalMinutes > 8) {
                 GsLogger.Info("Sidebar became visible after token likely expired — refreshing dashboard");
-                await NavigateToDashboard();
+                await NavigateToDashboard(isRefresh: true);
             }
         }
 
@@ -196,7 +198,8 @@ namespace GsPlugin.View {
         /// Only theme is passed as a URL param (cosmetic, needed for instant rendering).
         /// All other context is sent server-side via the POST /v2/dashboard-token body.
         /// </summary>
-        private async System.Threading.Tasks.Task NavigateToDashboard() {
+        private async System.Threading.Tasks.Task NavigateToDashboard(bool isRefresh = false) {
+            int navigationId = ++_dashboardNavigationId;
             try {
                 if (CannotLoadHub()) {
                     ShowOptedOutState();
@@ -213,6 +216,10 @@ namespace GsPlugin.View {
                         ? await _apiClient.GetDashboardToken()
                         : null;
 
+                    if (navigationId != _dashboardNavigationId) {
+                        return;
+                    }
+
                     if (CannotLoadHub()) {
                         ShowOptedOutState();
                         return;
@@ -224,25 +231,44 @@ namespace GsPlugin.View {
                     }
                     else {
                         GsLogger.Error("GetDashboardToken failed for a registered install; aborting dashboard navigation");
-                        ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                        if (!isRefresh || !_hasNavigated) {
+                            ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                        }
+
                         return;
                     }
                 }
                 else {
                     GsLogger.Error("NavigateToDashboard called without install token; aborting");
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                    if (!isRefresh || !_hasNavigated) {
+                        ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                    }
+
+                    return;
+                }
+
+                if (navigationId != _dashboardNavigationId) {
                     return;
                 }
 
                 if (MyWebView2?.CoreWebView2 == null) {
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                    if (!isRefresh || !_hasNavigated) {
+                        ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                    }
+
                     return;
                 }
 
+                RestoreWebViewIfNeeded();
+                _hasNavigated = true;
                 _lastNavigatedAtUtc = DateTime.UtcNow;
                 MyWebView2.CoreWebView2.Navigate(url);
             }
             catch (Exception ex) {
+                if (navigationId != _dashboardNavigationId) {
+                    return;
+                }
+
                 if (CannotLoadHub()) {
                     ShowOptedOutState();
                     return;
@@ -250,7 +276,9 @@ namespace GsPlugin.View {
 
                 GsLogger.Error("Failed to navigate to dashboard", ex);
                 GsSentry.CaptureException(ex, "Failed to navigate to dashboard");
-                ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                if (!isRefresh || !_hasNavigated) {
+                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                }
             }
         }
 
@@ -281,7 +309,7 @@ namespace GsPlugin.View {
             }
 
             GsLogger.Info("Account linking status changed — refreshing dashboard");
-            await NavigateToDashboard();
+            await NavigateToDashboard(isRefresh: true);
         }
 
         private bool CannotLoadHub() {
@@ -339,6 +367,18 @@ namespace GsPlugin.View {
             }
             catch (Exception ex) {
                 GsLogger.Warn($"Error tearing down sidebar WebView2: {ex.Message}");
+            }
+        }
+
+        private void RestoreWebViewIfNeeded() {
+            try {
+                if (Content is Grid grid && MyWebView2 != null && !grid.Children.Contains(MyWebView2)) {
+                    grid.Children.Clear();
+                    grid.Children.Add(MyWebView2);
+                }
+            }
+            catch (Exception ex) {
+                GsLogger.Warn($"Failed to restore sidebar WebView2: {ex.Message}");
             }
         }
 
