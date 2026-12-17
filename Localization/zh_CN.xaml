@@ -10,6 +10,7 @@
     <sys:String x:Key="LOCGsPluginDeviceLabelTitle">电脑 / 设备名称（可选）</sys:String>
     <sys:String x:Key="LOCGsPluginDeviceLabelDescription">为此 Playnite 安装设置一个易识别的名称，以便在 gamescrobbler.com 上区分（例如：游戏主机、客厅电脑、Steam Deck）。留空则不设置。</sys:String>
     <sys:String x:Key="LOCGsPluginDeviceLabelTooltip">此电脑或设备的可选名称（最多 50 个字符）</sys:String>
+    <sys:String x:Key="LOCGsPluginDeviceLabelTooLongFormat">设备名称不得超过 {0} 个字符。</sys:String>
 
     <!-- ── Section 2: Theme &amp; Features ── -->
     <sys:String x:Key="LOCGsPluginThemeSectionTitle">主题与功能</sys:String>

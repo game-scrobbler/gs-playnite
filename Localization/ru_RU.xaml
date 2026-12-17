@@ -10,6 +10,7 @@
     <sys:String x:Key="LOCGsPluginDeviceLabelTitle">Имя ПК / устройства (необязательно)</sys:String>
     <sys:String x:Key="LOCGsPluginDeviceLabelDescription">Задайте понятное имя для этой установки Playnite, чтобы отличать её на gamescrobbler.com (например: Игровой ПК, Гостиная, Steam Deck). Оставьте пустым, чтобы не указывать.</sys:String>
     <sys:String x:Key="LOCGsPluginDeviceLabelTooltip">Необязательное имя для этого ПК или устройства (не более 50 символов)</sys:String>
+    <sys:String x:Key="LOCGsPluginDeviceLabelTooLongFormat">Имя устройства должно содержать не более {0} символов.</sys:String>
 
     <!-- ── Section 2: Theme &amp; Features ── -->
     <sys:String x:Key="LOCGsPluginThemeSectionTitle">Тема &amp; Функции</sys:String>

@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Net;
-using System.Net.Http;
+using System.Reflection;
+using System.Runtime.Remoting.Messaging;
+using System.Runtime.Remoting.Proxies;
 using System.Runtime.Serialization;
-using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
 using GsPlugin.Models;
@@ -185,43 +184,98 @@ namespace GsPlugin.Tests {
             Assert.Contains("50", errors[0]);
         }
 
-        private sealed class CapturingDeviceLabelHandler : HttpMessageHandler {
-            public int Calls;
-            public TaskCompletionSource<bool> Called { get; } =
-                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        private sealed class SpyDeviceLabelApiProxy : RealProxy {
+            private readonly Func<string, Task<DeviceLabelRes>> _onUpdate;
+            public List<string> SentLabels { get; } = new List<string>();
 
-            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
-                Interlocked.Increment(ref Calls);
-                Called.TrySetResult(true);
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {
-                    Content = new StringContent("{\"success\":true,\"label\":\"Desk PC\"}", Encoding.UTF8, "application/json")
-                });
+            public SpyDeviceLabelApiProxy(Func<string, Task<DeviceLabelRes>> onUpdate)
+                : base(typeof(IGsApiClient)) {
+                _onUpdate = onUpdate;
+            }
+
+            public override IMessage Invoke(IMessage message) {
+                var call = (IMethodCallMessage)message;
+                var method = (MethodInfo)call.MethodBase;
+                if (method.Name == nameof(IGsApiClient.UpdateDeviceLabel)) {
+                    var label = call.Args.Length > 0 ? call.Args[0] as string : null;
+                    SentLabels.Add(label);
+                    return new ReturnMessage(_onUpdate(label), null, 0, call.LogicalCallContext, call);
+                }
+
+                return new ReturnMessage(new InvalidOperationException("Unexpected IGsApiClient call: " + method.Name), call);
             }
         }
 
         [Fact]
-        public async Task SyncDeviceLabelIfNeeded_CallsApiOnlyWhenChangedAndEligible() {
-            var handler = new CapturingDeviceLabelHandler();
-            var client = new GsApiClient(new HttpClient(handler));
+        public async Task SyncDeviceLabelAsync_GatesMissingTokenRetriesFailuresAndSerializesUpdates() {
+            bool failNext = true;
+            var spy = new SpyDeviceLabelApiProxy(label => {
+                if (failNext) {
+                    return Task.FromResult<DeviceLabelRes>(null);
+                }
 
-            // No install token -> does not call API
-            GsPluginSettingsViewModel.SyncDeviceLabelIfNeeded(client, null, "Desk PC");
-            Assert.Equal(0, handler.Calls);
-
-            // With install token and unchanged label -> does not call API
-            GsDataManager.SetInstallTokenIfActive("install-token");
-            GsPluginSettingsViewModel.SyncDeviceLabelIfNeeded(client, "Desk PC", "Desk PC");
-            Assert.Equal(0, handler.Calls);
+                return Task.FromResult(new DeviceLabelRes { success = true, label = label });
+            });
+            var client = (IGsApiClient)spy.GetTransparentProxy();
 
             // Null client -> safe no-op
-            GsPluginSettingsViewModel.SyncDeviceLabelIfNeeded(null, null, "Desk PC");
-            Assert.Equal(0, handler.Calls);
+            await GsPluginSettingsViewModel.SyncDeviceLabelAsync(null);
+            Assert.Empty(spy.SentLabels);
 
-            // Changed label with active token -> calls API
-            GsPluginSettingsViewModel.SyncDeviceLabelIfNeeded(client, null, "Desk PC");
-            var completed = await Task.WhenAny(handler.Called.Task, Task.Delay(TimeSpan.FromSeconds(5)));
-            Assert.Same(handler.Called.Task, completed);
-            Assert.Equal(1, handler.Calls);
+            // No install token -> UpdateDeviceLabel itself is NOT invoked
+            GsDataManager.MutateAndSave(d => d.DeviceLabel = "Desk PC");
+            await GsPluginSettingsViewModel.SyncDeviceLabelAsync(client);
+            Assert.Empty(spy.SentLabels);
+
+            // Failed send leaves LastSyncedDeviceLabel unset so the next call retries
+            GsDataManager.SetInstallTokenIfActive("install-token");
+            await GsPluginSettingsViewModel.SyncDeviceLabelAsync(client);
+            Assert.Single(spy.SentLabels);
+            Assert.Equal("Desk PC", spy.SentLabels[0]);
+            Assert.Null(GsDataManager.Data.LastSyncedDeviceLabel);
+
+            // Retry succeeds and records LastSyncedDeviceLabel; subsequent unchanged call skips
+            failNext = false;
+            await GsPluginSettingsViewModel.SyncDeviceLabelAsync(client);
+            Assert.Equal(2, spy.SentLabels.Count);
+            Assert.Equal("Desk PC", GsDataManager.Data.LastSyncedDeviceLabel);
+
+            await GsPluginSettingsViewModel.SyncDeviceLabelAsync(client);
+            Assert.Equal(2, spy.SentLabels.Count);
+
+            // Clearing DeviceLabel sends null and clears LastSyncedDeviceLabel
+            GsDataManager.MutateAndSave(d => d.DeviceLabel = null);
+            await GsPluginSettingsViewModel.SyncDeviceLabelAsync(client);
+            Assert.Equal(3, spy.SentLabels.Count);
+            Assert.Null(spy.SentLabels[2]);
+            Assert.Null(GsDataManager.Data.LastSyncedDeviceLabel);
+
+            // Concurrent updates serialize so the newer label is sent after the first finishes
+            var firstStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseFirst = new TaskCompletionSource<DeviceLabelRes>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var orderedSpy = new SpyDeviceLabelApiProxy(label => {
+                if (label == "First PC") {
+                    firstStarted.TrySetResult(true);
+                    return releaseFirst.Task;
+                }
+
+                return Task.FromResult(new DeviceLabelRes { success = true, label = label });
+            });
+            var orderedClient = (IGsApiClient)orderedSpy.GetTransparentProxy();
+
+            GsDataManager.MutateAndSave(d => d.DeviceLabel = "First PC");
+            var firstTask = GsPluginSettingsViewModel.SyncDeviceLabelAsync(orderedClient);
+            await firstStarted.Task;
+
+            GsDataManager.MutateAndSave(d => d.DeviceLabel = "Second PC");
+            var secondTask = GsPluginSettingsViewModel.SyncDeviceLabelAsync(orderedClient);
+            Assert.Single(orderedSpy.SentLabels);
+
+            releaseFirst.SetResult(new DeviceLabelRes { success = true, label = "First PC" });
+            await Task.WhenAll(firstTask, secondTask);
+
+            Assert.Equal(new[] { "First PC", "Second PC" }, orderedSpy.SentLabels);
+            Assert.Equal("Second PC", GsDataManager.Data.LastSyncedDeviceLabel);
         }
 
         [Fact]
@@ -232,6 +286,8 @@ namespace GsPlugin.Tests {
                 SyncAchievements = false
             });
 
+            // Reload from disk to verify persistence, not just in-memory mutation
+            GsDataManager.Initialize(_temp.Path, null);
             Assert.Equal("Light", GsDataManager.Data.Theme);
             Assert.Equal("Living Room HTPC", GsDataManager.Data.DeviceLabel);
             Assert.False(GsDataManager.Data.SyncAchievements);
@@ -241,6 +297,7 @@ namespace GsPlugin.Tests {
                 DeviceLabel = "   "
             });
 
+            GsDataManager.Initialize(_temp.Path, null);
             Assert.Null(GsDataManager.Data.DeviceLabel);
         }
     }

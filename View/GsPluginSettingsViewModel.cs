@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using GsPlugin.Api;
@@ -24,6 +25,7 @@ namespace GsPlugin.Models {
         private GsPluginSettings _settings;
 
         private static readonly TimeSpan TokenTtl = TimeSpan.FromMinutes(5);
+        private static readonly SemaphoreSlim DeviceLabelSyncGate = new SemaphoreSlim(1, 1);
         internal const int MaxDeviceLabelLength = 50;
         private DispatcherTimer _countdownTimer;
         private DateTimeOffset _countdownDeadline;
@@ -215,7 +217,6 @@ namespace GsPlugin.Models {
         /// Commits the changes and saves settings to storage.
         /// </summary>
         public void EndEdit() {
-            var previousLabel = GsDataManager.DataOrNull?.DeviceLabel;
             var normalizedLabel = NormalizeDeviceLabel(Settings.DeviceLabel);
             Settings.DeviceLabel = normalizedLabel ?? "";
 
@@ -224,7 +225,7 @@ namespace GsPlugin.Models {
 
             // Update global data manager
             ApplySettingsToData(Settings);
-            SyncDeviceLabelIfNeeded(_apiClient, previousLabel, normalizedLabel);
+            _ = SyncDeviceLabelAsync(_apiClient).LogFaults("Failed to update device label");
 
             GsSentry.ApplyPreferences();
             GsPostHog.ApplyPreferences();
@@ -253,16 +254,38 @@ namespace GsPlugin.Models {
             return raw.Trim();
         }
 
-        internal static void SyncDeviceLabelIfNeeded(
-            IGsApiClient apiClient,
-            string previousLabel,
-            string normalizedLabel) {
-            if (apiClient != null && ShouldSyncDeviceLabel(
-                previousLabel,
-                normalizedLabel,
-                GsDataManager.IsTrackingPaused,
-                GsDataManager.DataOrNull?.InstallToken)) {
-                _ = apiClient.UpdateDeviceLabel(normalizedLabel).LogFaults("Failed to update device label");
+        internal static async Task SyncDeviceLabelAsync(IGsApiClient apiClient) {
+            if (apiClient == null) {
+                return;
+            }
+
+            await DeviceLabelSyncGate.WaitAsync();
+            try {
+                var data = GsDataManager.DataOrNull;
+                if (data == null) {
+                    return;
+                }
+
+                var currentLabel = NormalizeDeviceLabel(data.DeviceLabel);
+                if (!ShouldSyncDeviceLabel(
+                    data.LastSyncedDeviceLabel,
+                    currentLabel,
+                    GsDataManager.IsTrackingPaused,
+                    data.InstallToken)) {
+                    return;
+                }
+
+                var expectedInstallId = data.InstallID;
+                var expectedGeneration = data.IdentityGeneration;
+                var res = await apiClient.UpdateDeviceLabel(currentLabel);
+                if (res != null && res.success) {
+                    GsDataManager.TryMutateIfActiveIdentity(expectedInstallId, expectedGeneration, d => {
+                        d.LastSyncedDeviceLabel = currentLabel;
+                    });
+                }
+            }
+            finally {
+                DeviceLabelSyncGate.Release();
             }
         }
 
@@ -290,7 +313,10 @@ namespace GsPlugin.Models {
 
             var normalizedLabel = NormalizeDeviceLabel(Settings.DeviceLabel);
             if (normalizedLabel != null && normalizedLabel.Length > MaxDeviceLabelLength) {
-                errors.Add($"Device label must be {MaxDeviceLabelLength} characters or fewer.");
+                errors.Add(GsLocalization.Format(
+                    "LOCGsPluginDeviceLabelTooLongFormat",
+                    $"Device label must be {MaxDeviceLabelLength} characters or fewer.",
+                    MaxDeviceLabelLength));
             }
 
             return errors.Count == 0;

@@ -125,6 +125,13 @@ namespace GsPlugin.Models {
         public List<string> Flags { get; set; } = new List<string>();
         public string LinkedUserId { get; set; } = null;
         public string LinkedUserName { get; set; } = null;
+
+        /// <summary>
+        /// Last device label acknowledged by the server for the active installation.
+        /// Cleared on identity reset so a fresh or rotated install re-syncs DeviceLabel.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string LastSyncedDeviceLabel { get; set; } = null;
         public bool NewDashboardExperience { get; set; } = false;
         public bool SyncAchievements { get; set; } = true;
         public List<string> AllowedPlugins { get; set; } = new List<string>();
@@ -291,6 +298,7 @@ namespace GsPlugin.Models {
         public void ClearIdentityBoundState(IdentityClearScope scope) {
             LinkedUserId = null;
             LinkedUserName = null;
+            LastSyncedDeviceLabel = null;
             ActiveSessionsByGameId.Clear();
             ActiveSessionStartsByGameId.Clear();
             PendingStartGameIds.Clear();
