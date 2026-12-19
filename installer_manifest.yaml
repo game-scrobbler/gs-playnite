@@ -1,6 +1,15 @@
 AddonId: 32975fed-6915-4dd3-a230-030cdc5265ae
 
 Packages:
+  - Version: 2.10.0
+    RequiredApiVersion: 6.12.0
+    ReleaseDate: 2026-12-19
+    PackageUrl: https://github.com/game-scrobbler/gs-playnite/releases/download/GsPlugin-v2.10.0/GsPlugin-v2.10.0.pext
+    Changelog:
+      - "Give your PC a custom name so your gaming stats are easier to tell apart across multiple computers."
+      - "Linking or unlinking your account now refreshes your dashboard instantly, no more restarting Playnite."
+      - "New installs get a friendly one-time nudge to link their account if they haven\u0027t already."
+      - "Re-linking the same account or recovering from a dropped connection during account linking now works more reliably."
   - Version: 2.9.3
     RequiredApiVersion: 6.12.0
     ReleaseDate: 2026-12-14
