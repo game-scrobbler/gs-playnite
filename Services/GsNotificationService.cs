@@ -20,6 +20,7 @@ namespace GsPlugin.Services {
         private readonly IGsApiClient _apiClient;
         private readonly Guid _pluginId;
         private const string NotifIdPrefix = "gs-server-notif-";
+        private const string WebBaseUrl = "https://gamescrobbler.com";
         private const int MaxShownIds = 100;
 
         public GsNotificationService(IPlayniteAPI playniteApi, IGsApiClient apiClient, Guid pluginId) {
@@ -105,7 +106,38 @@ namespace GsPlugin.Services {
             }
         }
 
-        private Action CreateClickAction(string actionUrl) {
+        internal static string ResolveActionUrl(string actionUrl) {
+            if (string.IsNullOrEmpty(actionUrl)) {
+                return null;
+            }
+
+            if (actionUrl.StartsWith("/", StringComparison.Ordinal)) {
+                if (!IsSafeRelativePath(actionUrl)) {
+                    return null;
+                }
+
+                return WebBaseUrl + actionUrl;
+            }
+
+            return actionUrl;
+        }
+
+        private static bool IsSafeRelativePath(string path) {
+            if (path.Length == 0 || path[0] != '/' || path.StartsWith("//", StringComparison.Ordinal)) {
+                return false;
+            }
+
+            for (int i = 0; i < path.Length; i++) {
+                char c = path[i];
+                if (c <= 32 || c == '\\') {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        internal Action CreateClickAction(string actionUrl, Action<string> launchUrl = null) {
             if (string.IsNullOrEmpty(actionUrl)) {
                 return null;
             }
@@ -132,22 +164,30 @@ namespace GsPlugin.Services {
                 };
             }
 
-            if (actionUrl.StartsWith("https://")) {
-                if (!IsTrustedUrl(actionUrl)) {
-                    GsLogger.Warn($"Notification action_url rejected (untrusted host): {actionUrl}");
+            var resolvedUrl = ResolveActionUrl(actionUrl);
+            if (resolvedUrl == null) {
+                GsLogger.Warn($"Notification action_url rejected (invalid relative path): {actionUrl}");
+                return null;
+            }
+
+            if (resolvedUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) {
+                if (!IsTrustedUrl(resolvedUrl)) {
+                    GsLogger.Warn($"Notification action_url rejected (untrusted host): {resolvedUrl}");
                     return null;
                 }
 
+                var openUrl = launchUrl ?? (url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
                 return () => {
                     try {
-                        Process.Start(new ProcessStartInfo(actionUrl) { UseShellExecute = true });
+                        openUrl(resolvedUrl);
                     }
                     catch (Exception ex) {
-                        GsLogger.Warn($"Failed to open URL {actionUrl}: {ex.Message}");
+                        GsLogger.Warn($"Failed to open URL {resolvedUrl}: {ex.Message}");
                     }
                 };
             }
 
+            GsLogger.Warn($"Notification action_url ignored (unsupported scheme): {actionUrl}");
             return null;
         }
 
