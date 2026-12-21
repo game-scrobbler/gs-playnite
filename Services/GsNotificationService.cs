@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using GsPlugin.Api;
@@ -20,6 +21,7 @@ namespace GsPlugin.Services {
         private readonly IGsApiClient _apiClient;
         private readonly Guid _pluginId;
         private const string NotifIdPrefix = "gs-server-notif-";
+        private const string WebBaseUrl = "https://gamescrobbler.com";
         private const int MaxShownIds = 100;
 
         public GsNotificationService(IPlayniteAPI playniteApi, IGsApiClient apiClient, Guid pluginId) {
@@ -96,6 +98,107 @@ namespace GsPlugin.Services {
             GsLogger.Info($"Displayed {toShow.Count} server notification(s)");
         }
 
+        internal static string ResolveActionUrl(string actionUrl) {
+            if (string.IsNullOrEmpty(actionUrl)) {
+                return null;
+            }
+
+            if (actionUrl.StartsWith("/", StringComparison.Ordinal)) {
+                if (!IsSafeRelativePath(actionUrl)) {
+                    return null;
+                }
+
+                return WebBaseUrl + actionUrl;
+            }
+
+            return actionUrl;
+        }
+
+        internal static string SanitizeForLog(string value) {
+            if (string.IsNullOrEmpty(value)) {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder(value.Length);
+            for (int i = 0; i < value.Length; i++) {
+                char c = value[i];
+                if (c == '\r') {
+                    sb.Append("\\r");
+                }
+                else if (c == '\n') {
+                    sb.Append("\\n");
+                }
+                else if (char.IsControl(c)) {
+                    sb.Append($"\\u{(int)c:X4}");
+                }
+                else {
+                    sb.Append(c);
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        internal Action CreateClickAction(
+            string actionUrl,
+            Action<string> launchUrl = null,
+            Action openSettings = null,
+            Action openAddons = null) {
+            if (string.IsNullOrEmpty(actionUrl)) {
+                return null;
+            }
+
+            if (actionUrl == "gs://settings") {
+                var settingsAction = openSettings ?? (() => _playniteApi.MainView.OpenPluginSettings(_pluginId));
+                return () => {
+                    try {
+                        settingsAction();
+                    }
+                    catch (Exception ex) {
+                        GsLogger.Warn($"Failed to open settings: {ex.Message}");
+                    }
+                };
+            }
+
+            if (actionUrl == "gs://addons") {
+                var addonsAction = openAddons ?? OpenAddonsDialog;
+                return () => {
+                    try {
+                        addonsAction();
+                    }
+                    catch (Exception ex) {
+                        GsLogger.Warn($"Failed to open add-ons dialog: {ex.Message}");
+                    }
+                };
+            }
+
+            var resolvedUrl = ResolveActionUrl(actionUrl);
+            if (resolvedUrl == null) {
+                GsLogger.Warn($"Notification action_url rejected (invalid relative path): {SanitizeForLog(actionUrl)}");
+                return null;
+            }
+
+            if (resolvedUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) {
+                if (!IsTrustedUrl(resolvedUrl)) {
+                    GsLogger.Warn($"Notification action_url rejected (untrusted host): {SanitizeForLog(resolvedUrl)}");
+                    return null;
+                }
+
+                var openUrl = launchUrl ?? (url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
+                return () => {
+                    try {
+                        openUrl(resolvedUrl);
+                    }
+                    catch (Exception ex) {
+                        GsLogger.Warn($"Failed to open URL {SanitizeForLog(resolvedUrl)}: {ex.Message}");
+                    }
+                };
+            }
+
+            GsLogger.Warn($"Notification action_url ignored (unsupported scheme): {SanitizeForLog(actionUrl)}");
+            return null;
+        }
+
         private static NotificationType MapNotificationType(string backendType) {
             switch (backendType) {
                 case "error":
@@ -105,50 +208,19 @@ namespace GsPlugin.Services {
             }
         }
 
-        private Action CreateClickAction(string actionUrl) {
-            if (string.IsNullOrEmpty(actionUrl)) {
-                return null;
+        private static bool IsSafeRelativePath(string path) {
+            if (path.Length == 0 || path[0] != '/' || path.StartsWith("//", StringComparison.Ordinal)) {
+                return false;
             }
 
-            if (actionUrl == "gs://settings") {
-                return () => {
-                    try {
-                        _playniteApi.MainView.OpenPluginSettings(_pluginId);
-                    }
-                    catch (Exception ex) {
-                        GsLogger.Warn($"Failed to open settings: {ex.Message}");
-                    }
-                };
-            }
-
-            if (actionUrl == "gs://addons") {
-                return () => {
-                    try {
-                        OpenAddonsDialog();
-                    }
-                    catch (Exception ex) {
-                        GsLogger.Warn($"Failed to open add-ons dialog: {ex.Message}");
-                    }
-                };
-            }
-
-            if (actionUrl.StartsWith("https://")) {
-                if (!IsTrustedUrl(actionUrl)) {
-                    GsLogger.Warn($"Notification action_url rejected (untrusted host): {actionUrl}");
-                    return null;
+            for (int i = 0; i < path.Length; i++) {
+                char c = path[i];
+                if (char.IsControl(c) || char.IsWhiteSpace(c) || c == '\\') {
+                    return false;
                 }
-
-                return () => {
-                    try {
-                        Process.Start(new ProcessStartInfo(actionUrl) { UseShellExecute = true });
-                    }
-                    catch (Exception ex) {
-                        GsLogger.Warn($"Failed to open URL {actionUrl}: {ex.Message}");
-                    }
-                };
             }
 
-            return null;
+            return true;
         }
 
         private static bool IsTrustedUrl(string url) {
