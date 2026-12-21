@@ -3,6 +3,11 @@
 ## [2.10.1](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.10.0...GsPlugin-v2.10.1) (2026-12-21)
 
 
+### Highlights
+
+* Fixed notification links so tapping them takes you to the right page on gamescrobbler.com instead of a broken link.
+
+
 ### Bug Fixes
 
 * **notifications:** address PR review findings ([233ea44](https://github.com/game-scrobbler/gs-playnite/commit/233ea44dcc3e72a3e803a1c5f806661dbb2284d5))
