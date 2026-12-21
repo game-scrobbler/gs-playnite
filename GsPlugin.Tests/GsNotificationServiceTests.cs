@@ -20,8 +20,35 @@ namespace GsPlugin.Tests {
         [InlineData("/\\evil.example/path")]
         [InlineData("/dashboard/hub bad")]
         [InlineData("/dashboard\n/evil")]
+        [InlineData("/dashboard\u00A0/evil")]
+        [InlineData("/dashboard\u2003/evil")]
+        [InlineData("/dashboard\u007F/evil")]
+        [InlineData("/dashboard\u0085/evil")]
         public void ResolveActionUrl_RejectsEmptyAndMalformedRelativePaths(string input) {
             Assert.Null(GsNotificationService.ResolveActionUrl(input));
+        }
+
+        [Fact]
+        public void SanitizeForLog_EscapesControlCharacters() {
+            var sanitized = GsNotificationService.SanitizeForLog("/ok\r\nforged\u007F\u0007");
+            Assert.Equal("/ok\\r\\nforged\\u007F\\u0007", sanitized);
+        }
+
+        [Fact]
+        public void CreateClickAction_HandlesGsSettingsAndAddons() {
+            var settingsOpened = false;
+            var addonsOpened = false;
+            var service = new GsNotificationService(null, null, Guid.Empty);
+
+            var settingsAction = service.CreateClickAction("gs://settings", openSettings: () => settingsOpened = true);
+            var addonsAction = service.CreateClickAction("gs://addons", openAddons: () => addonsOpened = true);
+
+            Assert.NotNull(settingsAction);
+            Assert.NotNull(addonsAction);
+            settingsAction();
+            addonsAction();
+            Assert.True(settingsOpened);
+            Assert.True(addonsOpened);
         }
 
         [Fact]
