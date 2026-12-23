@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+using GsPlugin.Api;
+using GsPlugin.Infrastructure;
+using Playnite.SDK.Models;
+
+namespace GsPlugin.Services {
+    /// <summary>
+    /// Imports the play sessions the GameActivity add-on recorded, when the user asks for it
+    /// in settings. GameActivity keeps one file per game at
+    /// {ExtensionsDataPath}/{PluginGuid}/GameActivity/{GameId}.json, written with Playnite's
+    /// own game id.
+    /// Only the start, the length and the game's store ids are sent. The file also holds
+    /// hardware readings, which never leave the PC.
+    /// </summary>
+    internal sealed class GsGameActivityImporter {
+        internal const string ToolName = "gameactivity";
+
+        /// <summary>Most sessions the server accepts in one request.</summary>
+        internal const int MaxSessionsPerRequest = 1000;
+
+        private const string GameActivityId = "afbb1a0d-04a1-4d0c-9afa-c6e42ca855b4";
+
+        private readonly string _dataPath;
+        private readonly IGsApiClient _apiClient;
+
+        /// <param name="dataPath">Folder with the per-game files, see <see cref="ResolveDataPath"/>.</param>
+        /// <param name="apiClient">The API client the sessions are sent with.</param>
+        public GsGameActivityImporter(string dataPath, IGsApiClient apiClient) {
+            _dataPath = dataPath;
+            _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
+        }
+
+        public static string ResolveDataPath(string extensionsDataPath) =>
+            string.IsNullOrEmpty(extensionsDataPath)
+                ? null
+                : Path.Combine(extensionsDataPath, GameActivityId, "GameActivity");
+
+        public bool HasData {
+            get {
+                try {
+                    return _dataPath != null && Directory.Exists(_dataPath)
+                        && Directory.EnumerateFiles(_dataPath, "*.json").Any();
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) {
+                    GsLogger.Warn($"GameActivity import: could not list the data folder: {ex.Message}");
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Reads every session and sends it. Sending the same sessions again is safe, so an
+        /// import that stopped half way is finished by starting it again.
+        /// </summary>
+        /// <param name="games">The Playnite library.</param>
+        /// <param name="onProgress">Called with sent and total counts after each request.</param>
+        public async Task<GameActivityImportResult> ImportAsync(
+            IEnumerable<Game> games, Action<int, int> onProgress = null) {
+            var library = IndexLibrary(games);
+            var result = new GameActivityImportResult();
+            var sessions = await Task.Run(() => ReadSessions(library, result));
+            result.Total = sessions.Count;
+
+            var batchId = Guid.NewGuid().ToString();
+            for (int offset = 0; offset < sessions.Count; offset += MaxSessionsPerRequest) {
+                var chunk = sessions.GetRange(offset, Math.Min(MaxSessionsPerRequest, sessions.Count - offset));
+                var res = await _apiClient.ImportSessions(new SessionImportReq {
+                    tool = ToolName,
+                    batch_id = batchId,
+                    sessions = chunk
+                });
+
+                if (res == null || !res.success) {
+                    result.RateLimited = res?.rateLimited ?? false;
+                    return result;
+                }
+
+                result.Sent += chunk.Count;
+                result.SkippedSessions += res.rejected;
+                onProgress?.Invoke(result.Sent, result.Total);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Playnite's game id to the store ids the server matches on. Games from a library
+        /// GameScrobbler does not track are left out.
+        /// </summary>
+        private static Dictionary<Guid, SessionImportItem> IndexLibrary(IEnumerable<Game> games) {
+            var library = new Dictionary<Guid, SessionImportItem>();
+            foreach (var game in games ?? Enumerable.Empty<Game>()) {
+                if (!GsAllowedPlugins.IsAllowed(game) || string.IsNullOrEmpty(game.GameId)) {
+                    continue;
+                }
+
+                library[game.Id] = new SessionImportItem {
+                    library_item_id = game.Id.ToString(),
+                    plugin_id = game.PluginId.ToString(),
+                    external_game_id = game.GameId,
+                    source_name = game.Source?.Name
+                };
+            }
+
+            return library;
+        }
+
+        private List<SessionImportItem> ReadSessions(
+            Dictionary<Guid, SessionImportItem> library, GameActivityImportResult result) {
+            var sessions = new List<SessionImportItem>();
+            if (!HasData) {
+                return sessions;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(_dataPath, "*.json")) {
+                if (!Guid.TryParse(Path.GetFileNameWithoutExtension(file), out var gameId)) {
+                    continue;
+                }
+
+                try {
+                    var recorded = ReadFile(file);
+                    if (!library.TryGetValue(gameId, out var game)) {
+                        result.SkippedSessions += recorded.Count;
+                        continue;
+                    }
+
+                    foreach (var session in recorded) {
+                        bool handEntered = IsHandEntered(session.start);
+                        if (handEntered) {
+                            result.HandEntered++;
+                        }
+
+                        sessions.Add(new SessionImportItem {
+                            library_item_id = game.library_item_id,
+                            plugin_id = game.plugin_id,
+                            external_game_id = game.external_game_id,
+                            source_name = game.source_name,
+                            started_at = session.start.ToString("o", CultureInfo.InvariantCulture),
+                            duration_sec = session.seconds,
+                            hand_entered = handEntered
+                        });
+                    }
+                }
+                catch (Exception ex) when (ex is JsonException || ex is IOException
+                    || ex is UnauthorizedAccessException || ex is InvalidOperationException) {
+                    result.UnreadableFiles++;
+                    GsLogger.Warn($"GameActivity import: could not read {Path.GetFileName(file)}: {ex.Message}");
+                }
+            }
+
+            return sessions;
+        }
+
+        private static List<(DateTime start, long seconds)> ReadFile(string filePath) {
+            // Parse(string) only: the byte overloads are missing from older System.Text.Json
+            // builds another extension may have loaded (see GsSuccessStoryHelper).
+            string json;
+            using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
+                       FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true)) {
+                json = reader.ReadToEnd();
+            }
+
+            var sessions = new List<(DateTime start, long seconds)>();
+            using (var doc = JsonDocument.Parse(json)) {
+                if (!doc.RootElement.TryGetProperty("Items", out var items)
+                    || items.ValueKind != JsonValueKind.Array) {
+                    return sessions;
+                }
+
+                foreach (var item in items.EnumerateArray()) {
+                    // A session without a length is one GameActivity never closed.
+                    if (item.TryGetProperty("DateSession", out var date)
+                        && date.ValueKind == JsonValueKind.String
+                        && date.TryGetDateTime(out var start)
+                        && item.TryGetProperty("ElapsedSeconds", out var elapsed)
+                        && elapsed.ValueKind == JsonValueKind.Number
+                        && elapsed.TryGetInt64(out var seconds)
+                        && seconds > 0) {
+                        sessions.Add((ToUtc(start), seconds));
+                    }
+                }
+            }
+
+            return sessions;
+        }
+
+        /// <summary>GameActivity stores UTC. A value without a zone is UTC as well.</summary>
+        private static DateTime ToUtc(DateTime value) =>
+            value.Kind == DateTimeKind.Unspecified
+                ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
+                : value.ToUniversalTime();
+
+        /// <summary>
+        /// GameActivity lets the user type a session in. Its form gives whole seconds, while a
+        /// recorded start is the clock's value with its fraction. GameScrobbler shows recorded
+        /// play only, so the server keeps these apart.
+        /// </summary>
+        internal static bool IsHandEntered(DateTime start) => start.Ticks % TimeSpan.TicksPerSecond == 0;
+    }
+
+    /// <summary>What an import did, for the message in settings.</summary>
+    internal sealed class GameActivityImportResult {
+        /// <summary>Sessions found for games GameScrobbler tracks.</summary>
+        public int Total { get; set; }
+
+        /// <summary>Sessions the server accepted a request for. Below Total, the import stopped early.</summary>
+        public int Sent { get; set; }
+
+        /// <summary>Of Total, typed in by the user.</summary>
+        public int HandEntered { get; set; }
+
+        /// <summary>Sessions of games that left Playnite or come from a library that is not tracked.</summary>
+        public int SkippedSessions { get; set; }
+
+        public int UnreadableFiles { get; set; }
+
+        /// <summary>The import stopped because of the hourly request limit.</summary>
+        public bool RateLimited { get; set; }
+
+        public bool Complete => Sent == Total;
+    }
+}

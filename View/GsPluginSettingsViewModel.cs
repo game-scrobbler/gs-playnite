@@ -475,6 +475,113 @@ namespace GsPlugin.Models {
 
         #endregion
 
+        #region GameActivity Import
+
+        private GsGameActivityImporter _gameActivityImporter;
+        private GsGameActivityImporter GameActivityImporter =>
+            _gameActivityImporter ?? (_gameActivityImporter = new GsGameActivityImporter(
+                GsGameActivityImporter.ResolveDataPath(_plugin.PlayniteApi.Paths.ExtensionsDataPath), _apiClient));
+
+        public bool HasGameActivityData => GameActivityImporter.HasData;
+
+        public bool IsGameActivityDataMissing => !HasGameActivityData;
+
+        /// <summary>
+        /// Sends the sessions GameActivity recorded. Runs only from the button in settings.
+        /// </summary>
+        public Task ImportGameActivity() => RunImportAsync(async settings => {
+            settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportInProgress", "Importing...");
+            var result = await GameActivityImporter.ImportAsync(
+                _plugin.PlayniteApi.Database.Games,
+                (sent, total) => settings.ImportStatusMessage = GsLocalization.Format(
+                    "LOCGsPluginImportProgressFormat", "Sent {0} of {1} sessions...", sent, total));
+            settings.ImportStatusMessage = DescribeImport(result);
+        });
+
+        /// <summary>Takes back every session this install imported from GameActivity.</summary>
+        public Task RemoveGameActivityImport() => RunImportAsync(async settings => {
+            settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportRemoving", "Removing...");
+            var res = await _apiClient.RemoveImportedSessions(
+                new SessionImportRemoveReq { tool = GsGameActivityImporter.ToolName });
+            settings.ImportStatusMessage = res != null && res.success
+                ? GsLocalization.Format("LOCGsPluginImportRemovedFormat", "Removed {0} imported sessions.", res.removed)
+                : GsLocalization.Get("LOCGsPluginImportRemoveFailed",
+                    "The imported sessions could not be removed. Please try again later.");
+        });
+
+        private async Task RunImportAsync(Func<GsPluginSettings, Task> action) {
+            // Playnite replaces Settings when the user cancels, so keep the object this run began with.
+            var settings = Settings;
+            if (settings.IsImporting || GsDataManager.IsTrackingPaused) {
+                return;
+            }
+
+            settings.IsImporting = true;
+            try {
+                if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
+                    await _plugin.EnsureInstallTokenReadyAsync();
+                }
+
+                if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
+                    settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportNoToken",
+                        "Couldn't reach GameScrobbler. Check your internet connection and try again.");
+                    return;
+                }
+
+                await action(settings);
+            }
+            catch (Exception ex) {
+                settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginDeleteError",
+                    "An error occurred. Please try again later.");
+                GsLogger.Error("GameActivity import failed", ex);
+                GsSentry.CaptureException(ex, "GameActivity import failed");
+            }
+            finally {
+                settings.IsImporting = false;
+            }
+        }
+
+        internal static string DescribeImport(GameActivityImportResult result) {
+            var parts = new List<string>();
+            if (!result.Complete) {
+                parts.Add(result.RateLimited
+                    ? GsLocalization.Format("LOCGsPluginImportRateLimitedFormat",
+                        "Sent {0} of {1} sessions, which is the limit for now. Import again in an hour to send the rest.",
+                        result.Sent, result.Total)
+                    : GsLocalization.Format("LOCGsPluginImportStoppedFormat",
+                        "The import stopped after {0} of {1} sessions. Import again to send the rest. Nothing is added twice.",
+                        result.Sent, result.Total));
+            }
+            else if (result.Total == 0) {
+                parts.Add(GsLocalization.Get("LOCGsPluginImportNothing", "There were no sessions to import."));
+            }
+            else {
+                parts.Add(GsLocalization.Format("LOCGsPluginImportDoneFormat",
+                    "Sent {0} sessions. The ones you did not have yet will appear on your dashboard soon.",
+                    result.Sent));
+            }
+
+            if (result.HandEntered > 0) {
+                parts.Add(GsLocalization.Format("LOCGsPluginImportHandEnteredFormat",
+                    "Sessions typed in by hand are not shown: {0}.", result.HandEntered));
+            }
+
+            if (result.SkippedSessions > 0) {
+                parts.Add(GsLocalization.Format("LOCGsPluginImportSkippedFormat",
+                    "Skipped, because the game is no longer in Playnite or its library is not supported: {0}.",
+                    result.SkippedSessions));
+            }
+
+            if (result.UnreadableFiles > 0) {
+                parts.Add(GsLocalization.Format("LOCGsPluginImportUnreadableFormat",
+                    "Files that could not be read: {0}.", result.UnreadableFiles));
+            }
+
+            return string.Join(" ", parts);
+        }
+
+        #endregion
+
         #region Data Deletion
 
         /// <summary>

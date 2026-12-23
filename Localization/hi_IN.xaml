@@ -98,6 +98,27 @@
     <sys:String x:Key="LOCGsPluginPendingScrobblesFormat">{0} स्क्रॉबल कतार में — स्वचालित रूप से पुनः प्रयास होगा</sys:String>
     <sys:String x:Key="LOCGsPluginDroppedScrobblesFormat">{0} स्क्रॉबल सर्वर त्रुटियों के कारण खो गए</sys:String>
 
+    <!-- ── GameActivity Import ── -->
+    <sys:String x:Key="LOCGsPluginImportTitle">GameActivity से खेल इतिहास</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">वे सत्र जोड़ता है जिन्हें GameActivity ऐड-ऑन ने आपके Game Scrobbler इस्तेमाल करने से पहले रिकॉर्ड किया था। जो सत्र पहले से मौजूद हैं वे दोबारा नहीं जोड़े जाते।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNotFound">इस PC पर GameActivity का कोई डेटा नहीं मिला।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportButton">सत्र आयात करें</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveButton">आयात किए गए सत्र हटाएँ</sys:String>
+    <sys:String x:Key="LOCGsPluginImportInProgress">आयात हो रहा है...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportProgressFormat">{1} में से {0} सत्र भेजे गए...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportDoneFormat">{0} सत्र भेजे गए। जो आपके पास अभी नहीं थे वे जल्द ही आपके डैशबोर्ड पर दिखेंगे।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNothing">आयात करने के लिए कोई सत्र नहीं था।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportStoppedFormat">{1} में से {0} सत्रों के बाद आयात रुक गया। बाकी भेजने के लिए फिर से आयात करें। कुछ भी दोबारा नहीं जोड़ा जाता।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">{1} में से {0} सत्र भेजे गए, जो अभी की सीमा है। बाकी भेजने के लिए एक घंटे बाद फिर से आयात करें।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">हाथ से दर्ज किए गए सत्र नहीं दिखाए जाते: {0}।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedFormat">छोड़े गए, क्योंकि गेम अब Playnite में नहीं है या उसकी लाइब्रेरी समर्थित नहीं है: {0}।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportUnreadableFormat">जो फ़ाइलें पढ़ी नहीं जा सकीं: {0}।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNoToken">GameScrobbler तक पहुँचा नहीं जा सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">GameActivity से आयात किए गए सभी सत्र हटाएँ? Game Scrobbler के रिकॉर्ड किए गए सत्र बने रहेंगे। आप बाद में फिर से आयात कर सकते हैं।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoving">हटाया जा रहा है...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemovedFormat">{0} आयात किए गए सत्र हटाए गए।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveFailed">आयात किए गए सत्र हटाए नहीं जा सके। कृपया बाद में फिर से कोशिश करें।</sys:String>
+
     <!-- ── Sync Status ── -->
     <sys:String x:Key="LOCGsPluginNeverSynced">कभी सिंक नहीं हुआ</sys:String>
     <sys:String x:Key="LOCGsPluginLastSyncedFormat">अंतिम सिंक: {0} गेम · {1}</sys:String>

@@ -1364,6 +1364,8 @@ namespace GsPlugin.Tests {
             public Task<OptInRes> RequestOptIn(OptInReq req) => throw new NotSupportedException();
             public Task<RegisterInstallTokenRes> RegisterInstallToken(string installId) => throw new NotSupportedException();
             public Task<string> GetDashboardToken() => throw new NotSupportedException();
+            public Task<SessionImportRes> ImportSessions(SessionImportReq req) => throw new NotSupportedException();
+            public Task<SessionImportRemoveRes> RemoveImportedSessions(SessionImportRemoveReq req) => throw new NotSupportedException();
             public Task<DeviceLabelRes> UpdateDeviceLabel(string label) => throw new NotSupportedException();
             public Task<PlayniteNotificationsRes> GetNotifications() => throw new NotSupportedException();
         }

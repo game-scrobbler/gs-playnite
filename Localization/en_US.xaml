@@ -98,6 +98,27 @@ Would you like to retry?</sys:String>
     <sys:String x:Key="LOCGsPluginPendingScrobblesFormat">{0} scrobbles queued — will retry automatically</sys:String>
     <sys:String x:Key="LOCGsPluginDroppedScrobblesFormat">{0} scrobbles lost due to server errors</sys:String>
 
+    <!-- ── GameActivity Import ── -->
+    <sys:String x:Key="LOCGsPluginImportTitle">Play history from GameActivity</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">Adds the sessions the GameActivity add-on recorded before you used Game Scrobbler. Sessions you already have are not added twice.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNotFound">No GameActivity data was found on this PC.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportButton">Import sessions</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveButton">Remove imported sessions</sys:String>
+    <sys:String x:Key="LOCGsPluginImportInProgress">Importing...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportProgressFormat">Sent {0} of {1} sessions...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportDoneFormat">Sent {0} sessions. The ones you did not have yet will appear on your dashboard soon.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNothing">There were no sessions to import.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportStoppedFormat">The import stopped after {0} of {1} sessions. Import again to send the rest. Nothing is added twice.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Sent {0} of {1} sessions, which is the limit for now. Import again in an hour to send the rest.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Sessions typed in by hand are not shown: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Skipped, because the game is no longer in Playnite or its library is not supported: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Files that could not be read: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNoToken">Couldn't reach GameScrobbler. Check your internet connection and try again.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Remove every session you imported from GameActivity? Sessions Game Scrobbler recorded stay. You can import again later.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoving">Removing...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemovedFormat">Removed {0} imported sessions.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveFailed">The imported sessions could not be removed. Please try again later.</sys:String>
+
     <!-- ── Sync Status ── -->
     <sys:String x:Key="LOCGsPluginNeverSynced">Never synced</sys:String>
     <sys:String x:Key="LOCGsPluginLastSyncedFormat">Last synced: {0} games · {1}</sys:String>

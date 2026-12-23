@@ -98,6 +98,27 @@
     <sys:String x:Key="LOCGsPluginPendingScrobblesFormat">{0} 条记录排队中——将自动重试</sys:String>
     <sys:String x:Key="LOCGsPluginDroppedScrobblesFormat">{0} 条记录因服务器错误丢失</sys:String>
 
+    <!-- ── GameActivity Import ── -->
+    <sys:String x:Key="LOCGsPluginImportTitle">来自 GameActivity 的游戏记录</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">添加 GameActivity 扩展在您使用 Game Scrobbler 之前记录的游戏时段。已有的时段不会重复添加。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNotFound">在此电脑上未找到 GameActivity 数据。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportButton">导入游戏时段</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveButton">删除已导入的时段</sys:String>
+    <sys:String x:Key="LOCGsPluginImportInProgress">正在导入...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportProgressFormat">已发送 {0} / {1} 个时段...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportDoneFormat">已发送 {0} 个时段。您还没有的时段很快会显示在仪表板上。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNothing">没有可导入的时段。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportStoppedFormat">导入在发送 {0} / {1} 个时段后停止。请再次导入以发送其余部分,不会重复添加。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">已发送 {0} / {1} 个时段,已达到当前上限。请在一小时后再次导入以发送其余部分。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">手动输入的时段不会显示:{0}。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedFormat">已跳过,因为游戏已不在 Playnite 中或其游戏库不受支持:{0}。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportUnreadableFormat">无法读取的文件:{0}。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNoToken">无法连接到 GameScrobbler。请检查您的网络连接后重试。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">要删除从 GameActivity 导入的所有时段吗?Game Scrobbler 记录的时段会保留。您以后可以再次导入。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoving">正在删除...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemovedFormat">已删除 {0} 个导入的时段。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveFailed">无法删除已导入的时段。请稍后重试。</sys:String>
+
     <!-- ── Sync Status ── -->
     <sys:String x:Key="LOCGsPluginNeverSynced">从未同步</sys:String>
     <sys:String x:Key="LOCGsPluginLastSyncedFormat">上次同步：{0} 款游戏 · {1}</sys:String>

@@ -98,6 +98,27 @@
     <sys:String x:Key="LOCGsPluginPendingScrobblesFormat">{0} скробл(ов) в очереди — повтор будет автоматическим</sys:String>
     <sys:String x:Key="LOCGsPluginDroppedScrobblesFormat">{0} скробл(ов) потеряно из-за ошибок сервера</sys:String>
 
+    <!-- ── GameActivity Import ── -->
+    <sys:String x:Key="LOCGsPluginImportTitle">История игр из GameActivity</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">Добавляет сеансы, которые дополнение GameActivity записало до того, как вы начали пользоваться Game Scrobbler. Уже имеющиеся сеансы не добавляются повторно.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNotFound">Данные GameActivity на этом компьютере не найдены.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportButton">Импортировать сеансы</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveButton">Удалить импортированные сеансы</sys:String>
+    <sys:String x:Key="LOCGsPluginImportInProgress">Импорт...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportProgressFormat">Отправлено сеансов: {0} из {1}...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportDoneFormat">Отправлено сеансов: {0}. Те, которых у вас ещё не было, скоро появятся на панели.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNothing">Нет сеансов для импорта.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportStoppedFormat">Импорт остановился. Отправлено сеансов: {0} из {1}. Запустите импорт ещё раз, чтобы отправить остальные. Повторно ничего не добавляется.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Отправлено сеансов: {0} из {1}. Это предел на данный момент. Запустите импорт ещё раз через час, чтобы отправить остальные.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Сеансы, введённые вручную, не показываются: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Пропущено, так как игры больше нет в Playnite или её библиотека не поддерживается: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Файлы, которые не удалось прочитать: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNoToken">Не удалось связаться с GameScrobbler. Проверьте подключение к интернету и попробуйте снова.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Удалить все сеансы, импортированные из GameActivity? Сеансы, записанные Game Scrobbler, останутся. Позже их можно импортировать снова.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoving">Удаление...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemovedFormat">Удалено импортированных сеансов: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveFailed">Не удалось удалить импортированные сеансы. Попробуйте позже.</sys:String>
+
     <!-- ── Sync Status ── -->
     <sys:String x:Key="LOCGsPluginNeverSynced">Не синхронизировалось</sys:String>
     <sys:String x:Key="LOCGsPluginLastSyncedFormat">Синхронизация: {0} игр · {1}</sys:String>
