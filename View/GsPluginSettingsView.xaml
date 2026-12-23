@@ -524,6 +524,43 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Import of sessions the GameActivity add-on recorded -->
+                    <StackPanel Margin="0,16,0,0">
+                        <TextBlock Foreground="{DynamicResource TextBrush}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,4"
+                                   Text="{DynamicResource LOCGsPluginImportTitle}"/>
+                        <TextBlock Foreground="{DynamicResource TextBrushDarker}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource LOCGsPluginImportHint}"/>
+                        <TextBlock Foreground="{DynamicResource TextBrushDarker}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource LOCGsPluginImportNotFound}"
+                                   Visibility="{Binding IsGameActivityDataMissing,
+                                       Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        <WrapPanel>
+                            <Button x:Name="ImportGameActivityButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Content="{DynamicResource LOCGsPluginImportButton}"
+                                    Margin="0,0,8,8"
+                                    Click="ImportGameActivity_Click"/>
+                            <Button x:Name="RemoveGameActivityImportButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Content="{DynamicResource LOCGsPluginImportRemoveButton}"
+                                    Margin="0,0,0,8"
+                                    Click="RemoveGameActivityImport_Click"/>
+                        </WrapPanel>
+                        <TextBlock Foreground="{DynamicResource TextBrush}"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Text="{Binding Settings.ImportStatusMessage}"
+                                   Visibility="{Binding Settings.ImportStatusMessage, Converter={StaticResource StringToVisibilityConverter}, FallbackValue=Collapsed}"/>
+                    </StackPanel>
+
                 </StackPanel>
             </HeaderedContentControl>
 

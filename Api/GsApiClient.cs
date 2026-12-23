@@ -739,6 +739,52 @@ namespace GsPlugin.Api {
                 captureExceptions: false);
         }
 
+        /// <summary>
+        /// Sends sessions another add-on recorded. Sending the same ones again changes nothing
+        /// on the server. Returns null when no token is available or the request failed.
+        /// </summary>
+        public async Task<SessionImportRes> ImportSessions(SessionImportReq req) {
+            if (req == null || string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
+                _logger.Warn("ImportSessions: no install token available");
+                return null;
+            }
+
+            return await SendAndParseAsync<SessionImportRes>(
+                HttpMethod.Post,
+                $"{_apiBaseUrl}/api/playnite/v2/session-import",
+                req,
+                attachToken: true,
+                logName: nameof(ImportSessions),
+                onNonSuccess: (response, responseBody) => {
+                    _logger.Warn($"ImportSessions returned {(int)response.StatusCode}");
+                    return new SessionImportRes { success = false, rateLimited = (int)response.StatusCode == 429 };
+                },
+                captureExceptions: false);
+        }
+
+        /// <summary>
+        /// Removes the sessions this install imported from an add-on. Returns null when no
+        /// token is available or the request failed.
+        /// </summary>
+        public async Task<SessionImportRemoveRes> RemoveImportedSessions(SessionImportRemoveReq req) {
+            if (req == null || string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
+                _logger.Warn("RemoveImportedSessions: no install token available");
+                return null;
+            }
+
+            return await SendAndParseAsync<SessionImportRemoveRes>(
+                HttpMethod.Post,
+                $"{_apiBaseUrl}/api/playnite/v2/session-import/remove",
+                req,
+                attachToken: true,
+                logName: nameof(RemoveImportedSessions),
+                onNonSuccess: (response, responseBody) => {
+                    _logger.Warn($"RemoveImportedSessions returned {(int)response.StatusCode}");
+                    return null;
+                },
+                captureExceptions: false);
+        }
+
         #endregion
 
         #region Notifications

@@ -199,6 +199,7 @@
     <Compile Include="Services\AchievementProviderBase.cs" />
     <Compile Include="Services\GsSuccessStoryHelper.cs" />
     <Compile Include="Services\GsPlayniteAchievementsHelper.cs" />
+    <Compile Include="Services\GsGameActivityImporter.cs" />
     <Compile Include="Services\GsAchievementAggregator.cs" />
     <Compile Include="Services\GsIntegrationAccountReader.cs" />
     <Compile Include="Services\GsNotificationService.cs" />

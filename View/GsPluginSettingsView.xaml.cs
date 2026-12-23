@@ -210,6 +210,10 @@ namespace GsPlugin.View {
                 case nameof(GsPluginSettings.IsDeleting):
                     UpdateDeletingState();
                     break;
+
+                case nameof(GsPluginSettings.IsImporting):
+                    UpdateImportState();
+                    break;
             }
         }
 
@@ -372,6 +376,34 @@ namespace GsPlugin.View {
             _ = _viewModel?.DeleteMyData().LogFaults("Unhandled exception in DeleteMyData", asError: true);
         }
 
+        private void ImportGameActivity_Click(object sender, RoutedEventArgs e) {
+            _ = _viewModel?.ImportGameActivity().LogFaults("Unhandled exception in ImportGameActivity", asError: true);
+        }
+
+        private void RemoveGameActivityImport_Click(object sender, RoutedEventArgs e) {
+            var result = MessageBox.Show(
+                GsLocalization.Get("LOCGsPluginImportRemoveConfirmBody",
+                    "Remove every session you imported from GameActivity? Sessions Game Scrobbler recorded stay. You can import again later."),
+                GsLocalization.Get("LOCGsPluginImportRemoveButton", "Remove imported sessions"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (result != MessageBoxResult.Yes) return;
+
+            _ = _viewModel?.RemoveGameActivityImport().LogFaults("Unhandled exception in RemoveGameActivityImport", asError: true);
+        }
+
+        /// <summary>
+        /// Import and remove are off while one of them runs and while tracking is paused.
+        /// </summary>
+        private void UpdateImportState() {
+            if (_viewModel?.Settings == null) return;
+
+            bool canRun = !_viewModel.Settings.IsImporting && !GsDataManager.IsTrackingPaused;
+            ImportGameActivityButton.IsEnabled = canRun && _viewModel.HasGameActivityData;
+            RemoveGameActivityImportButton.IsEnabled = canRun;
+        }
+
         /// <summary>
         /// Updates the delete button state during deletion.
         /// </summary>
@@ -391,6 +423,7 @@ namespace GsPlugin.View {
         private void UpdateOptOutState() {
             bool isOptedOut = GsDataManager.IsOptedOut;
             bool pendingRestart = GsDataManager.PendingRestartAfterOptIn;
+            UpdateImportState();
             DeleteMyDataButton.Visibility = isOptedOut || pendingRestart
                 ? Visibility.Collapsed
                 : Visibility.Visible;
