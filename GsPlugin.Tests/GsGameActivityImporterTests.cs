@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Runtime.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
@@ -167,16 +168,99 @@ namespace GsPlugin.Tests {
             Assert.Contains("could not be read: 3.", text);
         }
 
+        // The real constructor needs a running Playnite.
+        private GsPluginSettingsViewModel CreateViewModel() {
+            var vm = (GsPluginSettingsViewModel)FormatterServices.GetUninitializedObject(typeof(GsPluginSettingsViewModel));
+            vm.Settings = new GsPluginSettings();
+            vm.GameActivityImporter = CreateImporter();
+            return vm;
+        }
+
+        private static List<string> RecordMessages(GsPluginSettings settings) {
+            var messages = new List<string>();
+            settings.PropertyChanged += (sender, e) => {
+                if (e.PropertyName == nameof(GsPluginSettings.ImportStatusMessage)) {
+                    messages.Add(settings.ImportStatusMessage);
+                }
+            };
+            return messages;
+        }
+
         [Fact]
-        public async Task RemoveImportedSessions_NamesTheToolAndReturnsTheCount() {
+        public async Task ImportButton_ReportsProgressThenTheResult() {
+            WriteFile(_game.Id, Items(Recorded));
+            var vm = CreateViewModel();
+            var messages = RecordMessages(vm.Settings);
+
+            Assert.True(vm.HasGameActivityData);
+            Assert.False(vm.IsGameActivityDataMissing);
+            await vm.ImportGameActivity(new[] { _game });
+
+            Assert.Equal(new[] {
+                "Importing...",
+                "Sent 1 of 1 sessions...",
+                "Sent 1 sessions. The ones you did not have yet will appear on your dashboard soon."
+            }, messages);
+            Assert.False(vm.Settings.IsImporting);
+        }
+
+        [Fact]
+        public async Task ImportButton_DoesNothingWhileAnImportRuns() {
+            WriteFile(_game.Id, Items(Recorded));
+            var vm = CreateViewModel();
+            vm.Settings.IsImporting = true;
+
+            await vm.ImportGameActivity(new[] { _game });
+
+            Assert.Empty(_server.Bodies);
+            Assert.True(vm.Settings.IsImporting);
+        }
+
+        [Fact]
+        public async Task ImportButton_DoesNothingAfterOptOut() {
+            WriteFile(_game.Id, Items(Recorded));
+            var vm = CreateViewModel();
+            GsDataManager.PerformOptOut();
+
+            await vm.ImportGameActivity(new[] { _game });
+
+            Assert.Empty(_server.Bodies);
+        }
+
+        [Fact]
+        public async Task ImportButton_CanBePressedAgainAfterAnError() {
+            var vm = CreateViewModel();
+
+            await vm.ImportGameActivity(new[] { _game }.Select<Game, Game>(g => throw new InvalidOperationException("boom")));
+
+            Assert.Equal("An error occurred. Please try again later.", vm.Settings.ImportStatusMessage);
+            Assert.False(vm.Settings.IsImporting);
+        }
+
+        [Theory]
+        [InlineData(HttpStatusCode.OK, "Removed 7 imported sessions.")]
+        [InlineData(HttpStatusCode.InternalServerError, "The imported sessions could not be removed. Please try again later.")]
+        public async Task RemoveButton_NamesTheToolAndReportsTheResult(HttpStatusCode status, string message) {
             _server.ResponseBody = "{\"success\":true,\"removed\":7}";
+            _server.Status = call => status;
+            var vm = CreateViewModel();
 
-            var res = await new GsApiClient(new HttpClient(_server)).RemoveImportedSessions(
-                new SessionImportRemoveReq { tool = GsGameActivityImporter.ToolName });
+            await vm.RemoveGameActivityImport();
 
-            Assert.Equal(7, res.removed);
+            Assert.Equal(message, vm.Settings.ImportStatusMessage);
             Assert.Equal("/api/playnite/v2/session-import/remove", Assert.Single(_server.Urls));
             Assert.Equal("{\"tool\":\"gameactivity\"}", _server.Bodies[0]);
+        }
+
+        [Fact]
+        public async Task ApiClient_SendsNothingWithoutAnInstallToken() {
+            using (TempPluginDir.CreateWithDataManager()) {
+                var client = new GsApiClient(new HttpClient(_server));
+
+                Assert.Null(await client.ImportSessions(new SessionImportReq()));
+                Assert.Null(await client.RemoveImportedSessions(new SessionImportRemoveReq()));
+                Assert.Empty(_server.Bodies);
+            }
         }
     }
 }

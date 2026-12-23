@@ -90,6 +90,10 @@ namespace GsPlugin.Services {
             return result;
         }
 
+        /// <summary>Takes back every session this install imported. Null when the request failed.</summary>
+        public Task<SessionImportRemoveRes> RemoveAsync() =>
+            _apiClient.RemoveImportedSessions(new SessionImportRemoveReq { tool = ToolName });
+
         /// <summary>
         /// Playnite's game id to the store ids the server matches on. Games from a library
         /// GameScrobbler does not track are left out.

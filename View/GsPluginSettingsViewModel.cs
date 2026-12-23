@@ -8,6 +8,7 @@ using GsPlugin.Infrastructure;
 using GsPlugin.Services;
 using Playnite.SDK;
 using Playnite.SDK.Data;
+using Playnite.SDK.Models;
 using Sentry;
 using PluginClass = GsPlugin.GsPlugin;
 
@@ -478,9 +479,11 @@ namespace GsPlugin.Models {
         #region GameActivity Import
 
         private GsGameActivityImporter _gameActivityImporter;
-        private GsGameActivityImporter GameActivityImporter =>
-            _gameActivityImporter ?? (_gameActivityImporter = new GsGameActivityImporter(
+        internal GsGameActivityImporter GameActivityImporter {
+            get => _gameActivityImporter ?? (_gameActivityImporter = new GsGameActivityImporter(
                 GsGameActivityImporter.ResolveDataPath(_plugin.PlayniteApi.Paths.ExtensionsDataPath), _apiClient));
+            set => _gameActivityImporter = value;
+        }
 
         public bool HasGameActivityData => GameActivityImporter.HasData;
 
@@ -489,10 +492,12 @@ namespace GsPlugin.Models {
         /// <summary>
         /// Sends the sessions GameActivity recorded. Runs only from the button in settings.
         /// </summary>
-        public Task ImportGameActivity() => RunImportAsync(async settings => {
+        public Task ImportGameActivity() => ImportGameActivity(_plugin.PlayniteApi.Database.Games);
+
+        internal Task ImportGameActivity(IEnumerable<Game> games) => RunImportAsync(async settings => {
             settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportInProgress", "Importing...");
             var result = await GameActivityImporter.ImportAsync(
-                _plugin.PlayniteApi.Database.Games,
+                games,
                 (sent, total) => settings.ImportStatusMessage = GsLocalization.Format(
                     "LOCGsPluginImportProgressFormat", "Sent {0} of {1} sessions...", sent, total));
             settings.ImportStatusMessage = DescribeImport(result);
@@ -501,8 +506,7 @@ namespace GsPlugin.Models {
         /// <summary>Takes back every session this install imported from GameActivity.</summary>
         public Task RemoveGameActivityImport() => RunImportAsync(async settings => {
             settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportRemoving", "Removing...");
-            var res = await _apiClient.RemoveImportedSessions(
-                new SessionImportRemoveReq { tool = GsGameActivityImporter.ToolName });
+            var res = await GameActivityImporter.RemoveAsync();
             settings.ImportStatusMessage = res != null && res.success
                 ? GsLocalization.Format("LOCGsPluginImportRemovedFormat", "Removed {0} imported sessions.", res.removed)
                 : GsLocalization.Get("LOCGsPluginImportRemoveFailed",
