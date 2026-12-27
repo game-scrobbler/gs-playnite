@@ -482,18 +482,18 @@ namespace GsPlugin {
 
             return kind switch {
                 GsDashboardKind.OptedOut => new OptedOutView(_apiClient, OpenSettings),
-                GsDashboardKind.Native => new GsNativeDashboardView(LoadNativeDashboard, QueueLibrarySync, OpenSettings),
+                GsDashboardKind.Native => new GsNativeDashboardView(LoadStatsAsync, QueueLibrarySync, OpenSettings),
                 _ => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings)
             };
         }
 
-        private static GsNativeDashboardData LoadNativeDashboard() {
-            var library = PlayniteApi.Library;
-            return GsNativeDashboardData.Build(
-                library.Games.Where(GsAllowedPlugins.IsAllowed).ToList(),
-                library.GameSessions,
-                (game) => string.IsNullOrEmpty(game.SourceId) ? null : library.Sources.Get(game.SourceId)?.Name,
-                DateTimeOffset.Now);
+        /// <summary>
+        /// The dashboard can be opened before startup has registered the install, or after that
+        /// failed, and the request needs the token.
+        /// </summary>
+        private async Task<StatsRes?> LoadStatsAsync() {
+            await EnsureInstallTokenReadyAsync();
+            return await _apiClient.GetStats();
         }
 
         /// <summary>

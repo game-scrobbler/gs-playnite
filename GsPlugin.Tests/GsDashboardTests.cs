@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
+using GsPlugin.Api;
 using GsPlugin.Models;
 using GsPlugin.View;
 using Playnite;
@@ -19,7 +20,7 @@ namespace GsPlugin.Tests {
     /// </summary>
     [Collection("StaticManagerTests")]
     public class GsDashboardTests {
-        private static readonly DateTimeOffset Now = new(2026, 3, 20, 15, 0, 0, TimeSpan.FromHours(2));
+        private static readonly DateOnly Today = new(2026, 3, 20);
 
         private sealed class FakeContent : FrameworkElement, IGsDashboardContent, IDisposable {
             public GsDashboardKind Kind { get; init; }
@@ -188,33 +189,66 @@ namespace GsPlugin.Tests {
             Assert.True(Assert.Single(created).IsDisposed);
         });
 
-        [Fact]
-        public void NativeDashboard_LoadsIntoTheView() => RunOnSta(async () => {
-            using var temp = TempPluginDir.CreateWithDataManager();
-            var view = new GsNativeDashboardView(() => Build([]), () => { }, () => { });
-            await view.OnActivatedAsync();
-            Assert.IsType<GsNativeDashboardData>(view.DataContext);
-
-            var failing = new GsNativeDashboardView(() => throw new InvalidOperationException("boom"), () => { }, () => { });
-            await failing.OnActivatedAsync();
-            Assert.Null(failing.DataContext);
-        });
-
-        private static Game MakeGame(string name, uint playTime, params GameSession[] sessions) => new(name) {
-            LibraryId = "Crow.Steam",
-            PlayTime = playTime,
-            SessionIds = sessions.Select(s => s.Id).ToHashSet()
+        private static StatsRes Stats(params StatsGameDto[] games) => new() {
+            summary = new StatsSummaryDto { totalGames = 3, totalPlayCount = 2, totalSessions = 41, totalPlaytime = 7200, currentStreak = 5, totalAchievementsUnlocked = 12 },
+            playtime = [.. games]
         };
 
-        private static GameSession Session(DateTimeOffset date, uint length) =>
-            new("any", "Crow.Steam", Guid.NewGuid().ToString()) { Date = date, Length = length };
+        [Fact]
+        public void NativeDashboard_ShowsServerStats_AndKeepsThemWhenARefreshFails() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var responses = new Queue<Func<Task<StatsRes?>>>([
+                () => Task.FromResult<StatsRes?>(Stats()),
+                () => Task.FromResult<StatsRes?>(null),
+                () => throw new InvalidOperationException("boom"),
+                () => Task.FromResult<StatsRes?>(new StatsRes { reason = "not_linked" })
+            ]);
+            var view = new GsNativeDashboardView(() => responses.Dequeue()(), () => { }, () => { });
 
-        private static GsNativeDashboardData Build(Game[] games, params GameSession[] sessions) =>
-            GsNativeDashboardData.Build(games, sessions, (_) => "Steam", Now);
+            await view.OnActivatedAsync();
+            var shown = Assert.IsType<GsNativeDashboardData>(view.DataContext);
+            Assert.Equal("41", shown.SessionCount);
+            Assert.Equal(Visibility.Collapsed, view.MessageText.Visibility);
+
+            // No answer, then an exception: the figures stay, with a message above them.
+            for (var i = 0; i < 2; i++) {
+                await view.OnActivatedAsync();
+                Assert.Same(shown, view.DataContext);
+                Assert.Equal(Visibility.Visible, view.Body.Visibility);
+                Assert.Equal(LocId.native_dashboard_failed, view.MessageText.Text);
+            }
+
+            // The account no longer has stats, so old ones must not stay on screen.
+            await view.OnActivatedAsync();
+            Assert.Null(view.DataContext);
+            Assert.Equal(Visibility.Collapsed, view.Body.Visibility);
+            Assert.Equal(LocId.native_dashboard_no_stats, view.MessageText.Text);
+        });
 
         [Fact]
-        public void EmptyLibrary_HasNothingToChart() {
-            var data = Build([]);
+        public void NativeDashboard_IgnoresAnOlderResponseThatArrivesLast() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var first = new TaskCompletionSource<StatsRes?>();
+            var second = new TaskCompletionSource<StatsRes?>();
+            var pending = new Queue<Task<StatsRes?>>([first.Task, second.Task]);
+            var view = new GsNativeDashboardView(() => pending.Dequeue(), () => { }, () => { });
+
+            var older = view.OnActivatedAsync();
+            var newer = view.OnActivatedAsync();
+            second.SetResult(Stats());
+            await newer;
+            var shown = view.DataContext;
+            first.SetResult(null);
+            await older;
+
+            Assert.NotNull(shown);
+            Assert.Same(shown, view.DataContext);
+            Assert.Equal(Visibility.Collapsed, view.MessageText.Visibility);
+        });
+
+        [Fact]
+        public void Stats_WithoutLists_HaveNothingToChart() {
+            var data = GsNativeDashboardData.FromStats(new StatsRes { summary = new StatsSummaryDto() }, Today);
 
             Assert.Equal("0", data.GameCount);
             Assert.Equal(GsNativeDashboardData.DayCount, data.Days.Count);
@@ -223,16 +257,16 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
-        public void Days_UseTheUsersCalendarAndOnlyTheirGames() {
-            // 23:30 UTC on the 19th is already the 20th at UTC+2.
-            var today = Session(new DateTimeOffset(2026, 3, 19, 23, 30, 0, TimeSpan.Zero), 3600);
-            var firstDay = Session(new DateTimeOffset(2026, 3, 7, 0, 0, 0, Now.Offset), 1800);
-            var tooOld = Session(new DateTimeOffset(2026, 3, 6, 23, 59, 0, Now.Offset), 9000);
-            var otherGame = Session(Now, 99999);
+        public void Days_CoverTheLastTwoWeeksOfServerDates() {
+            var stats = Stats();
+            stats.playtimeByDate = [
+                new StatsDayDto { date = "2026-03-06", playtime = 9000 },
+                new StatsDayDto { date = "2026-03-07", playtime = 1800 },
+                new StatsDayDto { date = "2026-03-20", playtime = 3600 }
+            ];
 
-            var data = Build([MakeGame("Portal", 1, today, firstDay, tooOld)], today, firstDay, tooOld, otherGame);
+            var data = GsNativeDashboardData.FromStats(stats, Today);
 
-            Assert.Equal("3", data.SessionCount);
             Assert.Equal(GsNativeDashboardData.MaxBarHeight, data.Days[^1].BarHeight);
             Assert.Equal(GsNativeDashboardData.MaxBarHeight / 2, data.Days[0].BarHeight);
             Assert.All(data.Days.Skip(1).Take(12), d => Assert.Equal(0, d.BarHeight));
@@ -240,27 +274,21 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
-        public void HiddenGames_CountButAreNeverNamed() {
-            var hidden = MakeGame("Secret", 7200);
-            hidden.Hidden = true;
-            hidden.LastPlayedDate = Now;
-            var data = Build([hidden, MakeGame("Portal", 3600), MakeGame("Unplayed", 0)]);
+        public void Lists_AreSortedByPlaytimeCappedAndScaled() {
+            var stats = Stats([.. Enumerable.Range(1, 15).Select(i => new StatsGameDto { gameTitle = "Game " + i, playtime = i * 1000 })]);
+            stats.platforms = [
+                new StatsBreakdownDto { name = "steam", playtime = 100 },
+                new StatsBreakdownDto { name = "gog", playtime = 400 },
+                new StatsBreakdownDto { name = "epic", playtime = 0 }
+            ];
 
-            Assert.Equal("3", data.GameCount);
-            Assert.Equal("2", data.PlayedCount);
-            Assert.Equal("Portal", Assert.Single(data.MostPlayed).Name);
-            Assert.Empty(data.RecentlyPlayed);
-        }
-
-        [Fact]
-        public void MostPlayed_IsSortedCappedAndScaled() {
-            var games = Enumerable.Range(1, 15).Select(i => MakeGame("Game " + i, (uint)i * 1000)).ToArray();
-            var data = Build(games);
+            var data = GsNativeDashboardData.FromStats(stats, Today);
 
             Assert.Equal(GsNativeDashboardData.ListLength, data.MostPlayed.Count);
             Assert.Equal("Game 15", data.MostPlayed[0].Name);
             Assert.Equal(1, data.MostPlayed[0].Share);
             Assert.Equal(14.0 / 15, data.MostPlayed[1].Share, 6);
+            Assert.Equal(["GOG", "Steam"], data.Platforms.Select(p => p.Name));
         }
 
         [Theory]

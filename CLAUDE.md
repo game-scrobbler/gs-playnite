@@ -71,7 +71,7 @@ GsPlugin.cs              — Entry point (namespace: GsPlugin); extends Plugin (
 │   ├── GsDashboardView.cs            — AppViewItem hosting the dashboard surface (P11)
 │   ├── GsDashboardSurface.cs         — Decides which dashboard to show (web, native, opted out)
 │   ├── GsNativeDashboardView.xaml/.cs — Native WPF dashboard (P11)
-│   ├── GsNativeDashboardData.cs      — Its figures, from the local library (P11)
+│   ├── GsNativeDashboardData.cs      — Formats the server's stats for it (P11)
 │   ├── GsNativeUi.cs                 — Menu, sidebar and search items (P11)
 │   ├── GsLibrarySyncOperation.cs     — Manual sync as a background operation (P11)
 │   ├── OptedOutView.xaml/.cs         — Native opted-out dashboard (no WebView2)
@@ -160,8 +160,7 @@ GsPlugin (entry point, IDisposable)
 - Keep DTOs source-aware: send the raw `plugin_id` (`g.LibraryId`) plus the resolved `source_name`; the backend canonicalizes recognized sources to official plugin ids before writing rows. Until the backend allowlist learns P11 ids, a library whose source name is not a recognized alias cannot sync.
 
 ### Sidebar Dashboard
-- **Two dashboards, chosen in settings** (`UseNativeDashboard`, default false = web): the web hub (`MySidebarView`) and `GsNativeDashboardView`, a WPF view of the local library. `GsNativeDashboardData.Build` computes its figures from `Library.Games` and `Library.GameSessions` with no network calls. It covers games `GsAllowedPlugins.IsAllowed` admits, and never names a hidden game. The choice stays on the machine; it is not in the dashboard token context.
-- Match sessions to games through `Game.SessionIds`, not `GameSession.GameId`: Playnite stores its own game id there for tracked sessions and the library's id for imported ones.
+- **Two dashboards, chosen in settings** (`UseNativeDashboard`, default false = web): the web hub (`MySidebarView`) and `GsNativeDashboardView`, a WPF view of the account's synced stats. It must show server data, never figures computed from the local library. `GsApiClient.GetStats` reads `GET /api/playnite/v2/stats` (install token, 200 with a `reason` when there are no stats), whose payload is the web hub's; the server leaves out hidden games and groups days in UTC. The choice stays on the machine; it is not in the dashboard token context.
 - **Playnite creates an app view once and reuses it all session**, so `GsDashboardView` swaps its content itself. `GsDashboardSurface.CurrentKind` decides which kind to show (paused always means `OptedOut`). It rebuilds content that reports `IsDisposed`: `MySidebarView` disposes itself on `Unloaded`, so without that the hub was dead after visiting any other view.
 - The dashboard is one Playnite 11 app view (`DashboardViewId = "gs-dashboard"`). It replaces main's three surfaces: P11 has no theme custom element and no Extensions-window dialog, so the "Open Dashboard" menu item switches to the view (`MainView.SwitchToViewAsync`) instead of opening a window.
 - `GetAppViewItem` returns `new GsDashboardView(CreateDashboardSurface)`, and `GsPlugin.CreateDashboardSurface(kind)` is the single factory. A paused install (`IsTrackingPaused`, i.e. opted out or opted back in but not yet restarted) gets `OptedOutView` (native WPF, no WebView2, no network); an active one gets the dashboard chosen in settings. The view entry stays in the sidebar when opted out, so it is never a blank hole.

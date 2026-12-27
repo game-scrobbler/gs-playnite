@@ -742,6 +742,33 @@ namespace GsPlugin.Api {
         }
 
         /// <summary>
+        /// Fetches the synced statistics of the account behind this install, the same payload the
+        /// web hub shows. Covers every platform synced to that account, not only this library.
+        /// Returns null on any failure or without a token.
+        ///
+        /// Bypasses the shared circuit breaker like GetGameData: it only feeds a view.
+        /// Do not add a <c>period</c>: the server route ignores it for the figures but not for
+        /// its cache key, so the web hub would be served all-time figures for that period.
+        /// </summary>
+        public async Task<StatsRes> GetStats() {
+            if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
+                return null;
+            }
+
+            return await SendAndParseAsync<StatsRes>(
+                HttpMethod.Get,
+                $"{_apiBaseUrl}/api/playnite/v2/stats",
+                body: null,
+                attachToken: true,
+                logName: nameof(GetStats),
+                onNonSuccess: (response, responseBody) => {
+                    _logger.Warn($"GetStats returned {(int)response.StatusCode}");
+                    return null;
+                },
+                captureExceptions: false);
+        }
+
+        /// <summary>
         /// Polls the terminal status of a previously queued sync job. Unauthenticated on the
         /// server (keyed by the opaque queueId returned at enqueue time) and intentionally
         /// bypasses the shared circuit breaker — a poll loop can call this several times per

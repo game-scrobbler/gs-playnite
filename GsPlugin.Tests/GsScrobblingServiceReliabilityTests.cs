@@ -405,6 +405,7 @@ namespace GsPlugin.Tests {
             public Task<OptInRes> RequestOptIn(OptInReq req) => throw new NotSupportedException();
             public Task<RegisterInstallTokenRes> RegisterInstallToken(string installId) => throw new NotSupportedException();
             public Task<string> GetDashboardToken() => throw new NotSupportedException();
+            public Task<StatsRes> GetStats() => Task.FromResult<StatsRes>(null);
             public Task<PlayniteNotificationsRes> GetNotifications() => throw new NotSupportedException();
             public Task<GameDataRes> GetGameData(string playniteGameId) => throw new NotSupportedException();
         }

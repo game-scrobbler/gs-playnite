@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using GsPlugin.Api;
 using Playnite;
 
 namespace GsPlugin.View {
     /// <summary>
-    /// The figures on the native dashboard, computed from the local Playnite library. Nothing here
-    /// touches the network, so the dashboard works offline and without a linked account.
+    /// The figures on the native dashboard, formatted from the synced statistics the server
+    /// returns for this install's account. The web hub shows the same ones.
     /// </summary>
     internal sealed class GsNativeDashboardData {
         public const int DayCount = 14;
@@ -34,59 +35,47 @@ namespace GsPlugin.View {
         public string GameCount { get; private init; } = string.Empty;
         public string PlayedCount { get; private init; } = string.Empty;
         public string SessionCount { get; private init; } = string.Empty;
+        public string CurrentStreak { get; private init; } = string.Empty;
+        public string AchievementCount { get; private init; } = string.Empty;
         public IReadOnlyList<Day> Days { get; private init; } = [];
         public IReadOnlyList<Row> MostPlayed { get; private init; } = [];
-        public IReadOnlyList<Row> RecentlyPlayed { get; private init; } = [];
-        public IReadOnlyList<Row> Sources { get; private init; } = [];
+        public IReadOnlyList<Row> Genres { get; private init; } = [];
+        public IReadOnlyList<Row> Platforms { get; private init; } = [];
         public bool HasRecentActivity { get; private init; }
         public bool HasPlayedGames { get; private init; }
 
-        /// <param name="games">The games to report on, already limited to the ones the plugin syncs.</param>
-        /// <param name="sessions">All sessions in the library; those of other games are ignored.</param>
-        /// <param name="sourceName">Display name of a game's source, or null when it has none.</param>
-        /// <param name="now">Current time, in the zone whose calendar days the chart shows.</param>
-        public static GsNativeDashboardData Build(
-            IReadOnlyCollection<Game> games,
-            IEnumerable<GameSession> sessions,
-            Func<Game, string?> sourceName,
-            DateTimeOffset now) {
-            var sessionIds = games.SelectMany(g => g.SessionIds ?? []).ToHashSet();
-            var ownSessions = sessions.Where(s => sessionIds.Contains(s.Id)).ToList();
-
-            // Totals cover hidden games, as synced totals do, but the lists never name one.
-            var played = games.Where(g => g.PlayTime > 0).ToList();
-            var listed = games.Where(g => !g.Hidden).ToList();
-            var days = BuildDays(ownSessions, now);
+        /// <param name="stats">A response that has a summary.</param>
+        /// <param name="utcToday">Last day of the chart. The server groups sessions by UTC day.</param>
+        public static GsNativeDashboardData FromStats(StatsRes stats, DateOnly utcToday) {
+            var summary = stats.summary;
+            var days = BuildDays(stats.playtimeByDate ?? [], utcToday);
+            var mostPlayed = TopRows((stats.playtime ?? []).Select(g => (g.gameTitle, g.playtime)));
 
             return new GsNativeDashboardData {
-                TotalPlaytime = FormatDuration(games.Sum(g => (long)g.PlayTime)),
-                GameCount = FormatNumber(games.Count),
-                PlayedCount = FormatNumber(played.Count),
-                SessionCount = FormatNumber(ownSessions.Count),
+                TotalPlaytime = FormatDuration(summary.totalPlaytime),
+                GameCount = FormatNumber(summary.totalGames),
+                PlayedCount = FormatNumber(summary.totalPlayCount),
+                SessionCount = FormatNumber(summary.totalSessions),
+                CurrentStreak = FormatNumber(summary.currentStreak),
+                AchievementCount = FormatNumber(summary.totalAchievementsUnlocked),
                 Days = days,
                 HasRecentActivity = days.Any(d => d.BarHeight > 0),
-                HasPlayedGames = played.Count > 0,
-                MostPlayed = WithBars(listed
-                    .Where(g => g.PlayTime > 0)
-                    .OrderByDescending(g => g.PlayTime)
-                    .Take(ListLength)
-                    .Select(g => (g.Name ?? string.Empty, (long)g.PlayTime))),
-                RecentlyPlayed = listed
-                    .Where(g => g.LastPlayedDate.HasValue)
-                    .OrderByDescending(g => g.LastPlayedDate)
-                    .Take(ListLength)
-                    .Select(g => new Row(
-                        g.Name ?? string.Empty,
-                        g.LastPlayedDate!.Value.ToOffset(now.Offset).ToString("d", CultureInfo.CurrentCulture),
-                        0))
-                    .ToList(),
-                Sources = WithBars(played
-                    .GroupBy(g => sourceName(g) ?? g.LibraryId)
-                    .Select(group => (name: group.Key, seconds: group.Sum(g => (long)g.PlayTime)))
-                    .OrderByDescending(s => s.seconds)
-                    .Take(ListLength))
+                HasPlayedGames = mostPlayed.Count > 0,
+                MostPlayed = mostPlayed,
+                Genres = TopRows((stats.genres ?? []).Select(g => (g.name, g.playtime))),
+                Platforms = TopRows((stats.platforms ?? []).Select(p => (PlatformName(p.name), p.playtime)))
             };
         }
+
+        /// <summary>The server names platforms by id, such as "steam".</summary>
+        internal static string PlatformName(string? id) => id?.ToLowerInvariant() switch {
+            null => string.Empty,
+            "gog" => "GOG",
+            "playstation" => "PlayStation",
+            "battlenet" => "Battle.net",
+            "itch" => "itch.io",
+            _ => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(id.Replace('_', ' '))
+        };
 
         internal static string FormatDuration(long seconds) {
             if (seconds > 0 && seconds < 60) {
@@ -105,16 +94,15 @@ namespace GsPlugin.View {
                 : Loc.native_dashboard_hours_minutes(FormatNumber(hours), FormatNumber(minutes));
         }
 
-        /// <summary>A session counts in full on the day it started.</summary>
-        private static List<Day> BuildDays(IEnumerable<GameSession> sessions, DateTimeOffset now) {
-            var perDay = sessions
-                .Where(s => s.Date.HasValue)
-                .GroupBy(s => s.Date!.Value.ToOffset(now.Offset).Date)
-                .ToDictionary(g => g.Key, g => g.Sum(s => (long)s.Length));
+        private static List<Day> BuildDays(IEnumerable<StatsDayDto> played, DateOnly utcToday) {
+            var perDay = played
+                .Where(d => d.date != null)
+                .GroupBy(d => d.date)
+                .ToDictionary(g => g.Key, g => g.Sum(d => d.playtime));
 
             var dates = Enumerable.Range(0, DayCount)
-                .Select(i => now.Date.AddDays(i - DayCount + 1))
-                .Select(date => (date: date, seconds: perDay.GetValueOrDefault(date)))
+                .Select(i => utcToday.AddDays(i - DayCount + 1))
+                .Select(date => (date, seconds: perDay.GetValueOrDefault(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))))
                 .ToList();
             var max = dates.Max(d => d.seconds);
 
@@ -130,11 +118,16 @@ namespace GsPlugin.View {
             }).ToList();
         }
 
-        private static List<Row> WithBars(IEnumerable<(string name, long seconds)> items) {
-            var list = items.ToList();
+        /// <summary>The largest entries first. The server sorts breakdowns by game count instead.</summary>
+        private static List<Row> TopRows(IEnumerable<(string name, long seconds)> items) {
+            var list = items
+                .Where(i => i.seconds > 0 && !string.IsNullOrEmpty(i.name))
+                .OrderByDescending(i => i.seconds)
+                .Take(ListLength)
+                .ToList();
             var max = list.Count > 0 ? list.Max(i => i.seconds) : 0;
             return list
-                .Select(i => new Row(i.name, FormatDuration(i.seconds), max > 0 ? (double)i.seconds / max : 0))
+                .Select(i => new Row(i.name, FormatDuration(i.seconds), (double)i.seconds / max))
                 .ToList();
         }
 

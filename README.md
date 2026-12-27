@@ -179,7 +179,7 @@ Auth via `x-profile-token` header or `profile_token` parameter.
 Playnite 11 can show either of two dashboards. Pick one under **Settings → Theme & Dashboard**; an open dashboard switches as soon as you save.
 
 - **Web dashboard** (default): the full Game Scrobbler hub. Needs an internet connection.
-- **Native dashboard**: total playtime, the last 14 days, most and recently played games, and playtime by library. It reads your local Playnite library, works offline and follows your Playnite theme.
+- **Native dashboard**: your synced stats from the Game Scrobbler server in your Playnite theme: totals, streak, achievements, the last 14 days, most played games, top genres and playtime by library. Needs an internet connection.
 
 ## Theme Integration
 

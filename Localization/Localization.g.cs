@@ -60,7 +60,7 @@ public static partial class Loc
         return GetString("dashboard_interface_web");
     }
     /// <summary>
-    /// Native dashboard: a quick overview of your Playnite library. Works offline.
+    /// Native dashboard: an overview of your synced stats in your Playnite theme. Needs an internet connection.
     /// </summary>
     public static string dashboard_interface_native()
     {
@@ -984,6 +984,20 @@ public static partial class Loc
         return GetString("native_dashboard_sessions");
     }
     /// <summary>
+    /// Current streak (days)
+    /// </summary>
+    public static string native_dashboard_streak()
+    {
+        return GetString("native_dashboard_streak");
+    }
+    /// <summary>
+    /// Achievements unlocked
+    /// </summary>
+    public static string native_dashboard_achievements()
+    {
+        return GetString("native_dashboard_achievements");
+    }
+    /// <summary>
     /// Playtime in the last 14 days
     /// </summary>
     public static string native_dashboard_activity()
@@ -1005,11 +1019,11 @@ public static partial class Loc
         return GetString("native_dashboard_most_played");
     }
     /// <summary>
-    /// Recently played
+    /// Top genres
     /// </summary>
-    public static string native_dashboard_recently_played()
+    public static string native_dashboard_genres()
     {
-        return GetString("native_dashboard_recently_played");
+        return GetString("native_dashboard_genres");
     }
     /// <summary>
     /// Playtime by library
@@ -1019,18 +1033,39 @@ public static partial class Loc
         return GetString("native_dashboard_by_source");
     }
     /// <summary>
-    /// Based on the games in this Playnite library that Game Scrobbler syncs.
+    /// Synced stats from Game Scrobbler, across every platform on your account. Days are in UTC.
     /// </summary>
     public static string native_dashboard_scope()
     {
         return GetString("native_dashboard_scope");
     }
     /// <summary>
-    /// The dashboard could not be loaded. Check the extension log for details.
+    /// Could not load your stats from Game Scrobbler. Check your internet connection, then select Refresh.
     /// </summary>
     public static string native_dashboard_failed()
     {
         return GetString("native_dashboard_failed");
+    }
+    /// <summary>
+    /// Game Scrobbler has no stats for this installation yet. Link your account in settings or sync your library, then select Refresh.
+    /// </summary>
+    public static string native_dashboard_no_stats()
+    {
+        return GetString("native_dashboard_no_stats");
+    }
+    /// <summary>
+    /// Loading your stats...
+    /// </summary>
+    public static string native_dashboard_loading()
+    {
+        return GetString("native_dashboard_loading");
+    }
+    /// <summary>
+    /// Refresh
+    /// </summary>
+    public static string native_dashboard_refresh()
+    {
+        return GetString("native_dashboard_refresh");
     }
     /// <summary>
     /// < 1 min
@@ -1177,7 +1212,7 @@ public static partial class LocId
     /// </summary>
     public const string dashboard_interface_web = "dashboard_interface_web";
     /// <summary>
-    /// Native dashboard: a quick overview of your Playnite library. Works offline.
+    /// Native dashboard: an overview of your synced stats in your Playnite theme. Needs an internet connection.
     /// </summary>
     public const string dashboard_interface_native = "dashboard_interface_native";
     /// <summary>
@@ -1714,6 +1749,14 @@ public static partial class LocId
     /// </summary>
     public const string native_dashboard_sessions = "native_dashboard_sessions";
     /// <summary>
+    /// Current streak (days)
+    /// </summary>
+    public const string native_dashboard_streak = "native_dashboard_streak";
+    /// <summary>
+    /// Achievements unlocked
+    /// </summary>
+    public const string native_dashboard_achievements = "native_dashboard_achievements";
+    /// <summary>
     /// Playtime in the last 14 days
     /// </summary>
     public const string native_dashboard_activity = "native_dashboard_activity";
@@ -1726,21 +1769,33 @@ public static partial class LocId
     /// </summary>
     public const string native_dashboard_most_played = "native_dashboard_most_played";
     /// <summary>
-    /// Recently played
+    /// Top genres
     /// </summary>
-    public const string native_dashboard_recently_played = "native_dashboard_recently_played";
+    public const string native_dashboard_genres = "native_dashboard_genres";
     /// <summary>
     /// Playtime by library
     /// </summary>
     public const string native_dashboard_by_source = "native_dashboard_by_source";
     /// <summary>
-    /// Based on the games in this Playnite library that Game Scrobbler syncs.
+    /// Synced stats from Game Scrobbler, across every platform on your account. Days are in UTC.
     /// </summary>
     public const string native_dashboard_scope = "native_dashboard_scope";
     /// <summary>
-    /// The dashboard could not be loaded. Check the extension log for details.
+    /// Could not load your stats from Game Scrobbler. Check your internet connection, then select Refresh.
     /// </summary>
     public const string native_dashboard_failed = "native_dashboard_failed";
+    /// <summary>
+    /// Game Scrobbler has no stats for this installation yet. Link your account in settings or sync your library, then select Refresh.
+    /// </summary>
+    public const string native_dashboard_no_stats = "native_dashboard_no_stats";
+    /// <summary>
+    /// Loading your stats...
+    /// </summary>
+    public const string native_dashboard_loading = "native_dashboard_loading";
+    /// <summary>
+    /// Refresh
+    /// </summary>
+    public const string native_dashboard_refresh = "native_dashboard_refresh";
     /// <summary>
     /// < 1 min
     /// </summary>

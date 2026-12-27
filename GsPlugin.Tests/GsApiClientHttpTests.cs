@@ -42,6 +42,54 @@ namespace GsPlugin.Tests {
             }
         }
 
+        // --- GetStats Tests ---
+
+        [Fact]
+        public async Task GetStats_SendsTheTokenAndReadsTheHubPayload() {
+            using (var temp = TempPluginDir.CreateWithDataManager("test-token-abc")) {
+                var handler = new MockHttpHandler {
+                    ResponseBody = "{\"summary\":{\"totalGames\":214,\"totalPlaytime\":7200,\"averageSessionDuration\":12.5,\"totalPlayCount\":90},"
+                        + "\"playtime\":[{\"gameTitle\":\"Portal\",\"playtime\":3600,\"gameId\":7}],"
+                        + "\"genres\":[{\"name\":\"Puzzle\",\"genre\":\"Puzzle\",\"playtime\":3600,\"gameCount\":1,\"topGameIds\":[7]}],"
+                        + "\"playtimeByDate\":[{\"date\":\"2026-03-20\",\"playtime\":60}],\"imageAssets\":{}}"
+                };
+
+                var result = await new GsApiClient(new HttpClient(handler)).GetStats();
+
+                Assert.Equal("https://api.gamescrobbler.com/api/playnite/v2/stats", handler.LastRequest.RequestUri.ToString());
+                Assert.Equal("test-token-abc", Assert.Single(handler.LastRequest.Headers.GetValues("x-playnite-token")));
+                Assert.Equal(214, result.summary.totalGames);
+                Assert.Equal(90, result.summary.totalPlayCount);
+                Assert.Equal("Portal", Assert.Single(result.playtime).gameTitle);
+                Assert.Equal("Puzzle", Assert.Single(result.genres).name);
+                Assert.Equal("2026-03-20", Assert.Single(result.playtimeByDate).date);
+            }
+        }
+
+        [Fact]
+        public async Task GetStats_TellsNoStatsApartFromAFailure() {
+            using (var temp = TempPluginDir.CreateWithDataManager("test-token")) {
+                var handler = new MockHttpHandler { ResponseBody = "{\"success\":true,\"stats\":null,\"reason\":\"not_linked\"}" };
+                var client = new GsApiClient(new HttpClient(handler));
+
+                var empty = await client.GetStats();
+                Assert.Null(empty.summary);
+                Assert.Equal("not_linked", empty.reason);
+
+                handler.StatusCode = HttpStatusCode.InternalServerError;
+                Assert.Null(await client.GetStats());
+            }
+        }
+
+        [Fact]
+        public async Task GetStats_WithoutAToken_SendsNothing() {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                var handler = new MockHttpHandler();
+                Assert.Null(await new GsApiClient(new HttpClient(handler)).GetStats());
+                Assert.Equal(0, handler.CallCount);
+            }
+        }
+
         // --- StartGameSession Tests ---
 
         [Fact]

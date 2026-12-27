@@ -61,19 +61,6 @@
             </Grid>
         </DataTemplate>
 
-        <DataTemplate x:Key="TextRow">
-            <Grid Margin="0,0,0,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Name, Mode=OneTime}" ToolTip="{Binding Name, Mode=OneTime}"
-                           Foreground="{DynamicResource TextBrush}" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Grid.Column="1" Margin="12,0,0,0" Style="{StaticResource Muted}"
-                           Text="{Binding Value, Mode=OneTime}"/>
-            </Grid>
-        </DataTemplate>
-
         <!-- The whole column answers the pointer, not only the bar. -->
         <DataTemplate x:Key="DayColumn">
             <Grid Background="Transparent" ToolTip="{Binding Tooltip, Mode=OneTime}" ToolTipService.InitialShowDelay="100">
@@ -101,6 +88,7 @@
         <StackPanel MaxWidth="1100" Margin="18">
             <DockPanel Margin="6,0,6,12">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="{loc:LocalizedString native_dashboard_refresh}" Click="Refresh_Click" Padding="12,6" Margin="0,0,8,0"/>
                     <Button Content="{loc:LocalizedString menu_sync_library}" Click="Sync_Click" Padding="12,6" Margin="0,0,8,0"/>
                     <Button Content="{loc:LocalizedString menu_open_settings}" Click="OpenSettings_Click" Padding="12,6"/>
                 </StackPanel>
@@ -110,11 +98,10 @@
                 </StackPanel>
             </DockPanel>
 
-            <TextBlock x:Name="ErrorText" Style="{StaticResource Muted}" Margin="6" Visibility="Collapsed"
-                       Text="{loc:LocalizedString native_dashboard_failed}"/>
+            <TextBlock x:Name="MessageText" Style="{StaticResource Muted}" Margin="6" Visibility="Collapsed"/>
 
             <StackPanel x:Name="Body" Visibility="Collapsed">
-                <UniformGrid Rows="1">
+                <UniformGrid Columns="3">
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource Muted}" Text="{loc:LocalizedString native_dashboard_total_playtime}"/>
@@ -137,6 +124,18 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource Muted}" Text="{loc:LocalizedString native_dashboard_sessions}"/>
                         <TextBlock Style="{StaticResource TileValue}" Text="{Binding SessionCount, Mode=OneTime}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" Text="{loc:LocalizedString native_dashboard_streak}"/>
+                        <TextBlock Style="{StaticResource TileValue}" Text="{Binding CurrentStreak, Mode=OneTime}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" Text="{loc:LocalizedString native_dashboard_achievements}"/>
+                        <TextBlock Style="{StaticResource TileValue}" Text="{Binding AchievementCount, Mode=OneTime}"/>
                     </StackPanel>
                 </Border>
                 </UniformGrid>
@@ -176,14 +175,14 @@
                 </Border>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="{loc:LocalizedString native_dashboard_recently_played}"/>
-                        <ItemsControl ItemsSource="{Binding RecentlyPlayed, Mode=OneTime}" ItemTemplate="{StaticResource TextRow}" Focusable="False"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{loc:LocalizedString native_dashboard_genres}"/>
+                        <ItemsControl ItemsSource="{Binding Genres, Mode=OneTime}" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource CardTitle}" Text="{loc:LocalizedString native_dashboard_by_source}"/>
-                        <ItemsControl ItemsSource="{Binding Sources, Mode=OneTime}" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
+                        <ItemsControl ItemsSource="{Binding Platforms, Mode=OneTime}" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
                     </StackPanel>
                 </Border>
                 </UniformGrid>

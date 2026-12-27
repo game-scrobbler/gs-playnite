@@ -461,6 +461,7 @@ namespace GsPlugin.Tests {
         public Task<string> GetDashboardToken() =>
             Task.FromResult("mock-dashboard-token");
 
+        public Task<StatsRes> GetStats() => Task.FromResult<StatsRes>(null);
         public Task<PlayniteNotificationsRes> GetNotifications() =>
             Task.FromResult(new PlayniteNotificationsRes());
 
