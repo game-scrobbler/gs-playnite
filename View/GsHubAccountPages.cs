@@ -26,7 +26,7 @@ namespace GsPlugin.View {
                         new("coop", Loc.hub_social_coop()),
                         new("servers", Loc.hub_social_servers()),
                         new("accounts", Loc.hub_social_accounts())
-                    ])
+                    ]) { IsTabs = true }
                 }
             };
             if (view == "coop") {
@@ -48,7 +48,8 @@ namespace GsPlugin.View {
                     g.Str("title") ?? string.Empty,
                     string.Join(", ", g.Items("friendNames").Where(n => n.ValueKind == JsonValueKind.String).Select(n => n.GetString())),
                     g.Num("avgPlaytimeHours") is { } hours ? Loc.hub_social_average(HubFormat.Hours(hours)) : null,
-                    Open: OpenGame(query, g.Str("gameId"), g.Str("title")))),
+                    Open: OpenGame(query, g.Str("gameId"), g.Str("title")),
+                    IsGame: true)),
                 "servers" => (await GetAsync(hub, "hub/social", ct)).Items("servers.items").Select(s => new HubRow(
                     s.Str("name") ?? string.Empty,
                     HubFormat.Date(s.Date("joinedAt")),
@@ -88,7 +89,8 @@ namespace GsPlugin.View {
                             g.Str("title") ?? string.Empty,
                             g.Num("userPlaytimeHours") is { } mine ? Loc.hub_social_your_time(HubFormat.Hours(mine)) : null,
                             g.Num("playtimeHours") is { } theirs ? HubFormat.Hours(theirs) : null,
-                            Open: OpenGame(detail, g.Str("gameId"), g.Str("title")))).ToList(), Loc.hub_empty())
+                            Open: OpenGame(detail, g.Str("gameId"), g.Str("title")),
+                            IsGame: true)).ToList(), Loc.hub_empty())
                     }
                 };
             });
@@ -118,7 +120,8 @@ namespace GsPlugin.View {
                     g.Str("title") ?? string.Empty,
                     Join(g.Flag("onlineCoop") ? Loc.hub_coop_online() : null, g.Num("maxPlayers") is { } players ? Loc.hub_coop_players(HubFormat.Number(players)) : null),
                     g.Flag("fitsParty") ? Loc.hub_coop_fits() : null,
-                    Open: OpenGame(query, g.Str("gameId"), g.Str("title")))).ToList(), Loc.hub_coop_none()));
+                    Open: OpenGame(query, g.Str("gameId"), g.Str("title")),
+                    IsGame: true)).ToList(), Loc.hub_coop_none()));
             }
 
             content.Blocks.Add(new HubRows(Loc.hub_social_friends(), friends
@@ -137,7 +140,7 @@ namespace GsPlugin.View {
                         new("playing", Loc.hub_account_now_playing()),
                         new("ai", Loc.hub_account_ai()),
                         new("data", Loc.hub_account_data())
-                    ])
+                    ]) { IsTabs = true }
                 }
             };
             await (section switch {

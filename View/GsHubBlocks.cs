@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,6 +17,8 @@ namespace GsPlugin.View {
     /// <summary>What a page of the native dashboard shows. The view has one template per block type.</summary>
     internal sealed class HubContent {
         public List<HubFilter> Filters { get; } = [];
+        public IEnumerable<HubFilter> Tabs => Filters.Where(f => f.IsTabs);
+        public IEnumerable<HubFilter> Choices => Filters.Where(f => !f.IsTabs);
         public List<object> Blocks { get; } = [];
 
         /// <summary>Position in a paged list. <see cref="Total"/> is 0 when the page has none.</summary>
@@ -70,13 +74,19 @@ namespace GsPlugin.View {
     internal sealed record HubOption(string Value, string Label);
 
     /// <summary>A selection above the content. <paramref name="Selected"/> is the current value.</summary>
-    internal sealed record HubFilter(string Key, string Label, string Selected, IReadOnlyList<HubOption> Options);
+    internal sealed record HubFilter(string Key, string Label, string Selected, IReadOnlyList<HubOption> Options) {
+        /// <summary>Shows every option at once. For a page's main selection.</summary>
+        public bool IsTabs { get; init; }
+    }
 
     /// <summary>Something the user can do.</summary>
     /// <param name="Run">Returns an error to show, or null.</param>
     /// <param name="Confirm">A question to ask first, for what cannot be undone or becomes public.</param>
     /// <param name="Done">Shown afterwards. Without it the page is reloaded.</param>
-    internal sealed record HubAction(string Label, Func<CancellationToken, Task<string?>> Run, string? Confirm = null, string? Done = null);
+    internal sealed record HubAction(string Label, Func<CancellationToken, Task<string?>> Run, string? Confirm = null, string? Done = null) {
+        /// <summary>The main thing to do on the page.</summary>
+        public bool IsPrimary { get; init; }
+    }
 
     /// <summary>An input. <see cref="Text"/> follows what the user enters.</summary>
     internal sealed class HubField(string label, string text = "") {
@@ -118,7 +128,10 @@ namespace GsPlugin.View {
         internal const double Height = 800;
     }
 
-    internal sealed record HubTile(string Label, string Value);
+    internal sealed record HubTile(string Label, string Value, string? Note = null) {
+        /// <summary>In full, because a narrow tile cuts it off.</summary>
+        public string Tooltip => string.IsNullOrEmpty(Note) ? $"{Label}: {Value}" : $"{Label}: {Value}, {Note}";
+    }
 
     internal sealed record HubTiles(IReadOnlyList<HubTile> Tiles);
 
@@ -141,18 +154,83 @@ namespace GsPlugin.View {
         public bool HasData => Columns.Any(c => c.BarHeight > 0);
     }
 
-    internal sealed record HubRow(string Title, string? Detail = null, string? Value = null, string? ImageUrl = null, IReadOnlyList<HubAction>? Actions = null, HubAction? Open = null) {
-        private ImageSource? _image;
+    /// <param name="IsGame">The title is a game's, and the image its cover.</param>
+    internal sealed record HubRow(
+        string Title,
+        string? Detail = null,
+        string? Value = null,
+        string? ImageUrl = null,
+        IReadOnlyList<HubAction>? Actions = null,
+        HubAction? Open = null,
+        bool IsGame = false) : INotifyPropertyChanged {
+        private const int CoverWidth = 300;
+        private const int ThumbnailWidth = 80;
 
-        /// <summary>Loaded when the row is bound, which is on the UI thread.</summary>
-        public ImageSource? Image => _image ??= LoadImage();
+        private ImageSource? _image;
+        private bool _isRequested;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        /// <summary>The cover file Playnite already has. Preferred over <see cref="ImageUrl"/>.</summary>
+        public string? LocalCover { get; set; }
+
+        /// <summary>Loaded when the row is bound, which is on the UI thread. A local file follows a moment later.</summary>
+        public ImageSource? Image {
+            get {
+                if (!_isRequested) {
+                    _isRequested = true;
+                    if (LocalCover != null) {
+                        _ = LoadLocalAsync(LocalCover).LogFaults("Showing a local cover failed");
+                    }
+                    else {
+                        _image = Download();
+                    }
+                }
+
+                return _image;
+            }
+        }
+
         public bool HasLink => Open != null;
         public bool HasImage => IsWebImage(ImageUrl);
+        public bool IsFavorite { get; init; }
+
+        /// <summary>Set by the list, so that all its rows line up when only some have an image.</summary>
+        public bool ShowsImage { get; internal set; }
+        public string Initial => Title.FirstOrDefault(char.IsLetterOrDigit) is var c && c != default ? char.ToUpper(c, CultureInfo.CurrentCulture).ToString() : string.Empty;
+        public string CoverTooltip => string.Join("\n", new[] { Title, Detail, Value }.Where(t => !string.IsNullOrEmpty(t)));
+
+        /// <summary>A banner has no link of its own, so opening it becomes a button.</summary>
+        public IEnumerable<HubAction> HeroActions => Open == null ? Actions ?? [] : (Actions ?? []).Prepend(Open with { Label = Loc.hub_open_game(), IsPrimary = true });
 
         internal static bool IsWebImage(string? url) =>
             Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 
-        private ImageSource? LoadImage() {
+        private async Task LoadLocalAsync(string path) {
+            _image = await Task.Run(() => Decode(path)) ?? Download();
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+        }
+
+        /// <summary>Off the UI thread, because a page can have 50 large covers.</summary>
+        private static BitmapImage? Decode(string path) {
+            try {
+                using var file = File.OpenRead(path);
+                var image = new BitmapImage();
+                image.BeginInit();
+                image.CacheOption = BitmapCacheOption.OnLoad;
+                image.DecodePixelWidth = CoverWidth;
+                image.StreamSource = file;
+                image.EndInit();
+                image.Freeze();
+                return image;
+            }
+            catch (Exception ex) {
+                GsLogger.Warn($"Could not read a local cover: {ex.Message}");
+                return null;
+            }
+        }
+
+        private BitmapImage? Download() {
             if (!HasImage) {
                 return null;
             }
@@ -161,7 +239,7 @@ namespace GsPlugin.View {
                 var image = new BitmapImage();
                 image.BeginInit();
                 image.UriSource = new Uri(ImageUrl!);
-                image.DecodePixelWidth = 72;
+                image.DecodePixelWidth = IsGame ? CoverWidth : ThumbnailWidth;
                 image.EndInit();
 
                 // Without a handler a failed download is raised on the dispatcher.
@@ -176,18 +254,55 @@ namespace GsPlugin.View {
         }
     }
 
-    internal sealed record HubRows(string? Title, IReadOnlyList<HubRow> Rows, string EmptyText) {
+    internal enum HubLayout {
+        List,
+
+        /// <summary>A grid of game covers.</summary>
+        Covers,
+
+        /// <summary>One row of game covers, as many as fit.</summary>
+        Shelf,
+
+        /// <summary>A card for each row, for longer texts.</summary>
+        Cards,
+
+        /// <summary>A banner.</summary>
+        Hero
+    }
+
+    internal sealed class HubRows {
+        public HubRows(string? title, IReadOnlyList<HubRow> rows, string emptyText, HubLayout layout = HubLayout.List) {
+            Title = title;
+            Rows = rows;
+            EmptyText = emptyText;
+            Layout = layout;
+            var showsImages = rows.Any(r => r.HasImage || r.IsGame);
+            foreach (var row in rows) {
+                row.ShowsImage = showsImages;
+            }
+        }
+
+        public string? Title { get; }
+        public IReadOnlyList<HubRow> Rows { get; }
+        public string EmptyText { get; }
+        public HubLayout Layout { get; }
         public bool IsEmpty => Rows.Count == 0;
     }
 
-    internal sealed record HubText(string? Title, string Text);
+    internal sealed record HubText(string? Title, string Text) {
+        private const int ArticleLength = 240;
+
+        /// <summary>A short statement to stand out.</summary>
+        public bool IsHeadline { get; init; }
+        public bool IsArticle => !IsHeadline && Text.Length > ArticleLength;
+    }
 
     internal sealed record HubButtons(IReadOnlyList<HubAction> Actions);
 
     /// <summary>Text for figures, in the user's culture.</summary>
     internal static class HubFormat {
         /// <summary>Height in pixels of a chart's longest bar.</summary>
-        internal const double MaxBarHeight = 110;
+        internal const double MaxBarHeight = 124;
 
         public static string Number(double? value) =>
             (value ?? 0).ToString("N0", CultureInfo.CurrentCulture);
@@ -200,6 +315,9 @@ namespace GsPlugin.View {
 
         public static string DateAndTime(DateTimeOffset? value) =>
             value?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? string.Empty;
+
+        public static string Time(DateTimeOffset? value) =>
+            value?.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) ?? string.Empty;
 
         public static string Hours(double? hours) => Duration((hours ?? 0) * 3600);
 

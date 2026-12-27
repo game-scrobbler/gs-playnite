@@ -75,6 +75,8 @@ GsPlugin.cs              — Entry point (namespace: GsPlugin); extends Plugin (
 │   ├── GsHubPages.cs                 — The native hub's tabs and their loaders (P11)
 │   ├── GsHubGamePages.cs, GsHubListPages.cs, GsHubAccountPages.cs — Game, list and account pages (partial GsHubPages)
 │   ├── GsHubUniverse.cs              — Universe map layout (P11)
+│   ├── GsHubLayout.cs                — Column grid and cover shape for those pages (P11)
+│   ├── GsLocalCovers.cs              — Covers Playnite already has on disk, by game title (P11)
 │   ├── GsHubShell.cs                 — Clipboard, browser and file dialogs, replaceable in tests (P11)
 │   ├── GsHubBlocks.cs                — Content blocks those pages are built from (P11)
 │   ├── GsNativeUi.cs                 — Menu, sidebar and search items (P11)
@@ -165,7 +167,7 @@ GsPlugin (entry point, IDisposable)
 - Keep DTOs source-aware: send the raw `plugin_id` (`g.LibraryId`) plus the resolved `source_name`; the backend canonicalizes recognized sources to official plugin ids before writing rows. Until the backend allowlist learns P11 ids, a library whose source name is not a recognized alias cannot sync.
 
 ### Sidebar Dashboard
-- **Two dashboards, chosen in settings** (`UseNativeDashboard`, default false = web): the web hub (`MySidebarView`) and `GsNativeDashboardView`, a WPF version of the same tabs. It must show server data, never figures computed from the local library. The choice stays on the machine; it is not in the dashboard token context.
+- **Two dashboards, chosen in settings** (`UseNativeDashboard`, default false = web): the web hub (`MySidebarView`) and `GsNativeDashboardView`, a WPF version of the same tabs. It must show server data, never figures computed from the local library. Game covers are the one exception: `GsLocalCovers` finds the file Playnite already has by title, and `HubRow` downloads the page's own image link only without one. Do not add a request just to look up covers. The choice stays on the machine; it is not in the dashboard token context.
 - **Native hub session** (`Api/GsHubClient.cs`): kept in memory only, tied to the install ID, identity generation and linked user, and renewed once when it expires. Nothing is sent while `IsTrackingPaused`. `GsHubPages` reads every response field as optional.
 - **This repository is public.** Client code, comments, docs, commits and PR text name only features that are already released to users, and never describe how the server works inside. Anything unreleased stays in the web dashboard, where the server decides who sees it.
 - **Native AI pages** only read cached results when opened. Generating costs money, so it happens only when the user presses "Generate new".

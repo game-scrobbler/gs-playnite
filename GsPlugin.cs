@@ -486,7 +486,8 @@ namespace GsPlugin {
                     new GsHubClient(GetDashboardTokenAsync),
                     (tab) => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings, tab),
                     QueueLibrarySync,
-                    OpenSettings),
+                    OpenSettings,
+                    new GsLocalCovers(() => PlayniteApi.Library.Games, PlayniteApi.Library.GetFullFilePath).Find),
                 _ => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings)
             };
         }

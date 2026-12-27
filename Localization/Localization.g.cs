@@ -1236,6 +1236,27 @@ public static partial class Loc
         return GetString("hub_filter_list");
     }
     /// <summary>
+    /// Layout
+    /// </summary>
+    public static string hub_filter_layout()
+    {
+        return GetString("hub_filter_layout");
+    }
+    /// <summary>
+    /// Covers
+    /// </summary>
+    public static string hub_layout_covers()
+    {
+        return GetString("hub_layout_covers");
+    }
+    /// <summary>
+    /// View game
+    /// </summary>
+    public static string hub_open_game()
+    {
+        return GetString("hub_open_game");
+    }
+    /// <summary>
     /// Rarity
     /// </summary>
     public static string hub_filter_rarity()
@@ -2298,6 +2319,20 @@ public static partial class Loc
     public static string hub_universe_group()
     {
         return GetString("hub_universe_group");
+    }
+    /// <summary>
+    /// Genres
+    /// </summary>
+    public static string hub_universe_genres()
+    {
+        return GetString("hub_universe_genres");
+    }
+    /// <summary>
+    /// Libraries
+    /// </summary>
+    public static string hub_universe_libraries()
+    {
+        return GetString("hub_universe_libraries");
     }
     /// <summary>
     /// Game platforms
@@ -3958,6 +3993,18 @@ public static partial class LocId
     /// </summary>
     public const string hub_filter_list = "hub_filter_list";
     /// <summary>
+    /// Layout
+    /// </summary>
+    public const string hub_filter_layout = "hub_filter_layout";
+    /// <summary>
+    /// Covers
+    /// </summary>
+    public const string hub_layout_covers = "hub_layout_covers";
+    /// <summary>
+    /// View game
+    /// </summary>
+    public const string hub_open_game = "hub_open_game";
+    /// <summary>
     /// Rarity
     /// </summary>
     public const string hub_filter_rarity = "hub_filter_rarity";
@@ -4565,6 +4612,14 @@ public static partial class LocId
     /// Group by
     /// </summary>
     public const string hub_universe_group = "hub_universe_group";
+    /// <summary>
+    /// Genres
+    /// </summary>
+    public const string hub_universe_genres = "hub_universe_genres";
+    /// <summary>
+    /// Libraries
+    /// </summary>
+    public const string hub_universe_libraries = "hub_universe_libraries";
     /// <summary>
     /// Game platforms
     /// </summary>

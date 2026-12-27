@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
@@ -41,10 +42,13 @@ namespace GsPlugin.View {
             }
         }
 
+        private const double NarrowWidth = 900;
+
         private readonly IGsHubClient _hub;
         private readonly Func<string, FrameworkElement> _createWebTab;
         private readonly Action _syncLibrary;
         private readonly Action _openSettings;
+        private readonly Func<string, string?>? _findCover;
         private readonly Dictionary<string, HubQuery> _queries = [];
         private readonly HashSet<string> _webTabs = [];
         private readonly ObservableCollection<ChatMessage> _chat = [];
@@ -59,12 +63,15 @@ namespace GsPlugin.View {
         /// <param name="createWebTab">Creates the web version of the tab with this id.</param>
         /// <param name="syncLibrary">Starts a library sync.</param>
         /// <param name="openSettings">Opens the plugin settings.</param>
-        public GsNativeDashboardView(IGsHubClient hub, Func<string, FrameworkElement> createWebTab, Action syncLibrary, Action openSettings) {
+        /// <param name="findCover">Finds the cover file of a game by its title.</param>
+        public GsNativeDashboardView(IGsHubClient hub, Func<string, FrameworkElement> createWebTab, Action syncLibrary, Action openSettings, Func<string, string?>? findCover = null) {
             InitializeComponent();
+            SizeChanged += View_SizeChanged;
             _hub = hub;
             _createWebTab = createWebTab;
             _syncLibrary = syncLibrary;
             _openSettings = openSettings;
+            _findCover = findCover;
             ChatList.ItemsSource = _chat;
             Navigation.ItemsSource = GsHubPages.Create();
             Navigation.SelectedIndex = 0;
@@ -153,7 +160,9 @@ namespace GsPlugin.View {
                 return;
             }
 
-            ShowMessage(Loc.native_dashboard_loading());
+            // What is on screen stays, dimmed, so a refresh or another filter does not make the page jump.
+            Scroller.Opacity = DataContext == null ? 1 : 0.6;
+            ShowMessage(DataContext == null ? Loc.native_dashboard_loading() : null);
             string? message = null;
             HubContent? content = null;
             try {
@@ -176,8 +185,14 @@ namespace GsPlugin.View {
                 return;
             }
 
+            Scroller.Opacity = 1;
+
             // After a failed refresh the previous content stays, below the message.
             if (content != null) {
+                foreach (var row in content.Blocks.OfType<HubRows>().SelectMany(b => b.Rows).Where(r => r.IsGame)) {
+                    row.LocalCover = _findCover?.Invoke(row.Title);
+                }
+
                 DataContext = content;
                 ShowPager(content);
             }
@@ -204,7 +219,7 @@ namespace GsPlugin.View {
 
         private void Filter_SelectionChanged(object sender, SelectionChangedEventArgs e) {
             // Also raised when a loaded page selects its current values, which changes nothing.
-            if (sender is ComboBox { DataContext: HubFilter filter, SelectedValue: string value }
+            if (sender is Selector { DataContext: HubFilter filter, SelectedValue: string value }
                 && Query.Set(filter.Key, value, filter.Selected)) {
                 Observe(ShowPageAsync());
             }
@@ -240,6 +255,24 @@ namespace GsPlugin.View {
             if (sender is FrameworkElement { DataContext: HubAction action }) {
                 Request(action);
             }
+        }
+
+        private void Cover_Click(object sender, RoutedEventArgs e) => OpenRow(sender);
+
+        /// <summary>The whole row opens it. A click on one of its buttons does not get here.</summary>
+        private void Row_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) => OpenRow(sender);
+
+        private void OpenRow(object sender) {
+            if (sender is FrameworkElement { DataContext: HubRow { Open: { } open } }) {
+                Request(open);
+            }
+        }
+
+        /// <summary>In a narrow window the tabs show only their icons.</summary>
+        private void View_SizeChanged(object sender, SizeChangedEventArgs e) {
+            var isNarrow = e.NewSize.Width < NarrowWidth;
+            Brand.Visibility = Visible(!isNarrow);
+            NavigationColumn.Width = new GridLength(isNarrow ? 66 : 204);
         }
 
         /// <summary>Runs an action, after a confirmation if it asks for one.</summary>

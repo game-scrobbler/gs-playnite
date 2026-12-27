@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -411,11 +412,62 @@ namespace GsPlugin.Tests {
 
             Assert.Equal(["2", "3", "2", "41", "5", "0"], content.Blocks.OfType<HubTiles>().Single().Tiles.Select(t => t.Value.StartsWith("native") ? "2" : t.Value));
             var lists = content.Blocks.OfType<HubBarGroup>().Single().Lists;
-            Assert.Equal(["Hades", "Portal"], lists[0].Bars.Select(b => b.Name));
-            Assert.Equal([1, 0.5], lists[0].Bars.Select(b => b.Share));
-            Assert.Equal(["GOG", "Steam"], lists[2].Bars.Select(b => b.Name));
-            Assert.Equal(["Hades", "Portal"], Rows(content).Select(r => r.Title));
+            Assert.Equal(["GOG", "Steam"], lists[1].Bars.Select(b => b.Name));
+
+            // Most played, play next, latest sessions.
+            Assert.Equal(["Hades", "Portal", "Portal", "Hades"], Rows(content).Select(r => r.Title));
+            Assert.All(Rows(content), r => Assert.True(r.IsGame));
         }
+
+        [Fact]
+        public void Covers_ComeFromPlaynite_BeforeTheWeb() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var file = Path.Combine(temp.Path, "cover.png");
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(
+                1, 1, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, new byte[4], 4)));
+            using (var stream = File.Create(file)) {
+                encoder.Save(stream);
+            }
+
+            var covers = new GsLocalCovers(
+                () => [
+                    new Game { Name = "HADES™", MediaFiles = [new GameMediaFile("Playnite.DesktopCover", "hades/cover.png")] },
+                    new Game { Name = "Portal", MediaFiles = [new GameMediaFile("Playnite.DesktopIcon", "portal/icon.png")] }
+                ],
+                path => path == "hades/cover.png" ? file : throw new InvalidOperationException(path));
+            var view = new GsNativeDashboardView(Hub(), _ => new FakeContent(), () => { }, () => { }, covers.Find);
+            view.Navigate("library");
+            await view.OnActivatedAsync();
+
+            var rows = Rows(Assert.IsType<HubContent>(view.DataContext));
+            var hades = rows.Single(r => r.Title == "Hades");
+            Assert.Equal(file, hades.LocalCover);
+            Assert.All(rows.Where(r => r != hades), r => Assert.Null(r.LocalCover));
+
+            var loaded = new TaskCompletionSource();
+            hades.PropertyChanged += (_, _) => loaded.TrySetResult();
+            Assert.Null(hades.Image);
+            await loaded.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.NotNull(hades.Image);
+        });
+
+        [Theory]
+        [InlineData(1000, 6)]
+        [InlineData(700, 3)]
+        [InlineData(100, 1)]
+        public void Grid_HasNoNearlyEmptyLastRow(double width, int columns) => RunOnSta(() => {
+            var grid = new HubGrid { MinItemWidth = 150, Fills = true };
+            for (var i = 0; i < 6; i++) {
+                grid.Children.Add(new System.Windows.Controls.Border { Height = 50 });
+            }
+
+            grid.Measure(new Size(width, double.PositiveInfinity));
+
+            var rows = 6 / columns;
+            Assert.Equal((rows * 50) + ((rows - 1) * 16), grid.DesiredSize.Height);
+            return Task.CompletedTask;
+        });
 
         [Fact]
         public async Task DailyChart_UsesUtcDays() {

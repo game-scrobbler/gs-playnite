@@ -179,7 +179,7 @@ Auth via `x-profile-token` header or `profile_token` parameter.
 Playnite 11 can show either of two dashboards. Pick one under **Settings → Theme & Dashboard**; an open dashboard switches as soon as you save.
 
 - **Web dashboard** (default): the full Game Scrobbler hub. Needs an internet connection.
-- **Native dashboard**: the same tabs drawn with Playnite's own controls, including game pages, lists, the universe map, chat history, sharing and account settings. All data comes from the Game Scrobbler server, so it needs an internet connection. Signing in to a gaming platform and turning your public page on open the website, and **Web version** shows the web page for any tab.
+- **Native dashboard**: the same tabs drawn with Playnite's own controls, including game pages, lists, the universe map, chat history, sharing and account settings. All data comes from the Game Scrobbler server, so it needs an internet connection; game covers come from your Playnite library when it has them. Signing in to a gaming platform and turning your public page on open the website, and **Web version** shows the web page for any tab.
 
 ## Theme Integration
 
