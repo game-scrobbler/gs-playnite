@@ -1572,7 +1572,7 @@ public static partial class Loc
         return GetString("hub_chat_new");
     }
     /// <summary>
-    /// Game Scrobbler could not answer. If you have not used the AI features before, open the web version to accept the AI terms first.
+    /// Game Scrobbler could not answer. Please try again.
     /// </summary>
     public static string hub_chat_failed()
     {
@@ -1586,7 +1586,7 @@ public static partial class Loc
         return GetString("hub_empty");
     }
     /// <summary>
-    /// This feature uses AI and needs your consent. Select Web version to read and accept the terms, then come back.
+    /// This feature uses AI and needs your consent. Select Generate new to read the terms.
     /// </summary>
     public static string hub_error_ai_consent()
     {
@@ -1726,7 +1726,7 @@ public static partial class Loc
         return GetString("hub_library_last_played", ("date", date));
     }
     /// <summary>
-    /// You have no lists yet. Select Web version to create one.
+    /// You have no lists yet.
     /// </summary>
     public static string hub_lists_none()
     {
@@ -2020,11 +2020,1145 @@ public static partial class Loc
         return GetString("hub_social_shared", ("count", count));
     }
     /// <summary>
-    /// Nothing to show. Select Web version to connect Steam, Xbox or Discord.
+    /// Nothing to show. Connect Steam or Discord under Account settings first.
     /// </summary>
     public static string hub_social_empty()
     {
         return GetString("hub_social_empty");
+    }
+    /// <summary>
+    /// This is not available for your account. If you have not linked a Game Scrobbler account yet, do that in the plugin settings first.
+    /// </summary>
+    public static string hub_error_not_available()
+    {
+        return GetString("hub_error_not_available");
+    }
+    /// <summary>
+    /// Could not copy, because another program is using the clipboard. Please try again.
+    /// </summary>
+    public static string hub_error_copy()
+    {
+        return GetString("hub_error_copy");
+    }
+    /// <summary>
+    /// The file could not be downloaded. Please try again.
+    /// </summary>
+    public static string hub_error_download()
+    {
+        return GetString("hub_error_download");
+    }
+    /// <summary>
+    /// The file could not be saved there. Choose another folder.
+    /// </summary>
+    public static string hub_error_save()
+    {
+        return GetString("hub_error_save");
+    }
+    /// <summary>
+    /// Nothing was saved.
+    /// </summary>
+    public static string hub_nothing_saved()
+    {
+        return GetString("hub_nothing_saved");
+    }
+    /// <summary>
+    /// Back
+    /// </summary>
+    public static string hub_back()
+    {
+        return GetString("hub_back");
+    }
+    /// <summary>
+    /// Cancel
+    /// </summary>
+    public static string hub_cancel()
+    {
+        return GetString("hub_cancel");
+    }
+    /// <summary>
+    /// Save
+    /// </summary>
+    public static string hub_save()
+    {
+        return GetString("hub_save");
+    }
+    /// <summary>
+    /// Saved.
+    /// </summary>
+    public static string hub_saved()
+    {
+        return GetString("hub_saved");
+    }
+    /// <summary>
+    /// Add
+    /// </summary>
+    public static string hub_add()
+    {
+        return GetString("hub_add");
+    }
+    /// <summary>
+    /// Edit
+    /// </summary>
+    public static string hub_edit()
+    {
+        return GetString("hub_edit");
+    }
+    /// <summary>
+    /// Create
+    /// </summary>
+    public static string hub_create()
+    {
+        return GetString("hub_create");
+    }
+    /// <summary>
+    /// Delete
+    /// </summary>
+    public static string hub_delete()
+    {
+        return GetString("hub_delete");
+    }
+    /// <summary>
+    /// Copy text
+    /// </summary>
+    public static string hub_copy()
+    {
+        return GetString("hub_copy");
+    }
+    /// <summary>
+    /// Copied.
+    /// </summary>
+    public static string hub_copied()
+    {
+        return GetString("hub_copied");
+    }
+    /// <summary>
+    /// Connect
+    /// </summary>
+    public static string hub_connect()
+    {
+        return GetString("hub_connect");
+    }
+    /// <summary>
+    /// Opened in your browser. Select Refresh when you are done there.
+    /// </summary>
+    public static string hub_opened_browser()
+    {
+        return GetString("hub_opened_browser");
+    }
+    /// <summary>
+    /// Move up
+    /// </summary>
+    public static string hub_move_up()
+    {
+        return GetString("hub_move_up");
+    }
+    /// <summary>
+    /// Move down
+    /// </summary>
+    public static string hub_move_down()
+    {
+        return GetString("hub_move_down");
+    }
+    /// <summary>
+    /// Not set
+    /// </summary>
+    public static string hub_none()
+    {
+        return GetString("hub_none");
+    }
+    /// <summary>
+    /// On
+    /// </summary>
+    public static string hub_on()
+    {
+        return GetString("hub_on");
+    }
+    /// <summary>
+    /// Off
+    /// </summary>
+    public static string hub_off()
+    {
+        return GetString("hub_off");
+    }
+    /// <summary>
+    /// Turn on
+    /// </summary>
+    public static string hub_turn_on()
+    {
+        return GetString("hub_turn_on");
+    }
+    /// <summary>
+    /// Turn off
+    /// </summary>
+    public static string hub_turn_off()
+    {
+        return GetString("hub_turn_off");
+    }
+    /// <summary>
+    /// Since {$time}
+    /// </summary>
+    public static string hub_playing_since(object time)
+    {
+        return GetString("hub_playing_since", ("time", time));
+    }
+    /// <summary>
+    /// Your status and rating
+    /// </summary>
+    public static string hub_game_yours()
+    {
+        return GetString("hub_game_yours");
+    }
+    /// <summary>
+    /// Your rating (1 to 10)
+    /// </summary>
+    public static string hub_game_rating()
+    {
+        return GetString("hub_game_rating");
+    }
+    /// <summary>
+    /// Times played
+    /// </summary>
+    public static string hub_game_play_count()
+    {
+        return GetString("hub_game_play_count");
+    }
+    /// <summary>
+    /// Main story
+    /// </summary>
+    public static string hub_game_main_story()
+    {
+        return GetString("hub_game_main_story");
+    }
+    /// <summary>
+    /// Completionist
+    /// </summary>
+    public static string hub_game_completionist()
+    {
+        return GetString("hub_game_completionist");
+    }
+    /// <summary>
+    /// Average player
+    /// </summary>
+    public static string hub_game_community()
+    {
+        return GetString("hub_game_community");
+    }
+    /// <summary>
+    /// In this list
+    /// </summary>
+    public static string hub_game_in_list()
+    {
+        return GetString("hub_game_in_list");
+    }
+    /// <summary>
+    /// Open game page
+    /// </summary>
+    public static string hub_game_public_page()
+    {
+        return GetString("hub_game_public_page");
+    }
+    /// <summary>
+    /// Deals
+    /// </summary>
+    public static string hub_deals()
+    {
+        return GetString("hub_deals");
+    }
+    /// <summary>
+    /// There are no deals for games in your library right now.
+    /// </summary>
+    public static string hub_deals_none()
+    {
+        return GetString("hub_deals_none");
+    }
+    /// <summary>
+    /// Regular price {$price}
+    /// </summary>
+    public static string hub_deals_regular(object price)
+    {
+        return GetString("hub_deals_regular", ("price", price));
+    }
+    /// <summary>
+    /// Lowest price so far
+    /// </summary>
+    public static string hub_deals_best()
+    {
+        return GetString("hub_deals_best");
+    }
+    /// <summary>
+    /// Open store
+    /// </summary>
+    public static string hub_deals_open()
+    {
+        return GetString("hub_deals_open");
+    }
+    /// <summary>
+    /// Group by
+    /// </summary>
+    public static string hub_universe_group()
+    {
+        return GetString("hub_universe_group");
+    }
+    /// <summary>
+    /// Game platforms
+    /// </summary>
+    public static string hub_universe_devices()
+    {
+        return GetString("hub_universe_devices");
+    }
+    /// <summary>
+    /// Larger circles mean more playtime. Point at a circle for its name, or select it to open it.
+    /// </summary>
+    public static string hub_universe_hint()
+    {
+        return GetString("hub_universe_hint");
+    }
+    /// <summary>
+    /// Games by playtime
+    /// </summary>
+    public static string hub_stats_playtime_spread()
+    {
+        return GetString("hub_stats_playtime_spread");
+    }
+    /// <summary>
+    /// Backlog
+    /// </summary>
+    public static string hub_stats_backlog()
+    {
+        return GetString("hub_stats_backlog");
+    }
+    /// <summary>
+    /// Playtime by release year
+    /// </summary>
+    public static string hub_stats_release_playtime()
+    {
+        return GetString("hub_stats_release_playtime");
+    }
+    /// <summary>
+    /// Under {$time}
+    /// </summary>
+    public static string hub_bucket_under(object time)
+    {
+        return GetString("hub_bucket_under", ("time", time));
+    }
+    /// <summary>
+    /// Over {$time}
+    /// </summary>
+    public static string hub_bucket_over(object time)
+    {
+        return GetString("hub_bucket_over", ("time", time));
+    }
+    /// <summary>
+    /// {$from} to {$to}
+    /// </summary>
+    public static string hub_bucket_range(object from, object to)
+    {
+        return GetString("hub_bucket_range", ("from", from), ("to", to));
+    }
+    /// <summary>
+    /// Saved conversations
+    /// </summary>
+    public static string hub_chat_history()
+    {
+        return GetString("hub_chat_history");
+    }
+    /// <summary>
+    /// Current conversation
+    /// </summary>
+    public static string hub_chat_current()
+    {
+        return GetString("hub_chat_current");
+    }
+    /// <summary>
+    /// There are no saved conversations.
+    /// </summary>
+    public static string hub_chat_none()
+    {
+        return GetString("hub_chat_none");
+    }
+    /// <summary>
+    /// Delete the conversation "{$title}"? This cannot be undone.
+    /// </summary>
+    public static string hub_chat_delete_confirm(object title)
+    {
+        return GetString("hub_chat_delete_confirm", ("title", title));
+    }
+    /// <summary>
+    /// One-time consent for the AI features
+    /// </summary>
+    public static string hub_consent_title()
+    {
+        return GetString("hub_consent_title");
+    }
+    /// <summary>
+    /// What we share with the AI:
+    /// </summary>
+    public static string hub_consent_shared()
+    {
+        return GetString("hub_consent_shared");
+    }
+    /// <summary>
+    /// Game names, playtime, genres, and other library metadata
+    /// </summary>
+    public static string hub_consent_shared_library()
+    {
+        return GetString("hub_consent_shared_library");
+    }
+    /// <summary>
+    /// Achievement data (if available)
+    /// </summary>
+    public static string hub_consent_shared_achievements()
+    {
+        return GetString("hub_consent_shared_achievements");
+    }
+    /// <summary>
+    /// Your display name, but not your email address or account IDs
+    /// </summary>
+    public static string hub_consent_shared_name()
+    {
+        return GetString("hub_consent_shared_name");
+    }
+    /// <summary>
+    /// Your gaming data is sent to OpenAI through Vercel's AI gateway to generate your result. We store results and chats on our servers until they are replaced or deleted. We never sell your data, and we do not use it to train AI models. You can revoke consent at any time in your settings. This does not delete existing AI data. In Chat you can permanently delete saved chats. To permanently delete all your AI data, use "Delete My Data" in your settings; this also deletes your account and gaming data.
+    /// </summary>
+    public static string hub_consent_privacy()
+    {
+        return GetString("hub_consent_privacy");
+    }
+    /// <summary>
+    /// This is a one-time consent. All AI features will be unlocked.
+    /// </summary>
+    public static string hub_consent_scope()
+    {
+        return GetString("hub_consent_scope");
+    }
+    /// <summary>
+    /// I agree, unlock AI features
+    /// </summary>
+    public static string hub_consent_agree()
+    {
+        return GetString("hub_consent_agree");
+    }
+    /// <summary>
+    /// You have agreed to the AI terms below.
+    /// </summary>
+    public static string hub_consent_given()
+    {
+        return GetString("hub_consent_given");
+    }
+    /// <summary>
+    /// You have not agreed to the AI terms below, so the AI features are locked.
+    /// </summary>
+    public static string hub_consent_not_given()
+    {
+        return GetString("hub_consent_not_given");
+    }
+    /// <summary>
+    /// Withdraw consent
+    /// </summary>
+    public static string hub_consent_withdraw()
+    {
+        return GetString("hub_consent_withdraw");
+    }
+    /// <summary>
+    /// Withdraw your consent? The AI features are locked until you agree again. Existing AI texts and chats are kept.
+    /// </summary>
+    public static string hub_consent_withdraw_confirm()
+    {
+        return GetString("hub_consent_withdraw_confirm");
+    }
+    /// <summary>
+    /// Create public link
+    /// </summary>
+    public static string hub_share_create()
+    {
+        return GetString("hub_share_create");
+    }
+    /// <summary>
+    /// Create a public link? Anyone who has it can see this Wrapped until you stop sharing it.
+    /// </summary>
+    public static string hub_share_create_confirm()
+    {
+        return GetString("hub_share_create_confirm");
+    }
+    /// <summary>
+    /// Copy link
+    /// </summary>
+    public static string hub_share_copy()
+    {
+        return GetString("hub_share_copy");
+    }
+    /// <summary>
+    /// Open in browser
+    /// </summary>
+    public static string hub_share_open()
+    {
+        return GetString("hub_share_open");
+    }
+    /// <summary>
+    /// Show my name
+    /// </summary>
+    public static string hub_share_show_name()
+    {
+        return GetString("hub_share_show_name");
+    }
+    /// <summary>
+    /// Hide my name
+    /// </summary>
+    public static string hub_share_hide_name()
+    {
+        return GetString("hub_share_hide_name");
+    }
+    /// <summary>
+    /// Stop sharing
+    /// </summary>
+    public static string hub_share_stop()
+    {
+        return GetString("hub_share_stop");
+    }
+    /// <summary>
+    /// Stop sharing? The public link stops working.
+    /// </summary>
+    public static string hub_share_stop_confirm()
+    {
+        return GetString("hub_share_stop_confirm");
+    }
+    /// <summary>
+    /// Save image
+    /// </summary>
+    public static string hub_share_save_card()
+    {
+        return GetString("hub_share_save_card");
+    }
+    /// <summary>
+    /// New list
+    /// </summary>
+    public static string hub_lists_new()
+    {
+        return GetString("hub_lists_new");
+    }
+    /// <summary>
+    /// Edit list
+    /// </summary>
+    public static string hub_lists_edit()
+    {
+        return GetString("hub_lists_edit");
+    }
+    /// <summary>
+    /// Description
+    /// </summary>
+    public static string hub_lists_description()
+    {
+        return GetString("hub_lists_description");
+    }
+    /// <summary>
+    /// Enter a name first.
+    /// </summary>
+    public static string hub_lists_name_missing()
+    {
+        return GetString("hub_lists_name_missing");
+    }
+    /// <summary>
+    /// Delete the list "{$name}"? This cannot be undone.
+    /// </summary>
+    public static string hub_lists_delete_confirm(object name)
+    {
+        return GetString("hub_lists_delete_confirm", ("name", name));
+    }
+    /// <summary>
+    /// Add a game
+    /// </summary>
+    public static string hub_lists_add_game()
+    {
+        return GetString("hub_lists_add_game");
+    }
+    /// <summary>
+    /// Added {$title}.
+    /// </summary>
+    public static string hub_lists_added(object title)
+    {
+        return GetString("hub_lists_added", ("title", title));
+    }
+    /// <summary>
+    /// Search for a game to add it to this list.
+    /// </summary>
+    public static string hub_lists_search_hint()
+    {
+        return GetString("hub_lists_search_hint");
+    }
+    /// <summary>
+    /// No games found.
+    /// </summary>
+    public static string hub_lists_not_found()
+    {
+        return GetString("hub_lists_not_found");
+    }
+    /// <summary>
+    /// Note
+    /// </summary>
+    public static string hub_lists_note()
+    {
+        return GetString("hub_lists_note");
+    }
+    /// <summary>
+    /// Choose how you finished this game. It then leaves the list.
+    /// </summary>
+    public static string hub_lists_finish_hint()
+    {
+        return GetString("hub_lists_finish_hint");
+    }
+    /// <summary>
+    /// Import
+    /// </summary>
+    public static string hub_import()
+    {
+        return GetString("hub_import");
+    }
+    /// <summary>
+    /// Wishlists of your connected accounts
+    /// </summary>
+    public static string hub_import_wishlists()
+    {
+        return GetString("hub_import_wishlists");
+    }
+    /// <summary>
+    /// {$platform} wishlist
+    /// </summary>
+    public static string hub_import_wishlist(object platform)
+    {
+        return GetString("hub_import_wishlist", ("platform", platform));
+    }
+    /// <summary>
+    /// No Steam or GOG account is connected.
+    /// </summary>
+    public static string hub_import_no_accounts()
+    {
+        return GetString("hub_import_no_accounts");
+    }
+    /// <summary>
+    /// Import a file
+    /// </summary>
+    public static string hub_import_file()
+    {
+        return GetString("hub_import_file");
+    }
+    /// <summary>
+    /// Exported from
+    /// </summary>
+    public static string hub_import_format()
+    {
+        return GetString("hub_import_format");
+    }
+    /// <summary>
+    /// Other (CSV or JSON)
+    /// </summary>
+    public static string hub_import_generic()
+    {
+        return GetString("hub_import_generic");
+    }
+    /// <summary>
+    /// Choose file
+    /// </summary>
+    public static string hub_import_choose()
+    {
+        return GetString("hub_import_choose");
+    }
+    /// <summary>
+    /// No file was chosen.
+    /// </summary>
+    public static string hub_import_no_file()
+    {
+        return GetString("hub_import_no_file");
+    }
+    /// <summary>
+    /// The file is empty or larger than 1 MB.
+    /// </summary>
+    public static string hub_import_too_large()
+    {
+        return GetString("hub_import_too_large");
+    }
+    /// <summary>
+    /// The file could not be read.
+    /// </summary>
+    public static string hub_import_unreadable()
+    {
+        return GetString("hub_import_unreadable");
+    }
+    /// <summary>
+    /// Preview import
+    /// </summary>
+    public static string hub_import_preview()
+    {
+        return GetString("hub_import_preview");
+    }
+    /// <summary>
+    /// Import these games
+    /// </summary>
+    public static string hub_import_apply()
+    {
+        return GetString("hub_import_apply");
+    }
+    /// <summary>
+    /// Nothing has been changed yet. Only games that were found are added.
+    /// </summary>
+    public static string hub_import_apply_hint()
+    {
+        return GetString("hub_import_apply_hint");
+    }
+    /// <summary>
+    /// {$matched} of {$total} games found
+    /// </summary>
+    public static string hub_import_matched(object matched, object total)
+    {
+        return GetString("hub_import_matched", ("matched", matched), ("total", total));
+    }
+    /// <summary>
+    /// Found
+    /// </summary>
+    public static string hub_import_found()
+    {
+        return GetString("hub_import_found");
+    }
+    /// <summary>
+    /// Not found
+    /// </summary>
+    public static string hub_import_not_found()
+    {
+        return GetString("hub_import_not_found");
+    }
+    /// <summary>
+    /// New games
+    /// </summary>
+    public static string hub_import_new()
+    {
+        return GetString("hub_import_new");
+    }
+    /// <summary>
+    /// Already in the list
+    /// </summary>
+    public static string hub_import_present()
+    {
+        return GetString("hub_import_present");
+    }
+    /// <summary>
+    /// User name
+    /// </summary>
+    public static string hub_import_username()
+    {
+        return GetString("hub_import_username");
+    }
+    /// <summary>
+    /// Web API key
+    /// </summary>
+    public static string hub_import_key()
+    {
+        return GetString("hub_import_key");
+    }
+    /// <summary>
+    /// Disconnect
+    /// </summary>
+    public static string hub_disconnect()
+    {
+        return GetString("hub_disconnect");
+    }
+    /// <summary>
+    /// Disconnect {$name}? Data that was already synced is kept.
+    /// </summary>
+    public static string hub_disconnect_confirm(object name)
+    {
+        return GetString("hub_disconnect_confirm", ("name", name));
+    }
+    /// <summary>
+    /// Disconnect and delete data
+    /// </summary>
+    public static string hub_disconnect_delete()
+    {
+        return GetString("hub_disconnect_delete");
+    }
+    /// <summary>
+    /// Disconnect {$name} and delete everything synced from it? This cannot be undone.
+    /// </summary>
+    public static string hub_disconnect_delete_confirm(object name)
+    {
+        return GetString("hub_disconnect_delete_confirm", ("name", name));
+    }
+    /// <summary>
+    /// Refresh friends
+    /// </summary>
+    public static string hub_social_refresh()
+    {
+        return GetString("hub_social_refresh");
+    }
+    /// <summary>
+    /// Co-op planner
+    /// </summary>
+    public static string hub_social_coop()
+    {
+        return GetString("hub_social_coop");
+    }
+    /// <summary>
+    /// Games in common
+    /// </summary>
+    public static string hub_social_both()
+    {
+        return GetString("hub_social_both");
+    }
+    /// <summary>
+    /// You: {$time}
+    /// </summary>
+    public static string hub_social_your_time(object time)
+    {
+        return GetString("hub_social_your_time", ("time", time));
+    }
+    /// <summary>
+    /// Add 2 to {$max} friends to see games that all of you own.
+    /// </summary>
+    public static string hub_coop_hint(object max)
+    {
+        return GetString("hub_coop_hint", ("max", max));
+    }
+    /// <summary>
+    /// You can select up to {$max} friends.
+    /// </summary>
+    public static string hub_coop_full(object max)
+    {
+        return GetString("hub_coop_full", ("max", max));
+    }
+    /// <summary>
+    /// Games for {$count} players
+    /// </summary>
+    public static string hub_coop_games(object count)
+    {
+        return GetString("hub_coop_games", ("count", count));
+    }
+    /// <summary>
+    /// No multiplayer games in common were found.
+    /// </summary>
+    public static string hub_coop_none()
+    {
+        return GetString("hub_coop_none");
+    }
+    /// <summary>
+    /// Online co-op
+    /// </summary>
+    public static string hub_coop_online()
+    {
+        return GetString("hub_coop_online");
+    }
+    /// <summary>
+    /// Up to {$count} players
+    /// </summary>
+    public static string hub_coop_players(object count)
+    {
+        return GetString("hub_coop_players", ("count", count));
+    }
+    /// <summary>
+    /// Fits your group
+    /// </summary>
+    public static string hub_coop_fits()
+    {
+        return GetString("hub_coop_fits");
+    }
+    /// <summary>
+    /// Selected
+    /// </summary>
+    public static string hub_coop_selected()
+    {
+        return GetString("hub_coop_selected");
+    }
+    /// <summary>
+    /// Connected accounts
+    /// </summary>
+    public static string hub_account_connected()
+    {
+        return GetString("hub_account_connected");
+    }
+    /// <summary>
+    /// Public page
+    /// </summary>
+    public static string hub_account_public_page()
+    {
+        return GetString("hub_account_public_page");
+    }
+    /// <summary>
+    /// Now playing
+    /// </summary>
+    public static string hub_account_now_playing()
+    {
+        return GetString("hub_account_now_playing");
+    }
+    /// <summary>
+    /// AI features
+    /// </summary>
+    public static string hub_account_ai()
+    {
+        return GetString("hub_account_ai");
+    }
+    /// <summary>
+    /// Your data
+    /// </summary>
+    public static string hub_account_data()
+    {
+        return GetString("hub_account_data");
+    }
+    /// <summary>
+    /// No accounts are connected.
+    /// </summary>
+    public static string hub_account_none()
+    {
+        return GetString("hub_account_none");
+    }
+    /// <summary>
+    /// Connect more
+    /// </summary>
+    public static string hub_account_more()
+    {
+        return GetString("hub_account_more");
+    }
+    /// <summary>
+    /// There is nothing else to connect.
+    /// </summary>
+    public static string hub_account_all_connected()
+    {
+        return GetString("hub_account_all_connected");
+    }
+    /// <summary>
+    /// You sign in to a platform on its own website, so Connect opens Game Scrobbler in your browser.
+    /// </summary>
+    public static string hub_account_connect_hint()
+    {
+        return GetString("hub_account_connect_hint");
+    }
+    /// <summary>
+    /// Last sync failed
+    /// </summary>
+    public static string hub_account_error()
+    {
+        return GetString("hub_account_error");
+    }
+    /// <summary>
+    /// Synced {$time}
+    /// </summary>
+    public static string hub_account_synced(object time)
+    {
+        return GetString("hub_account_synced", ("time", time));
+    }
+    /// <summary>
+    /// Sync now
+    /// </summary>
+    public static string hub_account_sync()
+    {
+        return GetString("hub_account_sync");
+    }
+    /// <summary>
+    /// Name shown for this account
+    /// </summary>
+    public static string hub_account_label()
+    {
+        return GetString("hub_account_label");
+    }
+    /// <summary>
+    /// Who can see it
+    /// </summary>
+    public static string hub_account_privacy()
+    {
+        return GetString("hub_account_privacy");
+    }
+    /// <summary>
+    /// This is your main account, so it cannot be disconnected.
+    /// </summary>
+    public static string hub_account_primary()
+    {
+        return GetString("hub_account_primary");
+    }
+    /// <summary>
+    /// Everyone
+    /// </summary>
+    public static string hub_privacy_public()
+    {
+        return GetString("hub_privacy_public");
+    }
+    /// <summary>
+    /// Friends only
+    /// </summary>
+    public static string hub_privacy_friends()
+    {
+        return GetString("hub_privacy_friends");
+    }
+    /// <summary>
+    /// Only me
+    /// </summary>
+    public static string hub_privacy_private()
+    {
+        return GetString("hub_privacy_private");
+    }
+    /// <summary>
+    /// Your page address
+    /// </summary>
+    public static string hub_profile_handle_title()
+    {
+        return GetString("hub_profile_handle_title");
+    }
+    /// <summary>
+    /// Handle (gamescrobbler.com/@handle)
+    /// </summary>
+    public static string hub_profile_handle()
+    {
+        return GetString("hub_profile_handle");
+    }
+    /// <summary>
+    /// Change your handle? Links to @{$handle} stop working.
+    /// </summary>
+    public static string hub_profile_change_confirm(object handle)
+    {
+        return GetString("hub_profile_change_confirm", ("handle", handle));
+    }
+    /// <summary>
+    /// Give up handle
+    /// </summary>
+    public static string hub_profile_release()
+    {
+        return GetString("hub_profile_release");
+    }
+    /// <summary>
+    /// Give up @{$handle}? Links to it stop working, and someone else can take it later.
+    /// </summary>
+    public static string hub_profile_release_confirm(object handle)
+    {
+        return GetString("hub_profile_release_confirm", ("handle", handle));
+    }
+    /// <summary>
+    /// This handle is taken.
+    /// </summary>
+    public static string hub_profile_taken()
+    {
+        return GetString("hub_profile_taken");
+    }
+    /// <summary>
+    /// A handle needs {$min} to {$max} characters.
+    /// </summary>
+    public static string hub_profile_length(object min, object max)
+    {
+        return GetString("hub_profile_length", ("min", min), ("max", max));
+    }
+    /// <summary>
+    /// This handle cannot be used. Try letters and numbers only.
+    /// </summary>
+    public static string hub_profile_invalid()
+    {
+        return GetString("hub_profile_invalid");
+    }
+    /// <summary>
+    /// Your public page is off. It can only be turned on from the website.
+    /// </summary>
+    public static string hub_profile_off()
+    {
+        return GetString("hub_profile_off");
+    }
+    /// <summary>
+    /// Open website settings
+    /// </summary>
+    public static string hub_profile_turn_on()
+    {
+        return GetString("hub_profile_turn_on");
+    }
+    /// <summary>
+    /// What your public page shows
+    /// </summary>
+    public static string hub_profile_sections()
+    {
+        return GetString("hub_profile_sections");
+    }
+    /// <summary>
+    /// Appear in search engines
+    /// </summary>
+    public static string hub_profile_indexing()
+    {
+        return GetString("hub_profile_indexing");
+    }
+    /// <summary>
+    /// Share what I am playing
+    /// </summary>
+    public static string hub_playing_share()
+    {
+        return GetString("hub_playing_share");
+    }
+    /// <summary>
+    /// Anyone with the link can see the game you are playing.
+    /// </summary>
+    public static string hub_playing_share_hint()
+    {
+        return GetString("hub_playing_share_hint");
+    }
+    /// <summary>
+    /// Copy image link
+    /// </summary>
+    public static string hub_playing_copy_image()
+    {
+        return GetString("hub_playing_copy_image");
+    }
+    /// <summary>
+    /// Copy Markdown
+    /// </summary>
+    public static string hub_playing_copy_markdown()
+    {
+        return GetString("hub_playing_copy_markdown");
+    }
+    /// <summary>
+    /// Replace link
+    /// </summary>
+    public static string hub_playing_rotate()
+    {
+        return GetString("hub_playing_rotate");
+    }
+    /// <summary>
+    /// Replace the link? Everywhere you used the old one, it stops working.
+    /// </summary>
+    public static string hub_playing_rotate_confirm()
+    {
+        return GetString("hub_playing_rotate_confirm");
+    }
+    /// <summary>
+    /// Wishlist history
+    /// </summary>
+    public static string hub_data_wishlist()
+    {
+        return GetString("hub_data_wishlist");
+    }
+    /// <summary>
+    /// Keeps a record of when games were added to and removed from your wishlist.
+    /// </summary>
+    public static string hub_data_wishlist_hint()
+    {
+        return GetString("hub_data_wishlist_hint");
+    }
+    /// <summary>
+    /// Export
+    /// </summary>
+    public static string hub_data_export()
+    {
+        return GetString("hub_data_export");
+    }
+    /// <summary>
+    /// Save a copy of your Game Scrobbler data as a JSON file.
+    /// </summary>
+    public static string hub_data_export_hint()
+    {
+        return GetString("hub_data_export_hint");
+    }
+    /// <summary>
+    /// Save my data
+    /// </summary>
+    public static string hub_data_export_save()
+    {
+        return GetString("hub_data_export_save");
+    }
+    /// <summary>
+    /// To delete your data, use Delete My Data in the plugin settings.
+    /// </summary>
+    public static string hub_data_delete_hint()
+    {
+        return GetString("hub_data_delete_hint");
     }
     /// <summary>
     /// Game Scrobbler library sync
@@ -3016,7 +4150,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_chat_new = "hub_chat_new";
     /// <summary>
-    /// Game Scrobbler could not answer. If you have not used the AI features before, open the web version to accept the AI terms first.
+    /// Game Scrobbler could not answer. Please try again.
     /// </summary>
     public const string hub_chat_failed = "hub_chat_failed";
     /// <summary>
@@ -3024,7 +4158,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_empty = "hub_empty";
     /// <summary>
-    /// This feature uses AI and needs your consent. Select Web version to read and accept the terms, then come back.
+    /// This feature uses AI and needs your consent. Select Generate new to read the terms.
     /// </summary>
     public const string hub_error_ai_consent = "hub_error_ai_consent";
     /// <summary>
@@ -3104,7 +4238,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_library_last_played = "hub_library_last_played";
     /// <summary>
-    /// You have no lists yet. Select Web version to create one.
+    /// You have no lists yet.
     /// </summary>
     public const string hub_lists_none = "hub_lists_none";
     /// <summary>
@@ -3272,9 +4406,657 @@ public static partial class LocId
     /// </summary>
     public const string hub_social_shared = "hub_social_shared";
     /// <summary>
-    /// Nothing to show. Select Web version to connect Steam, Xbox or Discord.
+    /// Nothing to show. Connect Steam or Discord under Account settings first.
     /// </summary>
     public const string hub_social_empty = "hub_social_empty";
+    /// <summary>
+    /// This is not available for your account. If you have not linked a Game Scrobbler account yet, do that in the plugin settings first.
+    /// </summary>
+    public const string hub_error_not_available = "hub_error_not_available";
+    /// <summary>
+    /// Could not copy, because another program is using the clipboard. Please try again.
+    /// </summary>
+    public const string hub_error_copy = "hub_error_copy";
+    /// <summary>
+    /// The file could not be downloaded. Please try again.
+    /// </summary>
+    public const string hub_error_download = "hub_error_download";
+    /// <summary>
+    /// The file could not be saved there. Choose another folder.
+    /// </summary>
+    public const string hub_error_save = "hub_error_save";
+    /// <summary>
+    /// Nothing was saved.
+    /// </summary>
+    public const string hub_nothing_saved = "hub_nothing_saved";
+    /// <summary>
+    /// Back
+    /// </summary>
+    public const string hub_back = "hub_back";
+    /// <summary>
+    /// Cancel
+    /// </summary>
+    public const string hub_cancel = "hub_cancel";
+    /// <summary>
+    /// Save
+    /// </summary>
+    public const string hub_save = "hub_save";
+    /// <summary>
+    /// Saved.
+    /// </summary>
+    public const string hub_saved = "hub_saved";
+    /// <summary>
+    /// Add
+    /// </summary>
+    public const string hub_add = "hub_add";
+    /// <summary>
+    /// Edit
+    /// </summary>
+    public const string hub_edit = "hub_edit";
+    /// <summary>
+    /// Create
+    /// </summary>
+    public const string hub_create = "hub_create";
+    /// <summary>
+    /// Delete
+    /// </summary>
+    public const string hub_delete = "hub_delete";
+    /// <summary>
+    /// Copy text
+    /// </summary>
+    public const string hub_copy = "hub_copy";
+    /// <summary>
+    /// Copied.
+    /// </summary>
+    public const string hub_copied = "hub_copied";
+    /// <summary>
+    /// Connect
+    /// </summary>
+    public const string hub_connect = "hub_connect";
+    /// <summary>
+    /// Opened in your browser. Select Refresh when you are done there.
+    /// </summary>
+    public const string hub_opened_browser = "hub_opened_browser";
+    /// <summary>
+    /// Move up
+    /// </summary>
+    public const string hub_move_up = "hub_move_up";
+    /// <summary>
+    /// Move down
+    /// </summary>
+    public const string hub_move_down = "hub_move_down";
+    /// <summary>
+    /// Not set
+    /// </summary>
+    public const string hub_none = "hub_none";
+    /// <summary>
+    /// On
+    /// </summary>
+    public const string hub_on = "hub_on";
+    /// <summary>
+    /// Off
+    /// </summary>
+    public const string hub_off = "hub_off";
+    /// <summary>
+    /// Turn on
+    /// </summary>
+    public const string hub_turn_on = "hub_turn_on";
+    /// <summary>
+    /// Turn off
+    /// </summary>
+    public const string hub_turn_off = "hub_turn_off";
+    /// <summary>
+    /// Since {$time}
+    /// </summary>
+    public const string hub_playing_since = "hub_playing_since";
+    /// <summary>
+    /// Your status and rating
+    /// </summary>
+    public const string hub_game_yours = "hub_game_yours";
+    /// <summary>
+    /// Your rating (1 to 10)
+    /// </summary>
+    public const string hub_game_rating = "hub_game_rating";
+    /// <summary>
+    /// Times played
+    /// </summary>
+    public const string hub_game_play_count = "hub_game_play_count";
+    /// <summary>
+    /// Main story
+    /// </summary>
+    public const string hub_game_main_story = "hub_game_main_story";
+    /// <summary>
+    /// Completionist
+    /// </summary>
+    public const string hub_game_completionist = "hub_game_completionist";
+    /// <summary>
+    /// Average player
+    /// </summary>
+    public const string hub_game_community = "hub_game_community";
+    /// <summary>
+    /// In this list
+    /// </summary>
+    public const string hub_game_in_list = "hub_game_in_list";
+    /// <summary>
+    /// Open game page
+    /// </summary>
+    public const string hub_game_public_page = "hub_game_public_page";
+    /// <summary>
+    /// Deals
+    /// </summary>
+    public const string hub_deals = "hub_deals";
+    /// <summary>
+    /// There are no deals for games in your library right now.
+    /// </summary>
+    public const string hub_deals_none = "hub_deals_none";
+    /// <summary>
+    /// Regular price {$price}
+    /// </summary>
+    public const string hub_deals_regular = "hub_deals_regular";
+    /// <summary>
+    /// Lowest price so far
+    /// </summary>
+    public const string hub_deals_best = "hub_deals_best";
+    /// <summary>
+    /// Open store
+    /// </summary>
+    public const string hub_deals_open = "hub_deals_open";
+    /// <summary>
+    /// Group by
+    /// </summary>
+    public const string hub_universe_group = "hub_universe_group";
+    /// <summary>
+    /// Game platforms
+    /// </summary>
+    public const string hub_universe_devices = "hub_universe_devices";
+    /// <summary>
+    /// Larger circles mean more playtime. Point at a circle for its name, or select it to open it.
+    /// </summary>
+    public const string hub_universe_hint = "hub_universe_hint";
+    /// <summary>
+    /// Games by playtime
+    /// </summary>
+    public const string hub_stats_playtime_spread = "hub_stats_playtime_spread";
+    /// <summary>
+    /// Backlog
+    /// </summary>
+    public const string hub_stats_backlog = "hub_stats_backlog";
+    /// <summary>
+    /// Playtime by release year
+    /// </summary>
+    public const string hub_stats_release_playtime = "hub_stats_release_playtime";
+    /// <summary>
+    /// Under {$time}
+    /// </summary>
+    public const string hub_bucket_under = "hub_bucket_under";
+    /// <summary>
+    /// Over {$time}
+    /// </summary>
+    public const string hub_bucket_over = "hub_bucket_over";
+    /// <summary>
+    /// {$from} to {$to}
+    /// </summary>
+    public const string hub_bucket_range = "hub_bucket_range";
+    /// <summary>
+    /// Saved conversations
+    /// </summary>
+    public const string hub_chat_history = "hub_chat_history";
+    /// <summary>
+    /// Current conversation
+    /// </summary>
+    public const string hub_chat_current = "hub_chat_current";
+    /// <summary>
+    /// There are no saved conversations.
+    /// </summary>
+    public const string hub_chat_none = "hub_chat_none";
+    /// <summary>
+    /// Delete the conversation "{$title}"? This cannot be undone.
+    /// </summary>
+    public const string hub_chat_delete_confirm = "hub_chat_delete_confirm";
+    /// <summary>
+    /// One-time consent for the AI features
+    /// </summary>
+    public const string hub_consent_title = "hub_consent_title";
+    /// <summary>
+    /// What we share with the AI:
+    /// </summary>
+    public const string hub_consent_shared = "hub_consent_shared";
+    /// <summary>
+    /// Game names, playtime, genres, and other library metadata
+    /// </summary>
+    public const string hub_consent_shared_library = "hub_consent_shared_library";
+    /// <summary>
+    /// Achievement data (if available)
+    /// </summary>
+    public const string hub_consent_shared_achievements = "hub_consent_shared_achievements";
+    /// <summary>
+    /// Your display name, but not your email address or account IDs
+    /// </summary>
+    public const string hub_consent_shared_name = "hub_consent_shared_name";
+    /// <summary>
+    /// Your gaming data is sent to OpenAI through Vercel's AI gateway to generate your result. We store results and chats on our servers until they are replaced or deleted. We never sell your data, and we do not use it to train AI models. You can revoke consent at any time in your settings. This does not delete existing AI data. In Chat you can permanently delete saved chats. To permanently delete all your AI data, use "Delete My Data" in your settings; this also deletes your account and gaming data.
+    /// </summary>
+    public const string hub_consent_privacy = "hub_consent_privacy";
+    /// <summary>
+    /// This is a one-time consent. All AI features will be unlocked.
+    /// </summary>
+    public const string hub_consent_scope = "hub_consent_scope";
+    /// <summary>
+    /// I agree, unlock AI features
+    /// </summary>
+    public const string hub_consent_agree = "hub_consent_agree";
+    /// <summary>
+    /// You have agreed to the AI terms below.
+    /// </summary>
+    public const string hub_consent_given = "hub_consent_given";
+    /// <summary>
+    /// You have not agreed to the AI terms below, so the AI features are locked.
+    /// </summary>
+    public const string hub_consent_not_given = "hub_consent_not_given";
+    /// <summary>
+    /// Withdraw consent
+    /// </summary>
+    public const string hub_consent_withdraw = "hub_consent_withdraw";
+    /// <summary>
+    /// Withdraw your consent? The AI features are locked until you agree again. Existing AI texts and chats are kept.
+    /// </summary>
+    public const string hub_consent_withdraw_confirm = "hub_consent_withdraw_confirm";
+    /// <summary>
+    /// Create public link
+    /// </summary>
+    public const string hub_share_create = "hub_share_create";
+    /// <summary>
+    /// Create a public link? Anyone who has it can see this Wrapped until you stop sharing it.
+    /// </summary>
+    public const string hub_share_create_confirm = "hub_share_create_confirm";
+    /// <summary>
+    /// Copy link
+    /// </summary>
+    public const string hub_share_copy = "hub_share_copy";
+    /// <summary>
+    /// Open in browser
+    /// </summary>
+    public const string hub_share_open = "hub_share_open";
+    /// <summary>
+    /// Show my name
+    /// </summary>
+    public const string hub_share_show_name = "hub_share_show_name";
+    /// <summary>
+    /// Hide my name
+    /// </summary>
+    public const string hub_share_hide_name = "hub_share_hide_name";
+    /// <summary>
+    /// Stop sharing
+    /// </summary>
+    public const string hub_share_stop = "hub_share_stop";
+    /// <summary>
+    /// Stop sharing? The public link stops working.
+    /// </summary>
+    public const string hub_share_stop_confirm = "hub_share_stop_confirm";
+    /// <summary>
+    /// Save image
+    /// </summary>
+    public const string hub_share_save_card = "hub_share_save_card";
+    /// <summary>
+    /// New list
+    /// </summary>
+    public const string hub_lists_new = "hub_lists_new";
+    /// <summary>
+    /// Edit list
+    /// </summary>
+    public const string hub_lists_edit = "hub_lists_edit";
+    /// <summary>
+    /// Description
+    /// </summary>
+    public const string hub_lists_description = "hub_lists_description";
+    /// <summary>
+    /// Enter a name first.
+    /// </summary>
+    public const string hub_lists_name_missing = "hub_lists_name_missing";
+    /// <summary>
+    /// Delete the list "{$name}"? This cannot be undone.
+    /// </summary>
+    public const string hub_lists_delete_confirm = "hub_lists_delete_confirm";
+    /// <summary>
+    /// Add a game
+    /// </summary>
+    public const string hub_lists_add_game = "hub_lists_add_game";
+    /// <summary>
+    /// Added {$title}.
+    /// </summary>
+    public const string hub_lists_added = "hub_lists_added";
+    /// <summary>
+    /// Search for a game to add it to this list.
+    /// </summary>
+    public const string hub_lists_search_hint = "hub_lists_search_hint";
+    /// <summary>
+    /// No games found.
+    /// </summary>
+    public const string hub_lists_not_found = "hub_lists_not_found";
+    /// <summary>
+    /// Note
+    /// </summary>
+    public const string hub_lists_note = "hub_lists_note";
+    /// <summary>
+    /// Choose how you finished this game. It then leaves the list.
+    /// </summary>
+    public const string hub_lists_finish_hint = "hub_lists_finish_hint";
+    /// <summary>
+    /// Import
+    /// </summary>
+    public const string hub_import = "hub_import";
+    /// <summary>
+    /// Wishlists of your connected accounts
+    /// </summary>
+    public const string hub_import_wishlists = "hub_import_wishlists";
+    /// <summary>
+    /// {$platform} wishlist
+    /// </summary>
+    public const string hub_import_wishlist = "hub_import_wishlist";
+    /// <summary>
+    /// No Steam or GOG account is connected.
+    /// </summary>
+    public const string hub_import_no_accounts = "hub_import_no_accounts";
+    /// <summary>
+    /// Import a file
+    /// </summary>
+    public const string hub_import_file = "hub_import_file";
+    /// <summary>
+    /// Exported from
+    /// </summary>
+    public const string hub_import_format = "hub_import_format";
+    /// <summary>
+    /// Other (CSV or JSON)
+    /// </summary>
+    public const string hub_import_generic = "hub_import_generic";
+    /// <summary>
+    /// Choose file
+    /// </summary>
+    public const string hub_import_choose = "hub_import_choose";
+    /// <summary>
+    /// No file was chosen.
+    /// </summary>
+    public const string hub_import_no_file = "hub_import_no_file";
+    /// <summary>
+    /// The file is empty or larger than 1 MB.
+    /// </summary>
+    public const string hub_import_too_large = "hub_import_too_large";
+    /// <summary>
+    /// The file could not be read.
+    /// </summary>
+    public const string hub_import_unreadable = "hub_import_unreadable";
+    /// <summary>
+    /// Preview import
+    /// </summary>
+    public const string hub_import_preview = "hub_import_preview";
+    /// <summary>
+    /// Import these games
+    /// </summary>
+    public const string hub_import_apply = "hub_import_apply";
+    /// <summary>
+    /// Nothing has been changed yet. Only games that were found are added.
+    /// </summary>
+    public const string hub_import_apply_hint = "hub_import_apply_hint";
+    /// <summary>
+    /// {$matched} of {$total} games found
+    /// </summary>
+    public const string hub_import_matched = "hub_import_matched";
+    /// <summary>
+    /// Found
+    /// </summary>
+    public const string hub_import_found = "hub_import_found";
+    /// <summary>
+    /// Not found
+    /// </summary>
+    public const string hub_import_not_found = "hub_import_not_found";
+    /// <summary>
+    /// New games
+    /// </summary>
+    public const string hub_import_new = "hub_import_new";
+    /// <summary>
+    /// Already in the list
+    /// </summary>
+    public const string hub_import_present = "hub_import_present";
+    /// <summary>
+    /// User name
+    /// </summary>
+    public const string hub_import_username = "hub_import_username";
+    /// <summary>
+    /// Web API key
+    /// </summary>
+    public const string hub_import_key = "hub_import_key";
+    /// <summary>
+    /// Disconnect
+    /// </summary>
+    public const string hub_disconnect = "hub_disconnect";
+    /// <summary>
+    /// Disconnect {$name}? Data that was already synced is kept.
+    /// </summary>
+    public const string hub_disconnect_confirm = "hub_disconnect_confirm";
+    /// <summary>
+    /// Disconnect and delete data
+    /// </summary>
+    public const string hub_disconnect_delete = "hub_disconnect_delete";
+    /// <summary>
+    /// Disconnect {$name} and delete everything synced from it? This cannot be undone.
+    /// </summary>
+    public const string hub_disconnect_delete_confirm = "hub_disconnect_delete_confirm";
+    /// <summary>
+    /// Refresh friends
+    /// </summary>
+    public const string hub_social_refresh = "hub_social_refresh";
+    /// <summary>
+    /// Co-op planner
+    /// </summary>
+    public const string hub_social_coop = "hub_social_coop";
+    /// <summary>
+    /// Games in common
+    /// </summary>
+    public const string hub_social_both = "hub_social_both";
+    /// <summary>
+    /// You: {$time}
+    /// </summary>
+    public const string hub_social_your_time = "hub_social_your_time";
+    /// <summary>
+    /// Add 2 to {$max} friends to see games that all of you own.
+    /// </summary>
+    public const string hub_coop_hint = "hub_coop_hint";
+    /// <summary>
+    /// You can select up to {$max} friends.
+    /// </summary>
+    public const string hub_coop_full = "hub_coop_full";
+    /// <summary>
+    /// Games for {$count} players
+    /// </summary>
+    public const string hub_coop_games = "hub_coop_games";
+    /// <summary>
+    /// No multiplayer games in common were found.
+    /// </summary>
+    public const string hub_coop_none = "hub_coop_none";
+    /// <summary>
+    /// Online co-op
+    /// </summary>
+    public const string hub_coop_online = "hub_coop_online";
+    /// <summary>
+    /// Up to {$count} players
+    /// </summary>
+    public const string hub_coop_players = "hub_coop_players";
+    /// <summary>
+    /// Fits your group
+    /// </summary>
+    public const string hub_coop_fits = "hub_coop_fits";
+    /// <summary>
+    /// Selected
+    /// </summary>
+    public const string hub_coop_selected = "hub_coop_selected";
+    /// <summary>
+    /// Connected accounts
+    /// </summary>
+    public const string hub_account_connected = "hub_account_connected";
+    /// <summary>
+    /// Public page
+    /// </summary>
+    public const string hub_account_public_page = "hub_account_public_page";
+    /// <summary>
+    /// Now playing
+    /// </summary>
+    public const string hub_account_now_playing = "hub_account_now_playing";
+    /// <summary>
+    /// AI features
+    /// </summary>
+    public const string hub_account_ai = "hub_account_ai";
+    /// <summary>
+    /// Your data
+    /// </summary>
+    public const string hub_account_data = "hub_account_data";
+    /// <summary>
+    /// No accounts are connected.
+    /// </summary>
+    public const string hub_account_none = "hub_account_none";
+    /// <summary>
+    /// Connect more
+    /// </summary>
+    public const string hub_account_more = "hub_account_more";
+    /// <summary>
+    /// There is nothing else to connect.
+    /// </summary>
+    public const string hub_account_all_connected = "hub_account_all_connected";
+    /// <summary>
+    /// You sign in to a platform on its own website, so Connect opens Game Scrobbler in your browser.
+    /// </summary>
+    public const string hub_account_connect_hint = "hub_account_connect_hint";
+    /// <summary>
+    /// Last sync failed
+    /// </summary>
+    public const string hub_account_error = "hub_account_error";
+    /// <summary>
+    /// Synced {$time}
+    /// </summary>
+    public const string hub_account_synced = "hub_account_synced";
+    /// <summary>
+    /// Sync now
+    /// </summary>
+    public const string hub_account_sync = "hub_account_sync";
+    /// <summary>
+    /// Name shown for this account
+    /// </summary>
+    public const string hub_account_label = "hub_account_label";
+    /// <summary>
+    /// Who can see it
+    /// </summary>
+    public const string hub_account_privacy = "hub_account_privacy";
+    /// <summary>
+    /// This is your main account, so it cannot be disconnected.
+    /// </summary>
+    public const string hub_account_primary = "hub_account_primary";
+    /// <summary>
+    /// Everyone
+    /// </summary>
+    public const string hub_privacy_public = "hub_privacy_public";
+    /// <summary>
+    /// Friends only
+    /// </summary>
+    public const string hub_privacy_friends = "hub_privacy_friends";
+    /// <summary>
+    /// Only me
+    /// </summary>
+    public const string hub_privacy_private = "hub_privacy_private";
+    /// <summary>
+    /// Your page address
+    /// </summary>
+    public const string hub_profile_handle_title = "hub_profile_handle_title";
+    /// <summary>
+    /// Handle (gamescrobbler.com/@handle)
+    /// </summary>
+    public const string hub_profile_handle = "hub_profile_handle";
+    /// <summary>
+    /// Change your handle? Links to @{$handle} stop working.
+    /// </summary>
+    public const string hub_profile_change_confirm = "hub_profile_change_confirm";
+    /// <summary>
+    /// Give up handle
+    /// </summary>
+    public const string hub_profile_release = "hub_profile_release";
+    /// <summary>
+    /// Give up @{$handle}? Links to it stop working, and someone else can take it later.
+    /// </summary>
+    public const string hub_profile_release_confirm = "hub_profile_release_confirm";
+    /// <summary>
+    /// This handle is taken.
+    /// </summary>
+    public const string hub_profile_taken = "hub_profile_taken";
+    /// <summary>
+    /// A handle needs {$min} to {$max} characters.
+    /// </summary>
+    public const string hub_profile_length = "hub_profile_length";
+    /// <summary>
+    /// This handle cannot be used. Try letters and numbers only.
+    /// </summary>
+    public const string hub_profile_invalid = "hub_profile_invalid";
+    /// <summary>
+    /// Your public page is off. It can only be turned on from the website.
+    /// </summary>
+    public const string hub_profile_off = "hub_profile_off";
+    /// <summary>
+    /// Open website settings
+    /// </summary>
+    public const string hub_profile_turn_on = "hub_profile_turn_on";
+    /// <summary>
+    /// What your public page shows
+    /// </summary>
+    public const string hub_profile_sections = "hub_profile_sections";
+    /// <summary>
+    /// Appear in search engines
+    /// </summary>
+    public const string hub_profile_indexing = "hub_profile_indexing";
+    /// <summary>
+    /// Share what I am playing
+    /// </summary>
+    public const string hub_playing_share = "hub_playing_share";
+    /// <summary>
+    /// Anyone with the link can see the game you are playing.
+    /// </summary>
+    public const string hub_playing_share_hint = "hub_playing_share_hint";
+    /// <summary>
+    /// Copy image link
+    /// </summary>
+    public const string hub_playing_copy_image = "hub_playing_copy_image";
+    /// <summary>
+    /// Copy Markdown
+    /// </summary>
+    public const string hub_playing_copy_markdown = "hub_playing_copy_markdown";
+    /// <summary>
+    /// Replace link
+    /// </summary>
+    public const string hub_playing_rotate = "hub_playing_rotate";
+    /// <summary>
+    /// Replace the link? Everywhere you used the old one, it stops working.
+    /// </summary>
+    public const string hub_playing_rotate_confirm = "hub_playing_rotate_confirm";
+    /// <summary>
+    /// Wishlist history
+    /// </summary>
+    public const string hub_data_wishlist = "hub_data_wishlist";
+    /// <summary>
+    /// Keeps a record of when games were added to and removed from your wishlist.
+    /// </summary>
+    public const string hub_data_wishlist_hint = "hub_data_wishlist_hint";
+    /// <summary>
+    /// Export
+    /// </summary>
+    public const string hub_data_export = "hub_data_export";
+    /// <summary>
+    /// Save a copy of your Game Scrobbler data as a JSON file.
+    /// </summary>
+    public const string hub_data_export_hint = "hub_data_export_hint";
+    /// <summary>
+    /// Save my data
+    /// </summary>
+    public const string hub_data_export_save = "hub_data_export_save";
+    /// <summary>
+    /// To delete your data, use Delete My Data in the plugin settings.
+    /// </summary>
+    public const string hub_data_delete_hint = "hub_data_delete_hint";
     /// <summary>
     /// Game Scrobbler library sync
     /// </summary>

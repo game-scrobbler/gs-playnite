@@ -19,23 +19,31 @@ namespace GsPlugin.Api {
     }
 
     internal interface IGsHubClient {
-        /// <summary>Calls <c>/api/dashboard/{path}</c> as the account behind this install. Never throws for a failed request.</summary>
+        /// <summary>
+        /// Sends a request as the account behind this install. A path that starts with a slash
+        /// counts from the site root. Never throws for a failed request.
+        /// </summary>
         Task<HubResponse> SendAsync(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default);
 
         /// <summary>Posts and yields the JSON payload of every server-sent event.</summary>
         /// <exception cref="HttpRequestException">The request was refused or the connection failed.</exception>
         IAsyncEnumerable<JsonElement> StreamAsync(string path, object body, CancellationToken cancellationToken = default);
+
+        /// <summary>Reads a file, or null when that failed.</summary>
+        Task<byte[]?> DownloadAsync(string path, CancellationToken cancellationToken = default);
     }
 
     /// <summary>
-    /// Reads and writes the same endpoints as the web hub. They need a user session rather than
-    /// the install token, so this does what the hub page does in the WebView2: it exchanges a
-    /// dashboard token for a session cookie. The cookie stays in memory.
+    /// Signs in the way the dashboard page does and keeps the session in memory only.
     ///
     /// Bypasses the shared circuit breaker, because it only feeds a view.
     /// </summary>
     internal sealed class GsHubClient : IGsHubClient {
         internal static readonly Uri BaseUri = new("https://gamescrobbler.com/");
+        internal const string AiConsentPath = "/api/consent/ai";
+
+        /// <summary>Names the text in the hub_consent_* strings. Change both together.</summary>
+        private const string AiConsentVersion = "3";
         private static readonly HttpClient _defaultHttpClient = new(new HttpClientHandler {
             // The session cookie is handled here, and must not follow a redirect to another host.
             UseCookies = false,
@@ -48,7 +56,9 @@ namespace GsPlugin.Api {
         /// <summary>The account can change with any of these, and the session must not outlive it.</summary>
         private sealed record SessionOwner(string InstallId, int Generation, string? LinkedUserId);
 
-        private sealed record Session(SessionOwner Owner, CookieContainer Cookies);
+        private sealed record Session(SessionOwner Owner, CookieContainer Cookies) {
+            public string? UserId { get; set; }
+        }
 
         private readonly Func<Task<string?>> _getDashboardToken;
         private readonly HttpClient _httpClient;
@@ -89,6 +99,19 @@ namespace GsPlugin.Api {
             }
         }
 
+        public async Task<byte[]?> DownloadAsync(string path, CancellationToken cancellationToken = default) {
+            try {
+                using var response = await SendWithSessionAsync(HttpMethod.Get, path, null, HttpCompletionOption.ResponseContentRead, cancellationToken).ConfigureAwait(false);
+                return response is { IsSuccessStatusCode: true }
+                    ? await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false)
+                    : null;
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested && IsTransportFailure(ex)) {
+                GsLogger.Warn($"Hub download {PathOnly(path)} failed: {ex.Message}");
+                return null;
+            }
+        }
+
         public async IAsyncEnumerable<JsonElement> StreamAsync(string path, object body, [EnumeratorCancellation] CancellationToken cancellationToken = default) {
             using var response = await SendWithSessionAsync(HttpMethod.Post, path, body, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false)
                 ?? throw new HttpRequestException("No hub session");
@@ -114,11 +137,21 @@ namespace GsPlugin.Api {
                     return null;
                 }
 
-                var uri = new Uri(BaseUri, "api/dashboard/" + path);
-                using var request = new HttpRequestMessage(method, uri);
-                request.Headers.Add("Cookie", session.Cookies.GetCookieHeader(uri));
-                if (body != null) {
-                    request.Content = JsonContent(body);
+                using var request = CreateRequest(session, method, path);
+                if (method != HttpMethod.Get) {
+                    // Changes are bound to the account they were made for.
+                    session.UserId ??= await GetUserIdAsync(session, cancellationToken).ConfigureAwait(false);
+                    if (session.UserId != null) {
+                        request.Headers.Add("x-gs-expected-user", session.UserId);
+                    }
+
+                    if (path == AiConsentPath && method == HttpMethod.Post) {
+                        request.Headers.Add("x-gs-ai-consent-version", AiConsentVersion);
+                    }
+
+                    if (body != null || method != HttpMethod.Delete) {
+                        request.Content = JsonContent(body ?? new { });
+                    }
                 }
 
                 var response = await _httpClient.SendAsync(request, completion, cancellationToken).ConfigureAwait(false);
@@ -137,6 +170,23 @@ namespace GsPlugin.Api {
                 response.Dispose();
                 rejected = session;
             }
+        }
+
+        private static HttpRequestMessage CreateRequest(Session session, HttpMethod method, string path) {
+            var uri = new Uri(BaseUri, path.StartsWith('/') ? path : "/api/dashboard/" + path);
+            if (uri.Host != BaseUri.Host) {
+                throw new ArgumentException("Not a hub path", nameof(path));
+            }
+
+            var request = new HttpRequestMessage(method, uri);
+            request.Headers.Add("Cookie", session.Cookies.GetCookieHeader(uri));
+            return request;
+        }
+
+        private async Task<string?> GetUserIdAsync(Session session, CancellationToken cancellationToken) {
+            using var request = CreateRequest(session, HttpMethod.Get, "/api/auth/get-session");
+            using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            return Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false)).Str("user.id");
         }
 
         /// <summary>Returns the shared session, creating one if there is none, or only the rejected one.</summary>

@@ -118,6 +118,35 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task Changes_NameTheAccount_WhichIsReadOnce() {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var expected = new List<string>();
+            var hub = new FakeHub {
+                Answer = r => {
+                    if (r.RequestUri!.AbsolutePath == "/api/auth/get-session") {
+                        return Json("{\"user\":{\"id\":\"u1\"}}");
+                    }
+
+                    expected.Add($"{r.Method} {r.RequestUri.AbsolutePath} {(r.Headers.TryGetValues("x-gs-expected-user", out var id) ? id.Single() : "-")}");
+                    return Json("{}");
+                }
+            };
+            var client = Client(hub);
+
+            await client.SendAsync(HttpMethod.Get, "hub/stats");
+            await client.SendAsync(HttpMethod.Put, "hub/handle", new { handle = "me" });
+            await client.SendAsync(HttpMethod.Post, "/api/accounts/a1/sync");
+
+            Assert.Equal(["GET /api/dashboard/hub/stats -", "PUT /api/dashboard/hub/handle u1", "POST /api/accounts/a1/sync u1"], expected);
+            Assert.Single(hub.Requests, r => r.request.EndsWith("/api/auth/get-session"));
+            Assert.Equal("{}", hub.Requests[^1].body);
+
+            // The session cookie must never reach another host.
+            await Assert.ThrowsAsync<ArgumentException>(() => client.SendAsync(HttpMethod.Get, "//evil.example/x"));
+            Assert.DoesNotContain(hub.Requests, r => r.request.Contains("evil"));
+        }
+
+        [Fact]
         public async Task Stream_YieldsEveryEvent() {
             using var temp = TempPluginDir.CreateWithDataManager("install-token");
             var hub = new FakeHub { Answer = _ => Json(": ping\n\ndata: {\"type\":\"start\"}\n\ndata: {\"type\":\"token\",\"token\":\"Hi\"}\n\ndata: [DONE]\n\n") };

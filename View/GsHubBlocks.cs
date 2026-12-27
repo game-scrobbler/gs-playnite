@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using GsPlugin.Api;
 using GsPlugin.Infrastructure;
 using Playnite;
 
@@ -22,9 +23,32 @@ namespace GsPlugin.View {
         public long Total { get; init; }
     }
 
-    /// <summary>What the user has selected on a page.</summary>
+    internal delegate Task<HubContent> HubLoader(IGsHubClient hub, HubQuery query, CancellationToken cancellationToken);
+
+    /// <summary>What the user has selected on a page, and the detail page opened from it.</summary>
     internal sealed class HubQuery {
         private readonly Dictionary<string, string> _values = [];
+        private HubQuery? _parent;
+        private HubQuery? _detail;
+
+        /// <summary>Set on a detail page. A tab uses its <see cref="HubPage"/> instead.</summary>
+        public string? Title { get; private init; }
+        public HubLoader? Load { get; private init; }
+        public bool HasSearch { get; private init; }
+
+        /// <summary>The page to show: the last opened one.</summary>
+        public HubQuery Current => _detail?.Current ?? this;
+        public bool IsDetail => _parent != null;
+
+        public void Open(string title, HubLoader load, bool hasSearch = false) =>
+            _detail = new HubQuery { Title = title, Load = load, HasSearch = hasSearch, _parent = this };
+
+        /// <summary>Returns to the page this one was opened from.</summary>
+        public void Close() {
+            if (_parent != null) {
+                _parent._detail = null;
+            }
+        }
 
         public int Offset { get; set; }
         public string Search { get; set; } = string.Empty;
@@ -48,9 +72,51 @@ namespace GsPlugin.View {
     /// <summary>A selection above the content. <paramref name="Selected"/> is the current value.</summary>
     internal sealed record HubFilter(string Key, string Label, string Selected, IReadOnlyList<HubOption> Options);
 
-    /// <summary>Something the user can do. The page is reloaded afterwards.</summary>
+    /// <summary>Something the user can do.</summary>
     /// <param name="Run">Returns an error to show, or null.</param>
-    internal sealed record HubAction(string Label, Func<CancellationToken, Task<string?>> Run);
+    /// <param name="Confirm">A question to ask first, for what cannot be undone or becomes public.</param>
+    /// <param name="Done">Shown afterwards. Without it the page is reloaded.</param>
+    internal sealed record HubAction(string Label, Func<CancellationToken, Task<string?>> Run, string? Confirm = null, string? Done = null);
+
+    /// <summary>An input. <see cref="Text"/> follows what the user enters.</summary>
+    internal sealed class HubField(string label, string text = "") {
+        public string Label { get; } = label;
+        public string Text { get; set; } = text;
+        public int MaxLength { get; init; } = 200;
+        public bool IsMultiline { get; init; }
+        public bool IsSecret { get; init; }
+
+        /// <summary>Turns the input into a selection of these.</summary>
+        public IReadOnlyList<HubOption>? Options { get; init; }
+
+        /// <summary>What the drop-down binds to, so an unused one cannot clear the text.</summary>
+        public string? Choice {
+            get => Text;
+            set {
+                if (IsChoice && value != null) {
+                    Text = value;
+                }
+            }
+        }
+
+        public bool IsChoice => Options != null;
+        public bool IsText => !IsChoice && !IsSecret;
+        public double MinHeight => IsMultiline ? 90 : 0;
+        public TextWrapping Wrapping => IsMultiline ? TextWrapping.Wrap : TextWrapping.NoWrap;
+    }
+
+    internal sealed record HubForm(string? Title, IReadOnlyList<HubField> Fields, HubAction Submit);
+
+    /// <summary>A circle of the universe graph, placed on a canvas of <see cref="HubGraph.Width"/>.</summary>
+    internal sealed record HubNode(double X, double Y, double Size, string Label, string Tooltip, bool IsGroup, bool ShowsLabel, HubAction? Open) {
+        public double Left => X - (Size / 2);
+        public double Top => Y - (Size / 2);
+    }
+
+    internal sealed record HubGraph(Geometry Links, IReadOnlyList<HubNode> Nodes) {
+        internal const double Width = 1100;
+        internal const double Height = 800;
+    }
 
     internal sealed record HubTile(string Label, string Value);
 
@@ -75,11 +141,12 @@ namespace GsPlugin.View {
         public bool HasData => Columns.Any(c => c.BarHeight > 0);
     }
 
-    internal sealed record HubRow(string Title, string? Detail = null, string? Value = null, string? ImageUrl = null, IReadOnlyList<HubAction>? Actions = null) {
+    internal sealed record HubRow(string Title, string? Detail = null, string? Value = null, string? ImageUrl = null, IReadOnlyList<HubAction>? Actions = null, HubAction? Open = null) {
         private ImageSource? _image;
 
         /// <summary>Loaded when the row is bound, which is on the UI thread.</summary>
         public ImageSource? Image => _image ??= LoadImage();
+        public bool HasLink => Open != null;
         public bool HasImage => IsWebImage(ImageUrl);
 
         internal static bool IsWebImage(string? url) =>

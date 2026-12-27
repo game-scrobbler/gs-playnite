@@ -21,7 +21,7 @@ namespace GsPlugin.View {
     /// alternative to the web hub in <see cref="MySidebarView"/>, chosen in settings.
     ///
     /// <see cref="GsHubPages"/> decides what a page shows. Every page can also be switched to its
-    /// web version, which covers the tabs and features that exist only there.
+    /// web version.
     /// </summary>
     internal partial class GsNativeDashboardView : UserControl, IGsDashboardContent, IDisposable {
         /// <summary>One message of the chat. The answer grows while it arrives.</summary>
@@ -51,7 +51,8 @@ namespace GsPlugin.View {
         private CancellationTokenSource? _load;
         private CancellationTokenSource? _chatRequest;
         private string? _conversationId;
-        private string? _shownPageId;
+        private HubQuery? _shown;
+        private HubAction? _pendingAction;
         private bool _busy;
 
         /// <param name="hub">Reads and changes the hub's data.</param>
@@ -74,17 +75,21 @@ namespace GsPlugin.View {
 
         internal HubPage Page => (HubPage)Navigation.SelectedItem;
 
-        private HubQuery Query {
+        /// <summary>The selection of the page that is open in the current tab.</summary>
+        internal HubQuery Query {
             get {
                 if (!_queries.TryGetValue(Page.Id, out var query)) {
                     _queries[Page.Id] = query = new HubQuery();
                 }
 
-                return query;
+                return query.Current;
             }
         }
 
-        private bool ShowsWeb => _webTabs.Contains(Page.Id) || (Page.Load == null && !Page.IsChat);
+        private bool ShowsWeb => _webTabs.Contains(Page.Id);
+
+        /// <summary>The conversation itself, rather than the saved ones or a page opened from it.</summary>
+        private bool ShowsChat => Page.IsChat && !Query.IsDetail && Query.Get(GsHubPages.ChatView) != GsHubPages.ChatHistory;
 
         /// <summary>Reloads every time the dashboard is shown.</summary>
         public Task OnActivatedAsync() => ShowPageAsync();
@@ -111,26 +116,30 @@ namespace GsPlugin.View {
             var page = Page;
             var query = Query;
             var web = ShowsWeb;
+            var chat = ShowsChat;
 
-            if (_shownPageId != page.Id) {
+            if (_shown != query) {
                 // Never leave another page's content under this page's title.
-                _shownPageId = page.Id;
+                _shown = query;
                 DataContext = null;
                 Scroller.ScrollToTop();
             }
 
-            PageTitle.Text = page.Title;
+            PageTitle.Text = query.Title ?? page.Title;
             SyncStatusText.Text = GsPluginSettingsViewModel.LastSyncStatus;
-            SearchPanel.Visibility = Visible(page.HasSearch && !web);
+            BackButton.Visibility = Visible(query.IsDetail && !web);
+            SearchPanel.Visibility = Visible(!web && !chat && (query.IsDetail ? query.HasSearch : page.HasSearch));
             SearchBox.Text = query.Search;
             NativeActions.Visibility = Visible(!web);
-            RefreshButton.Visibility = Visible(!page.IsChat);
-            NewChatButton.Visibility = Visible(page.IsChat);
-            ToggleWebButton.Visibility = Visible(page.Load != null || page.IsChat);
+            RefreshButton.Visibility = Visible(!chat);
+            NewChatButton.Visibility = Visible(chat);
+            ChatHistoryButton.Visibility = Visible(page.IsChat && !query.IsDetail);
+            ChatHistoryButton.Content = chat ? Loc.hub_chat_history() : Loc.hub_chat_current();
             ToggleWebButton.Content = web ? Loc.hub_native_version() : Loc.hub_web_version();
-            Scroller.Visibility = Visible(!web && !page.IsChat);
-            ChatPanel.Visibility = Visible(!web && page.IsChat);
+            Scroller.Visibility = Visible(!web && !chat);
+            ChatPanel.Visibility = Visible(!web && chat);
             WebHost.Visibility = Visible(web);
+            CancelConfirmation();
             ShowMessage(null);
 
             if (web) {
@@ -139,7 +148,8 @@ namespace GsPlugin.View {
             }
 
             CloseWebTab();
-            if (page.Load == null) {
+            if (chat) {
+                await ShowConversationAsync(query, load.Token);
                 return;
             }
 
@@ -147,7 +157,7 @@ namespace GsPlugin.View {
             string? message = null;
             HubContent? content = null;
             try {
-                content = await page.Load(_hub, query, load.Token);
+                content = await (query.Load ?? page.Load)(_hub, query, load.Token);
             }
             catch (OperationCanceledException) when (load.IsCancellationRequested) {
                 return;
@@ -228,8 +238,47 @@ namespace GsPlugin.View {
 
         private void Action_Click(object sender, RoutedEventArgs e) {
             if (sender is FrameworkElement { DataContext: HubAction action }) {
+                Request(action);
+            }
+        }
+
+        /// <summary>Runs an action, after a confirmation if it asks for one.</summary>
+        internal void Request(HubAction action) {
+            CancelConfirmation();
+            if (action.Confirm == null) {
+                Observe(RunActionAsync(action));
+                return;
+            }
+
+            _pendingAction = action;
+            ConfirmText.Text = action.Confirm;
+            ConfirmButton.Content = action.Label;
+            ConfirmPanel.Visibility = Visibility.Visible;
+        }
+
+        private void Confirm_Click(object sender, RoutedEventArgs e) {
+            if (_pendingAction is { } action) {
+                CancelConfirmation();
                 Observe(RunActionAsync(action));
             }
+        }
+
+        private void CancelConfirm_Click(object sender, RoutedEventArgs e) => CancelConfirmation();
+
+        private void CancelConfirmation() {
+            _pendingAction = null;
+            ConfirmPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private void Secret_PasswordChanged(object sender, RoutedEventArgs e) {
+            if (sender is PasswordBox { DataContext: HubField field } box) {
+                field.Text = box.Password;
+            }
+        }
+
+        private void Back_Click(object sender, RoutedEventArgs e) {
+            Query.Close();
+            Observe(ShowPageAsync());
         }
 
         /// <summary>One at a time, so a second click cannot repeat a change or a paid generation.</summary>
@@ -247,6 +296,11 @@ namespace GsPlugin.View {
             catch (OperationCanceledException) when (load.IsCancellationRequested) {
                 return;
             }
+            catch (Exception ex) {
+                error = Loc.hub_error_change_failed();
+                GsLogger.Error("A native dashboard action failed", ex);
+                GsSentry.CaptureException(ex, "A native dashboard action failed");
+            }
             finally {
                 _busy = false;
             }
@@ -255,8 +309,8 @@ namespace GsPlugin.View {
                 return;
             }
 
-            if (error != null) {
-                ShowMessage(error);
+            if (error != null || action.Done != null) {
+                ShowMessage(error ?? action.Done);
                 return;
             }
 
@@ -302,11 +356,57 @@ namespace GsPlugin.View {
         }
 
         private void NewChat_Click(object sender, RoutedEventArgs e) {
+            Query.Set(GsHubPages.ChatConversation, string.Empty);
+            StartConversation(null);
+            ShowMessage(null);
+        }
+
+        private void ChatHistory_Click(object sender, RoutedEventArgs e) {
+            Query.Set(GsHubPages.ChatView, ShowsChat ? GsHubPages.ChatHistory : string.Empty);
+            Observe(ShowPageAsync());
+        }
+
+        private void StartConversation(string? id) {
             _chatRequest?.Cancel();
             _chatRequest = null;
-            _conversationId = null;
+            _conversationId = id;
             _chat.Clear();
+        }
+
+        /// <summary>Loads a saved conversation once it was chosen from the saved ones.</summary>
+        private async Task ShowConversationAsync(HubQuery query, CancellationToken cancellationToken) {
+            var id = query.Get(GsHubPages.ChatConversation);
+            if (id == GsHubPages.ChatDeleted) {
+                query.Set(GsHubPages.ChatConversation, string.Empty);
+                StartConversation(null);
+                return;
+            }
+
+            if (id.Length == 0 || id == _conversationId) {
+                return;
+            }
+
+            ShowMessage(Loc.native_dashboard_loading());
+            var response = await _hub.SendAsync(HttpMethod.Get, GsHubPages.ConversationUrl(id), null, cancellationToken);
+            if (cancellationToken.IsCancellationRequested) {
+                return;
+            }
+
+            query.Set(GsHubPages.ChatConversation, string.Empty);
+            if (!response.IsSuccess) {
+                ShowMessage(GsHubPages.DescribeFailure(response));
+                return;
+            }
+
+            StartConversation(id);
+            foreach (var message in GsHubPages.Data(response.Body).Items("messages")) {
+                var isUser = message.Str("role") == "user";
+                var text = message.Str("content") ?? string.Empty;
+                _chat.Add(new ChatMessage(isUser, isUser ? text : HubFormat.PlainText(text)));
+            }
+
             ShowMessage(null);
+            ChatScroller.ScrollToEnd();
         }
 
         internal async Task SendChatAsync() {
@@ -347,6 +447,18 @@ namespace GsPlugin.View {
             catch (OperationCanceledException) when (request.IsCancellationRequested) {
                 return;
             }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden) {
+                // Most likely the AI terms, which the user can read and accept on that page.
+                _chat.Remove(answer);
+                _chat.RemoveAt(_chat.Count - 1);
+                ChatBox.Text = text;
+                if (ShowsChat) {
+                    Query.Open(Loc.hub_consent_title(), GsHubPages.LoadConsentAsync);
+                    await ShowPageAsync();
+                }
+
+                return;
+            }
             catch (HttpRequestException ex) {
                 error = ex.StatusCode == HttpStatusCode.TooManyRequests ? Loc.hub_error_rate_limited() : Loc.hub_chat_failed();
             }
@@ -369,7 +481,7 @@ namespace GsPlugin.View {
                     _chat.Remove(answer);
                 }
 
-                if (Page.IsChat) {
+                if (ShowsChat) {
                     ShowMessage(error);
                 }
             }

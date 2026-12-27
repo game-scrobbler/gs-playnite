@@ -48,11 +48,33 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
+        <!-- A row title that opens something. -->
+        <Style x:Key="LinkButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <TextBlock x:Name="Text" Text="{Binding Label, Mode=OneTime}" Foreground="{DynamicResource TextBrush}" FontSize="13" TextWrapping="Wrap"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Text" Property="TextDecorations" Value="Underline"/>
+                                <Setter TargetName="Text" Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <DataTemplate x:Key="ActionTemplate" DataType="{x:Type view:HubAction}">
             <Button Style="{StaticResource ActionButton}" Content="{Binding Label, Mode=OneTime}" Click="Action_Click"/>
         </DataTemplate>
         <ItemsPanelTemplate x:Key="HorizontalPanel">
             <StackPanel Orientation="Horizontal"/>
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="WrappingPanel">
+            <WrapPanel/>
         </ItemsPanelTemplate>
         <ItemsPanelTemplate x:Key="ThreeColumns">
             <UniformGrid Columns="3"/>
@@ -173,7 +195,20 @@
                 <Image Source="{Binding Image, Mode=OneTime}" Width="36" MaxHeight="48" Margin="0,0,12,0" VerticalAlignment="Center"
                        Visibility="{Binding HasImage, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title, Mode=OneTime}" Foreground="{DynamicResource TextBrush}" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Title, Mode=OneTime}" FontSize="13" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasLink, Mode=OneTime}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Button DataContext="{Binding Open, Mode=OneTime}" Style="{StaticResource LinkButton}" Click="Action_Click"
+                            Visibility="{Binding Label, Mode=OneTime, Converter={StaticResource TextToVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}"/>
                     <TextBlock Text="{Binding Detail, Mode=OneTime}" Style="{StaticResource Muted}" Margin="0,2,0,0"
                                Visibility="{Binding Detail, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
                 </StackPanel>
@@ -206,7 +241,86 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type view:HubButtons}">
             <ItemsControl ItemsSource="{Binding Actions, Mode=OneTime}" Focusable="False" Margin="0,4"
-                          ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource HorizontalPanel}"/>
+                          ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource WrappingPanel}"/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type view:HubField}">
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="560"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Label, Mode=OneTime}" Margin="0,0,0,2"/>
+                    <TextBox Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="{Binding MaxLength, Mode=OneTime}" Padding="4"
+                             AcceptsReturn="{Binding IsMultiline, Mode=OneTime}" TextWrapping="{Binding Wrapping, Mode=OneTime}" MinHeight="{Binding MinHeight, Mode=OneTime}"
+                             Visibility="{Binding IsText, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
+                    <PasswordBox MaxLength="{Binding MaxLength, Mode=OneTime}" Padding="4" PasswordChanged="Secret_PasswordChanged"
+                                 Visibility="{Binding IsSecret, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
+                    <ComboBox ItemsSource="{Binding Options, Mode=OneTime}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Choice, Mode=TwoWay}"
+                              Visibility="{Binding IsChoice, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubForm}">
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource TitleIfAny}" Text="{Binding Title, Mode=OneTime}"
+                               Visibility="{Binding Title, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
+                    <ItemsControl ItemsSource="{Binding Fields, Mode=OneTime}" Focusable="False"/>
+                    <Button DataContext="{Binding Submit, Mode=OneTime}" Style="{StaticResource ActionButton}" Margin="0" HorizontalAlignment="Left"
+                            Content="{Binding Label, Mode=OneTime}" Click="Action_Click"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="NodeTemplate" DataType="{x:Type view:HubNode}">
+            <Grid>
+                <Button DataContext="{Binding Open, Mode=OneTime}" ToolTip="{Binding DataContext.Tooltip, Mode=OneTime, RelativeSource={RelativeSource AncestorType=Grid}}"
+                        Tag="{Binding DataContext.IsGroup, Mode=OneTime, RelativeSource={RelativeSource AncestorType=Grid}}"
+                        Width="{Binding DataContext.Size, Mode=OneTime, RelativeSource={RelativeSource AncestorType=Grid}}"
+                        Height="{Binding DataContext.Size, Mode=OneTime, RelativeSource={RelativeSource AncestorType=Grid}}"
+                        Cursor="Hand" Click="Action_Click">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Ellipse x:Name="Dot" Fill="{DynamicResource TextBrushDarker}" Stroke="{DynamicResource ControlBackgroundBrush}" StrokeThickness="1.5"/>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="Tag" Value="True">
+                                    <Setter TargetName="Dot" Property="Fill" Value="{StaticResource AccentBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Dot" Property="Stroke" Value="{DynamicResource TextBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <!-- Negative margins let the label be wider than its circle without moving it. -->
+                <TextBlock Text="{Binding Label, Mode=OneTime}" Foreground="{DynamicResource TextBrush}" FontSize="13" TextAlignment="Center"
+                           HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="-90,0,-90,-18" IsHitTestVisible="False"
+                           Visibility="{Binding ShowsLabel, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubGraph}">
+            <Border Style="{StaticResource Card}">
+                <Viewbox Stretch="Uniform">
+                    <Grid Width="1100" Height="800">
+                        <Path Data="{Binding Links, Mode=OneTime}" Stroke="{DynamicResource TextBrushDarker}" StrokeThickness="1" Opacity="0.25"/>
+                        <ItemsControl ItemsSource="{Binding Nodes, Mode=OneTime}" ItemTemplate="{StaticResource NodeTemplate}" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left" Value="{Binding Left, Mode=OneTime}"/>
+                                    <Setter Property="Canvas.Top" Value="{Binding Top, Mode=OneTime}"/>
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                        </ItemsControl>
+                    </Grid>
+                </Viewbox>
+            </Border>
         </DataTemplate>
 
         <DataTemplate x:Key="FilterTemplate" DataType="{x:Type view:HubFilter}">
@@ -247,6 +361,7 @@
             <DockPanel Margin="6,0,18,12">
                 <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                     <StackPanel x:Name="NativeActions" Orientation="Horizontal">
+                        <Button x:Name="ChatHistoryButton" Style="{StaticResource ActionButton}" Click="ChatHistory_Click"/>
                         <Button x:Name="NewChatButton" Style="{StaticResource ActionButton}" Content="{loc:LocalizedString hub_chat_new}" Click="NewChat_Click"/>
                         <Button x:Name="RefreshButton" Style="{StaticResource ActionButton}" Content="{loc:LocalizedString native_dashboard_refresh}" Click="Refresh_Click"/>
                         <Button Style="{StaticResource ActionButton}" Content="{loc:LocalizedString menu_sync_library}" Click="Sync_Click"/>
@@ -254,13 +369,23 @@
                     </StackPanel>
                     <Button x:Name="ToggleWebButton" Style="{StaticResource ActionButton}" Click="ToggleWeb_Click"/>
                 </WrapPanel>
+                <Button x:Name="BackButton" DockPanel.Dock="Left" Style="{StaticResource ActionButton}" Margin="0,0,12,0" Content="{loc:LocalizedString hub_back}" Click="Back_Click"/>
                 <StackPanel>
                     <TextBlock x:Name="PageTitle" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
                     <TextBlock x:Name="SyncStatusText" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
                 </StackPanel>
             </DockPanel>
 
-            <TextBlock x:Name="MessageText" Grid.Row="1" Style="{StaticResource Muted}" Margin="6,0,18,8" Visibility="Collapsed"/>
+            <StackPanel Grid.Row="1" Margin="6,0,18,0">
+                <TextBlock x:Name="MessageText" Style="{StaticResource Muted}" Margin="0,0,0,8" Visibility="Collapsed"/>
+                <DockPanel x:Name="ConfirmPanel" Margin="0,0,0,8" Visibility="Collapsed">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="ConfirmButton" Style="{StaticResource ActionButton}" Click="Confirm_Click"/>
+                        <Button Style="{StaticResource ActionButton}" Content="{loc:LocalizedString hub_cancel}" Click="CancelConfirm_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="ConfirmText" Foreground="{DynamicResource TextBrush}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+            </StackPanel>
 
             <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel MaxWidth="1100" Margin="0,0,12,12" HorizontalAlignment="Stretch">

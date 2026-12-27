@@ -73,6 +73,9 @@ GsPlugin.cs              — Entry point (namespace: GsPlugin); extends Plugin (
 │   ├── GsDashboardSurface.cs         — Decides which dashboard to show (web, native, opted out)
 │   ├── GsNativeDashboardView.xaml/.cs — Native WPF dashboard (P11)
 │   ├── GsHubPages.cs                 — The native hub's tabs and their loaders (P11)
+│   ├── GsHubGamePages.cs, GsHubListPages.cs, GsHubAccountPages.cs — Game, list and account pages (partial GsHubPages)
+│   ├── GsHubUniverse.cs              — Universe map layout (P11)
+│   ├── GsHubShell.cs                 — Clipboard, browser and file dialogs, replaceable in tests (P11)
 │   ├── GsHubBlocks.cs                — Content blocks those pages are built from (P11)
 │   ├── GsNativeUi.cs                 — Menu, sidebar and search items (P11)
 │   ├── GsLibrarySyncOperation.cs     — Manual sync as a background operation (P11)
@@ -166,7 +169,8 @@ GsPlugin (entry point, IDisposable)
 - **Native hub session** (`Api/GsHubClient.cs`): kept in memory only, tied to the install ID, identity generation and linked user, and renewed once when it expires. Nothing is sent while `IsTrackingPaused`. `GsHubPages` reads every response field as optional.
 - **This repository is public.** Client code, comments, docs, commits and PR text name only features that are already released to users, and never describe how the server works inside. Anything unreleased stays in the web dashboard, where the server decides who sees it.
 - **Native AI pages** only read cached results when opened. Generating costs money, so it happens only when the user presses "Generate new".
-- `GsHubPages.Create()` lists the tabs in the web hub's order. A tab without a native loader (`universe`, `settings`) opens `MySidebarView` on that tab inside the native view.
+- `GsHubPages.Create()` lists the tabs in the web hub's order. A page opened from another one (a game, a form) goes through `HubQuery.Open` and gets a Back button. A change that cannot be undone sets `HubAction.Confirm`.
+- The AI consent text (`hub_consent_*`) and the version sent with it in `GsHubClient` belong together: change both or neither.
 - **Playnite creates an app view once and reuses it all session**, so `GsDashboardView` swaps its content itself. `GsDashboardSurface.CurrentKind` decides which kind to show (paused always means `OptedOut`). It rebuilds content that reports `IsDisposed`: `MySidebarView` disposes itself on `Unloaded`, so without that the hub was dead after visiting any other view.
 - The dashboard is one Playnite 11 app view (`DashboardViewId = "gs-dashboard"`). It replaces main's three surfaces: P11 has no theme custom element and no Extensions-window dialog, so the "Open Dashboard" menu item switches to the view (`MainView.SwitchToViewAsync`) instead of opening a window.
 - `GetAppViewItem` returns `new GsDashboardView(CreateDashboardSurface)`, and `GsPlugin.CreateDashboardSurface(kind)` is the single factory. A paused install (`IsTrackingPaused`, i.e. opted out or opted back in but not yet restarted) gets `OptedOutView` (native WPF, no WebView2, no network); an active one gets the dashboard chosen in settings. The view entry stays in the sidebar when opted out, so it is never a blank hole.

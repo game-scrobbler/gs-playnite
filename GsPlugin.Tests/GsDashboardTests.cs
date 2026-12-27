@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
@@ -203,7 +204,18 @@ namespace GsPlugin.Tests {
                     : new HubResponse(404, default));
             }
 
+            public HttpStatusCode? StreamFailure { get; set; }
+
+            public Task<byte[]?> DownloadAsync(string path, CancellationToken cancellationToken = default) {
+                Requests.Add(($"DOWNLOAD {path}", string.Empty));
+                return Task.FromResult<byte[]?>(null);
+            }
+
             public async IAsyncEnumerable<JsonElement> StreamAsync(string path, object body, [EnumeratorCancellation] CancellationToken cancellationToken = default) {
+                if (StreamFailure is { } status) {
+                    throw new HttpRequestException("refused", null, status);
+                }
+
                 Requests.Add(($"STREAM {path}", JsonSerializer.Serialize(body)));
                 foreach (var item in Events) {
                     await Task.Yield();
@@ -258,6 +270,23 @@ namespace GsPlugin.Tests {
                     """,
                 ["hub/social"] = """{"servers":{"items":[{"name":"Guild","joinedAt":null}]},"linkedAccounts":{"items":[{"connectionType":"steam","connectionName":"me"}]}}""",
                 ["hub/social/friend-games"] = """{"friends":[{"displayName":"Ana","sharedGames":4,"topGames":[{"title":"Hades","playtimeHours":null}]}],"games":[{"title":"Hades","friendNames":["Ana"],"avgPlaytimeHours":2}]}""",
+                ["hub/graph"] = """
+                    {"graphData":{"nodes":[{"id":"gamer_1","type":"gamer","label":"Gamer","layer":0},{"id":"genre_RPG","type":"genre","label":"RPG","layer":1},{"id":"genre_Indie","type":"genre","label":"Indie","layer":1},
+                      {"id":"genre_Empty","type":"genre","label":"Empty","layer":1},{"id":"game_8","type":"game","label":"Hades","timePlayed":7200},{"id":"game_7","type":"game","label":"Portal","timePlayed":0}],
+                     "links":[{"source":"gamer_1","target":"genre_RPG","core":true},{"source":"game_8","target":"genre_RPG","core":false},{"source":"game_8","target":"genre_Indie","core":false},{"source":"game_7","target":"genre_Indie","core":false}]}}
+                    """,
+                ["hub/ai-chat/conversations"] = """{"data":[{"conversationId":"c1","title":"Old chat","updatedAt":"2026-03-20T10:00:00Z","messageCount":2}]}""",
+                ["hub/ai-chat/conversations/c1"] = """{"data":{"messages":[{"role":"user","content":"Hi"},{"role":"assistant","content":"**Hello**"}]}}""",
+                ["/api/consent/ai"] = """{"hasConsent":false}""",
+                ["/api/accounts/connected"] = """{"connectedAccounts":[{"id":"a1","providerId":"steam","name":"me","label":null,"integration":{"is_primary":false,"sync_status":"error","privacy_level":"public"}},{"id":"a2","providerId":"gog","name":"main","integration":{"is_primary":true}}]}""",
+                ["/api/accounts/missing-platforms"] = """{"missingPlatforms":[{"id":"xbox","name":"Xbox","available":true},{"id":"x","name":"Later","available":false}]}""",
+                ["/api/games/by-id/8/user-state"] = """{"inLibrary":true,"userRating":8,"completionStatus":"in_progress","isFavorite":false,"isHidden":false}""",
+                ["hub/lists/membership"] = """{"membership":{"8":["wishlist"]}}""",
+                ["hub/deals"] = """{"deals":[{"gameId":8,"gameTitle":"Hades","storeName":"GOG","storeUrl":"https://store.example/h","currentPrice":5,"regularPrice":25,"discountPct":80,"currency":"EUR","isBestEver":true},{"gameTitle":"Odd","storeUrl":"file:///C:/x.exe"}]}""",
+                ["hub/social/coop"] = """{"partySize":3,"games":[{"gameId":8,"title":"Hades","onlineCoop":true,"maxPlayers":4,"fitsParty":true}]}""",
+                ["hub/handle"] = """{"handle":"me","canClaim":true}""",
+                ["hub/public-profile-sections"] = """{"enabled":true,"library":true}""",
+                ["hub/now-playing/sharing"] = """{"enabled":true,"token":"t"}""",
                 ["hub/social/leaderboard"] = """{"entries":[{"displayName":"me","totalPlaytimeSec":7200,"isCurrentUser":true}]}"""
             }
         };
@@ -288,11 +317,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public void EveryHubTab_HasAPageThatRenders() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
-            var opened = new List<string>();
-            var view = NativeView(Hub(), tab => {
-                opened.Add(tab);
-                return new FakeContent();
-            });
+            var view = NativeView(Hub(), _ => throw new InvalidOperationException("Opened the web version"));
 
             await view.OnActivatedAsync();
             foreach (var page in GsHubPages.Create()) {
@@ -301,21 +326,19 @@ namespace GsPlugin.Tests {
                 await RenderAsync(view);
                 Assert.Equal(page.Title, view.PageTitle.Text);
                 Assert.Equal(Visibility.Collapsed, view.MessageText.Visibility);
-                Assert.Equal(page.Load != null, view.DataContext is HubContent { Blocks.Count: > 0 });
+                Assert.Equal(!page.IsChat, view.DataContext is HubContent { Blocks.Count: > 0 });
             }
 
-            // The web hub's tabs, in its order. A tab added there needs a page here.
             Assert.Equal(
                 ["home", "universe", "timeline", "wrapped", "dossier", "roast", "chat", "recommendations", "library", "lists", "achievements", "stats", "social", "settings"],
                 GsHubPages.Create().Select(p => p.Id));
-            Assert.Equal(["universe", "settings"], opened);
         });
 
         [Fact]
         public void Pages_SurviveEmptyAnswers() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = new FakeHub { Override = _ => Task.FromResult(new HubResponse(200, JsonDocument.Parse("{}").RootElement)) };
-            foreach (var page in GsHubPages.Create().Where(p => p.Load != null)) {
+            foreach (var page in GsHubPages.Create()) {
                 Assert.NotEmpty((await page.Load!(hub, new HubQuery(), CancellationToken.None)).Blocks);
             }
         });
@@ -367,6 +390,7 @@ namespace GsPlugin.Tests {
                 return created[^1];
             });
             view.Navigate("universe");
+            view.ToggleWebButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await DrainAsync();
             Assert.Equal(1, Assert.Single(created).Activations);
 
@@ -421,7 +445,7 @@ namespace GsPlugin.Tests {
 
             Assert.Contains(hub.Requests, r => r.request == "GET library?sort=name&sortDir=asc&filter=hidden&includeHidden=true&search=a%26b&limit=50&offset=50");
             Assert.True(rows[0].HasImage);
-            Assert.StartsWith("GOG, Steam", rows[0].Detail);
+            Assert.StartsWith("★ · GOG, Steam", rows[0].Detail);
             Assert.Null(rows[1].Actions);
 
             Assert.Equal(LocId.hub_error_change_failed, await rows[0].Actions![0].Run(CancellationToken.None));
@@ -435,10 +459,10 @@ namespace GsPlugin.Tests {
             var hub = Hub();
             hub.Override = path => path.Contains("/items/") || path.EndsWith("/complete") ? Task.FromResult(new HubResponse(200, default)) : null;
 
-            Assert.Null(await Rows(await LoadAsync(hub, "lists"))[0].Actions![0].Run(CancellationToken.None));
+            Assert.Null(await Rows(await LoadAsync(hub, "lists"))[0].Actions![1].Run(CancellationToken.None));
             Assert.Equal(("PATCH hub/lists/backlog/7/complete", "{\"status\":\"completed\"}"), hub.Requests[^1]);
 
-            Assert.Null(await Rows(await LoadAsync(hub, "lists", Query("list", "wishlist")))[0].Actions![0].Run(CancellationToken.None));
+            Assert.Null(await Rows(await LoadAsync(hub, "lists", Query("list", "wishlist")))[0].Actions![1].Run(CancellationToken.None));
             Assert.Equal("DELETE hub/lists/wishlist/items/9", hub.Requests[^1].request);
 
             // Deleted on the web since it was selected.
@@ -509,8 +533,8 @@ namespace GsPlugin.Tests {
                 Assert.Null(await generate.Run(CancellationToken.None));
                 Assert.Equal(2, polls);
 
-                hub.Override = _ => Task.FromResult(new HubResponse(403, JsonDocument.Parse("""{"error":"ai_consent_required"}""").RootElement));
-                Assert.Equal(LocId.hub_error_ai_consent, await generate.Run(CancellationToken.None));
+                hub.Override = _ => Task.FromResult(new HubResponse(503, default));
+                Assert.Equal(LocId.native_dashboard_failed, await generate.Run(CancellationToken.None));
             }
             finally {
                 GsHubPages.PollInterval = interval;
@@ -551,6 +575,246 @@ namespace GsPlugin.Tests {
             Assert.Equal(3, view.ChatList.Items.Count);
             Assert.Equal(LocId.hub_chat_failed, view.MessageText.Text);
         });
+
+        private static void Click(System.Windows.Controls.Primitives.ButtonBase button) =>
+            button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+        [Fact]
+        public void EveryPage_AndWhatItOpens_Renders() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var view = NativeView(Hub());
+            await view.OnActivatedAsync();
+            var opened = 0;
+            foreach (var (page, key, value) in new[] {
+                ("home", "", ""), ("library", "", ""), ("lists", "", ""), ("lists", "list", "wishlist"), ("universe", "", ""), ("social", "", ""),
+                ("social", "view", "coop"), ("settings", "", ""), ("settings", "section", "profile"), ("settings", "section", "playing"),
+                ("settings", "section", "ai"), ("settings", "section", "data"), ("wrapped", "", "")
+            }) {
+                view.Navigate(page);
+                view.Query.Set(key, value);
+                await view.ShowPageAsync();
+                await RenderAsync(view);
+                Assert.True(view.MessageText.Visibility == Visibility.Collapsed, $"{page} {value}: {view.MessageText.Text}");
+
+                // Only actions that open a detail page send nothing, so every other one is left alone.
+                var root = view.Query;
+                var content = Assert.IsType<HubContent>(view.DataContext);
+                var actions = content.Blocks.OfType<HubRows>().SelectMany(b => b.Rows).SelectMany(r => (r.Actions ?? []).Append(r.Open))
+                    .Concat(content.Blocks.OfType<HubButtons>().SelectMany(b => b.Actions))
+                    .OfType<HubAction>()
+                    .Where(a => a.Label is LocId.hub_edit or LocId.hub_lists_new or LocId.hub_lists_edit or LocId.hub_lists_add_game or LocId.hub_import or LocId.hub_deals or "Hades" or "Portal")
+                    .ToList();
+                foreach (var action in actions) {
+                    await view.RunActionAsync(action);
+                    Assert.True(view.Query.IsDetail, $"{page}: {action.Label}");
+                    Assert.Equal(Visibility.Visible, view.BackButton.Visibility);
+                    await RenderAsync(view);
+                    Assert.True(view.MessageText.Visibility == Visibility.Collapsed, $"{page}, {action.Label}: {view.MessageText.Text}");
+                    Assert.NotEmpty(Assert.IsType<HubContent>(view.DataContext).Blocks);
+                    opened++;
+                    Click(view.BackButton);
+                    await DrainAsync();
+                    Assert.Same(root, view.Query);
+                }
+            }
+
+            Assert.True(opened >= 12, $"Only {opened} detail pages were opened");
+        });
+
+        [Fact]
+        public void DestructiveActions_AskFirst() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var view = NativeView(Hub());
+            await view.OnActivatedAsync();
+            var runs = 0;
+            var action = new HubAction("Delete", _ => {
+                runs++;
+                return Task.FromResult<string?>(null);
+            }, "Sure?");
+
+            view.Request(action);
+            await DrainAsync();
+            Assert.Equal(0, runs);
+            Assert.Equal(Visibility.Visible, view.ConfirmPanel.Visibility);
+
+            // Leaving the page takes the question back.
+            view.Navigate("stats");
+            await DrainAsync();
+            Click(view.ConfirmButton);
+            Assert.Equal(0, runs);
+
+            view.Request(action);
+            Click(view.ConfirmButton);
+            await DrainAsync();
+            Assert.Equal(1, runs);
+            Assert.Equal(Visibility.Collapsed, view.ConfirmPanel.Visibility);
+        });
+
+        [Fact]
+        public async Task EverythingThatDeletesOrPublishes_HasAConfirmation() {
+            var hub = Hub();
+            hub.Answers["hub/wrapped"] = """{"year":2026,"isPublic":false,"data":{}}""";
+            var share = (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubButtons>().First().Actions;
+            Assert.NotNull(share.Single(a => a.Label == LocId.hub_share_create).Confirm);
+
+            hub.Answers["hub/wrapped"] = """{"year":2026,"isPublic":true,"shareToken":"t","shortCode":"abc","data":{}}""";
+            share = (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubButtons>().First().Actions;
+            Assert.NotNull(share.Single(a => a.Label == LocId.hub_share_stop).Confirm);
+
+            var query = Query("list", "wishlist");
+            var lists = await LoadAsync(hub, "lists", query);
+            await lists.Blocks.OfType<HubButtons>().Single().Actions.Single(a => a.Label == LocId.hub_lists_edit).Run(CancellationToken.None);
+            var edit = await query.Current.Load!(hub, query.Current, CancellationToken.None);
+            Assert.NotNull(edit.Blocks.OfType<HubButtons>().Single().Actions.Single(a => a.Label == LocId.hub_delete).Confirm);
+
+            query = new HubQuery();
+            var accounts = Rows(await LoadAsync(hub, "settings", query));
+            await accounts[0].Actions![1].Run(CancellationToken.None);
+            var account = await query.Current.Load!(hub, query.Current, CancellationToken.None);
+            Assert.All(account.Blocks.OfType<HubButtons>().Single().Actions, a => Assert.NotNull(a.Confirm));
+        }
+
+        [Fact]
+        public async Task Game_SavesStatusAndRating_AndOpensOnlySecureStoreLinks() {
+            var hub = Hub();
+            var query = new HubQuery();
+            await Rows(await LoadAsync(hub, "library", query))[0].Open!.Run(CancellationToken.None);
+            var game = await query.Current.Load!(hub, query.Current, CancellationToken.None);
+
+            var form = game.Blocks.OfType<HubForm>().Single();
+            Assert.Equal(["in_progress", "8"], form.Fields.Select(f => f.Text));
+            form.Fields[0].Choice = "beaten";
+            form.Fields[1].Choice = string.Empty;
+            await form.Submit.Run(CancellationToken.None);
+            Assert.Equal(("PATCH /api/games/by-id/8/user-state", """{"completionStatus":"beaten","userRating":null}"""), hub.Requests[^1]);
+
+            var deals = game.Blocks.OfType<HubRows>().Single(r => r.Title == LocId.hub_deals).Rows;
+            Assert.Equal([1, 0], deals.Select(d => d.Actions!.Count));
+        }
+
+        [Fact]
+        public async Task Lists_CreateSelectsTheNewList_AndAddSendsItsId() {
+            var hub = Hub();
+            var query = new HubQuery();
+            await (await LoadAsync(hub, "lists", query)).Blocks.OfType<HubButtons>().Single().Actions[0].Run(CancellationToken.None);
+            var form = (await query.Current.Load!(hub, query.Current, CancellationToken.None)).Blocks.OfType<HubForm>().Single();
+            Assert.Equal(LocId.hub_lists_name_missing, await form.Submit.Run(CancellationToken.None));
+
+            hub.Answers["hub/lists"] = """{"list":{"slug":"new-one"}}""";
+            form.Fields[0].Text = " New one ";
+            Assert.Null(await form.Submit.Run(CancellationToken.None));
+            Assert.Equal(("POST hub/lists", """{"name":"New one","description":""}"""), hub.Requests[^1]);
+            Assert.False(query.Current.IsDetail);
+            Assert.Equal("new-one", query.Get("list"));
+
+            hub = Hub();
+            hub.Answers["/api/games/search"] = """{"suggestions":[{"id":"9","title":"Celeste","releaseYear":2018}]}""";
+            query = Query("list", "wishlist");
+            await (await LoadAsync(hub, "lists", query)).Blocks.OfType<HubButtons>().Single().Actions.Single(a => a.Label == LocId.hub_lists_add_game).Run(CancellationToken.None);
+            query.Current.Search = "cel";
+            await Rows(await query.Current.Load!(hub, query.Current, CancellationToken.None))[0].Actions![0].Run(CancellationToken.None);
+            Assert.Equal(("POST hub/lists/wishlist/items", """{"gameIds":[9]}"""), hub.Requests[^1]);
+        }
+
+        [Fact]
+        public async Task Import_ShowsAPreviewBeforeChangingAnything() {
+            var hub = Hub();
+            hub.Answers["hub/lists/integrations/steam/accounts"] = """{"success":true,"data":{"accounts":[{"id":"a1","name":"me"}]}}""";
+            hub.Answers["hub/lists/integrations/import/preview"] = """{"success":true,"data":{"previewId":"p1","lists":[{"key":"k","name":"Wishlist","matched":1,"items":[{"title":"Celeste","status":"matched"},{"title":"Gone","status":"unmapped"}]}]}}""";
+            hub.Answers["hub/lists/integrations/import/apply"] = "{}";
+            var query = new HubQuery();
+            await (await LoadAsync(hub, "lists", query)).Blocks.OfType<HubButtons>().Single().Actions.Single(a => a.Label == LocId.hub_import).Run(CancellationToken.None);
+            var import = query.Current;
+            Assert.Null(await Rows(await import.Load!(hub, import, CancellationToken.None))[0].Actions![0].Run(CancellationToken.None));
+            Assert.Equal(("POST hub/lists/integrations/import/preview", """{"provider":"steam","accountId":"a1"}"""), hub.Requests[^1]);
+            Assert.DoesNotContain(hub.Requests, r => r.request.EndsWith("/apply"));
+
+            var preview = await query.Current.Load!(hub, query.Current, CancellationToken.None);
+            Assert.Equal(["Celeste", "Gone"], Rows(preview).Select(r => r.Title));
+            Assert.Null(await preview.Blocks.OfType<HubButtons>().Single().Actions[0].Run(CancellationToken.None));
+            Assert.Equal(("POST hub/lists/integrations/import/apply", """{"previewId":"p1"}"""), hub.Requests[^1]);
+            Assert.False(query.Current.IsDetail);
+        }
+
+        [Fact]
+        public async Task Coop_AsksOnlyOnceTwoFriendsAreSelected() {
+            var hub = Hub();
+            hub.Answers["hub/social/friend-games"] = """{"friends":[{"steamId":"1","displayName":"Ana"},{"steamId":"2","displayName":"Ben"}]}""";
+            var query = Query("view", "coop");
+            await Rows(await LoadAsync(hub, "social", query))[0].Actions![0].Run(CancellationToken.None);
+            var one = await LoadAsync(hub, "social", query);
+            Assert.DoesNotContain(hub.Requests, r => r.request.Contains("/coop"));
+
+            await Rows(one)[1].Actions![0].Run(CancellationToken.None);
+            Assert.Equal("Hades", Rows(await LoadAsync(hub, "social", query))[0].Title);
+            Assert.Contains(hub.Requests, r => r.request == "GET hub/social/coop?friends=1%2C2");
+        }
+
+        [Fact]
+        public async Task Universe_PlacesEachGameOnce_InsideTheCanvas() {
+            var graph = (await LoadAsync(Hub(), "universe")).Blocks.OfType<HubGraph>().Single();
+            Assert.Equal(["Hades", "Indie", "Portal", "RPG"], graph.Nodes.Select(n => n.Label).Order());
+            Assert.All(graph.Nodes, n => {
+                Assert.InRange(n.Left, 0, HubGraph.Width - n.Size);
+                Assert.InRange(n.Top, 0, HubGraph.Height - n.Size);
+                Assert.NotNull(n.Open);
+            });
+        }
+
+        [Fact]
+        public void Chat_WithoutConsent_ShowsTheTermsAndKeepsTheQuestion() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.StreamFailure = HttpStatusCode.Forbidden;
+            var view = NativeView(hub);
+            view.Navigate("chat");
+            await DrainAsync();
+            view.ChatBox.Text = "What now?";
+            await view.SendChatAsync();
+
+            var consent = Assert.IsType<HubContent>(view.DataContext);
+            Assert.Empty(view.ChatList.Items);
+            Assert.Equal("What now?", view.ChatBox.Text);
+            Assert.DoesNotContain(hub.Requests, r => r.request == "POST /api/consent/ai");
+
+            await view.RunActionAsync(consent.Blocks.OfType<HubButtons>().Single().Actions[0]);
+            Assert.Contains(hub.Requests, r => r.request == "POST /api/consent/ai");
+            Assert.Equal(Visibility.Visible, view.ChatPanel.Visibility);
+        });
+
+        [Fact]
+        public void Chat_OpensASavedConversation() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var view = NativeView(Hub());
+            view.Navigate("chat");
+            await DrainAsync();
+            Click(view.ChatHistoryButton);
+            await DrainAsync();
+            await view.RunActionAsync(Rows(Assert.IsType<HubContent>(view.DataContext))[0].Open!);
+
+            Assert.Equal(Visibility.Visible, view.ChatPanel.Visibility);
+            Assert.Equal(["Hi", "Hello"], view.ChatList.Items.Cast<GsNativeDashboardView.ChatMessage>().Select(m => m.Text));
+        });
+
+        [Fact]
+        public void SettingsCards_EachHaveOneFilledHeader() {
+            var xaml = System.Xml.Linq.XDocument.Load(System.IO.Path.Combine(RepoRoot(), "View", "GsPluginSettingsView.xaml"));
+            var cards = xaml.Descendants().Where(e => e.Name.LocalName == "HeaderedContentControl").ToList();
+            Assert.Equal(7, cards.Count);
+            Assert.All(cards, c => {
+                Assert.StartsWith("{loc:LocalizedString ", c.Attribute("Header")!.Value);
+                Assert.DoesNotContain(c.Descendants(), d => d.Attribute("Style")?.Value == "{StaticResource AccentBarStyle}");
+            });
+        }
+
+        private static string RepoRoot() {
+            var directory = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null && !System.IO.File.Exists(System.IO.Path.Combine(directory.FullName, "GsPlugin.sln"))) {
+                directory = directory.Parent;
+            }
+
+            return directory!.FullName;
+        }
 
         [Theory]
         [InlineData(0, LocId.native_dashboard_minutes)]
