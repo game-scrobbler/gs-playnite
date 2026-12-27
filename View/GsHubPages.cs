@@ -142,11 +142,12 @@ namespace GsPlugin.View {
             HubQuery query,
             string url,
             string locale,
-            Func<string, CancellationToken, Task<HubResponse>> poll) =>
-            new HubAction(Loc.hub_generate(), async ct => {
+            Func<string, CancellationToken, Task<HubResponse>> poll) {
+            HubAction? generate = null;
+            generate = new HubAction(Loc.hub_generate(), async ct => {
                 var response = await hub.SendAsync(HttpMethod.Post, url, new { forceRefresh = true, locale }, ct);
                 if (response.Error == ConsentRequired) {
-                    query.Open(Loc.hub_consent_title(), LoadConsentAsync);
+                    query.Open(Loc.hub_consent_title(), (consentHub, consent, token) => LoadConsentAsync(consentHub, consent, generate, token));
                     return null;
                 }
 
@@ -175,6 +176,8 @@ namespace GsPlugin.View {
 
                 return Loc.hub_error_generation_slow();
             }) { IsPrimary = true };
+            return generate;
+        }
 
         private static string? Cover(JsonElement body, string? gameId) {
             if (gameId == null) {
@@ -267,9 +270,9 @@ namespace GsPlugin.View {
                         PlaytimeBars(Loc.native_dashboard_genres(), stats, "genres"),
                         PlaytimeBars(Loc.native_dashboard_by_source(), stats, "platforms", HubFormat.Platform)
                     ]),
-                    new HubText(null, Loc.native_dashboard_scope())
+                    new HubText(null, stats.Num("summary.totalPlaytime") > 0 ? Loc.native_dashboard_scope() : Loc.hub_home_no_playtime())
                 }
-            };
+            }.WithoutEmptyBlocks();
             if (NowPlaying(query, playingTask.Result) is { } playing) {
                 content.Blocks.Insert(0, playing);
             }
@@ -425,9 +428,16 @@ namespace GsPlugin.View {
             var id = game.Str("gameId");
             var isFavorite = game.Flag("isFavorite");
             var isHidden = game.Flag("isHidden");
+
+            // A copy synced through Playnite belongs to the store it is from, when that is known.
             var platforms = game.Items("platformOwnership")
-                .Select(p => HubFormat.Platform(p.Str("subSource") ?? p.Str("source")))
-                .Distinct();
+                .Select(p => p.Str("subSource") is { Length: > 0 } store && store != "unknown" ? store : p.Str("source"))
+                .OfType<string>()
+                .Distinct()
+                .Select(p => new HubPlatform(HubFormat.Platform(p), GsPlatformIcons.Find(p)))
+                .ToList();
+            var playtime = game.Num("totalPlaytime") > 0 ? HubFormat.Duration(game.Num("totalPlaytime")) : null;
+            var lastPlayed = game.Date("lastPlayedAt") is { } played ? Loc.hub_library_last_played(HubFormat.Date(played)) : null;
             var unlocked = game.Num("achievementsUnlocked") ?? 0;
             var total = game.Num("achievementsTotal") ?? 0;
 
@@ -441,15 +451,48 @@ namespace GsPlugin.View {
                 game.Str("title") ?? string.Empty,
                 Join(
                     isFavorite ? "★" : null,
-                    string.Join(", ", platforms),
+                    string.Join(", ", platforms.Select(p => p.Name)),
                     Status(game.Str("completionStatus")),
                     total > 0 ? Loc.hub_library_achievements(HubFormat.Number(unlocked), HubFormat.Number(total)) : null,
-                    game.Date("lastPlayedAt") is { } played ? Loc.hub_library_last_played(HubFormat.Date(played)) : null),
-                HubFormat.Duration(game.Num("totalPlaytime")),
+                    lastPlayed),
+                playtime ?? Loc.hub_library_not_played(),
                 Cover(body, game.Str("imageGameId") ?? id),
                 actions,
                 OpenGame(query, id, game.Str("title")),
-                true) { IsFavorite = isFavorite };
+                true) {
+                IsFavorite = isFavorite,
+                Platforms = platforms,
+                Badges = CoverBadges(game).ToList(),
+                Playtime = playtime == null ? null : HubFormat.ShortDuration(game.Num("totalPlaytime")),
+                Caption = playtime == null ? Loc.hub_library_not_played() : lastPlayed ?? string.Empty,
+                About = Join(Texts(game, "genres"), Texts(game, "developers"))
+            };
+        }
+
+        private static IEnumerable<HubBadge> CoverBadges(JsonElement game) {
+            if (game.Flag("isHidden")) {
+                yield return new HubBadge("\uED1A", null, Loc.hub_library_hidden());
+            }
+
+            if (game.Str("gameId") == null) {
+                yield return new HubBadge("\uE7BA", null, Loc.hub_library_unmatched());
+            }
+
+            if (game.Str("gameTypeLabel") is { Length: > 0 } type && type != "Main Game") {
+                yield return new HubBadge(null, type, type);
+            }
+
+            if (game.Str("gameStatusLabel") is { Length: > 0 } status && status != "Released") {
+                yield return new HubBadge(null, status, status);
+            }
+
+            if (game.Num("variants.count") is >= 2 and var editions) {
+                yield return new HubBadge("\uE81E", HubFormat.Number(editions), Loc.hub_library_editions(HubFormat.Number(editions)));
+            }
+
+            if (game.Num("igdbRating") is { } rating) {
+                yield return new HubBadge("\uE734", HubFormat.Number(rating), Loc.hub_library_critics(HubFormat.Number(rating)));
+            }
         }
 
         private static string Status(string? status) => status switch {
@@ -747,9 +790,9 @@ namespace GsPlugin.View {
                     new HubRows(Loc.hub_dossier_notes(), dossier.Items("boardData.notes")
                         .Where(n => !string.IsNullOrEmpty(n.Str("content")))
                         .Select(n => new HubRow(n.Str("title") ?? n.Str("gameTitle") ?? string.Empty, HubFormat.PlainText(n.Str("content")), null, n.Str("imageUrl")))
-                        .ToList(), Loc.hub_empty(), HubLayout.Cards)
+                        .ToList(), string.Empty, HubLayout.Cards)
                 }
-            };
+            }.WithoutEmptyBlocks();
         }
 
         private static async Task<HubContent> LoadRoastAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {

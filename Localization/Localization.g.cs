@@ -1656,6 +1656,13 @@ public static partial class Loc
         return GetString("hub_home_recent_sessions");
     }
     /// <summary>
+    /// Play a game, and your playtime, sessions and most played games show up here.
+    /// </summary>
+    public static string hub_home_no_playtime()
+    {
+        return GetString("hub_home_no_playtime");
+    }
+    /// <summary>
     /// Play next from your library
     /// </summary>
     public static string hub_play_next_title()
@@ -1724,6 +1731,48 @@ public static partial class Loc
     public static string hub_library_hidden()
     {
         return GetString("hub_library_hidden");
+    }
+    /// <summary>
+    /// Not played
+    /// </summary>
+    public static string hub_library_not_played()
+    {
+        return GetString("hub_library_not_played");
+    }
+    /// <summary>
+    /// Not matched to a known game
+    /// </summary>
+    public static string hub_library_unmatched()
+    {
+        return GetString("hub_library_unmatched");
+    }
+    /// <summary>
+    /// Favorite
+    /// </summary>
+    public static string hub_library_favorite()
+    {
+        return GetString("hub_library_favorite");
+    }
+    /// <summary>
+    /// More options
+    /// </summary>
+    public static string hub_library_options()
+    {
+        return GetString("hub_library_options");
+    }
+    /// <summary>
+    /// {$count} editions owned
+    /// </summary>
+    public static string hub_library_editions(object count)
+    {
+        return GetString("hub_library_editions", ("count", count));
+    }
+    /// <summary>
+    /// Critics: {$score} of 100
+    /// </summary>
+    public static string hub_library_critics(object score)
+    {
+        return GetString("hub_library_critics", ("score", score));
     }
     /// <summary>
     /// No games match these filters.
@@ -2342,6 +2391,13 @@ public static partial class Loc
         return GetString("hub_universe_devices");
     }
     /// <summary>
+    /// These groups are made from the games you have played. Genres and Libraries also show the games you have not played yet.
+    /// </summary>
+    public static string hub_universe_unplayed()
+    {
+        return GetString("hub_universe_unplayed");
+    }
+    /// <summary>
     /// Larger circles mean more playtime. Point at a circle for its name, or select it to open it.
     /// </summary>
     public static string hub_universe_hint()
@@ -2403,6 +2459,153 @@ public static partial class Loc
     public static string hub_chat_current()
     {
         return GetString("hub_chat_current");
+    }
+    /// <summary>
+    /// More questions
+    /// </summary>
+    public static string hub_chat_more()
+    {
+        return GetString("hub_chat_more");
+    }
+    /// <summary>
+    /// What kind of gamer am I?
+    /// </summary>
+    public static string hub_chat_prompt_kind()
+    {
+        return GetString("hub_chat_prompt_kind");
+    }
+    /// <summary>
+    /// Describe my gaming personality in 3 words
+    /// </summary>
+    public static string hub_chat_prompt_three_words()
+    {
+        return GetString("hub_chat_prompt_three_words");
+    }
+    /// <summary>
+    /// What does my library say about me?
+    /// </summary>
+    public static string hub_chat_prompt_about_me()
+    {
+        return GetString("hub_chat_prompt_about_me");
+    }
+    /// <summary>
+    /// What is the most impressive thing in my library?
+    /// </summary>
+    public static string hub_chat_prompt_impressive()
+    {
+        return GetString("hub_chat_prompt_impressive");
+    }
+    /// <summary>
+    /// Which of my achievements are rarest?
+    /// </summary>
+    public static string hub_chat_prompt_rarest()
+    {
+        return GetString("hub_chat_prompt_rarest");
+    }
+    /// <summary>
+    /// Write a brag-worthy summary of my gaming stats
+    /// </summary>
+    public static string hub_chat_prompt_brag()
+    {
+        return GetString("hub_chat_prompt_brag");
+    }
+    /// <summary>
+    /// What genre do I play most?
+    /// </summary>
+    public static string hub_chat_prompt_genre()
+    {
+        return GetString("hub_chat_prompt_genre");
+    }
+    /// <summary>
+    /// What are my top 5 most-played games?
+    /// </summary>
+    public static string hub_chat_prompt_top_games()
+    {
+        return GetString("hub_chat_prompt_top_games");
+    }
+    /// <summary>
+    /// How many hours have I sunk into my top genre?
+    /// </summary>
+    public static string hub_chat_prompt_genre_hours()
+    {
+        return GetString("hub_chat_prompt_genre_hours");
+    }
+    /// <summary>
+    /// Recommend something I might have overlooked
+    /// </summary>
+    public static string hub_chat_prompt_overlooked()
+    {
+        return GetString("hub_chat_prompt_overlooked");
+    }
+    /// <summary>
+    /// What games should I play next from my library?
+    /// </summary>
+    public static string hub_chat_prompt_next()
+    {
+        return GetString("hub_chat_prompt_next");
+    }
+    /// <summary>
+    /// Suggest games I don't own that match my taste
+    /// </summary>
+    public static string hub_chat_prompt_not_owned()
+    {
+        return GetString("hub_chat_prompt_not_owned");
+    }
+    /// <summary>
+    /// What patterns do you see in my gaming habits?
+    /// </summary>
+    public static string hub_chat_prompt_patterns()
+    {
+        return GetString("hub_chat_prompt_patterns");
+    }
+    /// <summary>
+    /// Do I tend to finish games or abandon them?
+    /// </summary>
+    public static string hub_chat_prompt_finish_or_not()
+    {
+        return GetString("hub_chat_prompt_finish_or_not");
+    }
+    /// <summary>
+    /// Am I a casual or hardcore gamer based on my data?
+    /// </summary>
+    public static string hub_chat_prompt_casual()
+    {
+        return GetString("hub_chat_prompt_casual");
+    }
+    /// <summary>
+    /// Which games have I played the most recently?
+    /// </summary>
+    public static string hub_chat_prompt_recent()
+    {
+        return GetString("hub_chat_prompt_recent");
+    }
+    /// <summary>
+    /// What era of games dominates my library?
+    /// </summary>
+    public static string hub_chat_prompt_era()
+    {
+        return GetString("hub_chat_prompt_era");
+    }
+    /// <summary>
+    /// Which games should I finally finish?
+    /// </summary>
+    public static string hub_chat_prompt_should_finish()
+    {
+        return GetString("hub_chat_prompt_should_finish");
+    }
+    /// <summary>
+    /// What hidden gems are buried in my library?
+    /// </summary>
+    public static string hub_chat_prompt_hidden_gems()
+    {
+        return GetString("hub_chat_prompt_hidden_gems");
+    }
+    /// <summary>
+    /// Give me an honest review of my gaming habits
+    /// </summary>
+    public static string hub_chat_prompt_review()
+    {
+        return GetString("hub_chat_prompt_review");
     }
     /// <summary>
     /// There are no saved conversations.
@@ -4233,6 +4436,10 @@ public static partial class LocId
     /// </summary>
     public const string hub_home_recent_sessions = "hub_home_recent_sessions";
     /// <summary>
+    /// Play a game, and your playtime, sessions and most played games show up here.
+    /// </summary>
+    public const string hub_home_no_playtime = "hub_home_no_playtime";
+    /// <summary>
     /// Play next from your library
     /// </summary>
     public const string hub_play_next_title = "hub_play_next_title";
@@ -4272,6 +4479,30 @@ public static partial class LocId
     /// Hidden
     /// </summary>
     public const string hub_library_hidden = "hub_library_hidden";
+    /// <summary>
+    /// Not played
+    /// </summary>
+    public const string hub_library_not_played = "hub_library_not_played";
+    /// <summary>
+    /// Not matched to a known game
+    /// </summary>
+    public const string hub_library_unmatched = "hub_library_unmatched";
+    /// <summary>
+    /// Favorite
+    /// </summary>
+    public const string hub_library_favorite = "hub_library_favorite";
+    /// <summary>
+    /// More options
+    /// </summary>
+    public const string hub_library_options = "hub_library_options";
+    /// <summary>
+    /// {$count} editions owned
+    /// </summary>
+    public const string hub_library_editions = "hub_library_editions";
+    /// <summary>
+    /// Critics: {$score} of 100
+    /// </summary>
+    public const string hub_library_critics = "hub_library_critics";
     /// <summary>
     /// No games match these filters.
     /// </summary>
@@ -4625,6 +4856,10 @@ public static partial class LocId
     /// </summary>
     public const string hub_universe_devices = "hub_universe_devices";
     /// <summary>
+    /// These groups are made from the games you have played. Genres and Libraries also show the games you have not played yet.
+    /// </summary>
+    public const string hub_universe_unplayed = "hub_universe_unplayed";
+    /// <summary>
     /// Larger circles mean more playtime. Point at a circle for its name, or select it to open it.
     /// </summary>
     public const string hub_universe_hint = "hub_universe_hint";
@@ -4660,6 +4895,90 @@ public static partial class LocId
     /// Current conversation
     /// </summary>
     public const string hub_chat_current = "hub_chat_current";
+    /// <summary>
+    /// More questions
+    /// </summary>
+    public const string hub_chat_more = "hub_chat_more";
+    /// <summary>
+    /// What kind of gamer am I?
+    /// </summary>
+    public const string hub_chat_prompt_kind = "hub_chat_prompt_kind";
+    /// <summary>
+    /// Describe my gaming personality in 3 words
+    /// </summary>
+    public const string hub_chat_prompt_three_words = "hub_chat_prompt_three_words";
+    /// <summary>
+    /// What does my library say about me?
+    /// </summary>
+    public const string hub_chat_prompt_about_me = "hub_chat_prompt_about_me";
+    /// <summary>
+    /// What is the most impressive thing in my library?
+    /// </summary>
+    public const string hub_chat_prompt_impressive = "hub_chat_prompt_impressive";
+    /// <summary>
+    /// Which of my achievements are rarest?
+    /// </summary>
+    public const string hub_chat_prompt_rarest = "hub_chat_prompt_rarest";
+    /// <summary>
+    /// Write a brag-worthy summary of my gaming stats
+    /// </summary>
+    public const string hub_chat_prompt_brag = "hub_chat_prompt_brag";
+    /// <summary>
+    /// What genre do I play most?
+    /// </summary>
+    public const string hub_chat_prompt_genre = "hub_chat_prompt_genre";
+    /// <summary>
+    /// What are my top 5 most-played games?
+    /// </summary>
+    public const string hub_chat_prompt_top_games = "hub_chat_prompt_top_games";
+    /// <summary>
+    /// How many hours have I sunk into my top genre?
+    /// </summary>
+    public const string hub_chat_prompt_genre_hours = "hub_chat_prompt_genre_hours";
+    /// <summary>
+    /// Recommend something I might have overlooked
+    /// </summary>
+    public const string hub_chat_prompt_overlooked = "hub_chat_prompt_overlooked";
+    /// <summary>
+    /// What games should I play next from my library?
+    /// </summary>
+    public const string hub_chat_prompt_next = "hub_chat_prompt_next";
+    /// <summary>
+    /// Suggest games I don't own that match my taste
+    /// </summary>
+    public const string hub_chat_prompt_not_owned = "hub_chat_prompt_not_owned";
+    /// <summary>
+    /// What patterns do you see in my gaming habits?
+    /// </summary>
+    public const string hub_chat_prompt_patterns = "hub_chat_prompt_patterns";
+    /// <summary>
+    /// Do I tend to finish games or abandon them?
+    /// </summary>
+    public const string hub_chat_prompt_finish_or_not = "hub_chat_prompt_finish_or_not";
+    /// <summary>
+    /// Am I a casual or hardcore gamer based on my data?
+    /// </summary>
+    public const string hub_chat_prompt_casual = "hub_chat_prompt_casual";
+    /// <summary>
+    /// Which games have I played the most recently?
+    /// </summary>
+    public const string hub_chat_prompt_recent = "hub_chat_prompt_recent";
+    /// <summary>
+    /// What era of games dominates my library?
+    /// </summary>
+    public const string hub_chat_prompt_era = "hub_chat_prompt_era";
+    /// <summary>
+    /// Which games should I finally finish?
+    /// </summary>
+    public const string hub_chat_prompt_should_finish = "hub_chat_prompt_should_finish";
+    /// <summary>
+    /// What hidden gems are buried in my library?
+    /// </summary>
+    public const string hub_chat_prompt_hidden_gems = "hub_chat_prompt_hidden_gems";
+    /// <summary>
+    /// Give me an honest review of my gaming habits
+    /// </summary>
+    public const string hub_chat_prompt_review = "hub_chat_prompt_review";
     /// <summary>
     /// There are no saved conversations.
     /// </summary>

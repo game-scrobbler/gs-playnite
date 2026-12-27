@@ -4,6 +4,14 @@ using System.Windows;
 using System.Windows.Data;
 
 namespace GsPlugin.View {
+    /// <summary>Whether there is a value at all, for triggers.</summary>
+    [ValueConversion(typeof(object), typeof(bool))]
+    public class IsSetConverter : IValueConverter {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value != null;
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+    }
+
     /// <summary>
     /// Maps a string onto <see cref="Visibility"/>: null or empty collapses the element,
     /// anything else shows it. Lets status message TextBlocks drive their own visibility

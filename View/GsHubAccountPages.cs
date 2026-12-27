@@ -169,13 +169,13 @@ namespace GsPlugin.View {
                     Actions: [
                         Change(hub, Loc.hub_account_sync(), HttpMethod.Post, $"/api/accounts/{Uri.EscapeDataString(a.Str("id")!)}/sync"),
                         EditAccount(query, a, name)
-                    ]);
+                    ]) { Icon = GsPlatformIcons.Find(a.Str("providerId")) };
             }).ToList(), Loc.hub_account_none()));
 
             var settingsPage = GsHubShell.Browse(Loc.hub_connect(), $"{GsHubShell.Site}/dashboard/hub/settings");
             content.Blocks.Add(new HubRows(Loc.hub_account_more(), missingTask.Result.Items("missingPlatforms")
                 .Where(p => p.Flag("available"))
-                .Select(p => new HubRow(p.Str("name") ?? string.Empty, Actions: GsHubShell.Actions(settingsPage)))
+                .Select(p => new HubRow(p.Str("name") ?? string.Empty, Actions: GsHubShell.Actions(settingsPage)) { Icon = GsPlatformIcons.Find(p.Str("id")) })
                 .ToList(), Loc.hub_account_all_connected()));
             content.Blocks.Add(new HubText(null, Loc.hub_account_connect_hint()));
         }

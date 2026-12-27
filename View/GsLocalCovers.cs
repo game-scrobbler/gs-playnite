@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using GsPlugin.Infrastructure;
 using Playnite;
 
@@ -24,22 +25,29 @@ namespace GsPlugin.View {
                 _readAt = DateTime.UtcNow;
             }
 
-            return _covers.GetValueOrDefault(Key(title));
+            return _covers.GetValueOrDefault(Key(title)) ?? _covers.GetValueOrDefault(Key(WithoutYear(title)));
         }
 
         private Dictionary<string, string> Read() {
             var covers = new Dictionary<string, string>();
+            var withoutYear = new Dictionary<string, string>();
             try {
                 foreach (var game in getGames() ?? []) {
                     var path = game.MediaFiles?.FirstOrDefault(f => f.Type == CoverType)?.Path;
-                    if (string.IsNullOrEmpty(path) || Key(game.Name) is not { Length: > 0 } key || covers.ContainsKey(key)) {
+                    if (string.IsNullOrEmpty(path) || Key(game.Name) is not { Length: > 0 } key) {
                         continue;
                     }
 
                     var file = Path.IsPathRooted(path) ? path : getFullPath(path);
                     if (!string.IsNullOrEmpty(file)) {
-                        covers[key] = file;
+                        covers.TryAdd(key, file);
+                        withoutYear.TryAdd(Key(WithoutYear(game.Name)), file);
                     }
+                }
+
+                // A remake and its original can differ only in the year, so an exact title goes first.
+                foreach (var (key, file) in withoutYear) {
+                    covers.TryAdd(key, file);
                 }
             }
             catch (Exception ex) {
@@ -49,6 +57,9 @@ namespace GsPlugin.View {
 
             return covers;
         }
+
+        /// <summary>Some stores add the year: "Beneath a Steel Sky (1994)".</summary>
+        private static string WithoutYear(string? title) => Regex.Replace(title ?? string.Empty, @"\s*\([0-9]{4}\)\s*$", string.Empty);
 
         /// <summary>Stores spell titles differently in case, punctuation and trademark signs.</summary>
         private static string Key(string? title) =>

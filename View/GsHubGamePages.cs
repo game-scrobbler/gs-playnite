@@ -157,13 +157,13 @@ namespace GsPlugin.View {
             $"{value.ToString("N2", CultureInfo.CurrentCulture)} {deal.Str("currency")}".TrimEnd();
 
         private static async Task<HubContent> LoadUniverseAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var group = query.Get("group", "genre");
+            var group = query.Get("group", GsHubUniverse.GenreKind);
             var body = (await GetAsync(hub, Url("hub/graph", ("source", query.Get("source"))), ct)).At("graphData");
             var universe = GsHubUniverse.Read(body, group);
             var content = new HubContent {
                 Filters = {
                     new HubFilter("group", Loc.hub_universe_group(), group, [
-                        new("genre", Loc.hub_universe_genres()),
+                        new(GsHubUniverse.GenreKind, Loc.hub_universe_genres()),
                         new("theme", Loc.hub_stats_themes()),
                         new("company", Loc.hub_stats_companies()),
                         new("franchise", Loc.hub_stats_franchises()),
@@ -174,7 +174,7 @@ namespace GsPlugin.View {
                 }
             };
             if (universe.Count == 0) {
-                content.Blocks.Add(new HubText(null, Loc.hub_empty()));
+                content.Blocks.Add(new HubText(null, body.Items("nodes").Any(n => n.Str("type") == "game") ? Loc.hub_universe_unplayed() : Loc.hub_empty()));
                 return content;
             }
 
@@ -217,10 +217,29 @@ namespace GsPlugin.View {
             };
         }
 
+        /// <summary>Questions to start a conversation with, by topic.</summary>
+        internal static IReadOnlyList<IReadOnlyList<string>> ChatPrompts() => [
+            [Loc.hub_chat_prompt_kind(), Loc.hub_chat_prompt_three_words(), Loc.hub_chat_prompt_about_me()],
+            [Loc.hub_chat_prompt_impressive(), Loc.hub_chat_prompt_rarest(), Loc.hub_chat_prompt_brag()],
+            [Loc.hub_chat_prompt_genre(), Loc.hub_chat_prompt_top_games(), Loc.hub_chat_prompt_genre_hours()],
+            [Loc.hub_chat_prompt_overlooked(), Loc.hub_chat_prompt_next(), Loc.hub_chat_prompt_not_owned()],
+            [Loc.hub_chat_prompt_patterns(), Loc.hub_chat_prompt_finish_or_not(), Loc.hub_chat_prompt_casual()],
+            [Loc.hub_chat_prompt_recent(), Loc.hub_chat_prompt_era()],
+            [Loc.hub_chat_prompt_should_finish(), Loc.hub_chat_prompt_hidden_gems(), Loc.hub_chat_prompt_review()]
+        ];
+
+        /// <summary>A few questions, each about another topic.</summary>
+        internal static IReadOnlyList<string> PickChatPrompts() {
+            var topics = ChatPrompts().ToArray();
+            Random.Shared.Shuffle(topics);
+            return topics.Take(4).Select(t => t[Random.Shared.Next(t.Count)]).ToList();
+        }
+
         /// <summary>The terms for the AI features. Agreeing is always the user's own click.</summary>
-        internal static async Task<HubContent> LoadConsentAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
+        /// <param name="next">What the user wanted to do, which continues once they agree.</param>
+        internal static async Task<HubContent> LoadConsentAsync(IGsHubClient hub, HubQuery query, HubAction? next, CancellationToken ct) {
             var hasConsent = (await GetAsync(hub, GsHubClient.AiConsentPath, ct)).Flag("hasConsent");
-            return new HubContent { Blocks = { ConsentText(), ConsentButton(hub, hasConsent, query.Close) } };
+            return new HubContent { Blocks = { ConsentText(), ConsentButton(hub, hasConsent, () => query.Close(next)) } };
         }
 
         private static HubText ConsentText() => new(Loc.hub_consent_title(), string.Join("\n\n",

@@ -25,6 +25,13 @@ namespace GsPlugin.View {
         public int Offset { get; init; }
         public int PageSize { get; init; }
         public long Total { get; init; }
+
+        /// <summary>Leaves out the lists and charts that have nothing to show.</summary>
+        public HubContent WithoutEmptyBlocks() {
+            Blocks.RemoveAll(b => b is HubRows { IsEmpty: true } or HubChart { HasData: false }
+                || (b is HubBarGroup group && group.Lists.All(l => l.Bars.Count == 0)));
+            return this;
+        }
     }
 
     internal delegate Task<HubContent> HubLoader(IGsHubClient hub, HubQuery query, CancellationToken cancellationToken);
@@ -34,6 +41,7 @@ namespace GsPlugin.View {
         private readonly Dictionary<string, string> _values = [];
         private HubQuery? _parent;
         private HubQuery? _detail;
+        private HubAction? _next;
 
         /// <summary>Set on a detail page. A tab uses its <see cref="HubPage"/> instead.</summary>
         public string? Title { get; private init; }
@@ -48,10 +56,21 @@ namespace GsPlugin.View {
             _detail = new HubQuery { Title = title, Load = load, HasSearch = hasSearch, _parent = this };
 
         /// <summary>Returns to the page this one was opened from.</summary>
-        public void Close() {
+        public void Close() => Close(null);
+
+        /// <summary>Returns to the page this one was opened from, and continues there with an action.</summary>
+        public void Close(HubAction? next) {
             if (_parent != null) {
                 _parent._detail = null;
+                _parent._next = next;
             }
+        }
+
+        /// <summary>The action to continue with, once.</summary>
+        public HubAction? TakeNext() {
+            var next = _next;
+            _next = null;
+            return next;
         }
 
         public int Offset { get; set; }
@@ -154,6 +173,11 @@ namespace GsPlugin.View {
         public bool HasData => Columns.Any(c => c.BarHeight > 0);
     }
 
+    internal sealed record HubPlatform(string Name, Geometry? Icon);
+
+    /// <summary>A short mark on a cover. <paramref name="Glyph"/> is from the icon font.</summary>
+    internal sealed record HubBadge(string? Glyph, string? Text, string Tooltip);
+
     /// <param name="IsGame">The title is a game's, and the image its cover.</param>
     internal sealed record HubRow(
         string Title,
@@ -195,10 +219,26 @@ namespace GsPlugin.View {
         public bool HasImage => IsWebImage(ImageUrl);
         public bool IsFavorite { get; init; }
 
+        /// <summary>Stands in for the image, for a platform.</summary>
+        public Geometry? Icon { get; init; }
+
+        /// <summary>Shown on the cover, next to <see cref="Badges"/> and <see cref="Playtime"/>.</summary>
+        public IReadOnlyList<HubPlatform> Platforms { get; init; } = [];
+        public IReadOnlyList<HubBadge> Badges { get; init; } = [];
+        public string? Playtime { get; init; }
+
+        /// <summary>Shown under a cover instead of <see cref="Value"/>.</summary>
+        public string? Caption { get; init; }
+        public string? CoverCaption => Caption ?? Value;
+        public bool HasActions => Actions is { Count: > 0 };
+
+        /// <summary>More about the game, for the tooltip.</summary>
+        public string? About { get; init; }
+
         /// <summary>Set by the list, so that all its rows line up when only some have an image.</summary>
         public bool ShowsImage { get; internal set; }
         public string Initial => Title.FirstOrDefault(char.IsLetterOrDigit) is var c && c != default ? char.ToUpper(c, CultureInfo.CurrentCulture).ToString() : string.Empty;
-        public string CoverTooltip => string.Join("\n", new[] { Title, Detail, Value }.Where(t => !string.IsNullOrEmpty(t)));
+        public string CoverTooltip => string.Join("\n", new[] { Title, About, Detail, Value }.Where(t => !string.IsNullOrEmpty(t)));
 
         /// <summary>A banner has no link of its own, so opening it becomes a button.</summary>
         public IEnumerable<HubAction> HeroActions => Open == null ? Actions ?? [] : (Actions ?? []).Prepend(Open with { Label = Loc.hub_open_game(), IsPrimary = true });
@@ -276,7 +316,7 @@ namespace GsPlugin.View {
             Rows = rows;
             EmptyText = emptyText;
             Layout = layout;
-            var showsImages = rows.Any(r => r.HasImage || r.IsGame);
+            var showsImages = rows.Any(r => r.HasImage || r.IsGame || r.Icon != null);
             foreach (var row in rows) {
                 row.ShowsImage = showsImages;
             }
@@ -320,6 +360,10 @@ namespace GsPlugin.View {
             value?.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) ?? string.Empty;
 
         public static string Hours(double? hours) => Duration((hours ?? 0) * 3600);
+
+        /// <summary>Whole hours from the first hour on, for where there is little room.</summary>
+        public static string ShortDuration(double? value) =>
+            value >= 3600 ? Loc.native_dashboard_hours(Number(Math.Floor(value.Value / 3600))) : Duration(value);
 
         public static string Duration(double? value) {
             var seconds = (long)Math.Round(value ?? 0);

@@ -247,7 +247,7 @@ namespace GsPlugin.Tests {
                      {"type":"something_new","game":{"title":"Odd"}}],"pagination":{"total":120,"offset":0,"limit":50,"hasMore":true}}
                     """,
                 ["library"] = """
-                    {"games":[{"id":"1","gameId":8,"imageGameId":8,"title":"Hades","totalPlaytime":7200,"isFavorite":true,"isHidden":false,"completionStatus":"in_progress",
+                    {"games":[{"id":"1","gameId":8,"imageGameId":8,"title":"Hades","totalPlaytime":7200,"igdbRating":92.6,"variants":{"count":2},"gameTypeLabel":"Main Game","genres":["RPG"],"isFavorite":true,"isHidden":false,"completionStatus":"in_progress",
                       "achievementsUnlocked":3,"achievementsTotal":10,"platformOwnership":[{"source":"playnite","subSource":"gog"},{"source":"steam","subSource":null}]},
                      {"id":"unmapped:steam:1","gameId":null,"imageGameId":null,"title":"Obscure","totalPlaytime":0,"platformOwnership":[]}],
                      "pagination":{"total":948,"offset":0,"limit":50,"hasMore":true},
@@ -273,7 +273,7 @@ namespace GsPlugin.Tests {
                 ["hub/social/friend-games"] = """{"friends":[{"displayName":"Ana","sharedGames":4,"topGames":[{"title":"Hades","playtimeHours":null}]}],"games":[{"title":"Hades","friendNames":["Ana"],"avgPlaytimeHours":2}]}""",
                 ["hub/graph"] = """
                     {"graphData":{"nodes":[{"id":"gamer_1","type":"gamer","label":"Gamer","layer":0},{"id":"genre_RPG","type":"genre","label":"RPG","layer":1},{"id":"genre_Indie","type":"genre","label":"Indie","layer":1},
-                      {"id":"genre_Empty","type":"genre","label":"Empty","layer":1},{"id":"game_8","type":"game","label":"Hades","timePlayed":7200},{"id":"game_7","type":"game","label":"Portal","timePlayed":0}],
+                      {"id":"genre_Empty","type":"genre","label":"Empty","layer":1},{"id":"game_8","type":"game","label":"Hades","genre":"RPG","timePlayed":2},{"id":"game_7","type":"game","label":"Portal","genre":"Indie","timePlayed":0},{"id":"game_9","type":"game","label":"Oxenfree","genre":"Adventure","timePlayed":0}],
                      "links":[{"source":"gamer_1","target":"genre_RPG","core":true},{"source":"game_8","target":"genre_RPG","core":false},{"source":"game_8","target":"genre_Indie","core":false},{"source":"game_7","target":"genre_Indie","core":false}]}}
                     """,
                 ["hub/ai-chat/conversations"] = """{"data":[{"conversationId":"c1","title":"Old chat","updatedAt":"2026-03-20T10:00:00Z","messageCount":2}]}""",
@@ -432,7 +432,7 @@ namespace GsPlugin.Tests {
 
             var covers = new GsLocalCovers(
                 () => [
-                    new Game { Name = "HADES™", MediaFiles = [new GameMediaFile("Playnite.DesktopCover", "hades/cover.png")] },
+                    new Game { Name = "HADES™ (2020)", MediaFiles = [new GameMediaFile("Playnite.DesktopCover", "hades/cover.png")] },
                     new Game { Name = "Portal", MediaFiles = [new GameMediaFile("Playnite.DesktopIcon", "portal/icon.png")] }
                 ],
                 path => path == "hades/cover.png" ? file : throw new InvalidOperationException(path));
@@ -805,13 +805,106 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task Universe_PlacesEachGameOnce_InsideTheCanvas() {
             var graph = (await LoadAsync(Hub(), "universe")).Blocks.OfType<HubGraph>().Single();
-            Assert.Equal(["Hades", "Indie", "Portal", "RPG"], graph.Nodes.Select(n => n.Label).Order());
+            Assert.Equal(["Adventure", "Hades", "Indie", "Oxenfree", "Portal", "RPG"], graph.Nodes.Select(n => n.Label).Order());
             Assert.All(graph.Nodes, n => {
                 Assert.InRange(n.Left, 0, HubGraph.Width - n.Size);
                 Assert.InRange(n.Top, 0, HubGraph.Height - n.Size);
                 Assert.NotNull(n.Open);
             });
+
+            // The server counts in hours here.
+            Assert.Contains(graph.Nodes, n => n.Tooltip == $"Hades: {HubFormat.Duration(7200)}");
         }
+
+        [Fact]
+        public async Task Universe_ShowsALibraryThatWasNeverPlayed() {
+            var hub = Hub();
+            hub.Answers["hub/graph"] = """{"graphData":{"nodes":[{"id":"game_1","type":"game","label":"Portal","genre":"Puzzle","timePlayed":0}],"links":[]}}""";
+
+            var graph = (await LoadAsync(hub, "universe")).Blocks.OfType<HubGraph>().Single();
+            Assert.Equal(["Portal", "Puzzle"], graph.Nodes.Select(n => n.Label).Order());
+
+            var themes = await LoadAsync(hub, "universe", Query("group", "theme"));
+            Assert.Equal(LocId.hub_universe_unplayed, themes.Blocks.OfType<HubText>().Single().Text);
+        }
+
+        [Fact]
+        public async Task LibraryCovers_CarryTheirMarks() {
+            var rows = Rows(await LoadAsync(Hub(), "library"));
+            Assert.Equal(["GOG", "Steam"], rows[0].Platforms.Select(p => p.Name));
+            Assert.All(rows[0].Platforms, p => Assert.NotNull(p.Icon));
+            Assert.Equal(["2", "93"], rows[0].Badges.Select(b => b.Text));
+            Assert.NotNull(rows[0].Playtime);
+
+            Assert.Null(rows[1].Playtime);
+            Assert.Equal(LocId.hub_library_not_played, rows[1].CoverCaption);
+            Assert.Equal(LocId.hub_library_unmatched, Assert.Single(rows[1].Badges).Tooltip);
+        }
+
+        [Fact]
+        public async Task Platforms_ShowTheirLogo() {
+            Assert.All(GsPlatformIcons.Ids, id => Assert.False(GsPlatformIcons.Find(id)!.Bounds.IsEmpty, id));
+            Assert.Null(GsPlatformIcons.Find("something new"));
+            Assert.Same(GsPlatformIcons.Find("itch"), GsPlatformIcons.Find("ItchIO"));
+
+            var rows = Rows(await LoadAsync(Hub(), "settings"));
+            Assert.All(rows, r => Assert.NotNull(r.Icon));
+            Assert.All(rows, r => Assert.True(r.ShowsImage));
+        }
+
+        [Fact]
+        public async Task Home_LeavesOutWhatANewAccountHasNot() {
+            var hub = Hub();
+            hub.Override = _ => Task.FromResult(new HubResponse(200, JsonDocument.Parse("""{"summary":{"totalGames":16}}""").RootElement));
+
+            var blocks = (await LoadAsync(hub, "home")).Blocks;
+            Assert.Collection(blocks,
+                b => Assert.IsType<HubTiles>(b),
+                b => Assert.Equal(LocId.hub_home_no_playtime, Assert.IsType<HubText>(b).Text));
+        }
+
+        [Fact]
+        public void Generate_ContinuesOnceTheUserAgrees() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var agreed = false;
+            hub.Override = path => path switch {
+                "hub/dossier/generate" when !agreed => Task.FromResult(new HubResponse(403, JsonDocument.Parse("""{"error":"ai_consent_required"}""").RootElement)),
+                "hub/dossier/generate" => Task.FromResult(new HubResponse(200, JsonDocument.Parse("{}").RootElement)),
+                _ => null
+            };
+            var view = NativeView(hub);
+            view.Navigate("dossier");
+            await DrainAsync();
+            await view.RunActionAsync(Assert.IsType<HubContent>(view.DataContext).Blocks.OfType<HubButtons>().Single().Actions[0]);
+            Assert.True(view.Query.IsDetail);
+            Assert.Single(hub.Requests, r => r.request == "POST hub/dossier/generate");
+
+            agreed = true;
+            await view.RunActionAsync(Assert.IsType<HubContent>(view.DataContext).Blocks.OfType<HubButtons>().Single().Actions[0]);
+            Assert.False(view.Query.IsDetail);
+            Assert.Equal(2, hub.Requests.Count(r => r.request == "POST hub/dossier/generate"));
+            Assert.Null(view.Query.TakeNext());
+        });
+
+        [Fact]
+        public void Chat_SuggestsQuestions_AndSendsTheChosenOne() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var view = NativeView(hub);
+            view.Navigate("chat");
+            await DrainAsync();
+            var prompts = view.ChatPrompts.Items.Cast<string>().ToList();
+            Assert.Equal(4, prompts.Distinct().Count());
+
+            view.MorePromptsButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal(20, view.ChatPrompts.Items.Cast<string>().Distinct().Count());
+
+            view.ChatBox.Text = "A draft";
+            await view.SendChatAsync(prompts[0]);
+            Assert.Contains(prompts[0], Assert.Single(hub.Requests, r => r.request == "STREAM hub/ai-chat/stream").body);
+            Assert.Equal("A draft", view.ChatBox.Text);
+        });
 
         [Fact]
         public void Chat_WithoutConsent_ShowsTheTermsAndKeepsTheQuestion() => RunOnSta(async () => {
@@ -829,9 +922,15 @@ namespace GsPlugin.Tests {
             Assert.Equal("What now?", view.ChatBox.Text);
             Assert.DoesNotContain(hub.Requests, r => r.request == "POST /api/consent/ai");
 
+            hub.StreamFailure = null;
             await view.RunActionAsync(consent.Blocks.OfType<HubButtons>().Single().Actions[0]);
             Assert.Contains(hub.Requests, r => r.request == "POST /api/consent/ai");
             Assert.Equal(Visibility.Visible, view.ChatPanel.Visibility);
+
+            // The question goes out by itself now.
+            await DrainAsync();
+            Assert.Contains("What now?", Assert.Single(hub.Requests, r => r.request == "STREAM hub/ai-chat/stream").body);
+            Assert.Empty(view.ChatBox.Text);
         });
 
         [Fact]

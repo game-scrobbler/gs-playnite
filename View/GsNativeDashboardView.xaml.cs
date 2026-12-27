@@ -73,6 +73,7 @@ namespace GsPlugin.View {
             _openSettings = openSettings;
             _findCover = findCover;
             ChatList.ItemsSource = _chat;
+            ChatPrompts.ItemsSource = GsHubPages.PickChatPrompts();
             Navigation.ItemsSource = GsHubPages.Create();
             Navigation.SelectedIndex = 0;
             Navigation.SelectionChanged += (_, _) => Observe(ShowPageAsync());
@@ -257,6 +258,36 @@ namespace GsPlugin.View {
             }
         }
 
+        /// <summary>A cover has no room for buttons, so its actions are in a menu.</summary>
+        private void CoverMenu_Click(object sender, RoutedEventArgs e) {
+            e.Handled = true;
+            ShowCoverMenu(sender);
+        }
+
+        private void Cover_RightClick(object sender, MouseButtonEventArgs e) {
+            e.Handled = true;
+            ShowCoverMenu(sender);
+        }
+
+        private void ShowCoverMenu(object sender) {
+            if (sender is FrameworkElement { DataContext: HubRow { HasActions: true } row } target) {
+                var menu = CoverMenu(row);
+                menu.PlacementTarget = target;
+                menu.IsOpen = true;
+            }
+        }
+
+        internal ContextMenu CoverMenu(HubRow row) {
+            var menu = new ContextMenu();
+            foreach (var action in row.Actions ?? []) {
+                var item = new MenuItem { Header = action.Label };
+                item.Click += (_, _) => Request(action);
+                menu.Items.Add(item);
+            }
+
+            return menu;
+        }
+
         private void Cover_Click(object sender, RoutedEventArgs e) => OpenRow(sender);
 
         /// <summary>The whole row opens it. A click on one of its buttons does not get here.</summary>
@@ -347,7 +378,12 @@ namespace GsPlugin.View {
                 return;
             }
 
+            var query = Query;
+            var next = query.TakeNext();
             await ShowPageAsync();
+            if (next != null && query == Query) {
+                await RunActionAsync(next);
+            }
         }
 
         private void ToggleWeb_Click(object sender, RoutedEventArgs e) {
@@ -404,6 +440,16 @@ namespace GsPlugin.View {
             _chatRequest = null;
             _conversationId = id;
             _chat.Clear();
+            ChatPrompts.ItemsSource = GsHubPages.PickChatPrompts();
+            MorePromptsButton.Visibility = Visibility.Visible;
+        }
+
+        private void Prompt_Click(object sender, RoutedEventArgs e) =>
+            Observe(SendChatAsync((string)((FrameworkElement)sender).DataContext));
+
+        private void MorePrompts_Click(object sender, RoutedEventArgs e) {
+            ChatPrompts.ItemsSource = GsHubPages.ChatPrompts().SelectMany(p => p).ToList();
+            MorePromptsButton.Visibility = Visibility.Collapsed;
         }
 
         /// <summary>Loads a saved conversation once it was chosen from the saved ones.</summary>
@@ -442,8 +488,9 @@ namespace GsPlugin.View {
             ChatScroller.ScrollToEnd();
         }
 
-        internal async Task SendChatAsync() {
-            var text = ChatBox.Text.Trim();
+        /// <param name="prompt">A suggested question to send instead of what the user has typed.</param>
+        internal async Task SendChatAsync(string? prompt = null) {
+            var text = (prompt ?? ChatBox.Text).Trim();
             if (text.Length == 0 || _chatRequest != null) {
                 return;
             }
@@ -452,7 +499,10 @@ namespace GsPlugin.View {
             var answer = new ChatMessage(false, "…");
             _chat.Add(new ChatMessage(true, text));
             _chat.Add(answer);
-            ChatBox.Clear();
+            if (prompt == null) {
+                ChatBox.Clear();
+            }
+
             ShowMessage(null);
 
             var received = string.Empty;
@@ -486,7 +536,11 @@ namespace GsPlugin.View {
                 _chat.RemoveAt(_chat.Count - 1);
                 ChatBox.Text = text;
                 if (ShowsChat) {
-                    Query.Open(Loc.hub_consent_title(), GsHubPages.LoadConsentAsync);
+                    var send = new HubAction(Loc.hub_chat_send(), _ => {
+                        Observe(SendChatAsync());
+                        return Task.FromResult<string?>(null);
+                    });
+                    Query.Open(Loc.hub_consent_title(), (hub, consent, ct) => GsHubPages.LoadConsentAsync(hub, consent, send, ct));
                     await ShowPageAsync();
                 }
 

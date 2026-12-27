@@ -9,6 +9,9 @@ using GsPlugin.Api;
 namespace GsPlugin.View {
     /// <summary>Lays out the universe: groups around the center, each with its most played games outside it.</summary>
     internal static class GsHubUniverse {
+        public const string GenreKind = "genre";
+        private const int SecondsPerHour = 3600;
+        private const int MaxLabelledGames = 30;
         private const int MaxGroups = 12;
         private const int MaxGamesPerGroup = 14;
 
@@ -20,6 +23,7 @@ namespace GsPlugin.View {
         public static IReadOnlyList<Group> Read(JsonElement graph, string kind) {
             var games = new Dictionary<string, Game>();
             var groups = new Dictionary<string, (string name, List<Game> games)>();
+            var genres = new Dictionary<string, string>();
             foreach (var node in graph.Items("nodes")) {
                 if (node.Str("id") is not { } id || node.Str("label") is not { Length: > 0 } label) {
                     continue;
@@ -27,7 +31,10 @@ namespace GsPlugin.View {
 
                 var type = node.Str("type");
                 if (type == "game") {
-                    games[id] = new Game(id.Replace("game_", string.Empty), label, node.Num("timePlayed") ?? 0);
+                    games[id] = new Game(id.Replace("game_", string.Empty), label, (node.Num("timePlayed") ?? 0) * SecondsPerHour);
+                    if (kind == GenreKind && node.Str("genre") is { Length: > 0 } genre) {
+                        genres[id] = genre;
+                    }
                 }
                 else if (type == kind) {
                     groups[id] = (label, []);
@@ -38,7 +45,18 @@ namespace GsPlugin.View {
                 if (link.Str("source") is { } source && link.Str("target") is { } target
                     && games.TryGetValue(source, out var game) && groups.TryGetValue(target, out var group)) {
                     group.games.Add(game);
+                    genres.Remove(source);
                 }
+            }
+
+            // Only genres with playtime come as groups. The other games still name their genre.
+            foreach (var (id, genre) in genres) {
+                var key = $"{GenreKind}_{genre}";
+                if (!groups.TryGetValue(key, out var group)) {
+                    groups[key] = group = (genre, []);
+                }
+
+                group.games.Add(games[id]);
             }
 
             return groups.Values
@@ -56,6 +74,7 @@ namespace GsPlugin.View {
             var nodes = new List<HubNode>();
             var placed = new Dictionary<string, Point>();
             var links = new GeometryGroup();
+            var showsNames = groups.SelectMany(g => g.Games).Select(g => g.Id).Distinct().Count() <= MaxLabelledGames;
             var sector = 2 * Math.PI / groups.Count;
             var maxGame = Math.Max(1, groups.SelectMany(g => g.Games).Max(g => g.Seconds));
             var maxGroup = Math.Max(1, groups.Max(g => g.Games.Sum(i => i.Seconds)));
@@ -77,7 +96,7 @@ namespace GsPlugin.View {
                     var point = At(angle + spread, 290 + ((j % 3) * 40));
                     placed[own[j].Id] = point;
                     nodes.Add(new HubNode(point.X, point.Y, 9 + (19 * Math.Sqrt(own[j].Seconds / maxGame)), own[j].Name,
-                        $"{own[j].Name}: {HubFormat.Duration(own[j].Seconds)}", false, false, openGame(own[j])));
+                        $"{own[j].Name}: {HubFormat.Duration(own[j].Seconds)}", false, showsNames, openGame(own[j])));
                 }
 
                 foreach (var game in shown) {

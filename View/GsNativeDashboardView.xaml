@@ -9,6 +9,7 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <view:StringToVisibilityConverter x:Key="TextToVisibility"/>
+        <view:IsSetConverter x:Key="IsSet"/>
 
         <!-- Both ship with Windows; the first one only with Windows 11. -->
         <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
@@ -278,18 +279,73 @@
         </DataTemplate>
 
         <!-- Games, achievements and people. The initial shows until, or instead of, the image. -->
+        <Style x:Key="CoverBadge" TargetType="Border">
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="MinWidth" Value="22"/>
+            <Setter Property="Padding" Value="6,0"/>
+            <Setter Property="Margin" Value="0,0,4,4"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+        </Style>
+        <Style x:Key="CoverBadgeText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        </Style>
+        <DataTemplate x:Key="BadgeTemplate" DataType="{x:Type view:HubBadge}">
+            <Border Style="{StaticResource CoverBadge}" ToolTip="{Binding Tooltip, Mode=OneTime}">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <TextBlock Style="{StaticResource Icon}" FontSize="10" Foreground="{DynamicResource GlyphBrush}" Text="{Binding Glyph, Mode=OneTime}"
+                               Visibility="{Binding Glyph, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
+                    <TextBlock x:Name="Label" Style="{StaticResource CoverBadgeText}" Text="{Binding Text, Mode=OneTime}"
+                               Visibility="{Binding Text, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Glyph, Mode=OneTime, Converter={StaticResource TextToVisibility}}" Value="Visible"/>
+                        <Condition Binding="{Binding Text, Mode=OneTime, Converter={StaticResource TextToVisibility}}" Value="Visible"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="Label" Property="Margin" Value="4,0,0,0"/>
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate x:Key="PlatformTemplate" DataType="{x:Type view:HubPlatform}">
+            <Border Style="{StaticResource CoverBadge}" Padding="4,0" Margin="0,4,4,0" ToolTip="{Binding Name, Mode=OneTime}">
+                <Grid>
+                    <Path x:Name="Logo" Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource TextBrush}" Data="{Binding Icon, Mode=OneTime}"/>
+                    <TextBlock x:Name="Name" Style="{StaticResource CoverBadgeText}" Text="{Binding Name, Mode=OneTime}" Visibility="Collapsed"/>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Icon, Mode=OneTime}" Value="{x:Null}">
+                    <Setter TargetName="Logo" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Name" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
         <DataTemplate x:Key="ImageTemplate" DataType="{x:Type view:HubRow}">
             <Grid>
                 <Border CornerRadius="6" Background="{DynamicResource NormalBrush}" Opacity="0.6"/>
-                <Viewbox MaxHeight="44" Margin="6">
+                <Viewbox x:Name="Letter" MaxHeight="44" Margin="6">
                     <TextBlock Text="{Binding Initial, Mode=OneTime}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrushDarker}"/>
                 </Viewbox>
+                <Path x:Name="Logo" Margin="9" Stretch="Uniform" Fill="{DynamicResource TextBrush}" Data="{Binding Icon, Mode=OneTime}" Visibility="Collapsed"/>
                 <Border CornerRadius="6">
                     <Border.Background>
                         <ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill"/>
                     </Border.Background>
                 </Border>
             </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Icon, Mode=OneTime, Converter={StaticResource IsSet}}" Value="True">
+                    <Setter TargetName="Letter" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Logo" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type view:HubRow}">
@@ -334,7 +390,7 @@
         </DataTemplate>
 
         <DataTemplate x:Key="CoverTemplate" DataType="{x:Type view:HubRow}">
-            <Button Click="Cover_Click" IsHitTestVisible="{Binding HasLink, Mode=OneTime}" Focusable="{Binding HasLink, Mode=OneTime}" Cursor="Hand" VerticalAlignment="Top"
+            <Button Click="Cover_Click" MouseRightButtonUp="Cover_RightClick" IsHitTestVisible="{Binding HasLink, Mode=OneTime}" Focusable="{Binding HasLink, Mode=OneTime}" Cursor="Hand" VerticalAlignment="Top"
                     FocusVisualStyle="{x:Null}" ToolTip="{Binding CoverTooltip, Mode=OneTime}">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
@@ -342,20 +398,44 @@
                             <view:HubCoverFrame>
                                 <Grid>
                                     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ImageTemplate}" Focusable="False"/>
-                                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Width="24" Height="24" CornerRadius="12"
-                                            Background="{DynamicResource ControlBackgroundBrush}"
-                                            Visibility="{Binding IsFavorite, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
-                                        <TextBlock Style="{StaticResource Icon}" FontSize="12" Text="&#xE735;" Foreground="{DynamicResource GlyphBrush}"/>
-                                    </Border>
                                     <Border x:Name="Ring" CornerRadius="6" BorderThickness="2" BorderBrush="{DynamicResource GlyphBrush}" Opacity="0"/>
+                                    <DockPanel VerticalAlignment="Top" Margin="6,6,2,0">
+                                        <Border DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource CoverBadge}" Padding="0" ToolTip="{loc:LocalizedString hub_library_favorite}"
+                                                Visibility="{Binding IsFavorite, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Style="{StaticResource Icon}" FontSize="11" Text="&#xE735;" Foreground="{DynamicResource GlyphBrush}"/>
+                                        </Border>
+                                        <Border x:Name="Menu" DockPanel.Dock="Right" VerticalAlignment="Top" Opacity="0" Visibility="{Binding HasActions, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
+                                            <Button Click="CoverMenu_Click" MinWidth="0" MinHeight="0" Focusable="False" ToolTip="{loc:LocalizedString hub_library_options}">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border Style="{StaticResource CoverBadge}" Padding="0">
+                                                            <TextBlock Style="{StaticResource Icon}" FontSize="12" Text="&#xE712;" Foreground="{DynamicResource TextBrush}"/>
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </Border>
+                                        <ItemsControl ItemsSource="{Binding Badges, Mode=OneTime}" ItemTemplate="{StaticResource BadgeTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"/>
+                                    </DockPanel>
+                                    <DockPanel VerticalAlignment="Bottom" Margin="6,0,2,6">
+                                        <Border DockPanel.Dock="Right" VerticalAlignment="Bottom" Style="{StaticResource CoverBadge}" Margin="0,4,4,0"
+                                                Visibility="{Binding Playtime, Mode=OneTime, Converter={StaticResource TextToVisibility}}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Style="{StaticResource Icon}" FontSize="10" Text="&#xE823;" Foreground="{DynamicResource GlyphBrush}"/>
+                                                <TextBlock Style="{StaticResource CoverBadgeText}" Margin="4,0,0,0" Text="{Binding Playtime, Mode=OneTime}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <ItemsControl ItemsSource="{Binding Platforms, Mode=OneTime}" ItemTemplate="{StaticResource PlatformTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"/>
+                                    </DockPanel>
                                 </Grid>
                             </view:HubCoverFrame>
                             <TextBlock x:Name="Name" Text="{Binding Title, Mode=OneTime}" Style="{StaticResource Body}" FontSize="13" Margin="0,8,0,0"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Value, Mode=OneTime}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding CoverCaption, Mode=OneTime}" Style="{StaticResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Menu" Property="Opacity" Value="1"/>
                                 <Setter TargetName="Ring" Property="Opacity" Value="1"/>
                                 <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource GlyphBrush}"/>
                             </Trigger>
@@ -757,20 +837,6 @@
                     <TextBox x:Name="ChatBox" MaxLength="2000" MinHeight="40" Padding="10,6" VerticalContentAlignment="Center" ToolTip="{loc:LocalizedString hub_chat_hint}" KeyDown="ChatBox_KeyDown"/>
                 </DockPanel>
                 <Grid>
-                    <StackPanel VerticalAlignment="Center">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Items.Count, ElementName=ChatList}" Value="0">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource GlyphBrush}" Text="&#xE8BD;"/>
-                        <TextBlock Style="{StaticResource Section}" Margin="0,12,0,0" HorizontalAlignment="Center" Text="{loc:LocalizedString hub_chat_hint}"/>
-                    </StackPanel>
                     <ScrollViewer x:Name="ChatScroller" VerticalScrollBarVisibility="Auto">
                         <ItemsControl x:Name="ChatList" Focusable="False">
                             <ItemsControl.ItemTemplate>
@@ -789,6 +855,37 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </ScrollViewer>
+                    <ScrollViewer VerticalAlignment="Center" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer.Style>
+                            <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Items.Count, ElementName=ChatList}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ScrollViewer.Style>
+                        <StackPanel MaxWidth="720">
+                            <TextBlock Style="{StaticResource Icon}" FontSize="36" Foreground="{DynamicResource GlyphBrush}" Text="&#xE8BD;"/>
+                            <TextBlock Style="{StaticResource Section}" Margin="0,12,0,0" HorizontalAlignment="Center" Text="{loc:LocalizedString hub_chat_hint}"/>
+                            <ItemsControl x:Name="ChatPrompts" Margin="0,20,0,0" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource ActionButton}" Margin="4" Padding="14,10" MinHeight="44" HorizontalContentAlignment="Left" Click="Prompt_Click">
+                                            <TextBlock Text="{Binding Mode=OneTime}" TextWrapping="Wrap"/>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button x:Name="MorePromptsButton" Style="{StaticResource ActionButton}" Margin="0,12,0,0" HorizontalAlignment="Center" Content="{loc:LocalizedString hub_chat_more}" Click="MorePrompts_Click"/>
+                        </StackPanel>
                     </ScrollViewer>
                 </Grid>
             </DockPanel>
