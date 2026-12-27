@@ -205,6 +205,7 @@
     <Compile Include="Services\GsUpdateChecker.cs" />
     <Compile Include="Services\GsUriHandler.cs" />
     <Compile Include="Services\GsOptBackIn.cs" />
+    <Compile Include="Services\GsTelemetryQuestion.cs" />
     <!-- Root -->
     <Compile Include="GsPlugin.cs" />
     <!-- View -->

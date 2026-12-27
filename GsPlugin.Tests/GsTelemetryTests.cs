@@ -1,11 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
+using System.Runtime.Remoting.Messaging;
+using System.Runtime.Remoting.Proxies;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Infrastructure;
 using GsPlugin.Models;
+using GsPlugin.Services;
+using Playnite.SDK;
 using Sentry;
 using Xunit;
 
@@ -217,6 +223,91 @@ namespace GsPlugin.Tests {
                 GsPluginSettingsViewModel.ResolveUndecidedTelemetry(
                     new GsPluginSettings { DisableSentry = true, DisablePostHog = true });
                 Assert.True(GsDataManager.Data.TelemetryChoiceMade);
+            }
+        }
+
+        [Fact]
+        public void UndecidedUser_NeitherSdkStartsNorCaptures() {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                GsPostHog.Initialize();
+                GsPostHog.CapturePluginStarted(isFirstRun: true);
+                GsSentry.CaptureMessage("undecided");
+                GsSentry.CaptureException(new InvalidOperationException("undecided"));
+                GsSentry.AddBreadcrumb("undecided");
+                Assert.False(SentrySdk.IsEnabled);
+                Assert.Null(typeof(GsPostHog)
+                    .GetField("_client", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null));
+            }
+        }
+
+        [Theory]
+        [InlineData(0, true, true)]
+        [InlineData(1, true, false)]
+        [InlineData(2, false, false)]
+        [InlineData(-1, false, false)] // closed without an option
+        public void Question_StoresTheChosenAnswerAndIsNotAskedAgain(int option, bool errors, bool usage) {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                var proxy = new AnsweringDialogsProxy(option);
+                var dialogs = (IDialogsFactory)proxy.GetTransparentProxy();
+                var answers = new List<Tuple<bool, bool>>();
+                Action<bool, bool> save = (allowErrors, allowUsage) => {
+                    answers.Add(Tuple.Create(allowErrors, allowUsage));
+                    GsDataManager.MutateAndSave(d => d.TelemetryChoiceMade = true);
+                };
+
+                Assert.True(GsTelemetryQuestion.Ask(dialogs, () => false, save));
+                Assert.False(GsTelemetryQuestion.Ask(dialogs, () => false, save));
+
+                Assert.Equal(1, proxy.Calls);
+                Assert.Equal(Tuple.Create(errors, usage), Assert.Single(answers));
+            }
+        }
+
+        [Fact]
+        public void Question_StoresNothingWhenPlayniteStopsWhileItIsOpen() {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                var proxy = new AnsweringDialogsProxy(0);
+                bool saved = false;
+                Assert.False(GsTelemetryQuestion.Ask(
+                    (IDialogsFactory)proxy.GetTransparentProxy(), () => proxy.Calls > 0, (e, u) => saved = true));
+                Assert.Equal(1, proxy.Calls);
+                Assert.False(saved);
+            }
+        }
+
+        [Fact]
+        public void RefusingBoth_IsPersistedAsAnAnswer() {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                var settings = new GsPluginSettings();
+                GsPluginSettings persisted = null;
+                GsPluginSettingsViewModel.SaveTelemetryChoice(settings, false, false, s => persisted = s);
+                Assert.Same(settings, persisted);
+                Assert.True(settings.DisableSentry);
+                Assert.True(settings.DisablePostHog);
+                Assert.True(GsDataManager.Data.TelemetryChoiceMade);
+                Assert.False(GsTelemetryConsent.HasConsent("no-sentry"));
+                Assert.False(GsTelemetryConsent.HasConsent("no-posthog"));
+            }
+        }
+
+        private sealed class AnsweringDialogsProxy : RealProxy {
+            private readonly int _option;
+            public int Calls { get; private set; }
+
+            public AnsweringDialogsProxy(int option) : base(typeof(IDialogsFactory)) {
+                _option = option;
+            }
+
+            public override IMessage Invoke(IMessage message) {
+                var call = (IMethodCallMessage)message;
+                var options = call.Args[call.ArgCount - 1] as List<MessageBoxOption>;
+                if (call.MethodName != "ShowMessage" || options == null) {
+                    return new ReturnMessage(new InvalidOperationException("Unexpected Dialogs call: " + call.MethodName), call);
+                }
+
+                Calls++;
+                var answer = _option < 0 ? null : options[_option];
+                return new ReturnMessage(answer, null, 0, call.LogicalCallContext, call);
             }
         }
 

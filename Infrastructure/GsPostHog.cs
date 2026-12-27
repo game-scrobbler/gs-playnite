@@ -111,6 +111,14 @@ namespace GsPlugin.Infrastructure {
             }
         }
 
+        public static void CapturePluginStarted(bool isFirstRun) {
+            Capture("plugin_started", new Dictionary<string, object> {
+                { "version", GsSentry.GetPluginVersion() },
+                { "linked", !string.IsNullOrEmpty(GsDataManager.DataOrNull?.LinkedUserId) },
+                { "first_run", isFirstRun }
+            });
+        }
+
         /// <summary>
         /// Shuts down the PostHog client and releases resources.
         /// </summary>

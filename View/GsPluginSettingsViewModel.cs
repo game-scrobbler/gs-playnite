@@ -258,10 +258,19 @@ namespace GsPlugin.Models {
         /// Stores the user's answer to the telemetry question and starts or stops the SDKs.
         /// </summary>
         public void SaveTelemetryChoice(bool allowErrorReports, bool allowUsageData) {
-            Settings.DisableSentry = !allowErrorReports;
-            Settings.DisablePostHog = !allowUsageData;
-            _plugin.SavePluginSettings(Settings);
-            ApplySettingsToData(Settings, isTelemetryChoice: true);
+            SaveTelemetryChoice(Settings, allowErrorReports, allowUsageData, s => _plugin.SavePluginSettings(s));
+        }
+
+        internal static void SaveTelemetryChoice(
+            GsPluginSettings settings,
+            bool allowErrorReports,
+            bool allowUsageData,
+            Action<GsPluginSettings> persist
+        ) {
+            settings.DisableSentry = !allowErrorReports;
+            settings.DisablePostHog = !allowUsageData;
+            persist(settings);
+            ApplySettingsToData(settings, isTelemetryChoice: true);
 
             GsSentry.ApplyPreferences();
             GsPostHog.ApplyPreferences();

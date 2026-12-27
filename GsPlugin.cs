@@ -287,54 +287,15 @@ namespace GsPlugin {
             });
         }
 
-        private static void CapturePluginStarted(bool isFirstRun) {
-            GsPostHog.Capture("plugin_started", new Dictionary<string, object> {
-                { "version", GsSentry.GetPluginVersion() },
-                { "linked", !string.IsNullOrEmpty(GsDataManager.DataOrNull?.LinkedUserId) },
-                { "first_run", isFirstRun }
-            });
-        }
-
         /// <summary>
-        /// Asks once whether the plugin may send error reports and usage data. Nothing is sent
-        /// before the answer, and closing the question counts as "no". Shown when the
-        /// application is idle, so it does not hold up other extensions' startup handlers.
+        /// Shows the telemetry question when the application is idle, so it does not hold up
+        /// other extensions' startup handlers.
         /// </summary>
         private async Task AskForTelemetryChoiceAsync(bool isFirstRun) {
             await Application.Current.Dispatcher.InvokeAsync(() => {
-                // The settings page may have answered it while this was queued.
-                if (_disposed || GsDataManager.IsTrackingPaused || GsDataManager.Data.TelemetryChoiceMade) {
-                    return;
+                if (GsTelemetryQuestion.Ask(PlayniteApi.Dialogs, () => _disposed, _settings.SaveTelemetryChoice)) {
+                    GsPostHog.CapturePluginStarted(isFirstRun);
                 }
-
-                var allowBoth = new MessageBoxOption(
-                    GsLocalization.Get("LOCGsPluginTelemetryAllowBoth", "Allow both"));
-                var errorsOnly = new MessageBoxOption(
-                    GsLocalization.Get("LOCGsPluginTelemetryErrorsOnly", "Error reports only"));
-                var refuse = new MessageBoxOption(
-                    GsLocalization.Get("LOCGsPluginTelemetryRefuse", "No, send nothing"), false, true);
-
-                var answer = PlayniteApi.Dialogs.ShowMessage(
-                    GsLocalization.Get("LOCGsPluginTelemetryQuestion",
-                        "May this plugin send us error reports (through Sentry) and usage data (through PostHog)?\n\n"
-                        + "Error reports tell us what went wrong. Usage data tells us which features are used, "
-                        + "for example when a game session starts and ends. Both include the ID of this "
-                        + "installation and, if you linked your account, your account ID.\n\n"
-                        + "The plugin works the same if you say no. You can change this at any time in the "
-                        + "plugin settings, under Privacy Controls."),
-                    "Game Scrobbler",
-                    MessageBoxImage.Question,
-                    new List<MessageBoxOption> { allowBoth, errorsOnly, refuse });
-
-                // Playnite may have shut down, or the data been deleted, with the question open.
-                if (_disposed || GsDataManager.IsTrackingPaused) {
-                    return;
-                }
-
-                _settings.SaveTelemetryChoice(
-                    allowErrorReports: answer == allowBoth || answer == errorsOnly,
-                    allowUsageData: answer == allowBoth);
-                CapturePluginStarted(isFirstRun);
             }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
 
@@ -350,7 +311,7 @@ namespace GsPlugin {
                 && string.IsNullOrEmpty(GsDataManager.Data.InstallToken);
             try {
                 if (GsDataManager.Data.TelemetryChoiceMade) {
-                    CapturePluginStarted(isFirstRun);
+                    GsPostHog.CapturePluginStarted(isFirstRun);
                 }
                 else {
                     // Not awaited: registration and sync must not wait for the answer.
