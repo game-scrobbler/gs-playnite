@@ -256,8 +256,6 @@ namespace GsPlugin.Tests {
                     {"year":2026,"data":{"totalPlaytimeHours":10.5,"uniqueGamesPlayed":2,"topGames":[{"title":"Hades","playtimeHours":8}],
                      "monthlyPlaytime":[{"month":1,"playtimeHours":2},{"month":13,"playtimeHours":9}],"gamingPersonality":"Explorer"},"aiNarrative":null}
                     """,
-                ["hub/atlas/places"] = """{"real":[{"countryName":"Greece","totalPlaytimeSec":7200}],"fictional":[],"pendingEnrichmentCount":2}""",
-                ["hub/atlas/periods"] = """{"periods":[{"eraLabel":"Antiquity","totalPlaytimeSec":7200}],"pendingEnrichmentCount":0}""",
                 ["hub/social"] = """{"servers":{"items":[{"name":"Guild","joinedAt":null}]},"linkedAccounts":{"items":[{"connectionType":"steam","connectionName":"me"}]}}""",
                 ["hub/social/friend-games"] = """{"friends":[{"displayName":"Ana","sharedGames":4,"topGames":[{"title":"Hades","playtimeHours":null}]}],"games":[{"title":"Hades","friendNames":["Ana"],"avgPlaytimeHours":2}]}""",
                 ["hub/social/leaderboard"] = """{"entries":[{"displayName":"me","totalPlaytimeSec":7200,"isCurrentUser":true}]}"""
@@ -308,7 +306,7 @@ namespace GsPlugin.Tests {
 
             // The web hub's tabs, in its order. A tab added there needs a page here.
             Assert.Equal(
-                ["home", "universe", "timeline", "wrapped", "dossier", "roast", "chat", "recommendations", "library", "lists", "achievements", "stats", "atlas", "social", "settings"],
+                ["home", "universe", "timeline", "wrapped", "dossier", "roast", "chat", "recommendations", "library", "lists", "achievements", "stats", "social", "settings"],
                 GsHubPages.Create().Select(p => p.Id));
             Assert.Equal(["universe", "settings"], opened);
         });

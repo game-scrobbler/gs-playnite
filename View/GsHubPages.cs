@@ -52,7 +52,6 @@ namespace GsPlugin.View {
             new("lists", Loc.hub_tab_lists(), LoadListsAsync, HasSearch: true),
             new("achievements", Loc.hub_tab_achievements(), LoadAchievementsAsync, HasSearch: true),
             new("stats", Loc.hub_tab_stats(), LoadStatsAsync),
-            new("atlas", Loc.hub_tab_atlas(), LoadAtlasAsync),
             new("social", Loc.hub_tab_social(), LoadSocialAsync),
             new("settings", Loc.hub_tab_settings(), null)
         ];
@@ -678,30 +677,6 @@ namespace GsPlugin.View {
             return content;
         }
 
-        private static async Task<HubContent> LoadAtlasAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var placesTask = GetAsync(hub, "hub/atlas/places", ct);
-            var periodsTask = GetAsync(hub, "hub/atlas/periods", ct);
-            await Task.WhenAll(placesTask, periodsTask);
-
-            static HubBars Places(string title, JsonElement body, string path, string name) =>
-                new(title, HubFormat.Bars(body.Items(path).Select(p => (p.Str(name), p.Num("totalPlaytimeSec") ?? 0)), HubFormat.Duration, 25));
-
-            var content = new HubContent {
-                Blocks = {
-                    new HubBarGroup([
-                        Places(Loc.hub_atlas_countries(), placesTask.Result, "real", "countryName"),
-                        Places(Loc.hub_atlas_worlds(), placesTask.Result, "fictional", "fictionalWorld"),
-                        Places(Loc.hub_atlas_eras(), periodsTask.Result, "periods", "eraLabel")
-                    ])
-                }
-            };
-            if (placesTask.Result.Num("pendingEnrichmentCount") is > 0 and var pending) {
-                content.Blocks.Add(new HubText(null, Loc.hub_atlas_pending(HubFormat.Number(pending))));
-            }
-
-            return content;
-        }
-
         private static async Task<HubContent> LoadSocialAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var view = query.Get("view", "friends");
             var content = new HubContent {
@@ -739,18 +714,11 @@ namespace GsPlugin.View {
             return content;
         }
 
-        /// <summary>Steam and Xbox friends are separate requests, and an account can lack either.</summary>
-        private static async Task<IEnumerable<HubRow>> LoadFriendsAsync(IGsHubClient hub, CancellationToken ct) {
-            var steamTask = GetAsync(hub, "hub/social/friend-games", ct);
-            var xboxTask = TryGetAsync(hub, "hub/social/friend-games?platform=xbox", ct);
-            await Task.WhenAll(steamTask, xboxTask);
-            return steamTask.Result.Items("friends").Select(f => (friend: f, platform: "Steam"))
-                .Concat(xboxTask.Result.Items("friends").Select(f => (friend: f, platform: "Xbox")))
-                .Select(f => new HubRow(
-                    f.friend.Str("displayName") ?? string.Empty,
-                    Join(f.platform, string.Join(", ", f.friend.Items("topGames").Select(g => g.Str("title")))),
-                    Loc.hub_social_shared(HubFormat.Number(f.friend.Num("sharedGames"))),
-                    f.friend.Str("avatarUrl")));
-        }
+        private static async Task<IEnumerable<HubRow>> LoadFriendsAsync(IGsHubClient hub, CancellationToken ct) =>
+            (await GetAsync(hub, "hub/social/friend-games", ct)).Items("friends").Select(f => new HubRow(
+                f.Str("displayName") ?? string.Empty,
+                string.Join(", ", f.Items("topGames").Select(g => g.Str("title"))),
+                Loc.hub_social_shared(HubFormat.Number(f.Num("sharedGames"))),
+                f.Str("avatarUrl")));
     }
 }

@@ -72,7 +72,7 @@ GsPlugin.cs              — Entry point (namespace: GsPlugin); extends Plugin (
 │   ├── GsDashboardView.cs            — AppViewItem hosting the dashboard surface (P11)
 │   ├── GsDashboardSurface.cs         — Decides which dashboard to show (web, native, opted out)
 │   ├── GsNativeDashboardView.xaml/.cs — Native WPF dashboard (P11)
-│   ├── GsHubPages.cs                 — The native hub's 15 tabs and their loaders (P11)
+│   ├── GsHubPages.cs                 — The native hub's tabs and their loaders (P11)
 │   ├── GsHubBlocks.cs                — Content blocks those pages are built from (P11)
 │   ├── GsNativeUi.cs                 — Menu, sidebar and search items (P11)
 │   ├── GsLibrarySyncOperation.cs     — Manual sync as a background operation (P11)
@@ -163,8 +163,9 @@ GsPlugin (entry point, IDisposable)
 
 ### Sidebar Dashboard
 - **Two dashboards, chosen in settings** (`UseNativeDashboard`, default false = web): the web hub (`MySidebarView`) and `GsNativeDashboardView`, a WPF version of the same tabs. It must show server data, never figures computed from the local library. The choice stays on the machine; it is not in the dashboard token context.
-- **Native hub session** (`Api/GsHubClient.cs`): the web hub's own exchange. The dashboard token goes to `gamescrobbler.com/api/playnite/resolve-token`, which answers with a session cookie for `gamescrobbler.com/api/dashboard/*`. The cookie is held in memory only, is tied to the install ID, identity generation and linked user, and is renewed once on a 401. Nothing is sent while `IsTrackingPaused`. These routes are the web app's, not a versioned plugin API, so `GsHubPages` reads every field as optional.
-- **Native AI pages** only read cached results when opened (`cacheOnly`, `dossier/latest`). Generating costs money, so it happens only when the user presses "Generate new".
+- **Native hub session** (`Api/GsHubClient.cs`): kept in memory only, tied to the install ID, identity generation and linked user, and renewed once when it expires. Nothing is sent while `IsTrackingPaused`. `GsHubPages` reads every response field as optional.
+- **This repository is public.** Client code, comments, docs, commits and PR text name only features that are already released to users, and never describe how the server works inside. Anything unreleased stays in the web dashboard, where the server decides who sees it.
+- **Native AI pages** only read cached results when opened. Generating costs money, so it happens only when the user presses "Generate new".
 - `GsHubPages.Create()` lists the tabs in the web hub's order. A tab without a native loader (`universe`, `settings`) opens `MySidebarView` on that tab inside the native view.
 - **Playnite creates an app view once and reuses it all session**, so `GsDashboardView` swaps its content itself. `GsDashboardSurface.CurrentKind` decides which kind to show (paused always means `OptedOut`). It rebuilds content that reports `IsDisposed`: `MySidebarView` disposes itself on `Unloaded`, so without that the hub was dead after visiting any other view.
 - The dashboard is one Playnite 11 app view (`DashboardViewId = "gs-dashboard"`). It replaces main's three surfaces: P11 has no theme custom element and no Extensions-window dialog, so the "Open Dashboard" menu item switches to the view (`MainView.SwitchToViewAsync`) instead of opening a window.

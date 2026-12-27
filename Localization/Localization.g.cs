@@ -1180,13 +1180,6 @@ public static partial class Loc
         return GetString("hub_tab_stats");
     }
     /// <summary>
-    /// Atlas
-    /// </summary>
-    public static string hub_tab_atlas()
-    {
-        return GetString("hub_tab_atlas");
-    }
-    /// <summary>
     /// Social
     /// </summary>
     public static string hub_tab_social()
@@ -1969,34 +1962,6 @@ public static partial class Loc
     public static string hub_wrapped_story()
     {
         return GetString("hub_wrapped_story");
-    }
-    /// <summary>
-    /// Countries
-    /// </summary>
-    public static string hub_atlas_countries()
-    {
-        return GetString("hub_atlas_countries");
-    }
-    /// <summary>
-    /// Fictional worlds
-    /// </summary>
-    public static string hub_atlas_worlds()
-    {
-        return GetString("hub_atlas_worlds");
-    }
-    /// <summary>
-    /// Eras
-    /// </summary>
-    public static string hub_atlas_eras()
-    {
-        return GetString("hub_atlas_eras");
-    }
-    /// <summary>
-    /// {$count} games are still being placed. Refresh later to see them.
-    /// </summary>
-    public static string hub_atlas_pending(object count)
-    {
-        return GetString("hub_atlas_pending", ("count", count));
     }
     /// <summary>
     /// Friends
@@ -2827,10 +2792,6 @@ public static partial class LocId
     /// </summary>
     public const string hub_tab_stats = "hub_tab_stats";
     /// <summary>
-    /// Atlas
-    /// </summary>
-    public const string hub_tab_atlas = "hub_tab_atlas";
-    /// <summary>
     /// Social
     /// </summary>
     public const string hub_tab_social = "hub_tab_social";
@@ -3278,22 +3239,6 @@ public static partial class LocId
     /// Your year
     /// </summary>
     public const string hub_wrapped_story = "hub_wrapped_story";
-    /// <summary>
-    /// Countries
-    /// </summary>
-    public const string hub_atlas_countries = "hub_atlas_countries";
-    /// <summary>
-    /// Fictional worlds
-    /// </summary>
-    public const string hub_atlas_worlds = "hub_atlas_worlds";
-    /// <summary>
-    /// Eras
-    /// </summary>
-    public const string hub_atlas_eras = "hub_atlas_eras";
-    /// <summary>
-    /// {$count} games are still being placed. Refresh later to see them.
-    /// </summary>
-    public const string hub_atlas_pending = "hub_atlas_pending";
     /// <summary>
     /// Friends
     /// </summary>
