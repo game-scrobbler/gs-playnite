@@ -244,5 +244,5 @@ identical on both lines, so they merge without changes.
 | UI thread dispatch | `UIDispatcher.Invoke(...)` |
 | Settings | `PluginSettingsHandler` returned from `GetSettingsHandlerAsync` |
 | Sidebar view | `AppViewItemDescriptor` + `AppViewItem` (sidebar icon auto-generated) |
-| Manual view switch | `PlayniteApi.MainView.SwitchToViewAsync("gs.dashboard")` |
+| Manual view switch | `PlayniteApi.MainView.SwitchToViewAsync("gs-dashboard")` |
 | WebView (login flows) | `PlayniteApi.WebView.CreateView(...)` / `CreateOffscreenView(...)` |

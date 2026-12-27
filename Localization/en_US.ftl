@@ -192,6 +192,20 @@ sync_error = Library sync encountered an error.
 menu_sync_library = Sync Library Now
 menu_open_dashboard = Open Dashboard
 menu_open_settings = Open Settings
+menu_game_stats = Game Scrobbler Stats
+sidebar_quick_actions = Game Scrobbler Actions
+
+# ── Game Stats Dialog ──
+game_stats_playtime = Playtime: { $hours } h
+game_stats_play_count = Times played: { $count }
+game_stats_completion = Completion status: { $status }
+game_stats_achievements = Achievements: { $unlocked } of { $total }
+game_stats_not_synced = Game Scrobbler has no data for this game yet. It appears after the next library sync.
+game_stats_unavailable = Game Scrobbler could not load the stats for this game. Please try again later.
+
+# ── Library Sync Operation ──
+sync_operation_name = Game Scrobbler library sync
+sync_in_progress = Syncing library...
 
 # -- Section: ported from main (Playnite 10) --
 confirm_linking_title = Confirm Account Linking

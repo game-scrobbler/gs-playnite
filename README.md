@@ -181,11 +181,14 @@ Playnite 11 has no custom theme elements, so the embeddable `GameScrobbler_Dashb
 Themes get per-game data rather than the dashboard. For each game Game Scrobbler would sync, the plugin provides a `GsGameDataPresenter` that Playnite exposes on the game presenter, so a theme can render it in its own visual language:
 
 ```xml
-<TextBlock Visibility="{Binding GameDataExists.GsGameDataPresenter}"
-           Text="{Binding GameData.GsGameDataPresenter.Impl.PlaytimeHours}" />
+<!-- In the theme's resources -->
+<BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+<TextBlock Visibility="{Binding GameDataExists.GameScrobbler, Converter={StaticResource BoolToVisibility}}"
+           Text="{Binding GameData.GameScrobbler.PlaytimeHours}" />
 ```
 
-Bindable properties on `Impl`: `HasData`, `IsLoading`, `PlaytimeSeconds`, `PlaytimeHours`, `PlayCount`, `CompletionStatus`, `AchievementsUnlocked`, `AchievementsTotal` and `HasAchievements`. Data loads when the game is shown in the details view, not when the presenter is created, so scrolling a large library does not fetch every game. No presenter is provided while tracking is off, or for games Game Scrobbler does not sync.
+Bindable properties on `GameData.GameScrobbler`: `HasData`, `IsLoading`, `PlaytimeSeconds`, `PlaytimeHours`, `PlayCount`, `CompletionStatus`, `AchievementsUnlocked`, `AchievementsTotal` and `HasAchievements`. Data loads when the game is shown in the details view, not when the presenter is created, so scrolling a large library does not fetch every game. No presenter is provided while tracking is off, or for games Game Scrobbler does not sync.
 
 Finer-grained integration is being scoped in [#74](https://github.com/game-scrobbler/gs-playnite/issues/74). If you build themes, that issue is the place to say which pieces you want.
 

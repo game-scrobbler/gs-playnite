@@ -879,6 +879,76 @@ public static partial class Loc
         return GetString("menu_open_settings");
     }
     /// <summary>
+    /// Game Scrobbler Stats
+    /// </summary>
+    public static string menu_game_stats()
+    {
+        return GetString("menu_game_stats");
+    }
+    /// <summary>
+    /// Game Scrobbler Actions
+    /// </summary>
+    public static string sidebar_quick_actions()
+    {
+        return GetString("sidebar_quick_actions");
+    }
+    /// <summary>
+    /// Playtime: {$hours} h
+    /// </summary>
+    public static string game_stats_playtime(object hours)
+    {
+        return GetString("game_stats_playtime", ("hours", hours));
+    }
+    /// <summary>
+    /// Times played: {$count}
+    /// </summary>
+    public static string game_stats_play_count(object count)
+    {
+        return GetString("game_stats_play_count", ("count", count));
+    }
+    /// <summary>
+    /// Completion status: {$status}
+    /// </summary>
+    public static string game_stats_completion(object status)
+    {
+        return GetString("game_stats_completion", ("status", status));
+    }
+    /// <summary>
+    /// Achievements: {$unlocked} of {$total}
+    /// </summary>
+    public static string game_stats_achievements(object unlocked, object total)
+    {
+        return GetString("game_stats_achievements", ("unlocked", unlocked), ("total", total));
+    }
+    /// <summary>
+    /// Game Scrobbler has no data for this game yet. It appears after the next library sync.
+    /// </summary>
+    public static string game_stats_not_synced()
+    {
+        return GetString("game_stats_not_synced");
+    }
+    /// <summary>
+    /// Game Scrobbler could not load the stats for this game. Please try again later.
+    /// </summary>
+    public static string game_stats_unavailable()
+    {
+        return GetString("game_stats_unavailable");
+    }
+    /// <summary>
+    /// Game Scrobbler library sync
+    /// </summary>
+    public static string sync_operation_name()
+    {
+        return GetString("sync_operation_name");
+    }
+    /// <summary>
+    /// Syncing library...
+    /// </summary>
+    public static string sync_in_progress()
+    {
+        return GetString("sync_in_progress");
+    }
+    /// <summary>
     /// Confirm Account Linking
     /// </summary>
     public static string confirm_linking_title()
@@ -1457,6 +1527,46 @@ public static partial class LocId
     /// Open Settings
     /// </summary>
     public const string menu_open_settings = "menu_open_settings";
+    /// <summary>
+    /// Game Scrobbler Stats
+    /// </summary>
+    public const string menu_game_stats = "menu_game_stats";
+    /// <summary>
+    /// Game Scrobbler Actions
+    /// </summary>
+    public const string sidebar_quick_actions = "sidebar_quick_actions";
+    /// <summary>
+    /// Playtime: {$hours} h
+    /// </summary>
+    public const string game_stats_playtime = "game_stats_playtime";
+    /// <summary>
+    /// Times played: {$count}
+    /// </summary>
+    public const string game_stats_play_count = "game_stats_play_count";
+    /// <summary>
+    /// Completion status: {$status}
+    /// </summary>
+    public const string game_stats_completion = "game_stats_completion";
+    /// <summary>
+    /// Achievements: {$unlocked} of {$total}
+    /// </summary>
+    public const string game_stats_achievements = "game_stats_achievements";
+    /// <summary>
+    /// Game Scrobbler has no data for this game yet. It appears after the next library sync.
+    /// </summary>
+    public const string game_stats_not_synced = "game_stats_not_synced";
+    /// <summary>
+    /// Game Scrobbler could not load the stats for this game. Please try again later.
+    /// </summary>
+    public const string game_stats_unavailable = "game_stats_unavailable";
+    /// <summary>
+    /// Game Scrobbler library sync
+    /// </summary>
+    public const string sync_operation_name = "sync_operation_name";
+    /// <summary>
+    /// Syncing library...
+    /// </summary>
+    public const string sync_in_progress = "sync_in_progress";
     /// <summary>
     /// Confirm Account Linking
     /// </summary>
