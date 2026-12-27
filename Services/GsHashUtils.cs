@@ -132,9 +132,10 @@ namespace GsPlugin.Services {
 
         /// <summary>
         /// Per-game achievement fingerprint used by the local hash index for diff detection.
-        /// Unlike <see cref="ComputeAchievementHash"/>, which is an API contract
-        /// (names + counts only) and must NOT change, this local fingerprint also folds in each achievement's unlock state and rarity so the diff path
-        /// re-sends a game when its rarity changes or its unlock set swaps without a count change.
+        /// Unlike <see cref="ComputeAchievementHash"/>, which is an API contract (names + counts
+        /// only) and must NOT change, this local fingerprint also folds in each achievement's
+        /// unlock state and rarity, so the diff path re-sends a game when its rarity changes or its
+        /// unlock set swaps without a count change.
         /// Kept in one place so the live and migration recipes never drift apart.
         /// </summary>
         public static string ComputeAchievementGameFingerprint(GameAchievementsDto g) {
@@ -215,7 +216,8 @@ namespace GsPlugin.Services {
         /// SHA-256 of an already-ordered key sequence, rendered as lowercase hex with no separators.
         /// Server contract: each key is fed as UTF-8 bytes followed by a single '|' byte, including
         /// after the final key, so the digest input always ends with '|'. That trailing separator is
-        /// part of the contract; do not replace this with a string join. Callers are responsible for ordering (StringComparer.Ordinal).
+        /// part of the contract; do not replace this with a string join. Callers are responsible for
+        /// ordering (StringComparer.Ordinal).
         /// </summary>
         private static string Sha256HexOfKeys(IEnumerable<string> orderedKeys) {
             var separator = new byte[] { (byte)'|' };
