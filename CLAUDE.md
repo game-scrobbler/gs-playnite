@@ -48,7 +48,8 @@ GsPlugin.cs              # Entry point (namespace: GsPlugin)
 │   ├── GsNotificationService.cs     # Server notification fetch and display
 │   ├── GsUriHandler.cs              # Deep link processing
 │   ├── GsUpdateChecker.cs           # Plugin update checking
-│   └── GsOptBackIn.cs               # Shared opt-back-in helper (settings + dashboard)
+│   ├── GsOptBackIn.cs               # Shared opt-back-in helper (settings + dashboard)
+│   └── GsTelemetryQuestion.cs       # Asks once for error reports and usage data
 │
 ├── Models/              # namespace: GsPlugin.Models
 │   ├── GsData.cs            # Persistent data (GsDataManager, GsTime, PendingScrobble)
@@ -275,7 +276,7 @@ The repository registers no agent-tool hooks, because it is public and a hook wo
 - All `SentrySdk` calls are wrapped in try/catch so the plugin continues working if the Sentry SDK is unavailable (e.g., expired account). `GsApiClient` similarly falls back to a plain `HttpClient` if `SentryHttpMessageHandler` throws.
 - `MaxBreadcrumbs` is capped at 50 (default 100) to reduce per-session memory overhead.
 - Continuous profiling and failed-request capture are disabled to avoid background-worker shutdown hangs and cross-extension `HttpStatusCodeRange` version conflicts. Trace sampling is 10% when telemetry is enabled.
-- Telemetry is opt-in. `HasConsent` stays false until `GsData.TelemetryChoiceMade` is set, so an absent `no-sentry` or `no-posthog` flag alone allows nothing. `AskForTelemetryChoiceAsync` (in `GsPlugin.cs`) asks once at startup; saving the settings page also counts as an answer. Until then both settings switches show "disabled". Never read the two flags directly: go through `HasConsent`.
+- Telemetry is opt-in. `HasConsent` stays false until `GsData.TelemetryChoiceMade` is set, so an absent `no-sentry` or `no-posthog` flag alone allows nothing. `GsTelemetryQuestion.Ask` asks once, queued by `GsPlugin.cs` until the application is idle after startup; saving the settings page also counts as an answer. Until then both settings switches show "disabled". Never read the two flags directly: go through `HasConsent`.
 - Telemetry starts after saved preferences are loaded. Settings save and deletion reconcile SDK lifetimes; opt-back-in does not, because `HasConsent` stays false while `PendingRestartAfterOptIn` is set. Consent handlers check every outgoing batch, including automatic sessions; a retired SDK lifetime stays revoked even after preferences are re-enabled. `PerformOptIn` returns false and restores `OptedOut` if the durable save fails.
 - `GsSentry.EnsureGlobalExceptionHandlers()` installs the `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` handlers unconditionally from `ApplyPreferences()`, *before* the consent branch. They are crash-safety, not telemetry (the unobserved-task handler calls `SetObserved()` on plugin-origin faults, and only those: the event is process-wide, so observing another extension's fault would override whatever escalation its owner configured), so a privacy preference must not decide whether they exist. The consent gate still decides whether anything is reported.
 - Plugin disposal calls `GsSentry.Shutdown()`, which disposes only its owned initialization handle with a two-second shutdown timeout. It does not globally flush or close another addon's newer hub. `GsSentry.ReleaseGlobalExceptionHandlers()` detaches the handlers, and only disposal calls it.
