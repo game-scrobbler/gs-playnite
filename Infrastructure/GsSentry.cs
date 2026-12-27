@@ -535,7 +535,7 @@ namespace GsPlugin.Infrastructure {
             // Skip if Sentry is disabled, data not yet initialized, or user opted out
             var data = GsDataManager.DataOrNull;
             if (data == null) return;
-            if (data.Flags.Contains("no-sentry") || data.OptedOut) return;
+            if (!GsTelemetryConsent.HasConsent("no-sentry")) return;
 
             try {
                 SentrySdk.CaptureMessage(message, scope => {
@@ -569,7 +569,7 @@ namespace GsPlugin.Infrastructure {
             // Skip if Sentry is disabled or data not yet initialized
             var data = GsDataManager.DataOrNull;
             if (data == null) return;
-            if (data.Flags.Contains("no-sentry") || data.OptedOut) return;
+            if (!GsTelemetryConsent.HasConsent("no-sentry")) return;
 
             try {
                 SentrySdk.CaptureException(exception, scope => {
@@ -598,7 +598,7 @@ namespace GsPlugin.Infrastructure {
             // Skip if Sentry is disabled or data not yet initialized
             var gsData = GsDataManager.DataOrNull;
             if (gsData == null) return;
-            if (gsData.Flags.Contains("no-sentry") || gsData.OptedOut) return;
+            if (!GsTelemetryConsent.HasConsent("no-sentry")) return;
 
             try {
                 SentrySdk.AddBreadcrumb(message, category, null, data, level);

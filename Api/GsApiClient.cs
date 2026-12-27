@@ -694,8 +694,8 @@ namespace GsPlugin.Api {
             var context = new {
                 plugin_version = GsSentry.GetPluginVersion(),
                 scrobbling_disabled = data?.Flags?.Contains("no-scrobble") ?? false,
-                sentry_disabled = data?.Flags?.Contains("no-sentry") ?? false,
-                posthog_disabled = data?.Flags?.Contains("no-posthog") ?? false,
+                sentry_disabled = !GsTelemetryConsent.HasConsent("no-sentry"),
+                posthog_disabled = !GsTelemetryConsent.HasConsent("no-posthog"),
                 new_dashboard = data?.NewDashboardExperience ?? false,
                 sync_achievements = data?.SyncAchievements ?? false,
             };

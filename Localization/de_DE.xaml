@@ -70,6 +70,10 @@ Möchten Sie es erneut versuchen?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Datenschutz</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Darf dieses Plugin uns Fehlerberichte (über Sentry) und Nutzungsdaten (über PostHog) senden?&#x0a;&#x0a;Fehlerberichte zeigen uns, was schiefgelaufen ist. Nutzungsdaten zeigen uns, welche Funktionen verwendet werden, zum Beispiel wann eine Spielsitzung beginnt und endet. Beide enthalten die ID dieser Installation und, falls du dein Konto verknüpft hast, deine Konto-ID.&#x0a;&#x0a;Das Plugin funktioniert genauso, wenn du ablehnst. Du kannst dies jederzeit in den Plugin-Einstellungen unter Datenschutz ändern.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">Beides erlauben</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorsOnly">Nur Fehlerberichte</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">Nein, nichts senden</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Fehlerberichte deaktivieren (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Analysen deaktivieren (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Aktivitäts­verfolgung deaktivieren (Scrobbling)</sys:String>

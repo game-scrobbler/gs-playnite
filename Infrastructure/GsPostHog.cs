@@ -47,8 +47,8 @@ namespace GsPlugin.Infrastructure {
                     return;
                 }
 
-                if (GsDataManager.Data.Flags.Contains("no-posthog") || GsDataManager.IsTrackingPaused) {
-                    _logger.Info("PostHog disabled by user preference or opt-out");
+                if (!GsTelemetryConsent.HasConsent("no-posthog")) {
+                    _logger.Info("PostHog not allowed by the user or opted out");
                     return;
                 }
 
@@ -79,7 +79,7 @@ namespace GsPlugin.Infrastructure {
         public static void Capture(string eventName, Dictionary<string, object> properties = null) {
             var data = GsDataManager.DataOrNull;
             if (data == null) return;
-            if (data.Flags.Contains("no-posthog") || GsDataManager.IsTrackingPaused) return;
+            if (!GsTelemetryConsent.HasConsent("no-posthog")) return;
             if (_client == null) return;
 
             try {

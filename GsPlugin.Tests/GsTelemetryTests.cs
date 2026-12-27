@@ -14,7 +14,7 @@ namespace GsPlugin.Tests {
     public class GsTelemetryTests {
         [Fact]
         public async Task SentryLifecycle_StopsOwnedSdkAndAutomaticTrafficWhenDisabled() {
-            using (var temp = TempPluginDir.CreateWithDataManager()) {
+            using (var temp = CreateWithTelemetryAllowed()) {
                 var transport = new CountingHandler();
                 try {
                     Exception initializationError = null;
@@ -41,7 +41,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public void Initialize_WithTelemetryDisabled_InitializesTypeWithoutStartingSdk() {
-            using (var temp = TempPluginDir.CreateWithDataManager()) {
+            using (var temp = CreateWithTelemetryAllowed()) {
                 GsDataManager.MutateAndSave(d => d.UpdateFlags(true, false, true));
                 // Exercises the same static initializer that previously threw on plugin startup.
                 GsSentry.Initialize();
@@ -53,7 +53,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public void Initialize_OutsidePlaynite_NeverStartsTheProductionSdk() {
-            using (var temp = TempPluginDir.CreateWithDataManager()) {
+            using (var temp = CreateWithTelemetryAllowed()) {
                 try {
                     Assert.True(GsTelemetryConsent.HasConsent("no-sentry"));
                     GsSentry.Initialize();
@@ -124,7 +124,7 @@ namespace GsPlugin.Tests {
         [InlineData("no-sentry")]
         [InlineData("no-posthog")]
         public async Task Transport_DiscardsBufferedWorkAfterPreferenceWithdrawal(string flag) {
-            using (var temp = TempPluginDir.CreateWithDataManager()) {
+            using (var temp = CreateWithTelemetryAllowed()) {
                 var transport = new CountingHandler();
                 var consent = new GsTelemetryConsent(flag);
                 using (var client = new HttpClient(new GsTelemetryConsentHandler(consent, transport))) {
@@ -148,7 +148,7 @@ namespace GsPlugin.Tests {
         [InlineData("no-sentry")]
         [InlineData("no-posthog")]
         public async Task Transport_StopsAutomaticTrafficAfterDataDeletion(string flag) {
-            using (var temp = TempPluginDir.CreateWithDataManager()) {
+            using (var temp = CreateWithTelemetryAllowed()) {
                 var transport = new CountingHandler();
                 using (var client = new HttpClient(new GsTelemetryConsentHandler(new GsTelemetryConsent(flag), transport))) {
                     GsDataManager.PerformOptOut();
@@ -162,7 +162,7 @@ namespace GsPlugin.Tests {
         [InlineData("no-sentry")]
         [InlineData("no-posthog")]
         public async Task Transport_StaysBlockedWhileRestartIsPending(string flag) {
-            using (var temp = TempPluginDir.CreateWithDataManager()) {
+            using (var temp = CreateWithTelemetryAllowed()) {
                 var transport = new CountingHandler();
                 using (var client = new HttpClient(new GsTelemetryConsentHandler(new GsTelemetryConsent(flag), transport))) {
                     GsDataManager.PerformOptOut();
@@ -172,6 +172,58 @@ namespace GsPlugin.Tests {
                     Assert.False(GsTelemetryConsent.HasConsent(flag));
                 }
             }
+        }
+
+        [Theory]
+        [InlineData("no-sentry")]
+        [InlineData("no-posthog")]
+        public async Task NothingIsSentBeforeTheUserAnswers(string flag) {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                var transport = new CountingHandler();
+                using (var client = new HttpClient(new GsTelemetryConsentHandler(new GsTelemetryConsent(flag), transport))) {
+                    using (await client.PostAsync("https://telemetry.invalid/batch", new StringContent("undecided"))) { }
+                    Assert.Equal(0, transport.Calls);
+                    Assert.False(GsTelemetryConsent.HasConsent(flag));
+                }
+            }
+        }
+
+        [Fact]
+        public void UndecidedUser_SeesBothSwitchesOff_AndSavingThePageIsAnAnswer() {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                var settings = new GsPluginSettings { DisablePostHog = true };
+                GsPluginSettingsViewModel.ResolveUndecidedTelemetry(settings);
+                Assert.True(settings.DisableSentry);
+                Assert.True(settings.DisablePostHog);
+                GsPluginSettingsViewModel.ApplySettingsToData(settings);
+                Assert.False(GsDataManager.Data.TelemetryChoiceMade);
+
+                settings.DisableSentry = false;
+                GsPluginSettingsViewModel.ApplySettingsToData(settings, isTelemetryChoice: true);
+                Assert.True(GsTelemetryConsent.HasConsent("no-sentry"));
+                Assert.False(GsTelemetryConsent.HasConsent("no-posthog"));
+
+                // A later load applies the stored settings and must not undo the answer.
+                GsPluginSettingsViewModel.ResolveUndecidedTelemetry(settings);
+                GsPluginSettingsViewModel.ApplySettingsToData(settings);
+                Assert.False(settings.DisableSentry);
+                Assert.True(GsDataManager.Data.TelemetryChoiceMade);
+            }
+        }
+
+        [Fact]
+        public void UserWhoHadDisabledBoth_IsNotAsked() {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                GsPluginSettingsViewModel.ResolveUndecidedTelemetry(
+                    new GsPluginSettings { DisableSentry = true, DisablePostHog = true });
+                Assert.True(GsDataManager.Data.TelemetryChoiceMade);
+            }
+        }
+
+        private static TempPluginDir CreateWithTelemetryAllowed() {
+            var temp = TempPluginDir.CreateWithDataManager();
+            GsDataManager.MutateAndSave(d => d.TelemetryChoiceMade = true);
+            return temp;
         }
 
         private sealed class CountingHandler : HttpMessageHandler {

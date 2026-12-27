@@ -161,6 +161,7 @@ namespace GsPlugin.Models {
         /// Loads and validates existing settings from storage.
         /// </summary>
         private void LoadExistingSettings(GsPluginSettings savedSettings) {
+            ResolveUndecidedTelemetry(savedSettings);
             Settings = savedSettings;
             ApplySettingsToData(savedSettings);
 
@@ -184,6 +185,7 @@ namespace GsPlugin.Models {
             Settings = new GsPluginSettings {
                 Theme = AvailableThemes[0]
             };
+            ResolveUndecidedTelemetry(Settings);
 
             // Log creation for debugging
             GsSentry.AddBreadcrumb(
@@ -223,8 +225,9 @@ namespace GsPlugin.Models {
             // Save settings to Playnite storage
             _plugin.SavePluginSettings(Settings);
 
-            // Update global data manager
-            ApplySettingsToData(Settings);
+            // Update global data manager. The page shows both telemetry switches, so saving
+            // it is an answer to the telemetry question.
+            ApplySettingsToData(Settings, isTelemetryChoice: true);
             _ = SyncDeviceLabelAsync(_apiClient).LogFaults("Failed to update device label");
 
             GsSentry.ApplyPreferences();
@@ -233,11 +236,43 @@ namespace GsPlugin.Models {
             GsLogger.ShowDebugInfoBox($"Settings saved:\nTheme: {Settings.Theme}\nNew Dashboard: {Settings.NewDashboardExperience}\nFlags: {string.Join(", ", GsDataManager.Data.Flags)}", "Debug - Settings Saved");
         }
 
-        internal static void ApplySettingsToData(GsPluginSettings settings) {
+        /// <summary>
+        /// Until the user answered the telemetry question, both switches show what really
+        /// happens: nothing is sent. Someone who had already disabled both has answered.
+        /// </summary>
+        internal static void ResolveUndecidedTelemetry(GsPluginSettings settings) {
+            if (GsDataManager.Data.TelemetryChoiceMade) {
+                return;
+            }
+
+            if (settings.DisableSentry && settings.DisablePostHog) {
+                GsDataManager.MutateAndSave(d => d.TelemetryChoiceMade = true);
+                return;
+            }
+
+            settings.DisableSentry = true;
+            settings.DisablePostHog = true;
+        }
+
+        /// <summary>
+        /// Stores the user's answer to the telemetry question and starts or stops the SDKs.
+        /// </summary>
+        public void SaveTelemetryChoice(bool allowErrorReports, bool allowUsageData) {
+            Settings.DisableSentry = !allowErrorReports;
+            Settings.DisablePostHog = !allowUsageData;
+            _plugin.SavePluginSettings(Settings);
+            ApplySettingsToData(Settings, isTelemetryChoice: true);
+
+            GsSentry.ApplyPreferences();
+            GsPostHog.ApplyPreferences();
+        }
+
+        internal static void ApplySettingsToData(GsPluginSettings settings, bool isTelemetryChoice = false) {
             var normalizedLabel = NormalizeDeviceLabel(settings.DeviceLabel);
             GsDataManager.MutateAndSave(d => {
                 d.Theme = settings.Theme;
                 d.UpdateFlags(settings.DisableSentry, settings.DisableScrobbling, settings.DisablePostHog);
+                d.TelemetryChoiceMade |= isTelemetryChoice;
                 d.NewDashboardExperience = settings.NewDashboardExperience;
                 d.SyncAchievements = settings.SyncAchievements;
                 d.ShowUpdateNotifications = settings.ShowUpdateNotifications;

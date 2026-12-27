@@ -70,6 +70,10 @@
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">गोपनीयता नियंत्रण</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">क्या यह प्लगइन हमें त्रुटि रिपोर्ट (Sentry के माध्यम से) और उपयोग डेटा (PostHog के माध्यम से) भेज सकता है?&#x0a;&#x0a;त्रुटि रिपोर्ट हमें बताती हैं कि क्या गलत हुआ। उपयोग डेटा हमें बताता है कि कौन सी सुविधाएँ उपयोग होती हैं, जैसे कोई गेम सत्र कब शुरू और समाप्त होता है। दोनों में इस इंस्टॉलेशन की ID और, यदि आपने अपना खाता लिंक किया है, तो आपके खाते की ID शामिल होती है।&#x0a;&#x0a;मना करने पर भी प्लगइन उसी तरह काम करता है। आप इसे कभी भी प्लगइन सेटिंग्स में गोपनीयता नियंत्रण के अंतर्गत बदल सकते हैं।</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">दोनों की अनुमति दें</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorsOnly">केवल त्रुटि रिपोर्ट</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">नहीं, कुछ न भेजें</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">त्रुटि रिपोर्टिंग अक्षम करें (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">एनालिटिक्स अक्षम करें (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">गेम एक्टिविटी ट्रैकिंग अक्षम करें (Scrobbling)</sys:String>
