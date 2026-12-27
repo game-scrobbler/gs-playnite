@@ -16,6 +16,7 @@ namespace GsPlugin.View {
         private readonly IGsApiClient _apiClient;
         private readonly string _userDataFolder;
         private readonly Action? _openSettings;
+        private readonly string _hubPath;
         private bool _webView2Ready;
         private DateTime _lastNavigatedAtUtc = DateTime.MinValue;
         private bool _disposed;
@@ -36,11 +37,13 @@ namespace GsPlugin.View {
         /// the shared profile once already, with the private-profile path defined but never passed.
         /// </param>
         /// <param name="openSettings">Opens plugin settings from the opted-out panel; null hides that button.</param>
-        public MySidebarView(IGsApiClient apiClient, string userDataFolder, Action? openSettings = null) {
+        /// <param name="hubTab">Id of the hub tab to open.</param>
+        public MySidebarView(IGsApiClient apiClient, string userDataFolder, Action? openSettings = null, string hubTab = "home") {
             InitializeComponent();
             _apiClient = apiClient;
             _userDataFolder = userDataFolder;
             _openSettings = openSettings;
+            _hubPath = hubTab == "home" ? string.Empty : "/" + Uri.EscapeDataString(hubTab);
 
             _browser = new WebView2();
             BrowserHost.Children.Add(_browser);
@@ -119,7 +122,7 @@ namespace GsPlugin.View {
                     }
 
                     if (!string.IsNullOrEmpty(dashboardToken)) {
-                        url = $"https://gamescrobbler.com/dashboard/hub?access_token={Uri.EscapeDataString(dashboardToken)}&theme={theme}";
+                        url = $"https://gamescrobbler.com/dashboard/hub{_hubPath}?access_token={Uri.EscapeDataString(dashboardToken)}&theme={theme}";
                         GsLogger.Info("Dashboard URL built with access_token (install UUID not in URL)");
                     }
                     else {

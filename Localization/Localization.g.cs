@@ -60,7 +60,7 @@ public static partial class Loc
         return GetString("dashboard_interface_web");
     }
     /// <summary>
-    /// Native dashboard: an overview of your synced stats in your Playnite theme. Needs an internet connection.
+    /// Native dashboard: the hub in your Playnite theme, with your synced stats, library, lists and achievements. Needs an internet connection.
     /// </summary>
     public static string dashboard_interface_native()
     {
@@ -1047,13 +1047,6 @@ public static partial class Loc
         return GetString("native_dashboard_failed");
     }
     /// <summary>
-    /// Game Scrobbler has no stats for this installation yet. Link your account in settings or sync your library, then select Refresh.
-    /// </summary>
-    public static string native_dashboard_no_stats()
-    {
-        return GetString("native_dashboard_no_stats");
-    }
-    /// <summary>
     /// Loading your stats...
     /// </summary>
     public static string native_dashboard_loading()
@@ -1094,6 +1087,979 @@ public static partial class Loc
     public static string native_dashboard_hours_minutes(object hours, object minutes)
     {
         return GetString("native_dashboard_hours_minutes", ("hours", hours), ("minutes", minutes));
+    }
+    /// <summary>
+    /// {$value}%
+    /// </summary>
+    public static string hub_percent(object value)
+    {
+        return GetString("hub_percent", ("value", value));
+    }
+    /// <summary>
+    /// Home
+    /// </summary>
+    public static string hub_tab_home()
+    {
+        return GetString("hub_tab_home");
+    }
+    /// <summary>
+    /// Universe
+    /// </summary>
+    public static string hub_tab_universe()
+    {
+        return GetString("hub_tab_universe");
+    }
+    /// <summary>
+    /// Timeline
+    /// </summary>
+    public static string hub_tab_timeline()
+    {
+        return GetString("hub_tab_timeline");
+    }
+    /// <summary>
+    /// Wrapped
+    /// </summary>
+    public static string hub_tab_wrapped()
+    {
+        return GetString("hub_tab_wrapped");
+    }
+    /// <summary>
+    /// Dossier
+    /// </summary>
+    public static string hub_tab_dossier()
+    {
+        return GetString("hub_tab_dossier");
+    }
+    /// <summary>
+    /// Roast
+    /// </summary>
+    public static string hub_tab_roast()
+    {
+        return GetString("hub_tab_roast");
+    }
+    /// <summary>
+    /// Chat
+    /// </summary>
+    public static string hub_tab_chat()
+    {
+        return GetString("hub_tab_chat");
+    }
+    /// <summary>
+    /// Recommendations
+    /// </summary>
+    public static string hub_tab_recommendations()
+    {
+        return GetString("hub_tab_recommendations");
+    }
+    /// <summary>
+    /// Library
+    /// </summary>
+    public static string hub_tab_library()
+    {
+        return GetString("hub_tab_library");
+    }
+    /// <summary>
+    /// Lists
+    /// </summary>
+    public static string hub_tab_lists()
+    {
+        return GetString("hub_tab_lists");
+    }
+    /// <summary>
+    /// Achievements
+    /// </summary>
+    public static string hub_tab_achievements()
+    {
+        return GetString("hub_tab_achievements");
+    }
+    /// <summary>
+    /// Stats
+    /// </summary>
+    public static string hub_tab_stats()
+    {
+        return GetString("hub_tab_stats");
+    }
+    /// <summary>
+    /// Atlas
+    /// </summary>
+    public static string hub_tab_atlas()
+    {
+        return GetString("hub_tab_atlas");
+    }
+    /// <summary>
+    /// Social
+    /// </summary>
+    public static string hub_tab_social()
+    {
+        return GetString("hub_tab_social");
+    }
+    /// <summary>
+    /// Account settings
+    /// </summary>
+    public static string hub_tab_settings()
+    {
+        return GetString("hub_tab_settings");
+    }
+    /// <summary>
+    /// All
+    /// </summary>
+    public static string hub_filter_all()
+    {
+        return GetString("hub_filter_all");
+    }
+    /// <summary>
+    /// Platform
+    /// </summary>
+    public static string hub_filter_platform()
+    {
+        return GetString("hub_filter_platform");
+    }
+    /// <summary>
+    /// Show
+    /// </summary>
+    public static string hub_filter_show()
+    {
+        return GetString("hub_filter_show");
+    }
+    /// <summary>
+    /// Status
+    /// </summary>
+    public static string hub_filter_status()
+    {
+        return GetString("hub_filter_status");
+    }
+    /// <summary>
+    /// Sort by
+    /// </summary>
+    public static string hub_filter_sort()
+    {
+        return GetString("hub_filter_sort");
+    }
+    /// <summary>
+    /// List
+    /// </summary>
+    public static string hub_filter_list()
+    {
+        return GetString("hub_filter_list");
+    }
+    /// <summary>
+    /// Rarity
+    /// </summary>
+    public static string hub_filter_rarity()
+    {
+        return GetString("hub_filter_rarity");
+    }
+    /// <summary>
+    /// Period
+    /// </summary>
+    public static string hub_filter_period()
+    {
+        return GetString("hub_filter_period");
+    }
+    /// <summary>
+    /// Mood
+    /// </summary>
+    public static string hub_filter_mood()
+    {
+        return GetString("hub_filter_mood");
+    }
+    /// <summary>
+    /// Time available
+    /// </summary>
+    public static string hub_filter_time()
+    {
+        return GetString("hub_filter_time");
+    }
+    /// <summary>
+    /// Year
+    /// </summary>
+    public static string hub_filter_year()
+    {
+        return GetString("hub_filter_year");
+    }
+    /// <summary>
+    /// All time
+    /// </summary>
+    public static string hub_period_all()
+    {
+        return GetString("hub_period_all");
+    }
+    /// <summary>
+    /// Last 365 days
+    /// </summary>
+    public static string hub_period_year()
+    {
+        return GetString("hub_period_year");
+    }
+    /// <summary>
+    /// Last 30 days
+    /// </summary>
+    public static string hub_period_month()
+    {
+        return GetString("hub_period_month");
+    }
+    /// <summary>
+    /// Last 7 days
+    /// </summary>
+    public static string hub_period_week()
+    {
+        return GetString("hub_period_week");
+    }
+    /// <summary>
+    /// Playtime
+    /// </summary>
+    public static string hub_sort_playtime()
+    {
+        return GetString("hub_sort_playtime");
+    }
+    /// <summary>
+    /// Name
+    /// </summary>
+    public static string hub_sort_name()
+    {
+        return GetString("hub_sort_name");
+    }
+    /// <summary>
+    /// Last played
+    /// </summary>
+    public static string hub_sort_last_played()
+    {
+        return GetString("hub_sort_last_played");
+    }
+    /// <summary>
+    /// Recently added
+    /// </summary>
+    public static string hub_sort_recently_added()
+    {
+        return GetString("hub_sort_recently_added");
+    }
+    /// <summary>
+    /// Critic score
+    /// </summary>
+    public static string hub_sort_score()
+    {
+        return GetString("hub_sort_score");
+    }
+    /// <summary>
+    /// List order
+    /// </summary>
+    public static string hub_sort_list_order()
+    {
+        return GetString("hub_sort_list_order");
+    }
+    /// <summary>
+    /// Not started
+    /// </summary>
+    public static string hub_status_not_started()
+    {
+        return GetString("hub_status_not_started");
+    }
+    /// <summary>
+    /// In progress
+    /// </summary>
+    public static string hub_status_in_progress()
+    {
+        return GetString("hub_status_in_progress");
+    }
+    /// <summary>
+    /// Beaten
+    /// </summary>
+    public static string hub_status_beaten()
+    {
+        return GetString("hub_status_beaten");
+    }
+    /// <summary>
+    /// Completed
+    /// </summary>
+    public static string hub_status_completed()
+    {
+        return GetString("hub_status_completed");
+    }
+    /// <summary>
+    /// Shelved
+    /// </summary>
+    public static string hub_status_shelved()
+    {
+        return GetString("hub_status_shelved");
+    }
+    /// <summary>
+    /// Dropped
+    /// </summary>
+    public static string hub_status_dropped()
+    {
+        return GetString("hub_status_dropped");
+    }
+    /// <summary>
+    /// Ultra rare
+    /// </summary>
+    public static string hub_rarity_ultra_rare()
+    {
+        return GetString("hub_rarity_ultra_rare");
+    }
+    /// <summary>
+    /// Rare
+    /// </summary>
+    public static string hub_rarity_rare()
+    {
+        return GetString("hub_rarity_rare");
+    }
+    /// <summary>
+    /// Uncommon
+    /// </summary>
+    public static string hub_rarity_uncommon()
+    {
+        return GetString("hub_rarity_uncommon");
+    }
+    /// <summary>
+    /// Common
+    /// </summary>
+    public static string hub_rarity_common()
+    {
+        return GetString("hub_rarity_common");
+    }
+    /// <summary>
+    /// Relaxing
+    /// </summary>
+    public static string hub_mood_relaxing()
+    {
+        return GetString("hub_mood_relaxing");
+    }
+    /// <summary>
+    /// Challenging
+    /// </summary>
+    public static string hub_mood_challenging()
+    {
+        return GetString("hub_mood_challenging");
+    }
+    /// <summary>
+    /// Short
+    /// </summary>
+    public static string hub_mood_short()
+    {
+        return GetString("hub_mood_short");
+    }
+    /// <summary>
+    /// Long
+    /// </summary>
+    public static string hub_mood_long()
+    {
+        return GetString("hub_mood_long");
+    }
+    /// <summary>
+    /// Add to favorites
+    /// </summary>
+    public static string hub_action_favorite()
+    {
+        return GetString("hub_action_favorite");
+    }
+    /// <summary>
+    /// Remove from favorites
+    /// </summary>
+    public static string hub_action_unfavorite()
+    {
+        return GetString("hub_action_unfavorite");
+    }
+    /// <summary>
+    /// Hide
+    /// </summary>
+    public static string hub_action_hide()
+    {
+        return GetString("hub_action_hide");
+    }
+    /// <summary>
+    /// Unhide
+    /// </summary>
+    public static string hub_action_unhide()
+    {
+        return GetString("hub_action_unhide");
+    }
+    /// <summary>
+    /// Remove
+    /// </summary>
+    public static string hub_action_remove()
+    {
+        return GetString("hub_action_remove");
+    }
+    /// <summary>
+    /// Mark completed
+    /// </summary>
+    public static string hub_action_complete()
+    {
+        return GetString("hub_action_complete");
+    }
+    /// <summary>
+    /// Add to wishlist
+    /// </summary>
+    public static string hub_action_wishlist()
+    {
+        return GetString("hub_action_wishlist");
+    }
+    /// <summary>
+    /// Generate new
+    /// </summary>
+    public static string hub_generate()
+    {
+        return GetString("hub_generate");
+    }
+    /// <summary>
+    /// Generating. This can take a few minutes...
+    /// </summary>
+    public static string hub_generating()
+    {
+        return GetString("hub_generating");
+    }
+    /// <summary>
+    /// Search
+    /// </summary>
+    public static string hub_search()
+    {
+        return GetString("hub_search");
+    }
+    /// <summary>
+    /// Search by game name
+    /// </summary>
+    public static string hub_search_hint()
+    {
+        return GetString("hub_search_hint");
+    }
+    /// <summary>
+    /// Previous
+    /// </summary>
+    public static string hub_previous()
+    {
+        return GetString("hub_previous");
+    }
+    /// <summary>
+    /// Next
+    /// </summary>
+    public static string hub_next()
+    {
+        return GetString("hub_next");
+    }
+    /// <summary>
+    /// {$first} to {$last} of {$total}
+    /// </summary>
+    public static string hub_page_position(object first, object last, object total)
+    {
+        return GetString("hub_page_position", ("first", first), ("last", last), ("total", total));
+    }
+    /// <summary>
+    /// Web version
+    /// </summary>
+    public static string hub_web_version()
+    {
+        return GetString("hub_web_version");
+    }
+    /// <summary>
+    /// Native version
+    /// </summary>
+    public static string hub_native_version()
+    {
+        return GetString("hub_native_version");
+    }
+    /// <summary>
+    /// Send
+    /// </summary>
+    public static string hub_chat_send()
+    {
+        return GetString("hub_chat_send");
+    }
+    /// <summary>
+    /// Ask about your games
+    /// </summary>
+    public static string hub_chat_hint()
+    {
+        return GetString("hub_chat_hint");
+    }
+    /// <summary>
+    /// New conversation
+    /// </summary>
+    public static string hub_chat_new()
+    {
+        return GetString("hub_chat_new");
+    }
+    /// <summary>
+    /// Game Scrobbler could not answer. If you have not used the AI features before, open the web version to accept the AI terms first.
+    /// </summary>
+    public static string hub_chat_failed()
+    {
+        return GetString("hub_chat_failed");
+    }
+    /// <summary>
+    /// Nothing to show yet.
+    /// </summary>
+    public static string hub_empty()
+    {
+        return GetString("hub_empty");
+    }
+    /// <summary>
+    /// This feature uses AI and needs your consent. Select Web version to read and accept the terms, then come back.
+    /// </summary>
+    public static string hub_error_ai_consent()
+    {
+        return GetString("hub_error_ai_consent");
+    }
+    /// <summary>
+    /// There are no played games in your synced library yet.
+    /// </summary>
+    public static string hub_error_library_empty()
+    {
+        return GetString("hub_error_library_empty");
+    }
+    /// <summary>
+    /// Too many requests. Wait a moment, then select Refresh.
+    /// </summary>
+    public static string hub_error_rate_limited()
+    {
+        return GetString("hub_error_rate_limited");
+    }
+    /// <summary>
+    /// The change could not be saved. Please try again.
+    /// </summary>
+    public static string hub_error_change_failed()
+    {
+        return GetString("hub_error_change_failed");
+    }
+    /// <summary>
+    /// The generation failed. Please try again.
+    /// </summary>
+    public static string hub_error_generation_failed()
+    {
+        return GetString("hub_error_generation_failed");
+    }
+    /// <summary>
+    /// The generation is taking longer than usual. Select Refresh in a few minutes.
+    /// </summary>
+    public static string hub_error_generation_slow()
+    {
+        return GetString("hub_error_generation_slow");
+    }
+    /// <summary>
+    /// Latest sessions
+    /// </summary>
+    public static string hub_home_recent_sessions()
+    {
+        return GetString("hub_home_recent_sessions");
+    }
+    /// <summary>
+    /// Play next from your library
+    /// </summary>
+    public static string hub_play_next_title()
+    {
+        return GetString("hub_play_next_title");
+    }
+    /// <summary>
+    /// Main story: {$time}
+    /// </summary>
+    public static string hub_main_story(object time)
+    {
+        return GetString("hub_main_story", ("time", time));
+    }
+    /// <summary>
+    /// Playing now
+    /// </summary>
+    public static string hub_session_active()
+    {
+        return GetString("hub_session_active");
+    }
+    /// <summary>
+    /// Added to library
+    /// </summary>
+    public static string hub_event_game_added()
+    {
+        return GetString("hub_event_game_added");
+    }
+    /// <summary>
+    /// First played
+    /// </summary>
+    public static string hub_event_first_played()
+    {
+        return GetString("hub_event_first_played");
+    }
+    /// <summary>
+    /// Achievement
+    /// </summary>
+    public static string hub_event_achievement()
+    {
+        return GetString("hub_event_achievement");
+    }
+    /// <summary>
+    /// Unplayed
+    /// </summary>
+    public static string hub_library_unplayed()
+    {
+        return GetString("hub_library_unplayed");
+    }
+    /// <summary>
+    /// Recently added
+    /// </summary>
+    public static string hub_library_recently_added()
+    {
+        return GetString("hub_library_recently_added");
+    }
+    /// <summary>
+    /// Favorites
+    /// </summary>
+    public static string hub_library_favorites()
+    {
+        return GetString("hub_library_favorites");
+    }
+    /// <summary>
+    /// Hidden
+    /// </summary>
+    public static string hub_library_hidden()
+    {
+        return GetString("hub_library_hidden");
+    }
+    /// <summary>
+    /// No games match these filters.
+    /// </summary>
+    public static string hub_library_empty()
+    {
+        return GetString("hub_library_empty");
+    }
+    /// <summary>
+    /// {$unlocked} of {$total} achievements
+    /// </summary>
+    public static string hub_library_achievements(object unlocked, object total)
+    {
+        return GetString("hub_library_achievements", ("unlocked", unlocked), ("total", total));
+    }
+    /// <summary>
+    /// Last played {$date}
+    /// </summary>
+    public static string hub_library_last_played(object date)
+    {
+        return GetString("hub_library_last_played", ("date", date));
+    }
+    /// <summary>
+    /// You have no lists yet. Select Web version to create one.
+    /// </summary>
+    public static string hub_lists_none()
+    {
+        return GetString("hub_lists_none");
+    }
+    /// <summary>
+    /// No games in this list match these filters.
+    /// </summary>
+    public static string hub_lists_empty()
+    {
+        return GetString("hub_lists_empty");
+    }
+    /// <summary>
+    /// Latest unlocks
+    /// </summary>
+    public static string hub_achievements_latest()
+    {
+        return GetString("hub_achievements_latest");
+    }
+    /// <summary>
+    /// By game
+    /// </summary>
+    public static string hub_achievements_by_game()
+    {
+        return GetString("hub_achievements_by_game");
+    }
+    /// <summary>
+    /// By rarity
+    /// </summary>
+    public static string hub_achievements_by_rarity()
+    {
+        return GetString("hub_achievements_by_rarity");
+    }
+    /// <summary>
+    /// By month
+    /// </summary>
+    public static string hub_achievements_by_month()
+    {
+        return GetString("hub_achievements_by_month");
+    }
+    /// <summary>
+    /// Rarest
+    /// </summary>
+    public static string hub_achievements_showcase()
+    {
+        return GetString("hub_achievements_showcase");
+    }
+    /// <summary>
+    /// Achievement completion
+    /// </summary>
+    public static string hub_achievements_completion()
+    {
+        return GetString("hub_achievements_completion");
+    }
+    /// <summary>
+    /// Ultra rare unlocked
+    /// </summary>
+    public static string hub_achievements_ultra_rare()
+    {
+        return GetString("hub_achievements_ultra_rare");
+    }
+    /// <summary>
+    /// Rarest: {$name}
+    /// </summary>
+    public static string hub_achievements_rarest(object name)
+    {
+        return GetString("hub_achievements_rarest", ("name", name));
+    }
+    /// <summary>
+    /// Playtime by month
+    /// </summary>
+    public static string hub_stats_by_month()
+    {
+        return GetString("hub_stats_by_month");
+    }
+    /// <summary>
+    /// Themes
+    /// </summary>
+    public static string hub_stats_themes()
+    {
+        return GetString("hub_stats_themes");
+    }
+    /// <summary>
+    /// Developers and publishers
+    /// </summary>
+    public static string hub_stats_companies()
+    {
+        return GetString("hub_stats_companies");
+    }
+    /// <summary>
+    /// Franchises
+    /// </summary>
+    public static string hub_stats_franchises()
+    {
+        return GetString("hub_stats_franchises");
+    }
+    /// <summary>
+    /// Game modes
+    /// </summary>
+    public static string hub_stats_modes()
+    {
+        return GetString("hub_stats_modes");
+    }
+    /// <summary>
+    /// Perspectives
+    /// </summary>
+    public static string hub_stats_perspectives()
+    {
+        return GetString("hub_stats_perspectives");
+    }
+    /// <summary>
+    /// Engines
+    /// </summary>
+    public static string hub_stats_engines()
+    {
+        return GetString("hub_stats_engines");
+    }
+    /// <summary>
+    /// Games by release year
+    /// </summary>
+    public static string hub_stats_release_years()
+    {
+        return GetString("hub_stats_release_years");
+    }
+    /// <summary>
+    /// Achievements by year
+    /// </summary>
+    public static string hub_stats_achievement_years()
+    {
+        return GetString("hub_stats_achievement_years");
+    }
+    /// <summary>
+    /// Story completion
+    /// </summary>
+    public static string hub_stats_completion()
+    {
+        return GetString("hub_stats_completion");
+    }
+    /// <summary>
+    /// Past halfway
+    /// </summary>
+    public static string hub_stats_halfway()
+    {
+        return GetString("hub_stats_halfway");
+    }
+    /// <summary>
+    /// Beyond the story
+    /// </summary>
+    public static string hub_stats_overplayed()
+    {
+        return GetString("hub_stats_overplayed");
+    }
+    /// <summary>
+    /// Almost done
+    /// </summary>
+    public static string hub_stats_almost_done()
+    {
+        return GetString("hub_stats_almost_done");
+    }
+    /// <summary>
+    /// Longest streak (days)
+    /// </summary>
+    public static string hub_stats_longest_streak()
+    {
+        return GetString("hub_stats_longest_streak");
+    }
+    /// <summary>
+    /// Average session
+    /// </summary>
+    public static string hub_stats_average_session()
+    {
+        return GetString("hub_stats_average_session");
+    }
+    /// <summary>
+    /// Longest session
+    /// </summary>
+    public static string hub_stats_longest_session()
+    {
+        return GetString("hub_stats_longest_session");
+    }
+    /// <summary>
+    /// Most played weekday
+    /// </summary>
+    public static string hub_stats_favorite_day()
+    {
+        return GetString("hub_stats_favorite_day");
+    }
+    /// <summary>
+    /// First game added
+    /// </summary>
+    public static string hub_stats_oldest_game()
+    {
+        return GetString("hub_stats_oldest_game");
+    }
+    /// <summary>
+    /// AI picks
+    /// </summary>
+    public static string hub_ai_picks_title()
+    {
+        return GetString("hub_ai_picks_title");
+    }
+    /// <summary>
+    /// Nothing has been generated yet.
+    /// </summary>
+    public static string hub_ai_none()
+    {
+        return GetString("hub_ai_none");
+    }
+    /// <summary>
+    /// Notes
+    /// </summary>
+    public static string hub_dossier_notes()
+    {
+        return GetString("hub_dossier_notes");
+    }
+    /// <summary>
+    /// New games
+    /// </summary>
+    public static string hub_wrapped_new_games()
+    {
+        return GetString("hub_wrapped_new_games");
+    }
+    /// <summary>
+    /// Your gaming personality
+    /// </summary>
+    public static string hub_wrapped_personality()
+    {
+        return GetString("hub_wrapped_personality");
+    }
+    /// <summary>
+    /// Your year
+    /// </summary>
+    public static string hub_wrapped_story()
+    {
+        return GetString("hub_wrapped_story");
+    }
+    /// <summary>
+    /// Countries
+    /// </summary>
+    public static string hub_atlas_countries()
+    {
+        return GetString("hub_atlas_countries");
+    }
+    /// <summary>
+    /// Fictional worlds
+    /// </summary>
+    public static string hub_atlas_worlds()
+    {
+        return GetString("hub_atlas_worlds");
+    }
+    /// <summary>
+    /// Eras
+    /// </summary>
+    public static string hub_atlas_eras()
+    {
+        return GetString("hub_atlas_eras");
+    }
+    /// <summary>
+    /// {$count} games are still being placed. Refresh later to see them.
+    /// </summary>
+    public static string hub_atlas_pending(object count)
+    {
+        return GetString("hub_atlas_pending", ("count", count));
+    }
+    /// <summary>
+    /// Friends
+    /// </summary>
+    public static string hub_social_friends()
+    {
+        return GetString("hub_social_friends");
+    }
+    /// <summary>
+    /// Leaderboard
+    /// </summary>
+    public static string hub_social_leaderboard()
+    {
+        return GetString("hub_social_leaderboard");
+    }
+    /// <summary>
+    /// Games your friends play
+    /// </summary>
+    public static string hub_social_discovery()
+    {
+        return GetString("hub_social_discovery");
+    }
+    /// <summary>
+    /// Discord servers
+    /// </summary>
+    public static string hub_social_servers()
+    {
+        return GetString("hub_social_servers");
+    }
+    /// <summary>
+    /// Linked accounts
+    /// </summary>
+    public static string hub_social_accounts()
+    {
+        return GetString("hub_social_accounts");
+    }
+    /// <summary>
+    /// {$name} (you)
+    /// </summary>
+    public static string hub_social_you(object name)
+    {
+        return GetString("hub_social_you", ("name", name));
+    }
+    /// <summary>
+    /// {$time} on average
+    /// </summary>
+    public static string hub_social_average(object time)
+    {
+        return GetString("hub_social_average", ("time", time));
+    }
+    /// <summary>
+    /// {$count} games in common
+    /// </summary>
+    public static string hub_social_shared(object count)
+    {
+        return GetString("hub_social_shared", ("count", count));
+    }
+    /// <summary>
+    /// Nothing to show. Select Web version to connect Steam, Xbox or Discord.
+    /// </summary>
+    public static string hub_social_empty()
+    {
+        return GetString("hub_social_empty");
     }
     /// <summary>
     /// Game Scrobbler library sync
@@ -1212,7 +2178,7 @@ public static partial class LocId
     /// </summary>
     public const string dashboard_interface_web = "dashboard_interface_web";
     /// <summary>
-    /// Native dashboard: an overview of your synced stats in your Playnite theme. Needs an internet connection.
+    /// Native dashboard: the hub in your Playnite theme, with your synced stats, library, lists and achievements. Needs an internet connection.
     /// </summary>
     public const string dashboard_interface_native = "dashboard_interface_native";
     /// <summary>
@@ -1785,10 +2751,6 @@ public static partial class LocId
     /// </summary>
     public const string native_dashboard_failed = "native_dashboard_failed";
     /// <summary>
-    /// Game Scrobbler has no stats for this installation yet. Link your account in settings or sync your library, then select Refresh.
-    /// </summary>
-    public const string native_dashboard_no_stats = "native_dashboard_no_stats";
-    /// <summary>
     /// Loading your stats...
     /// </summary>
     public const string native_dashboard_loading = "native_dashboard_loading";
@@ -1812,6 +2774,562 @@ public static partial class LocId
     /// {$hours} h {$minutes} min
     /// </summary>
     public const string native_dashboard_hours_minutes = "native_dashboard_hours_minutes";
+    /// <summary>
+    /// {$value}%
+    /// </summary>
+    public const string hub_percent = "hub_percent";
+    /// <summary>
+    /// Home
+    /// </summary>
+    public const string hub_tab_home = "hub_tab_home";
+    /// <summary>
+    /// Universe
+    /// </summary>
+    public const string hub_tab_universe = "hub_tab_universe";
+    /// <summary>
+    /// Timeline
+    /// </summary>
+    public const string hub_tab_timeline = "hub_tab_timeline";
+    /// <summary>
+    /// Wrapped
+    /// </summary>
+    public const string hub_tab_wrapped = "hub_tab_wrapped";
+    /// <summary>
+    /// Dossier
+    /// </summary>
+    public const string hub_tab_dossier = "hub_tab_dossier";
+    /// <summary>
+    /// Roast
+    /// </summary>
+    public const string hub_tab_roast = "hub_tab_roast";
+    /// <summary>
+    /// Chat
+    /// </summary>
+    public const string hub_tab_chat = "hub_tab_chat";
+    /// <summary>
+    /// Recommendations
+    /// </summary>
+    public const string hub_tab_recommendations = "hub_tab_recommendations";
+    /// <summary>
+    /// Library
+    /// </summary>
+    public const string hub_tab_library = "hub_tab_library";
+    /// <summary>
+    /// Lists
+    /// </summary>
+    public const string hub_tab_lists = "hub_tab_lists";
+    /// <summary>
+    /// Achievements
+    /// </summary>
+    public const string hub_tab_achievements = "hub_tab_achievements";
+    /// <summary>
+    /// Stats
+    /// </summary>
+    public const string hub_tab_stats = "hub_tab_stats";
+    /// <summary>
+    /// Atlas
+    /// </summary>
+    public const string hub_tab_atlas = "hub_tab_atlas";
+    /// <summary>
+    /// Social
+    /// </summary>
+    public const string hub_tab_social = "hub_tab_social";
+    /// <summary>
+    /// Account settings
+    /// </summary>
+    public const string hub_tab_settings = "hub_tab_settings";
+    /// <summary>
+    /// All
+    /// </summary>
+    public const string hub_filter_all = "hub_filter_all";
+    /// <summary>
+    /// Platform
+    /// </summary>
+    public const string hub_filter_platform = "hub_filter_platform";
+    /// <summary>
+    /// Show
+    /// </summary>
+    public const string hub_filter_show = "hub_filter_show";
+    /// <summary>
+    /// Status
+    /// </summary>
+    public const string hub_filter_status = "hub_filter_status";
+    /// <summary>
+    /// Sort by
+    /// </summary>
+    public const string hub_filter_sort = "hub_filter_sort";
+    /// <summary>
+    /// List
+    /// </summary>
+    public const string hub_filter_list = "hub_filter_list";
+    /// <summary>
+    /// Rarity
+    /// </summary>
+    public const string hub_filter_rarity = "hub_filter_rarity";
+    /// <summary>
+    /// Period
+    /// </summary>
+    public const string hub_filter_period = "hub_filter_period";
+    /// <summary>
+    /// Mood
+    /// </summary>
+    public const string hub_filter_mood = "hub_filter_mood";
+    /// <summary>
+    /// Time available
+    /// </summary>
+    public const string hub_filter_time = "hub_filter_time";
+    /// <summary>
+    /// Year
+    /// </summary>
+    public const string hub_filter_year = "hub_filter_year";
+    /// <summary>
+    /// All time
+    /// </summary>
+    public const string hub_period_all = "hub_period_all";
+    /// <summary>
+    /// Last 365 days
+    /// </summary>
+    public const string hub_period_year = "hub_period_year";
+    /// <summary>
+    /// Last 30 days
+    /// </summary>
+    public const string hub_period_month = "hub_period_month";
+    /// <summary>
+    /// Last 7 days
+    /// </summary>
+    public const string hub_period_week = "hub_period_week";
+    /// <summary>
+    /// Playtime
+    /// </summary>
+    public const string hub_sort_playtime = "hub_sort_playtime";
+    /// <summary>
+    /// Name
+    /// </summary>
+    public const string hub_sort_name = "hub_sort_name";
+    /// <summary>
+    /// Last played
+    /// </summary>
+    public const string hub_sort_last_played = "hub_sort_last_played";
+    /// <summary>
+    /// Recently added
+    /// </summary>
+    public const string hub_sort_recently_added = "hub_sort_recently_added";
+    /// <summary>
+    /// Critic score
+    /// </summary>
+    public const string hub_sort_score = "hub_sort_score";
+    /// <summary>
+    /// List order
+    /// </summary>
+    public const string hub_sort_list_order = "hub_sort_list_order";
+    /// <summary>
+    /// Not started
+    /// </summary>
+    public const string hub_status_not_started = "hub_status_not_started";
+    /// <summary>
+    /// In progress
+    /// </summary>
+    public const string hub_status_in_progress = "hub_status_in_progress";
+    /// <summary>
+    /// Beaten
+    /// </summary>
+    public const string hub_status_beaten = "hub_status_beaten";
+    /// <summary>
+    /// Completed
+    /// </summary>
+    public const string hub_status_completed = "hub_status_completed";
+    /// <summary>
+    /// Shelved
+    /// </summary>
+    public const string hub_status_shelved = "hub_status_shelved";
+    /// <summary>
+    /// Dropped
+    /// </summary>
+    public const string hub_status_dropped = "hub_status_dropped";
+    /// <summary>
+    /// Ultra rare
+    /// </summary>
+    public const string hub_rarity_ultra_rare = "hub_rarity_ultra_rare";
+    /// <summary>
+    /// Rare
+    /// </summary>
+    public const string hub_rarity_rare = "hub_rarity_rare";
+    /// <summary>
+    /// Uncommon
+    /// </summary>
+    public const string hub_rarity_uncommon = "hub_rarity_uncommon";
+    /// <summary>
+    /// Common
+    /// </summary>
+    public const string hub_rarity_common = "hub_rarity_common";
+    /// <summary>
+    /// Relaxing
+    /// </summary>
+    public const string hub_mood_relaxing = "hub_mood_relaxing";
+    /// <summary>
+    /// Challenging
+    /// </summary>
+    public const string hub_mood_challenging = "hub_mood_challenging";
+    /// <summary>
+    /// Short
+    /// </summary>
+    public const string hub_mood_short = "hub_mood_short";
+    /// <summary>
+    /// Long
+    /// </summary>
+    public const string hub_mood_long = "hub_mood_long";
+    /// <summary>
+    /// Add to favorites
+    /// </summary>
+    public const string hub_action_favorite = "hub_action_favorite";
+    /// <summary>
+    /// Remove from favorites
+    /// </summary>
+    public const string hub_action_unfavorite = "hub_action_unfavorite";
+    /// <summary>
+    /// Hide
+    /// </summary>
+    public const string hub_action_hide = "hub_action_hide";
+    /// <summary>
+    /// Unhide
+    /// </summary>
+    public const string hub_action_unhide = "hub_action_unhide";
+    /// <summary>
+    /// Remove
+    /// </summary>
+    public const string hub_action_remove = "hub_action_remove";
+    /// <summary>
+    /// Mark completed
+    /// </summary>
+    public const string hub_action_complete = "hub_action_complete";
+    /// <summary>
+    /// Add to wishlist
+    /// </summary>
+    public const string hub_action_wishlist = "hub_action_wishlist";
+    /// <summary>
+    /// Generate new
+    /// </summary>
+    public const string hub_generate = "hub_generate";
+    /// <summary>
+    /// Generating. This can take a few minutes...
+    /// </summary>
+    public const string hub_generating = "hub_generating";
+    /// <summary>
+    /// Search
+    /// </summary>
+    public const string hub_search = "hub_search";
+    /// <summary>
+    /// Search by game name
+    /// </summary>
+    public const string hub_search_hint = "hub_search_hint";
+    /// <summary>
+    /// Previous
+    /// </summary>
+    public const string hub_previous = "hub_previous";
+    /// <summary>
+    /// Next
+    /// </summary>
+    public const string hub_next = "hub_next";
+    /// <summary>
+    /// {$first} to {$last} of {$total}
+    /// </summary>
+    public const string hub_page_position = "hub_page_position";
+    /// <summary>
+    /// Web version
+    /// </summary>
+    public const string hub_web_version = "hub_web_version";
+    /// <summary>
+    /// Native version
+    /// </summary>
+    public const string hub_native_version = "hub_native_version";
+    /// <summary>
+    /// Send
+    /// </summary>
+    public const string hub_chat_send = "hub_chat_send";
+    /// <summary>
+    /// Ask about your games
+    /// </summary>
+    public const string hub_chat_hint = "hub_chat_hint";
+    /// <summary>
+    /// New conversation
+    /// </summary>
+    public const string hub_chat_new = "hub_chat_new";
+    /// <summary>
+    /// Game Scrobbler could not answer. If you have not used the AI features before, open the web version to accept the AI terms first.
+    /// </summary>
+    public const string hub_chat_failed = "hub_chat_failed";
+    /// <summary>
+    /// Nothing to show yet.
+    /// </summary>
+    public const string hub_empty = "hub_empty";
+    /// <summary>
+    /// This feature uses AI and needs your consent. Select Web version to read and accept the terms, then come back.
+    /// </summary>
+    public const string hub_error_ai_consent = "hub_error_ai_consent";
+    /// <summary>
+    /// There are no played games in your synced library yet.
+    /// </summary>
+    public const string hub_error_library_empty = "hub_error_library_empty";
+    /// <summary>
+    /// Too many requests. Wait a moment, then select Refresh.
+    /// </summary>
+    public const string hub_error_rate_limited = "hub_error_rate_limited";
+    /// <summary>
+    /// The change could not be saved. Please try again.
+    /// </summary>
+    public const string hub_error_change_failed = "hub_error_change_failed";
+    /// <summary>
+    /// The generation failed. Please try again.
+    /// </summary>
+    public const string hub_error_generation_failed = "hub_error_generation_failed";
+    /// <summary>
+    /// The generation is taking longer than usual. Select Refresh in a few minutes.
+    /// </summary>
+    public const string hub_error_generation_slow = "hub_error_generation_slow";
+    /// <summary>
+    /// Latest sessions
+    /// </summary>
+    public const string hub_home_recent_sessions = "hub_home_recent_sessions";
+    /// <summary>
+    /// Play next from your library
+    /// </summary>
+    public const string hub_play_next_title = "hub_play_next_title";
+    /// <summary>
+    /// Main story: {$time}
+    /// </summary>
+    public const string hub_main_story = "hub_main_story";
+    /// <summary>
+    /// Playing now
+    /// </summary>
+    public const string hub_session_active = "hub_session_active";
+    /// <summary>
+    /// Added to library
+    /// </summary>
+    public const string hub_event_game_added = "hub_event_game_added";
+    /// <summary>
+    /// First played
+    /// </summary>
+    public const string hub_event_first_played = "hub_event_first_played";
+    /// <summary>
+    /// Achievement
+    /// </summary>
+    public const string hub_event_achievement = "hub_event_achievement";
+    /// <summary>
+    /// Unplayed
+    /// </summary>
+    public const string hub_library_unplayed = "hub_library_unplayed";
+    /// <summary>
+    /// Recently added
+    /// </summary>
+    public const string hub_library_recently_added = "hub_library_recently_added";
+    /// <summary>
+    /// Favorites
+    /// </summary>
+    public const string hub_library_favorites = "hub_library_favorites";
+    /// <summary>
+    /// Hidden
+    /// </summary>
+    public const string hub_library_hidden = "hub_library_hidden";
+    /// <summary>
+    /// No games match these filters.
+    /// </summary>
+    public const string hub_library_empty = "hub_library_empty";
+    /// <summary>
+    /// {$unlocked} of {$total} achievements
+    /// </summary>
+    public const string hub_library_achievements = "hub_library_achievements";
+    /// <summary>
+    /// Last played {$date}
+    /// </summary>
+    public const string hub_library_last_played = "hub_library_last_played";
+    /// <summary>
+    /// You have no lists yet. Select Web version to create one.
+    /// </summary>
+    public const string hub_lists_none = "hub_lists_none";
+    /// <summary>
+    /// No games in this list match these filters.
+    /// </summary>
+    public const string hub_lists_empty = "hub_lists_empty";
+    /// <summary>
+    /// Latest unlocks
+    /// </summary>
+    public const string hub_achievements_latest = "hub_achievements_latest";
+    /// <summary>
+    /// By game
+    /// </summary>
+    public const string hub_achievements_by_game = "hub_achievements_by_game";
+    /// <summary>
+    /// By rarity
+    /// </summary>
+    public const string hub_achievements_by_rarity = "hub_achievements_by_rarity";
+    /// <summary>
+    /// By month
+    /// </summary>
+    public const string hub_achievements_by_month = "hub_achievements_by_month";
+    /// <summary>
+    /// Rarest
+    /// </summary>
+    public const string hub_achievements_showcase = "hub_achievements_showcase";
+    /// <summary>
+    /// Achievement completion
+    /// </summary>
+    public const string hub_achievements_completion = "hub_achievements_completion";
+    /// <summary>
+    /// Ultra rare unlocked
+    /// </summary>
+    public const string hub_achievements_ultra_rare = "hub_achievements_ultra_rare";
+    /// <summary>
+    /// Rarest: {$name}
+    /// </summary>
+    public const string hub_achievements_rarest = "hub_achievements_rarest";
+    /// <summary>
+    /// Playtime by month
+    /// </summary>
+    public const string hub_stats_by_month = "hub_stats_by_month";
+    /// <summary>
+    /// Themes
+    /// </summary>
+    public const string hub_stats_themes = "hub_stats_themes";
+    /// <summary>
+    /// Developers and publishers
+    /// </summary>
+    public const string hub_stats_companies = "hub_stats_companies";
+    /// <summary>
+    /// Franchises
+    /// </summary>
+    public const string hub_stats_franchises = "hub_stats_franchises";
+    /// <summary>
+    /// Game modes
+    /// </summary>
+    public const string hub_stats_modes = "hub_stats_modes";
+    /// <summary>
+    /// Perspectives
+    /// </summary>
+    public const string hub_stats_perspectives = "hub_stats_perspectives";
+    /// <summary>
+    /// Engines
+    /// </summary>
+    public const string hub_stats_engines = "hub_stats_engines";
+    /// <summary>
+    /// Games by release year
+    /// </summary>
+    public const string hub_stats_release_years = "hub_stats_release_years";
+    /// <summary>
+    /// Achievements by year
+    /// </summary>
+    public const string hub_stats_achievement_years = "hub_stats_achievement_years";
+    /// <summary>
+    /// Story completion
+    /// </summary>
+    public const string hub_stats_completion = "hub_stats_completion";
+    /// <summary>
+    /// Past halfway
+    /// </summary>
+    public const string hub_stats_halfway = "hub_stats_halfway";
+    /// <summary>
+    /// Beyond the story
+    /// </summary>
+    public const string hub_stats_overplayed = "hub_stats_overplayed";
+    /// <summary>
+    /// Almost done
+    /// </summary>
+    public const string hub_stats_almost_done = "hub_stats_almost_done";
+    /// <summary>
+    /// Longest streak (days)
+    /// </summary>
+    public const string hub_stats_longest_streak = "hub_stats_longest_streak";
+    /// <summary>
+    /// Average session
+    /// </summary>
+    public const string hub_stats_average_session = "hub_stats_average_session";
+    /// <summary>
+    /// Longest session
+    /// </summary>
+    public const string hub_stats_longest_session = "hub_stats_longest_session";
+    /// <summary>
+    /// Most played weekday
+    /// </summary>
+    public const string hub_stats_favorite_day = "hub_stats_favorite_day";
+    /// <summary>
+    /// First game added
+    /// </summary>
+    public const string hub_stats_oldest_game = "hub_stats_oldest_game";
+    /// <summary>
+    /// AI picks
+    /// </summary>
+    public const string hub_ai_picks_title = "hub_ai_picks_title";
+    /// <summary>
+    /// Nothing has been generated yet.
+    /// </summary>
+    public const string hub_ai_none = "hub_ai_none";
+    /// <summary>
+    /// Notes
+    /// </summary>
+    public const string hub_dossier_notes = "hub_dossier_notes";
+    /// <summary>
+    /// New games
+    /// </summary>
+    public const string hub_wrapped_new_games = "hub_wrapped_new_games";
+    /// <summary>
+    /// Your gaming personality
+    /// </summary>
+    public const string hub_wrapped_personality = "hub_wrapped_personality";
+    /// <summary>
+    /// Your year
+    /// </summary>
+    public const string hub_wrapped_story = "hub_wrapped_story";
+    /// <summary>
+    /// Countries
+    /// </summary>
+    public const string hub_atlas_countries = "hub_atlas_countries";
+    /// <summary>
+    /// Fictional worlds
+    /// </summary>
+    public const string hub_atlas_worlds = "hub_atlas_worlds";
+    /// <summary>
+    /// Eras
+    /// </summary>
+    public const string hub_atlas_eras = "hub_atlas_eras";
+    /// <summary>
+    /// {$count} games are still being placed. Refresh later to see them.
+    /// </summary>
+    public const string hub_atlas_pending = "hub_atlas_pending";
+    /// <summary>
+    /// Friends
+    /// </summary>
+    public const string hub_social_friends = "hub_social_friends";
+    /// <summary>
+    /// Leaderboard
+    /// </summary>
+    public const string hub_social_leaderboard = "hub_social_leaderboard";
+    /// <summary>
+    /// Games your friends play
+    /// </summary>
+    public const string hub_social_discovery = "hub_social_discovery";
+    /// <summary>
+    /// Discord servers
+    /// </summary>
+    public const string hub_social_servers = "hub_social_servers";
+    /// <summary>
+    /// Linked accounts
+    /// </summary>
+    public const string hub_social_accounts = "hub_social_accounts";
+    /// <summary>
+    /// {$name} (you)
+    /// </summary>
+    public const string hub_social_you = "hub_social_you";
+    /// <summary>
+    /// {$time} on average
+    /// </summary>
+    public const string hub_social_average = "hub_social_average";
+    /// <summary>
+    /// {$count} games in common
+    /// </summary>
+    public const string hub_social_shared = "hub_social_shared";
+    /// <summary>
+    /// Nothing to show. Select Web version to connect Steam, Xbox or Discord.
+    /// </summary>
+    public const string hub_social_empty = "hub_social_empty";
     /// <summary>
     /// Game Scrobbler library sync
     /// </summary>

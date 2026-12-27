@@ -482,18 +482,22 @@ namespace GsPlugin {
 
             return kind switch {
                 GsDashboardKind.OptedOut => new OptedOutView(_apiClient, OpenSettings),
-                GsDashboardKind.Native => new GsNativeDashboardView(LoadStatsAsync, QueueLibrarySync, OpenSettings),
+                GsDashboardKind.Native => new GsNativeDashboardView(
+                    new GsHubClient(GetDashboardTokenAsync),
+                    (tab) => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings, tab),
+                    QueueLibrarySync,
+                    OpenSettings),
                 _ => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings)
             };
         }
 
         /// <summary>
         /// The dashboard can be opened before startup has registered the install, or after that
-        /// failed, and the request needs the token.
+        /// failed, and requesting a dashboard token needs the install token.
         /// </summary>
-        private async Task<StatsRes?> LoadStatsAsync() {
+        private async Task<string?> GetDashboardTokenAsync() {
             await EnsureInstallTokenReadyAsync();
-            return await _apiClient.GetStats();
+            return await _apiClient.GetDashboardToken();
         }
 
         /// <summary>

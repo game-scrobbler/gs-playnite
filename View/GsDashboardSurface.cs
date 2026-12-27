@@ -8,7 +8,7 @@ namespace GsPlugin.View {
         /// <summary>The gamescrobbler.com hub in a WebView2.</summary>
         Web,
 
-        /// <summary>WPF view of the synced statistics.</summary>
+        /// <summary>The same hub drawn with WPF controls.</summary>
         Native,
 
         /// <summary>Native panel shown while tracking is paused.</summary>

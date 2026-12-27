@@ -485,45 +485,4 @@ namespace GsPlugin.Api {
         public GameDataDto game { get; set; }
         public string reason { get; set; }
     }
-
-    /// <summary>
-    /// Response for GET /api/playnite/v2/stats: the parts of the web hub's stats payload the
-    /// native dashboard shows. <c>summary</c> is null when there are no stats, in which case
-    /// <c>reason</c> explains why (e.g. "not_linked"). All playtimes are in seconds.
-    /// </summary>
-    public class StatsRes {
-        public StatsSummaryDto summary { get; set; }
-        public List<StatsGameDto> playtime { get; set; }
-        public List<StatsBreakdownDto> genres { get; set; }
-        public List<StatsBreakdownDto> platforms { get; set; }
-        public List<StatsDayDto> playtimeByDate { get; set; }
-        public string reason { get; set; }
-    }
-
-    public class StatsSummaryDto {
-        public long totalGames { get; set; }
-        public long totalPlaytime { get; set; }
-        public long totalSessions { get; set; }
-
-        /// <summary>Number of games with playtime, despite the name.</summary>
-        public long totalPlayCount { get; set; }
-        public long currentStreak { get; set; }
-        public long totalAchievementsUnlocked { get; set; }
-    }
-
-    public class StatsGameDto {
-        public string gameTitle { get; set; }
-        public long playtime { get; set; }
-    }
-
-    public class StatsBreakdownDto {
-        public string name { get; set; }
-        public long playtime { get; set; }
-    }
-
-    public class StatsDayDto {
-        /// <summary>UTC calendar day, yyyy-MM-dd.</summary>
-        public string date { get; set; }
-        public long playtime { get; set; }
-    }
 }

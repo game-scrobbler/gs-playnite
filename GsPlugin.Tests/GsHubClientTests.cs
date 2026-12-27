@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using GsPlugin.Api;
+using GsPlugin.Models;
+using Xunit;
+
+namespace GsPlugin.Tests {
+    /// <summary>Covers how the native dashboard gets, keeps and drops its hub session.</summary>
+    [Collection("StaticManagerTests")]
+    public class GsHubClientTests {
+        private sealed class FakeHub : HttpMessageHandler {
+            public List<(string request, string cookie, string body)> Requests { get; } = [];
+            public int Sessions { get; private set; }
+            public Func<HttpRequestMessage, HttpResponseMessage>? Answer { get; set; }
+            public Action? BeforeAnswer { get; set; }
+
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
+                var cookie = request.Headers.TryGetValues("Cookie", out var values) ? string.Join("; ", values) : string.Empty;
+                var body = request.Content == null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
+                Requests.Add(($"{request.Method} {request.RequestUri}", cookie, body));
+                if (request.RequestUri!.AbsolutePath == "/api/playnite/resolve-token") {
+                    var session = Json("{\"ok\":true}");
+                    session.Headers.TryAddWithoutValidation("Set-Cookie",
+                        $"__Secure-gs.session_token=s{++Sessions}; Path=/; Expires=Wed, 01 Jan 2098 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax");
+                    return session;
+                }
+
+                BeforeAnswer?.Invoke();
+                return Answer?.Invoke(request) ?? Json("{\"value\":1}");
+            }
+        }
+
+        private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK) =>
+            new(status) { Content = new StringContent(body) };
+
+        private static GsHubClient Client(FakeHub hub, string? token = "dash") =>
+            new(() => Task.FromResult(token), new HttpClient(hub));
+
+        [Fact]
+        public async Task Requests_ShareOneSession() {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var hub = new FakeHub();
+            var client = Client(hub);
+
+            var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => client.SendAsync(HttpMethod.Get, "hub/stats?period=7d")));
+
+            Assert.All(responses, r => Assert.Equal(1, r.Body.Num("value")));
+            Assert.Equal(1, hub.Sessions);
+            Assert.Contains("\"access_token\":\"dash\"", hub.Requests[0].body);
+            Assert.All(hub.Requests.Skip(1), r => {
+                Assert.Equal("GET https://gamescrobbler.com/api/dashboard/hub/stats?period=7d", r.request);
+                Assert.Equal("__Secure-gs.session_token=s1", r.cookie);
+            });
+        }
+
+        [Fact]
+        public async Task RejectedSession_IsReplacedOnce() {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var hub = new FakeHub { Answer = r => r.Headers.GetValues("Cookie").Single().EndsWith("s1") ? Json("{}", HttpStatusCode.Unauthorized) : Json("{\"value\":2}") };
+            var client = Client(hub);
+            Assert.Equal(2, (await client.SendAsync(HttpMethod.Get, "hub/stats")).Body.Num("value"));
+
+            // Refused again with a new session: report it instead of looping.
+            hub.Answer = _ => Json("{\"error\":\"no\"}", HttpStatusCode.Unauthorized);
+            var refused = await client.SendAsync(HttpMethod.Get, "hub/stats");
+            Assert.Equal(401, refused.Status);
+            Assert.Equal("no", refused.Error);
+            Assert.Equal(3, hub.Sessions);
+        }
+
+        [Fact]
+        public async Task LinkingAnAccount_StartsANewSession() {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var hub = new FakeHub();
+            var client = Client(hub);
+            await client.SendAsync(HttpMethod.Get, "hub/stats");
+
+            GsDataManager.MutateAndSave(d => d.LinkedUserId = "someone");
+            await client.SendAsync(HttpMethod.Get, "hub/stats");
+
+            Assert.Equal(2, hub.Sessions);
+            Assert.EndsWith("s2", hub.Requests[^1].cookie);
+        }
+
+        [Fact]
+        public async Task OptedOut_SendsNothing_AndDropsAnAnswerInFlight() {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var hub = new FakeHub { BeforeAnswer = () => GsDataManager.PerformOptOut() };
+            var client = Client(hub);
+
+            Assert.Equal(0, (await client.SendAsync(HttpMethod.Get, "hub/stats")).Status);
+
+            var sent = hub.Requests.Count;
+            Assert.Equal(0, (await client.SendAsync(HttpMethod.Get, "hub/stats")).Status);
+            Assert.Equal(sent, hub.Requests.Count);
+        }
+
+        [Fact]
+        public async Task Failures_AreReportedAsNoAnswer() {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var hub = new FakeHub();
+            Assert.Equal(0, (await Client(hub, token: null).SendAsync(HttpMethod.Get, "hub/stats")).Status);
+            Assert.Empty(hub.Requests);
+
+            hub.Answer = _ => throw new HttpRequestException("offline");
+            Assert.Equal(0, (await Client(hub).SendAsync(HttpMethod.Get, "hub/stats")).Status);
+
+            // A proxy's HTML error page.
+            hub.Answer = _ => Json("<html>", HttpStatusCode.BadGateway);
+            var html = await Client(hub).SendAsync(HttpMethod.Get, "hub/stats");
+            Assert.Equal(502, html.Status);
+            Assert.Null(html.Error);
+        }
+
+        [Fact]
+        public async Task Stream_YieldsEveryEvent() {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var hub = new FakeHub { Answer = _ => Json(": ping\n\ndata: {\"type\":\"start\"}\n\ndata: {\"type\":\"token\",\"token\":\"Hi\"}\n\ndata: [DONE]\n\n") };
+            var types = new List<string?>();
+            await foreach (var item in Client(hub).StreamAsync("hub/ai-chat/stream", new { message = "x" })) {
+                types.Add(item.Str("type"));
+            }
+
+            Assert.Equal(["start", "token"], types);
+
+            hub.Answer = _ => Json("{}", HttpStatusCode.TooManyRequests);
+            var ex = await Assert.ThrowsAsync<HttpRequestException>(async () => {
+                await foreach (var _ in Client(hub).StreamAsync("hub/ai-chat/stream", new { })) { }
+            });
+            Assert.Equal(HttpStatusCode.TooManyRequests, ex.StatusCode);
+        }
+    }
+}

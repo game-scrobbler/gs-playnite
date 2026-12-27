@@ -42,7 +42,6 @@ namespace GsPlugin.Tests {
             public Task<RegisterInstallTokenRes> RegisterInstallToken(string i) => Task.FromResult<RegisterInstallTokenRes>(null);
             public static Task<string> ResetInstallToken(string t) => Task.FromResult<string>(null);
             public Task<string> GetDashboardToken() => Task.FromResult<string>(null);
-            public Task<StatsRes> GetStats() => Task.FromResult<StatsRes>(null);
             public Task<PlayniteNotificationsRes> GetNotifications() => Task.FromResult<PlayniteNotificationsRes>(null);
             public Task<QueueStatusRes> GetQueueStatus(string q) => Task.FromResult<QueueStatusRes>(null);
             public Task<V4SyncBeginRes> SyncLibraryFullBegin(LibraryV4FullSyncBeginReq r) => Task.FromResult<V4SyncBeginRes>(null);
