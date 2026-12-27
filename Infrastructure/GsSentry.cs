@@ -532,10 +532,8 @@ namespace GsPlugin.Infrastructure {
             IReadOnlyDictionary<string, string> extras = null) {
             if (!_initialized || _consent?.IsAllowed != true) return;
 
-            // Skip if Sentry is disabled, data not yet initialized, or user opted out
             var data = GsDataManager.DataOrNull;
             if (data == null) return;
-            if (!GsTelemetryConsent.HasConsent("no-sentry")) return;
 
             try {
                 SentrySdk.CaptureMessage(message, scope => {
@@ -566,10 +564,8 @@ namespace GsPlugin.Infrastructure {
         public static void CaptureException(Exception exception, string message = null) {
             if (!_initialized || _consent?.IsAllowed != true) return;
 
-            // Skip if Sentry is disabled or data not yet initialized
             var data = GsDataManager.DataOrNull;
             if (data == null) return;
-            if (!GsTelemetryConsent.HasConsent("no-sentry")) return;
 
             try {
                 SentrySdk.CaptureException(exception, scope => {
@@ -594,11 +590,6 @@ namespace GsPlugin.Infrastructure {
         /// <param name="level">The severity level of the breadcrumb.</param>
         public static void AddBreadcrumb(string message, string category = null, Dictionary<string, string> data = null, BreadcrumbLevel level = BreadcrumbLevel.Info) {
             if (!_initialized || _consent?.IsAllowed != true) return;
-
-            // Skip if Sentry is disabled or data not yet initialized
-            var gsData = GsDataManager.DataOrNull;
-            if (gsData == null) return;
-            if (!GsTelemetryConsent.HasConsent("no-sentry")) return;
 
             try {
                 SentrySdk.AddBreadcrumb(message, category, null, data, level);

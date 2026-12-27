@@ -255,8 +255,8 @@ namespace GsPlugin.Tests {
                     GsDataManager.MutateAndSave(d => d.TelemetryChoiceMade = true);
                 };
 
-                Assert.True(GsTelemetryQuestion.Ask(dialogs, () => false, save));
-                Assert.False(GsTelemetryQuestion.Ask(dialogs, () => false, save));
+                Assert.True(GsTelemetryQuestion.Ask(dialogs, () => false, save, isFirstRun: false));
+                Assert.False(GsTelemetryQuestion.Ask(dialogs, () => false, save, isFirstRun: false));
 
                 Assert.Equal(1, proxy.Calls);
                 Assert.Equal(Tuple.Create(errors, usage), Assert.Single(answers));
@@ -269,7 +269,7 @@ namespace GsPlugin.Tests {
                 var proxy = new AnsweringDialogsProxy(0);
                 bool saved = false;
                 Assert.False(GsTelemetryQuestion.Ask(
-                    (IDialogsFactory)proxy.GetTransparentProxy(), () => proxy.Calls > 0, (e, u) => saved = true));
+                    (IDialogsFactory)proxy.GetTransparentProxy(), () => proxy.Calls > 0, (e, u) => saved = true, false));
                 Assert.Equal(1, proxy.Calls);
                 Assert.False(saved);
             }

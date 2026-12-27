@@ -288,18 +288,6 @@ namespace GsPlugin {
         }
 
         /// <summary>
-        /// Shows the telemetry question when the application is idle, so it does not hold up
-        /// other extensions' startup handlers.
-        /// </summary>
-        private async Task AskForTelemetryChoiceAsync(bool isFirstRun) {
-            await Application.Current.Dispatcher.InvokeAsync(() => {
-                if (GsTelemetryQuestion.Ask(PlayniteApi.Dialogs, () => _disposed, _settings.SaveTelemetryChoice)) {
-                    GsPostHog.CapturePluginStarted(isFirstRun);
-                }
-            }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        }
-
-        /// <summary>
         /// Called when the application is started and initialized. This is a good place for one-time initialization tasks.
         /// </summary>
         public override async void OnApplicationStarted(OnApplicationStartedEventArgs args) {
@@ -310,13 +298,16 @@ namespace GsPlugin {
             bool isFirstRun = GsDataManager.Data.LastSyncAt == null
                 && string.IsNullOrEmpty(GsDataManager.Data.InstallToken);
             try {
-                if (GsDataManager.Data.TelemetryChoiceMade) {
-                    GsPostHog.CapturePluginStarted(isFirstRun);
-                }
-                else {
-                    // Not awaited: registration and sync must not wait for the answer.
-                    _ = AskForTelemetryChoiceAsync(isFirstRun).LogFaults("Telemetry question failed");
-                }
+                // Sends nothing while the telemetry question is unanswered.
+                GsPostHog.CapturePluginStarted(isFirstRun);
+
+                // Not awaited, and queued until the application is idle: neither our own sync nor
+                // other extensions' startup handlers may wait for the answer.
+                _ = Application.Current.Dispatcher.InvokeAsync(
+                    () => GsTelemetryQuestion.Ask(
+                        PlayniteApi.Dialogs, () => _disposed, _settings.SaveTelemetryChoice, isFirstRun),
+                    System.Windows.Threading.DispatcherPriority.ApplicationIdle)
+                    .Task.LogFaults("Telemetry question failed");
 
                 if (isFirstRun) {
                     PlayniteApi.Notifications.Add(new NotificationMessage(

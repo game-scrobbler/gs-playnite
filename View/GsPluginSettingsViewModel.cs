@@ -257,9 +257,8 @@ namespace GsPlugin.Models {
         /// <summary>
         /// Stores the user's answer to the telemetry question and starts or stops the SDKs.
         /// </summary>
-        public void SaveTelemetryChoice(bool allowErrorReports, bool allowUsageData) {
+        public void SaveTelemetryChoice(bool allowErrorReports, bool allowUsageData) =>
             SaveTelemetryChoice(Settings, allowErrorReports, allowUsageData, s => _plugin.SavePluginSettings(s));
-        }
 
         internal static void SaveTelemetryChoice(
             GsPluginSettings settings,

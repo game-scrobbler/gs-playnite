@@ -14,8 +14,14 @@ namespace GsPlugin.Services {
         /// <param name="dialogs">Playnite's dialogs.</param>
         /// <param name="isStopped">True once the plugin is shutting down.</param>
         /// <param name="save">Stores the answer: error reports allowed, usage data allowed.</param>
+        /// <param name="isFirstRun">Reported with the start event, which waits for the answer.</param>
         /// <returns>True when the user was asked and the answer was stored.</returns>
-        internal static bool Ask(IDialogsFactory dialogs, Func<bool> isStopped, Action<bool, bool> save) {
+        internal static bool Ask(
+            IDialogsFactory dialogs,
+            Func<bool> isStopped,
+            Action<bool, bool> save,
+            bool isFirstRun
+        ) {
             // The settings page may have answered it while this was queued.
             if (isStopped() || GsDataManager.IsTrackingPaused || GsDataManager.Data.TelemetryChoiceMade) {
                 return false;
@@ -46,6 +52,7 @@ namespace GsPlugin.Services {
             }
 
             save(answer == allowBoth || answer == errorsOnly, answer == allowBoth);
+            GsPostHog.CapturePluginStarted(isFirstRun);
             return true;
         }
     }
