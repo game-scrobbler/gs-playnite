@@ -179,7 +179,7 @@ namespace GsPlugin.Tests {
             Assert.Null(ex);
         }
 
-        // --- GameSyncDto DTO tests (slim v3 shape — see ADR-011 in gs-mono) ---
+        // --- GameSyncDto DTO tests (slim v3 shape) ---
 
         [Fact]
         public void GameSyncDto_AchievementFields_DefaultToNull() {

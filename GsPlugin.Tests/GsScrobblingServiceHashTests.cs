@@ -39,7 +39,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public void ComputeLibraryHash_OrderIndependent() {
             // The hash must be the same regardless of the order games appear in the list,
-            // because keys are sorted before hashing (matching backend createLibraryHash behaviour).
+            // because keys are sorted before hashing.
             var game1 = new GameSyncDto {
                 playnite_id = "aaaaaaaa-0000-0000-0000-000000000001",
                 playtime_seconds = 1000,
@@ -146,8 +146,7 @@ namespace GsPlugin.Tests {
         /// is_hidden, date_added, modified, achievement_count_unlocked,
         /// achievement_count_total); booleans default to "0".
         ///
-        /// Verified against Node.js reference implementation (server-side
-        /// createLibraryHashV3 in gs-mono).
+        /// Verified against an independent reference implementation.
         /// </summary>
         [Fact]
         public void ComputeLibraryHash_KnownInput_MatchesExpectedHash() {

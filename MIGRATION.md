@@ -140,11 +140,11 @@ behaviour, the deep-link confirmation prompt, and the source-alias allowlist.
 Three merge decisions worth knowing:
 
 1. **The slim library DTO won.** `main` removed genres/platforms/companies/scores/release dates
-   from `GameSyncDto` per ADR-011 (IGDB is the server-side source of truth). This branch still had
+   from `GameSyncDto` (no longer part of the contract). This branch still had
    the fat v2 shape, and it is now gone here too.
 2. **The library hash recipe is `main`'s again.** This branch had dropped
    `achievement_count_unlocked`/`_total` from `ComputeGameMetadataHash`, which silently diverged
-   from the server's `createLibraryHashV3`. They are back, always null.
+   from the hash contract. They are back, always null.
 3. **Achievements stay removed** (see CLAUDE.md), but every piece needed to switch them back on
    — API methods, hash-index half, hash recipes, DTO fields — was kept.
 
