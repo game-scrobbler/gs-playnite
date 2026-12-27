@@ -174,6 +174,13 @@ Auth via `x-profile-token` header or `profile_token` parameter.
 
 ---
 
+## Choosing a Dashboard
+
+Playnite 11 can show either of two dashboards. Pick one under **Settings → Theme & Dashboard**; an open dashboard switches as soon as you save.
+
+- **Web dashboard** (default): the full Game Scrobbler hub. Needs an internet connection.
+- **Native dashboard**: total playtime, the last 14 days, most and recently played games, and playtime by library. It reads your local Playnite library, works offline and follows your Playnite theme.
+
 ## Theme Integration
 
 Playnite 11 has no custom theme elements, so the embeddable `GameScrobbler_Dashboard` control from the Playnite 10 plugin does not exist in this build. The dashboard is a Playnite 11 app view instead: it appears in the sidebar and opens from **Game Scrobbler → Open Dashboard**. If the user has opted out of data collection, it shows a native "tracking is off" panel with an Opt Back In action instead of the live dashboard.

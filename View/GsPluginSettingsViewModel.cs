@@ -145,6 +145,7 @@ namespace GsPlugin.Models {
                 d.Theme = savedSettings.Theme;
                 d.UpdateFlags(savedSettings.DisableSentry, savedSettings.DisableScrobbling, savedSettings.DisablePostHog);
                 d.NewDashboardExperience = savedSettings.NewDashboardExperience;
+                d.UseNativeDashboard = savedSettings.UseNativeDashboard;
                 d.ShowUpdateNotifications = savedSettings.ShowUpdateNotifications;
                 d.ShowImportantNotifications = savedSettings.ShowImportantNotifications;
             });
@@ -213,16 +214,22 @@ namespace GsPlugin.Models {
 
             // Update global data manager
             var s = Settings;
+            var dashboardChanged = GsDataManager.Data.UseNativeDashboard != s.UseNativeDashboard;
             GsDataManager.MutateAndSave(d => {
                 d.Theme = s.Theme;
                 d.UpdateFlags(s.DisableSentry, s.DisableScrobbling, s.DisablePostHog);
                 d.NewDashboardExperience = s.NewDashboardExperience;
+                d.UseNativeDashboard = s.UseNativeDashboard;
                 d.ShowUpdateNotifications = s.ShowUpdateNotifications;
                 d.ShowImportantNotifications = s.ShowImportantNotifications;
             });
 
             GsSentry.ApplyPreferences();
             GsPostHog.ApplyPreferences();
+
+            if (dashboardChanged) {
+                View.GsDashboardSurface.NotifyPreferenceChanged();
+            }
 
             GsLogger.ShowDebugInfoBox($"Settings saved:\nTheme: {Settings.Theme}\nNew Dashboard: {Settings.NewDashboardExperience}\nFlags: {string.Join(", ", GsDataManager.Data.Flags)}", "Debug - Settings Saved");
         }

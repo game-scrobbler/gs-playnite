@@ -89,6 +89,9 @@ namespace GsPlugin.Models {
         public List<string> Flags { get; set; } = new List<string>();
         public string LinkedUserId { get; set; } = null;
         public bool NewDashboardExperience { get; set; } = false;
+
+        /// <summary>Show the native WPF dashboard instead of the web hub. Local only, never sent.</summary>
+        public bool UseNativeDashboard { get; set; } = false;
         public List<string> AllowedPlugins { get; set; } = new List<string>();
         public DateTime? AllowedPluginsLastFetched { get; set; }
         public List<PendingScrobble> PendingScrobbles { get; set; } = new List<PendingScrobble>();

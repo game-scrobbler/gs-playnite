@@ -12,7 +12,7 @@ using Microsoft.Web.WebView2.Wpf;
 using Playnite;
 
 namespace GsPlugin.View {
-    public partial class MySidebarView : UserControl, IDisposable {
+    public partial class MySidebarView : UserControl, IDisposable, IGsDashboardContent {
         private readonly IGsApiClient _apiClient;
         private readonly string _userDataFolder;
         private readonly Action? _openSettings;
@@ -23,6 +23,8 @@ namespace GsPlugin.View {
 
         // Created programmatically to avoid a XAML compile-time reference to Microsoft.Web.WebView2.Wpf.
         private WebView2 _browser;
+
+        bool IGsDashboardContent.IsDisposed => _disposed;
 
         /// <param name="apiClient">Client used to fetch the short-lived dashboard token.</param>
         /// <param name="userDataFolder">

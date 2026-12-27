@@ -408,7 +408,7 @@ namespace GsPlugin {
         public override AppViewItem? GetAppViewItem(GetAppViewItemsArgs args) {
             if (_dataUnavailable) return null;
             if (args.ViewId == DashboardViewId) {
-                return new GsDashboardView(CreateDashboardSurface());
+                return new GsDashboardView(CreateDashboardSurface);
             }
 
             return null;
@@ -473,15 +473,27 @@ namespace GsPlugin {
         }
 
         /// <summary>
-        /// The dashboard as an app view. Playnite 11 has no custom theme element, so this one view replaces main's sidebar item, theme control and Extensions
-        /// window, and "Open Dashboard" switches to it instead of opening a dialog.
+        /// Builds the content of the dashboard app view, which <see cref="GsDashboardView"/> asks
+        /// for again whenever a different dashboard has to be shown.
         /// </summary>
-        private System.Windows.Controls.Control CreateDashboardSurface() {
-            return GsDashboardSurface.Create(
-                _apiClient,
-                WebViewUserDataFolder,
-                () => _ = PlayniteApi.MainView.OpenPluginSettingsAsync(GsPluginPlugin.Id)
-                    .LogFaults("Opening settings from the dashboard failed"));
+        private System.Windows.Controls.Control CreateDashboardSurface(GsDashboardKind kind) {
+            void OpenSettings() => _ = PlayniteApi.MainView.OpenPluginSettingsAsync(GsPluginPlugin.Id)
+                .LogFaults("Opening settings from the dashboard failed");
+
+            return kind switch {
+                GsDashboardKind.OptedOut => new OptedOutView(_apiClient, OpenSettings),
+                GsDashboardKind.Native => new GsNativeDashboardView(LoadNativeDashboard, QueueLibrarySync, OpenSettings),
+                _ => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings)
+            };
+        }
+
+        private static GsNativeDashboardData LoadNativeDashboard() {
+            var library = PlayniteApi.Library;
+            return GsNativeDashboardData.Build(
+                library.Games.Where(GsAllowedPlugins.IsAllowed).ToList(),
+                library.GameSessions,
+                (game) => string.IsNullOrEmpty(game.SourceId) ? null : library.Sources.Get(game.SourceId)?.Name,
+                DateTimeOffset.Now);
         }
 
         /// <summary>

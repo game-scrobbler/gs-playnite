@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace GsPlugin.Models {
@@ -47,6 +48,25 @@ namespace GsPlugin.Models {
                 _newDashboardExperience = value;
                 OnPropertyChanged();
             }
+        }
+
+        private bool _useNativeDashboard = false;
+
+        /// <summary>Which dashboard to show: the native one, or the web hub when false.</summary>
+        public bool UseNativeDashboard {
+            get => _useNativeDashboard;
+            set {
+                _useNativeDashboard = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(UseWebDashboard));
+            }
+        }
+
+        /// <summary>The opposite of <see cref="UseNativeDashboard"/>, for the second radio button.</summary>
+        [JsonIgnore]
+        public bool UseWebDashboard {
+            get => !UseNativeDashboard;
+            set => UseNativeDashboard = !value;
         }
 
         private bool _showUpdateNotifications = true;

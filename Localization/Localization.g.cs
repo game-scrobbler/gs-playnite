@@ -39,11 +39,32 @@ public static partial class Loc
         return GetString("theme_section_title");
     }
     /// <summary>
-    /// Controls the visual theme applied to the Game Scrobbler sidebar and views.
+    /// Theme of the web dashboard. The native dashboard follows your Playnite theme.
     /// </summary>
     public static string theme_description()
     {
         return GetString("theme_description");
+    }
+    /// <summary>
+    /// Choose which dashboard Game Scrobbler opens in Playnite.
+    /// </summary>
+    public static string dashboard_interface_description()
+    {
+        return GetString("dashboard_interface_description");
+    }
+    /// <summary>
+    /// Web dashboard: the full Game Scrobbler hub, with charts and insights. Needs an internet connection.
+    /// </summary>
+    public static string dashboard_interface_web()
+    {
+        return GetString("dashboard_interface_web");
+    }
+    /// <summary>
+    /// Native dashboard: a quick overview of your Playnite library. Works offline.
+    /// </summary>
+    public static string dashboard_interface_native()
+    {
+        return GetString("dashboard_interface_native");
     }
     /// <summary>
     /// New Dashboard Experience
@@ -935,6 +956,111 @@ public static partial class Loc
         return GetString("game_stats_unavailable");
     }
     /// <summary>
+    /// Total playtime
+    /// </summary>
+    public static string native_dashboard_total_playtime()
+    {
+        return GetString("native_dashboard_total_playtime");
+    }
+    /// <summary>
+    /// Games
+    /// </summary>
+    public static string native_dashboard_games()
+    {
+        return GetString("native_dashboard_games");
+    }
+    /// <summary>
+    /// Games played
+    /// </summary>
+    public static string native_dashboard_games_played()
+    {
+        return GetString("native_dashboard_games_played");
+    }
+    /// <summary>
+    /// Play sessions
+    /// </summary>
+    public static string native_dashboard_sessions()
+    {
+        return GetString("native_dashboard_sessions");
+    }
+    /// <summary>
+    /// Playtime in the last 14 days
+    /// </summary>
+    public static string native_dashboard_activity()
+    {
+        return GetString("native_dashboard_activity");
+    }
+    /// <summary>
+    /// No play sessions in the last 14 days.
+    /// </summary>
+    public static string native_dashboard_no_activity()
+    {
+        return GetString("native_dashboard_no_activity");
+    }
+    /// <summary>
+    /// Most played
+    /// </summary>
+    public static string native_dashboard_most_played()
+    {
+        return GetString("native_dashboard_most_played");
+    }
+    /// <summary>
+    /// Recently played
+    /// </summary>
+    public static string native_dashboard_recently_played()
+    {
+        return GetString("native_dashboard_recently_played");
+    }
+    /// <summary>
+    /// Playtime by library
+    /// </summary>
+    public static string native_dashboard_by_source()
+    {
+        return GetString("native_dashboard_by_source");
+    }
+    /// <summary>
+    /// Based on the games in this Playnite library that Game Scrobbler syncs.
+    /// </summary>
+    public static string native_dashboard_scope()
+    {
+        return GetString("native_dashboard_scope");
+    }
+    /// <summary>
+    /// The dashboard could not be loaded. Check the extension log for details.
+    /// </summary>
+    public static string native_dashboard_failed()
+    {
+        return GetString("native_dashboard_failed");
+    }
+    /// <summary>
+    /// < 1 min
+    /// </summary>
+    public static string native_dashboard_under_a_minute()
+    {
+        return GetString("native_dashboard_under_a_minute");
+    }
+    /// <summary>
+    /// {$minutes} min
+    /// </summary>
+    public static string native_dashboard_minutes(object minutes)
+    {
+        return GetString("native_dashboard_minutes", ("minutes", minutes));
+    }
+    /// <summary>
+    /// {$hours} h
+    /// </summary>
+    public static string native_dashboard_hours(object hours)
+    {
+        return GetString("native_dashboard_hours", ("hours", hours));
+    }
+    /// <summary>
+    /// {$hours} h {$minutes} min
+    /// </summary>
+    public static string native_dashboard_hours_minutes(object hours, object minutes)
+    {
+        return GetString("native_dashboard_hours_minutes", ("hours", hours), ("minutes", minutes));
+    }
+    /// <summary>
     /// Game Scrobbler library sync
     /// </summary>
     public static string sync_operation_name()
@@ -1039,9 +1165,21 @@ public static partial class LocId
     /// </summary>
     public const string theme_section_title = "theme_section_title";
     /// <summary>
-    /// Controls the visual theme applied to the Game Scrobbler sidebar and views.
+    /// Theme of the web dashboard. The native dashboard follows your Playnite theme.
     /// </summary>
     public const string theme_description = "theme_description";
+    /// <summary>
+    /// Choose which dashboard Game Scrobbler opens in Playnite.
+    /// </summary>
+    public const string dashboard_interface_description = "dashboard_interface_description";
+    /// <summary>
+    /// Web dashboard: the full Game Scrobbler hub, with charts and insights. Needs an internet connection.
+    /// </summary>
+    public const string dashboard_interface_web = "dashboard_interface_web";
+    /// <summary>
+    /// Native dashboard: a quick overview of your Playnite library. Works offline.
+    /// </summary>
+    public const string dashboard_interface_native = "dashboard_interface_native";
     /// <summary>
     /// New Dashboard Experience
     /// </summary>
@@ -1559,6 +1697,66 @@ public static partial class LocId
     /// Game Scrobbler could not load the stats for this game. Please try again later.
     /// </summary>
     public const string game_stats_unavailable = "game_stats_unavailable";
+    /// <summary>
+    /// Total playtime
+    /// </summary>
+    public const string native_dashboard_total_playtime = "native_dashboard_total_playtime";
+    /// <summary>
+    /// Games
+    /// </summary>
+    public const string native_dashboard_games = "native_dashboard_games";
+    /// <summary>
+    /// Games played
+    /// </summary>
+    public const string native_dashboard_games_played = "native_dashboard_games_played";
+    /// <summary>
+    /// Play sessions
+    /// </summary>
+    public const string native_dashboard_sessions = "native_dashboard_sessions";
+    /// <summary>
+    /// Playtime in the last 14 days
+    /// </summary>
+    public const string native_dashboard_activity = "native_dashboard_activity";
+    /// <summary>
+    /// No play sessions in the last 14 days.
+    /// </summary>
+    public const string native_dashboard_no_activity = "native_dashboard_no_activity";
+    /// <summary>
+    /// Most played
+    /// </summary>
+    public const string native_dashboard_most_played = "native_dashboard_most_played";
+    /// <summary>
+    /// Recently played
+    /// </summary>
+    public const string native_dashboard_recently_played = "native_dashboard_recently_played";
+    /// <summary>
+    /// Playtime by library
+    /// </summary>
+    public const string native_dashboard_by_source = "native_dashboard_by_source";
+    /// <summary>
+    /// Based on the games in this Playnite library that Game Scrobbler syncs.
+    /// </summary>
+    public const string native_dashboard_scope = "native_dashboard_scope";
+    /// <summary>
+    /// The dashboard could not be loaded. Check the extension log for details.
+    /// </summary>
+    public const string native_dashboard_failed = "native_dashboard_failed";
+    /// <summary>
+    /// < 1 min
+    /// </summary>
+    public const string native_dashboard_under_a_minute = "native_dashboard_under_a_minute";
+    /// <summary>
+    /// {$minutes} min
+    /// </summary>
+    public const string native_dashboard_minutes = "native_dashboard_minutes";
+    /// <summary>
+    /// {$hours} h
+    /// </summary>
+    public const string native_dashboard_hours = "native_dashboard_hours";
+    /// <summary>
+    /// {$hours} h {$minutes} min
+    /// </summary>
+    public const string native_dashboard_hours_minutes = "native_dashboard_hours_minutes";
     /// <summary>
     /// Game Scrobbler library sync
     /// </summary>

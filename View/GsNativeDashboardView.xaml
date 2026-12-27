@@ -1,0 +1,195 @@
+<UserControl x:Class="GsPlugin.View.GsNativeDashboardView"
+             x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:Playnite">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+
+        <!-- Brand accent, fixed as in the settings and opted-out views. Everything else follows the Playnite theme. -->
+        <SolidColorBrush x:Key="AccentBrush" Color="#5B9CF6"/>
+
+        <Style x:Key="Muted" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrushDarker}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="TileValue" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,4,0,0"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource GridItemBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource NormalBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Margin" Value="6"/>
+        </Style>
+
+        <DataTemplate x:Key="BarRow">
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="{Binding Name, Mode=OneTime}" ToolTip="{Binding Name, Mode=OneTime}"
+                           Foreground="{DynamicResource TextBrush}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="1" Margin="12,0,0,0" Style="{StaticResource Muted}"
+                           Text="{Binding Value, Mode=OneTime}"/>
+                <Grid Grid.Row="1" Grid.ColumnSpan="2" Height="6" Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{Binding Filled, Mode=OneTime}" MinWidth="2"/>
+                        <ColumnDefinition Width="{Binding Rest, Mode=OneTime}"/>
+                    </Grid.ColumnDefinitions>
+                    <Border CornerRadius="0,3,3,0" Background="{StaticResource AccentBrush}"/>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TextRow">
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name, Mode=OneTime}" ToolTip="{Binding Name, Mode=OneTime}"
+                           Foreground="{DynamicResource TextBrush}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="1" Margin="12,0,0,0" Style="{StaticResource Muted}"
+                           Text="{Binding Value, Mode=OneTime}"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- The whole column answers the pointer, not only the bar. -->
+        <DataTemplate x:Key="DayColumn">
+            <Grid Background="Transparent" ToolTip="{Binding Tooltip, Mode=OneTime}" ToolTipService.InitialShowDelay="100">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="132"/>
+                    <RowDefinition Height="1"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <StackPanel VerticalAlignment="Bottom">
+                    <!-- Negative margins let the label be wider than its column. -->
+                    <TextBlock Text="{Binding Value, Mode=OneTime}" Style="{StaticResource Muted}" TextWrapping="NoWrap"
+                               FontSize="11" HorizontalAlignment="Center" Margin="-40,0,-40,3"/>
+                    <Border Height="{Binding BarHeight, Mode=OneTime}" Margin="4,0" MaxWidth="32" CornerRadius="4,4,0,0"
+                            Background="{StaticResource AccentBrush}"/>
+                </StackPanel>
+                <Border Grid.Row="1" Background="{DynamicResource NormalBorderBrush}"/>
+                <TextBlock Grid.Row="2" Text="{Binding Label, Mode=OneTime}" Style="{StaticResource Muted}"
+                           FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  Background="{DynamicResource ControlBackgroundBrush}">
+        <StackPanel MaxWidth="1100" Margin="18">
+            <DockPanel Margin="6,0,6,12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="{loc:LocalizedString menu_sync_library}" Click="Sync_Click" Padding="12,6" Margin="0,0,8,0"/>
+                    <Button Content="{loc:LocalizedString menu_open_settings}" Click="OpenSettings_Click" Padding="12,6"/>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Game Scrobbler" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                    <TextBlock x:Name="SyncStatusText" Style="{StaticResource Muted}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <TextBlock x:Name="ErrorText" Style="{StaticResource Muted}" Margin="6" Visibility="Collapsed"
+                       Text="{loc:LocalizedString native_dashboard_failed}"/>
+
+            <StackPanel x:Name="Body" Visibility="Collapsed">
+                <UniformGrid Rows="1">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" Text="{loc:LocalizedString native_dashboard_total_playtime}"/>
+                        <TextBlock Style="{StaticResource TileValue}" Text="{Binding TotalPlaytime, Mode=OneTime}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" Text="{loc:LocalizedString native_dashboard_games}"/>
+                        <TextBlock Style="{StaticResource TileValue}" Text="{Binding GameCount, Mode=OneTime}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" Text="{loc:LocalizedString native_dashboard_games_played}"/>
+                        <TextBlock Style="{StaticResource TileValue}" Text="{Binding PlayedCount, Mode=OneTime}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Muted}" Text="{loc:LocalizedString native_dashboard_sessions}"/>
+                        <TextBlock Style="{StaticResource TileValue}" Text="{Binding SessionCount, Mode=OneTime}"/>
+                    </StackPanel>
+                </Border>
+                </UniformGrid>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{loc:LocalizedString native_dashboard_activity}"/>
+                        <ItemsControl ItemsSource="{Binding Days, Mode=OneTime}" ItemTemplate="{StaticResource DayColumn}" Focusable="False"
+                                      Visibility="{Binding HasRecentActivity, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Text="{loc:LocalizedString native_dashboard_no_activity}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasRecentActivity, Mode=OneTime}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <UniformGrid Rows="1" Visibility="{Binding HasPlayedGames, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{loc:LocalizedString native_dashboard_most_played}"/>
+                        <ItemsControl ItemsSource="{Binding MostPlayed, Mode=OneTime}" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{loc:LocalizedString native_dashboard_recently_played}"/>
+                        <ItemsControl ItemsSource="{Binding RecentlyPlayed, Mode=OneTime}" ItemTemplate="{StaticResource TextRow}" Focusable="False"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="{loc:LocalizedString native_dashboard_by_source}"/>
+                        <ItemsControl ItemsSource="{Binding Sources, Mode=OneTime}" ItemTemplate="{StaticResource BarRow}" Focusable="False"/>
+                    </StackPanel>
+                </Border>
+                </UniformGrid>
+
+                <TextBlock Style="{StaticResource Muted}" Margin="6,8,6,0" Text="{loc:LocalizedString native_dashboard_scope}"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

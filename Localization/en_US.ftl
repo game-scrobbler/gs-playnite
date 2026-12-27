@@ -6,7 +6,10 @@ install_id_copy_tooltip = Click to copy ID to clipboard
 
 # ── Section 2: Theme & Dashboard ──
 theme_section_title = Theme & Dashboard
-theme_description = Controls the visual theme applied to the Game Scrobbler sidebar and views.
+theme_description = Theme of the web dashboard. The native dashboard follows your Playnite theme.
+dashboard_interface_description = Choose which dashboard Game Scrobbler opens in Playnite.
+dashboard_interface_web = Web dashboard: the full Game Scrobbler hub, with charts and insights. Needs an internet connection.
+dashboard_interface_native = Native dashboard: a quick overview of your Playnite library. Works offline.
 new_dashboard_experience_label = New Dashboard Experience
 new_dashboard_experience_tooltip = Enable the new dashboard experience with enhanced features
 
@@ -202,6 +205,23 @@ game_stats_completion = Completion status: { $status }
 game_stats_achievements = Achievements: { $unlocked } of { $total }
 game_stats_not_synced = Game Scrobbler has no data for this game yet. It appears after the next library sync.
 game_stats_unavailable = Game Scrobbler could not load the stats for this game. Please try again later.
+
+# ── Native Dashboard ──
+native_dashboard_total_playtime = Total playtime
+native_dashboard_games = Games
+native_dashboard_games_played = Games played
+native_dashboard_sessions = Play sessions
+native_dashboard_activity = Playtime in the last 14 days
+native_dashboard_no_activity = No play sessions in the last 14 days.
+native_dashboard_most_played = Most played
+native_dashboard_recently_played = Recently played
+native_dashboard_by_source = Playtime by library
+native_dashboard_scope = Based on the games in this Playnite library that Game Scrobbler syncs.
+native_dashboard_failed = The dashboard could not be loaded. Check the extension log for details.
+native_dashboard_under_a_minute = < 1 min
+native_dashboard_minutes = { $minutes } min
+native_dashboard_hours = { $hours } h
+native_dashboard_hours_minutes = { $hours } h { $minutes } min
 
 # ── Library Sync Operation ──
 sync_operation_name = Game Scrobbler library sync
