@@ -135,12 +135,10 @@ namespace GsPlugin.Api {
         /// When this session began, echoed verbatim from the start event so the
         /// finish can stand on its own.
         ///
-        /// <c>session_id</c> is still the preferred key. This is what the server
-        /// falls back to when the start's response never reached us: it matches
-        /// on (install, started_at, game), and failing that records the session
-        /// with a real duration instead of a zero-length stub. Because the
-        /// server matches on the exact instant, the string sent here must be the
-        /// one the start sent, never re-derived from a second clock read.
+        /// <c>session_id</c> is still the preferred key. This identifies the
+        /// session when the start's response never reached us. It is compared as
+        /// an exact instant, so the string sent here must be the one the start
+        /// sent, never re-derived from a second clock read.
         ///
         /// Null when the start time is unknown (a finish queued by a plugin
         /// version that predated this field, or one whose start was dropped).
@@ -158,10 +156,8 @@ namespace GsPlugin.Api {
     /// <summary>
     /// Slim sync DTO sent to the v3 library sync endpoints.
     ///
-    /// Per ADR-011 (backend), IGDB is the single source of truth for game
-    /// metadata (genres, themes, companies, scores, release dates, etc.).
-    /// The server reads those fields from the canonical `games` layer via
-    /// IGDB joins; the plugin no longer needs to send them.
+    /// Game metadata (genres, themes, companies, scores, release dates, etc.)
+    /// is not part of the contract, so the plugin does not send it.
     ///
     /// Fields removed vs the previous v2 GameSyncDto:
     ///   genres, platforms, developers, publishers, tags, features,
@@ -281,10 +277,8 @@ namespace GsPlugin.Api {
 
         /// <summary>
         /// Hash of the library *after* this diff (the current full-library state).
-        /// The server stores this verbatim as the next baseline instead of
-        /// reconstructing it from persisted rows — exact even for games the
-        /// server never persists (e.g. Humble bundle extras). Old plugins omit
-        /// this field and fall back to server-side reconstruction.
+        /// It becomes the base_snapshot_hash of the next diff, so it must cover the
+        /// whole library, including games the diff itself does not mention.
         /// </summary>
         public string result_snapshot_hash { get; set; }
         public string[] flags { get; set; }
@@ -331,8 +325,8 @@ namespace GsPlugin.Api {
         public string base_snapshot_hash { get; set; }
 
         /// <summary>
-        /// Hash of the achievement snapshot *after* this diff. Stored verbatim
-        /// as the next server baseline (mirrors library diff sync).
+        /// Hash of the achievement snapshot *after* this diff. It becomes the
+        /// base_snapshot_hash of the next diff (mirrors library diff sync).
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string result_snapshot_hash { get; set; }
