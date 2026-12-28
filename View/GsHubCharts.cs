@@ -47,6 +47,8 @@ namespace GsPlugin.View {
         private static readonly Brush[] Dark = Brushes("#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263");
         private static readonly Brush[] Light = Brushes("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647");
 
+        public static int HueCount => Dark.Length;
+
         private readonly FrameworkElement _owner;
         private readonly DrawingContext _context;
         private readonly double _dpi;

@@ -30,6 +30,9 @@ namespace GsPlugin.View {
         /// <summary>Every list on the page, also those beside others.</summary>
         public IEnumerable<HubRows> Lists => Blocks.Concat(Blocks.OfType<HubPanels>().SelectMany(p => p.Items)).OfType<HubRows>();
 
+        /// <summary>Everything that can show a cover Playnite has.</summary>
+        public IEnumerable<HubRow> Covers => Lists.SelectMany(l => l.Rows).Concat(Blocks.OfType<IHubCovers>().SelectMany(b => b.Covers));
+
         private static bool HasSomething(object block) => block switch {
             HubRows rows => !rows.IsEmpty,
             HubChart chart => chart.HasData,
@@ -40,6 +43,7 @@ namespace GsPlugin.View {
             HubPanels panels => panels.Items.Count > 0,
             HubTiles tiles => tiles.Tiles.Count > 0,
             HubButtons buttons => buttons.Actions.Count > 0,
+            HubText text => !string.IsNullOrEmpty(text.Title) || text.Text.Length > 0,
             _ => true
         };
 
@@ -128,6 +132,9 @@ namespace GsPlugin.View {
         /// <summary>The main thing to do on the page.</summary>
         public bool IsPrimary { get; init; }
 
+        /// <summary>Takes minutes, which the user is told meanwhile.</summary>
+        public bool IsGeneration { get; init; }
+
         /// <summary>Says more than a short label.</summary>
         public string? Hint { get; init; }
 
@@ -165,17 +172,6 @@ namespace GsPlugin.View {
     }
 
     internal sealed record HubForm(string? Title, IReadOnlyList<HubField> Fields, HubAction Submit);
-
-    /// <summary>A circle of the universe graph, placed on a canvas of <see cref="HubGraph.Width"/>.</summary>
-    internal sealed record HubNode(double X, double Y, double Size, string Label, string Tooltip, bool IsGroup, bool ShowsLabel, HubAction? Open) {
-        public double Left => X - (Size / 2);
-        public double Top => Y - (Size / 2);
-    }
-
-    internal sealed record HubGraph(Geometry Links, IReadOnlyList<HubNode> Nodes) {
-        internal const double Width = 1100;
-        internal const double Height = 800;
-    }
 
     internal sealed record HubTile(string Label, string Value, string? Note = null) {
         /// <summary>In full, because a narrow tile cuts it off.</summary>
@@ -235,6 +231,10 @@ namespace GsPlugin.View {
         /// <summary>The cover file Playnite already has. Preferred over <see cref="ImageUrl"/>.</summary>
         public string? LocalCover { get; set; }
 
+        /// <summary>The game whose cover to show, when it is not the title.</summary>
+        public string? CoverTitle { get; init; }
+        public string Game => CoverTitle ?? Title;
+
         /// <summary>Reads what the row shows below itself once the user expands it.</summary>
         public Func<CancellationToken, Task<IReadOnlyList<HubRow>>>? Expand { get; init; }
         public bool CanExpand => Expand != null;
@@ -278,7 +278,7 @@ namespace GsPlugin.View {
                 var rows = await Expand(cancellationToken);
                 if (Children.Count == 0) {
                     foreach (var row in new HubRows(null, rows, string.Empty).Rows) {
-                        row.LocalCover = row.IsGame ? findCover?.Invoke(row.Title) : null;
+                        row.LocalCover = row.IsGame ? findCover?.Invoke(row.Game) : null;
                         Children.Add(row);
                     }
                 }
@@ -320,6 +320,11 @@ namespace GsPlugin.View {
         public string? Caption { get; init; }
         public string? CoverCaption => Caption ?? Value;
         public bool HasActions => Actions is { Count: > 0 };
+
+        /// <summary>Beside the text, or below it where they would leave no room for it.</summary>
+        public IReadOnlyList<HubAction>? SideActions => IsCard ? null : Actions;
+        public IReadOnlyList<HubAction>? LowerActions => IsCard ? Actions : null;
+        public bool IsCard { get; internal set; }
 
         /// <summary>More about the game, for the tooltip.</summary>
         public string? About { get; init; }
@@ -408,6 +413,7 @@ namespace GsPlugin.View {
             var showsImages = rows.Any(r => r.HasImage || r.IsGame || r.Icon != null || r.Mark != null);
             foreach (var row in rows) {
                 row.ShowsImage = showsImages;
+                row.IsCard = layout == HubLayout.Cards;
             }
         }
 

@@ -191,8 +191,8 @@ namespace GsPlugin.View {
 
             // After a failed refresh the previous content stays, below the message.
             if (content != null) {
-                foreach (var row in content.Lists.SelectMany(b => b.Rows).Where(r => r.IsGame)) {
-                    row.LocalCover = _findCover?.Invoke(row.Title);
+                foreach (var row in content.Covers.Where(r => r.IsGame)) {
+                    row.LocalCover = _findCover?.Invoke(row.Game);
                 }
 
                 DataContext = content;
@@ -383,7 +383,7 @@ namespace GsPlugin.View {
             _busy = true;
             string? error;
             try {
-                ShowMessage(action.Label == Loc.hub_generate() ? Loc.hub_generating() : Loc.native_dashboard_loading());
+                ShowMessage(action.IsGeneration ? Loc.hub_generating() : Loc.native_dashboard_loading());
                 error = await action.Run(load.Token);
             }
             catch (OperationCanceledException) when (load.IsCancellationRequested) {

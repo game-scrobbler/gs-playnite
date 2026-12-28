@@ -415,6 +415,8 @@
                         <TextBlock Text="{Binding Detail, Mode=OneTime}" Style="{StaticResource Muted}" Margin="0,2,0,0"
                                    Visibility="{Binding Detail, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
                         <ItemsControl x:Name="Marks" Margin="0,6,0,-4" ItemsSource="{Binding Badges, Mode=OneTime}" ItemTemplate="{StaticResource BadgeTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"/>
+                        <ItemsControl x:Name="Lower" Margin="0,10,0,-4" ItemsSource="{Binding LowerActions, Mode=OneTime}" ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"
+                                      Visibility="{Binding IsCard, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
                         <Grid x:Name="Track" Height="5" Margin="0,7,0,1" MaxWidth="560" HorizontalAlignment="Stretch" Visibility="Collapsed">
                             <Border CornerRadius="2.5" Background="{DynamicResource GlyphBrush}" Opacity="0.14"/>
                             <Grid>
@@ -431,7 +433,7 @@
                                 Visibility="{Binding HasValueHue, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
                         <TextBlock Style="{StaticResource Body}" FontSize="13" VerticalAlignment="Center" Text="{Binding Value, Mode=OneTime}"/>
                     </StackPanel>
-                    <ItemsControl Grid.Column="3" Margin="16,0,-8,0" VerticalAlignment="Center" ItemsSource="{Binding Actions, Mode=OneTime}" Focusable="False"
+                    <ItemsControl Grid.Column="3" Margin="16,0,-8,0" VerticalAlignment="Center" ItemsSource="{Binding SideActions, Mode=OneTime}" Focusable="False"
                                   ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource HorizontalPanel}"/>
                     <Button x:Name="Toggle" Grid.Column="4" Style="{StaticResource IconButton}" FontSize="11" Margin="8,0,-6,0" VerticalAlignment="Center" Content="&#xE70D;" ToolTip="{loc:LocalizedString hub_show_more}" Click="Expand_Click"
                             Visibility="{Binding CanExpand, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
@@ -699,62 +701,25 @@
             </Border>
         </DataTemplate>
 
-        <!-- Universe -->
-        <DataTemplate x:Key="NodeTemplate" DataType="{x:Type view:HubNode}">
-            <Grid>
-                <Button DataContext="{Binding Open, Mode=OneTime}" ToolTip="{Binding DataContext.Tooltip, Mode=OneTime, RelativeSource={RelativeSource AncestorType=Grid}}"
-                        Tag="{Binding DataContext.IsGroup, Mode=OneTime, RelativeSource={RelativeSource AncestorType=Grid}}"
-                        Width="{Binding DataContext.Size, Mode=OneTime, RelativeSource={RelativeSource AncestorType=Grid}}"
-                        Height="{Binding DataContext.Size, Mode=OneTime, RelativeSource={RelativeSource AncestorType=Grid}}"
-                        MinWidth="0" MinHeight="0" Cursor="Hand" FocusVisualStyle="{x:Null}" Click="Action_Click">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <Grid>
-                                <!-- Hides the lines below a see-through circle. -->
-                                <Ellipse Fill="{DynamicResource GridItemBackgroundBrush}"/>
-                                <Ellipse x:Name="Dot" Fill="{DynamicResource GlyphBrush}" Opacity="0.5"/>
-                                <Ellipse x:Name="Ring" Stroke="{DynamicResource TextBrush}" StrokeThickness="2" Visibility="Collapsed"/>
-                            </Grid>
-                            <ControlTemplate.Triggers>
-                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
-                                    <Setter TargetName="Dot" Property="Opacity" Value="1"/>
-                                </DataTrigger>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
-                                </Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True">
-                                    <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
-                <!-- Negative margins let the label be wider than its circle without moving it. -->
-                <TextBlock Text="{Binding Label, Mode=OneTime}" Foreground="{DynamicResource TextBrush}" FontSize="15" FontWeight="SemiBold" TextAlignment="Center"
-                           HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="-90,0,-90,-22" IsHitTestVisible="False"
-                           Visibility="{Binding ShowsLabel, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
-            </Grid>
-        </DataTemplate>
-        <DataTemplate DataType="{x:Type view:HubGraph}">
+        <DataTemplate DataType="{x:Type view:HubUniverse}">
             <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                <Viewbox Stretch="Uniform">
-                    <Grid Width="1100" Height="800">
-                        <Path Data="{Binding Links, Mode=OneTime}" Stroke="{DynamicResource GlyphBrush}" StrokeThickness="1" Opacity="0.14"/>
-                        <ItemsControl ItemsSource="{Binding Nodes, Mode=OneTime}" ItemTemplate="{StaticResource NodeTemplate}" Focusable="False">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Canvas/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemContainerStyle>
-                                <Style TargetType="ContentPresenter">
-                                    <Setter Property="Canvas.Left" Value="{Binding Left, Mode=OneTime}"/>
-                                    <Setter Property="Canvas.Top" Value="{Binding Top, Mode=OneTime}"/>
-                                </Style>
-                            </ItemsControl.ItemContainerStyle>
-                        </ItemsControl>
-                    </Grid>
-                </Viewbox>
+                <view:HubUniverseView Data="{Binding Mode=OneTime}"/>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type view:HubBoard}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <view:HubBoardView Data="{Binding Mode=OneTime}"/>
+            </Border>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubPaper}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <view:HubPaperView Data="{Binding Mode=OneTime}"/>
+            </Border>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubStory}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <view:HubStoryView Data="{Binding Mode=OneTime}"/>
             </Border>
         </DataTemplate>
 

@@ -293,7 +293,7 @@ namespace GsPlugin.View {
                 .Select(s => Switch(hub, s.name, s.response.Body.Flag("enabled"), s.url, on => new { enabled = on }, Loc.hub_data_wishlist_hint())));
             content.Blocks.Add(new HubText(Loc.hub_data_export(), Loc.hub_data_export_hint()));
             content.Blocks.Add(new HubButtons([
-                GsHubShell.Save(hub, Loc.hub_data_export_save(), "/api/accounts/export", "game-scrobbler-data.json")
+                GsHubShell.Save(hub, Loc.hub_data_export_save(), () => "/api/accounts/export", "game-scrobbler-data.json")
             ]));
             content.Blocks.Add(new HubText(null, Loc.hub_data_delete_hint()));
         }

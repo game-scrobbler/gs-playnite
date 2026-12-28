@@ -23,7 +23,7 @@ namespace GsPlugin.Tests {
     /// Loc returns message ids in tests, so durations are compared with LocId.
     /// </summary>
     [Collection("StaticManagerTests")]
-    public class GsDashboardTests {
+    public partial class GsDashboardTests {
         private sealed class FakeContent : FrameworkElement, IGsDashboardContent, IDisposable {
             public GsDashboardKind Kind { get; init; }
             public int Activations { get; private set; }
@@ -883,26 +883,48 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
-        public async Task Universe_PlacesEachGameOnce_InsideTheCanvas() {
-            var graph = (await LoadAsync(Hub(), "universe")).Blocks.OfType<HubGraph>().Single();
-            Assert.Equal(["Adventure", "Hades", "Indie", "Oxenfree", "Portal", "RPG"], graph.Nodes.Select(n => n.Label).Order());
-            Assert.All(graph.Nodes, n => {
-                Assert.InRange(n.Left, 0, HubGraph.Width - n.Size);
-                Assert.InRange(n.Top, 0, HubGraph.Height - n.Size);
-                Assert.NotNull(n.Open);
-            });
+        public async Task Universe_LinksEachGameToItsGroups() {
+            var universe = (await LoadAsync(Hub(), "universe")).Blocks.OfType<HubUniverse>().Single();
+            foreach (var mode in Enum.GetValues<HubUniverseMode>()) {
+                var nodes = HubUniverseLayout.Create(universe, new HubUniverseOptions { Mode = mode }).Nodes;
+                Assert.Equal(["Adventure", "Hades", "Indie", "Oxenfree", "Portal", "RPG"], nodes.Where(n => !n.IsUser).Select(n => n.Name).Order());
+                Assert.All(nodes, n => Assert.True(double.IsFinite(n.X + n.Y + n.Z) && n.Neighbors.Count > 0));
+                Assert.Equal(nodes.Count, nodes.Select(n => (Math.Round(n.X), Math.Round(n.Y), Math.Round(n.Z))).Distinct().Count());
+                Assert.All(nodes.Where(n => !n.IsUser), n => Assert.NotNull(n.Open));
 
-            // The server counts in hours here.
-            Assert.Contains(graph.Nodes, n => n.Tooltip == $"Hades: {HubFormat.Duration(7200)}");
+                // The server counts in hours here.
+                Assert.Equal(HubFormat.Duration(7200), nodes.Single(n => n.Name == "Hades").Detail);
+            }
         }
+
+        [Fact]
+        public async Task Universe_ShowsWhatTheControlsSelect() {
+            var universe = (await LoadAsync(Hub(), "universe")).Blocks.OfType<HubUniverse>().Single();
+            var top = HubUniverseLayout.Create(universe, new HubUniverseOptions { GameCount = 1 });
+            Assert.Equal(1, top.GameCount);
+            Assert.Equal(universe.Games[0].Row.Title, top.Nodes.Single(n => n.Game != null).Name);
+            Assert.DoesNotContain(HubUniverseLayout.Create(universe, new HubUniverseOptions { ShowsGroups = false }).Nodes, n => n.Group != null);
+            Assert.Single(HubUniverseLayout.Create(universe, new HubUniverseOptions { MinGroupSize = 50 }).Nodes);
+        }
+
+        [Fact]
+        public void Universe_FindsAndSelectsANode() => RunOnSta(async () => {
+            var universe = (await LoadAsync(Hub(), "universe")).Blocks.OfType<HubUniverse>().Single();
+            var view = new HubUniverseView { Data = universe };
+            Assert.Equal("Hades", Assert.Single(view.Find("hade")).Name);
+            Assert.Empty(view.Find(" "));
+            view.Map.Selected = view.Find("hades")[0];
+            Assert.Equal("Hades", view.Map.Selected.Name);
+        });
 
         [Fact]
         public async Task Universe_ShowsALibraryThatWasNeverPlayed() {
             var hub = Hub();
             hub.Answers["hub/graph"] = """{"graphData":{"nodes":[{"id":"game_1","type":"game","label":"Portal","genre":"Puzzle","timePlayed":0}],"links":[]}}""";
 
-            var graph = (await LoadAsync(hub, "universe")).Blocks.OfType<HubGraph>().Single();
-            Assert.Equal(["Portal", "Puzzle"], graph.Nodes.Select(n => n.Label).Order());
+            var universe = (await LoadAsync(hub, "universe")).Blocks.OfType<HubUniverse>().Single();
+            Assert.Equal("Puzzle", Assert.Single(universe.Groups).Name);
+            Assert.Equal("Portal", Assert.Single(universe.Games).Row.Title);
 
             var themes = await LoadAsync(hub, "universe", Query("group", "theme"));
             Assert.Equal(LocId.hub_universe_unplayed, themes.Blocks.OfType<HubText>().Single().Text);

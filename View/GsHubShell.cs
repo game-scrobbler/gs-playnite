@@ -55,13 +55,20 @@ namespace GsPlugin.View {
                 }
             }, Done: Loc.hub_opened_browser());
 
-        public static HubAction Save(IGsHubClient hub, string label, string url, string fileName) =>
+        public static HubAction Save(IGsHubClient hub, string label, Func<string> url, string fileName) =>
+            Save(label, ct => hub.DownloadAsync(url(), ct), fileName);
+
+        /// <summary>For an image that is already on screen.</summary>
+        public static HubAction SaveBytes(string label, Func<byte[]> read, string fileName) =>
+            Save(label, _ => Task.FromResult<byte[]?>(read()), fileName);
+
+        private static HubAction Save(string label, Func<CancellationToken, Task<byte[]?>> read, string fileName) =>
             new(label, async ct => {
                 if (AskSavePath(fileName) is not { } path) {
                     return Loc.hub_nothing_saved();
                 }
 
-                if (await hub.DownloadAsync(url, ct) is not { } bytes) {
+                if (await read(ct) is not { } bytes) {
                     return Loc.hub_error_download();
                 }
 
