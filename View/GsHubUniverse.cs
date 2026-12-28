@@ -66,7 +66,7 @@ namespace GsPlugin.View {
         public string Detail => Game != null
             ? Game.Seconds > 0 ? HubFormat.Duration(Game.Seconds) : Loc.hub_universe_not_played()
             : Group == null ? string.Empty : string.Join(" · ", new[] {
-                Loc.hub_games_count(HubFormat.Number(Group.Games.Count)),
+                HubFormat.Games(Group.Games.Count),
                 Group.Seconds > 0 ? HubFormat.Duration(Group.Seconds) : null
             }.OfType<string>());
     }

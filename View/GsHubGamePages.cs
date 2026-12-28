@@ -74,7 +74,7 @@ namespace GsPlugin.View {
             content.Blocks.Add(universe);
             content.Blocks.Add(new HubRows(Loc.hub_universe_all_groups(), universe.Groups.Select(g => new HubRow(
                 g.Name,
-                Loc.hub_games_count(HubFormat.Number(g.Games.Count)),
+                HubFormat.Games(g.Games.Count),
                 g.Seconds > 0 ? HubFormat.Duration(g.Seconds) : null,
                 Open: g.Open)).ToList(), string.Empty));
             return content;

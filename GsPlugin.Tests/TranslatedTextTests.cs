@@ -26,6 +26,30 @@ namespace GsPlugin.Tests {
             }
         }
 
+        [Theory]
+        [InlineData("en_US", 1, "1 game")]
+        [InlineData("en_US", 0, "0 games")]
+        [InlineData("en_US", 2, "2 games")]
+        [InlineData("de_DE", 1, "1 Spiel")]
+        [InlineData("ru_RU", 1, "1 игра")]
+        public void OneGame_IsSingular(string languageId, int count, string expected) {
+            using (PlayniteLanguage.Use(languageId)) {
+                Assert.Equal(expected, HubFormat.Games(count));
+            }
+        }
+
+        [Theory]
+        [InlineData("Never played", false, "Nicht gespielt")]
+        [InlineData("6h remaining", true, "Noch 6 h")]
+        [InlineData("6h remaining", false, "")]
+        [InlineData("Priority 3", false, "Priorität 3")]
+        [InlineData("Something new", false, "Something new")]
+        public void PlayNextReasons_AreTranslated(string reason, bool isPlayed, string expected) {
+            using (PlayniteLanguage.Use("de_DE")) {
+                Assert.Equal(expected, GsHubPages.Reason(reason, isPlayed) ?? string.Empty);
+            }
+        }
+
         [Fact]
         public void Times_AreTranslated() {
             using (PlayniteLanguage.Use("de_DE")) {

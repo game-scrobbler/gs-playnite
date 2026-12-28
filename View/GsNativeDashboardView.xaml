@@ -415,8 +415,14 @@
                         <TextBlock Text="{Binding Detail, Mode=OneTime}" Style="{StaticResource Muted}" Margin="0,2,0,0"
                                    Visibility="{Binding Detail, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
                         <ItemsControl x:Name="Marks" Margin="0,6,0,-4" ItemsSource="{Binding Badges, Mode=OneTime}" ItemTemplate="{StaticResource BadgeTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"/>
-                        <ItemsControl x:Name="Lower" Margin="0,10,0,-4" ItemsSource="{Binding LowerActions, Mode=OneTime}" ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"
-                                      Visibility="{Binding IsCard, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
+                        <ItemsControl x:Name="Lower" Margin="0,10,0,-8" ItemsSource="{Binding LowerActions, Mode=OneTime}" ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"
+                                      Visibility="{Binding IsCard, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Margin" Value="0,0,0,8"/>
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                        </ItemsControl>
                         <Grid x:Name="Track" Height="5" Margin="0,7,0,1" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" MaxWidth="560"/>
@@ -468,6 +474,17 @@
                 <DataTrigger Binding="{Binding IsGame, Mode=OneTime}" Value="True">
                     <Setter TargetName="Picture" Property="Height" Value="54"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding IsCard, Mode=OneTime}" Value="True">
+                    <Setter TargetName="Picture" Property="VerticalAlignment" Value="Top"/>
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsCard, Mode=OneTime}" Value="True"/>
+                        <Condition Binding="{Binding IsGame, Mode=OneTime}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="Picture" Property="Width" Value="81"/>
+                    <Setter TargetName="Picture" Property="Height" Value="108"/>
+                </MultiDataTrigger>
                 <DataTrigger Binding="{Binding HasLink, Mode=OneTime}" Value="True">
                     <Setter TargetName="Title" Property="Visibility" Value="Collapsed"/>
                     <Setter TargetName="Row" Property="Cursor" Value="Hand"/>
@@ -657,6 +674,20 @@
                     <Setter TargetName="Text" Property="FontWeight" Value="SemiBold"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubStart}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16" Padding="24,52">
+                <StackPanel HorizontalAlignment="Center" MaxWidth="460">
+                    <Grid Width="72" Height="72" HorizontalAlignment="Center" Margin="0,0,0,18">
+                        <Ellipse Fill="{DynamicResource GlyphBrush}" Opacity="0.14"/>
+                        <TextBlock Style="{StaticResource Icon}" FontSize="30" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource GlyphBrush}" Text="{Binding Glyph, Mode=OneTime}"/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource Body}" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" Text="{Binding Title, Mode=OneTime}"/>
+                    <TextBlock Style="{StaticResource Muted}" FontSize="13.5" LineHeight="21" Margin="0,8,0,0" TextAlignment="Center" Text="{Binding Text, Mode=OneTime}"/>
+                    <ItemsControl Margin="8,20,0,0" HorizontalAlignment="Center" ItemsSource="{Binding Actions, Mode=OneTime}" Focusable="False"
+                                  ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource WrappingPanel}"/>
+                </StackPanel>
+            </Border>
         </DataTemplate>
         <DataTemplate DataType="{x:Type view:HubMarkdown}">
             <Border Style="{StaticResource Card}" Padding="24,20" Margin="0,0,0,16">
@@ -926,7 +957,7 @@
                         <ItemsControl ItemsSource="{Binding Tabs, Mode=OneTime}" ItemTemplate="{StaticResource TabsTemplate}" Focusable="False"/>
                         <WrapPanel>
                             <StackPanel x:Name="SearchPanel" Margin="0,0,12,16">
-                                <TextBlock Style="{StaticResource Muted}" Text="{loc:LocalizedString hub_search_hint}" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="SearchLabel" Style="{StaticResource Muted}" Text="{loc:LocalizedString hub_search_hint}" Margin="0,0,0,4"/>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBox x:Name="SearchBox" Width="220" MinHeight="32" MaxLength="100" VerticalContentAlignment="Center" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged"/>
                                     <Button Style="{StaticResource IconButton}" Margin="4,0,0,0" Content="&#xE721;" ToolTip="{loc:LocalizedString hub_search}" Click="Search_Click"/>
@@ -949,8 +980,22 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" MinHeight="40" MinWidth="80" Content="{loc:LocalizedString hub_chat_send}" Click="Send_Click"/>
                     <ComboBox x:Name="ChatScope" DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="140" MinHeight="40" VerticalContentAlignment="Center" DisplayMemberPath="Label" SelectedValuePath="Value"
                               ToolTip="{loc:LocalizedString hub_chat_scope}" AutomationProperties.Name="{loc:LocalizedString hub_chat_scope}"/>
-                    <TextBox x:Name="ChatBox" MaxLength="2000" MinHeight="40" MaxHeight="140" Padding="10,6" VerticalContentAlignment="Center" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                             ToolTip="{loc:LocalizedString hub_chat_keys}" PreviewKeyDown="ChatBox_PreviewKeyDown"/>
+                    <Grid>
+                        <TextBox x:Name="ChatBox" MaxLength="2000" MinHeight="40" MaxHeight="140" Padding="10,6" VerticalContentAlignment="Center" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                 ToolTip="{loc:LocalizedString hub_chat_keys}" AutomationProperties.Name="{loc:LocalizedString hub_chat_hint}" PreviewKeyDown="ChatBox_PreviewKeyDown"/>
+                        <TextBlock Margin="14,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="{loc:LocalizedString hub_chat_hint}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=ChatBox}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
                 </DockPanel>
                 <Grid>
                     <ScrollViewer x:Name="ChatScroller" VerticalScrollBarVisibility="Auto">

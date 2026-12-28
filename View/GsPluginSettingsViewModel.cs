@@ -65,7 +65,7 @@ namespace GsPlugin.Models {
                     return Loc.never_synced();
 
                 var ago = GsTime.FormatElapsed(DateTime.UtcNow - syncAt.Value);
-                return Loc.last_synced_format(count.Value.ToString("N0"), ago);
+                return count == 1 ? Loc.last_synced_one(ago) : Loc.last_synced_format(count.Value.ToString("N0"), ago);
             }
         }
 

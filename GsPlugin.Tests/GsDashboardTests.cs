@@ -653,7 +653,7 @@ namespace GsPlugin.Tests {
                 };
                 return json == null ? null : Task.FromResult(new HubResponse(200, JsonDocument.Parse(json).RootElement));
             };
-            var generate = (await LoadAsync(hub, "dossier")).Blocks.OfType<HubButtons>().Single().Actions[0];
+            var generate = (await LoadAsync(hub, "dossier")).Blocks.OfType<HubStart>().Single().Actions[0];
 
             var interval = GsHubPages.PollInterval;
             GsHubPages.PollInterval = TimeSpan.Zero;
@@ -779,9 +779,44 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
+        public async Task ANewAccount_IsToldHowToFillEachPage() {
+            var hub = new FakeHub { Override = _ => Task.FromResult(new HubResponse(200, JsonDocument.Parse("{}").RootElement)) };
+            async Task<HubStart> StartAsync(string page, string view = "") {
+                var query = new HubQuery();
+                if (view.Length > 0) {
+                    query.Set("view", view);
+                }
+
+                var content = await LoadAsync(hub, page, query);
+                Assert.Empty(content.Blocks.OfType<HubButtons>());
+                return Assert.Single(content.Blocks.OfType<HubStart>());
+            }
+
+            Assert.Equal(LocId.hub_generate, Assert.Single((await StartAsync("dossier")).Actions).Label);
+            Assert.Equal(LocId.hub_generate, Assert.Single((await StartAsync("roast")).Actions).Label);
+            Assert.Empty((await StartAsync("wrapped")).Actions);
+            Assert.Empty((await StartAsync("achievements")).Actions);
+            Assert.Equal([LocId.hub_lists_new, LocId.hub_import], (await StartAsync("lists")).Actions.Select(a => a.Label));
+            foreach (var view in new[] { "friends", "coop", "servers", "accounts" }) {
+                Assert.Equal(LocId.hub_connect, (await StartAsync("social", view)).Actions[0].Label);
+            }
+        }
+
+        [Fact]
+        public async Task AnEmptyWrapped_ThatIsPublic_CanStillBeStopped() {
+            var hub = Hub();
+            hub.Answers["hub/wrapped"] = """{"year":2026,"isPublic":true,"shareToken":"t","data":{}}""";
+            Assert.Contains((await LoadAsync(hub, "wrapped")).Blocks.OfType<HubButtons>().Single().Actions, a => a.Label == LocId.hub_share_stop);
+        }
+
+        [Fact]
+        public async Task Friends_AreSearchedByTheirOwnName() =>
+            Assert.Equal(LocId.hub_search_name, (await LoadAsync(Hub(), "social")).SearchLabel);
+
+        [Fact]
         public async Task EverythingThatDeletesOrPublishes_HasAConfirmation() {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = """{"year":2026,"isPublic":false,"data":{}}""";
+            hub.Answers["hub/wrapped"] = """{"year":2026,"isPublic":false,"data":{"totalPlaytimeHours":2}}""";
             var share = (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubButtons>().First().Actions;
             Assert.NotNull(share.Single(a => a.Label == LocId.hub_share_create).Confirm);
 
@@ -980,7 +1015,7 @@ namespace GsPlugin.Tests {
             var view = NativeView(hub);
             view.Navigate("dossier");
             await DrainAsync();
-            await view.RunActionAsync(Assert.IsType<HubContent>(view.DataContext).Blocks.OfType<HubButtons>().Single().Actions[0]);
+            await view.RunActionAsync(Assert.IsType<HubContent>(view.DataContext).Blocks.OfType<HubStart>().Single().Actions[0]);
             Assert.True(view.Query.IsDetail);
             Assert.Single(hub.Requests, r => r.request == "POST hub/dossier/generate");
 

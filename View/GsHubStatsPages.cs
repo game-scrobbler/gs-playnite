@@ -25,7 +25,7 @@ namespace GsPlugin.View {
         ]);
 
         private static string Amount(double? value, string measure) =>
-            measure == ByGames ? Loc.hub_games_count(HubFormat.Number(value)) : HubFormat.Duration(value);
+            measure == ByGames ? HubFormat.Games(value) : HubFormat.Duration(value);
 
         private static IEnumerable<(string? name, double value)> Measured(JsonElement body, string path, string measure, Func<string?, string?>? name = null) =>
             body.Items(path).Select(i => (name == null ? i.Str("name") : name(i.Str("name")), i.Num(measure == ByGames ? "gameCount" : "playtime") ?? 0));
@@ -112,7 +112,7 @@ namespace GsPlugin.View {
                 (Loc.hub_stats_halfway(), "halfway"),
                 (Loc.hub_status_beaten(), "beaten"),
                 (Loc.hub_stats_overplayed(), "overplayed")
-            }.Select(t => new HubSlice(t.Item1, tiers.Num(t.Item2) ?? 0, Loc.hub_games_count(HubFormat.Number(tiers.Num(t.Item2))))).ToList());
+            }.Select(t => new HubSlice(t.Item1, tiers.Num(t.Item2) ?? 0, HubFormat.Games(tiers.Num(t.Item2)))).ToList());
         }
 
         private static HubRows AlmostDone(HubQuery query, JsonElement stats) =>
@@ -184,7 +184,7 @@ namespace GsPlugin.View {
                     MeasureBars(Loc.hub_stats_companies(), stats, "companies", measure),
                     MeasureBars(Loc.hub_stats_franchises(), stats, "franchises", measure),
                     MeasureBars(Loc.hub_stats_engines(), stats, "engines", measure),
-                    Years(Loc.hub_stats_release_years(), stats.Items("gamesByReleaseYear").Select(y => (y.Str("year"), y.Num("count") ?? 0)), v => Loc.hub_games_count(HubFormat.Number(v))),
+                    Years(Loc.hub_stats_release_years(), stats.Items("gamesByReleaseYear").Select(y => (y.Str("year"), y.Num("count") ?? 0)), v => HubFormat.Games(v)),
                     Years(Loc.hub_stats_achievement_years(), stats.Items("achievementsByYear").Select(y => (y.Str("year"), y.Num("count") ?? 0)), HubFormat.Number)
                 ]),
                 new HubText(null, Loc.native_dashboard_scope())
@@ -313,7 +313,7 @@ namespace GsPlugin.View {
         private static HubBars Buckets(string title, JsonElement body, string path, string value) {
             var items = body.Items(path).Select(b => (name: Bucket(b.Str("bucketKey")), value: b.Num(value) ?? 0)).Where(b => b.name != null).ToList();
             var max = items.Count > 0 ? items.Max(b => b.value) : 0;
-            return new(title, max > 0 ? items.Select(b => new HubBar(b.name!, Loc.hub_games_count(HubFormat.Number(b.value)), b.value / max)).ToList() : []);
+            return new(title, max > 0 ? items.Select(b => new HubBar(b.name!, HubFormat.Games(b.value), b.value / max)).ToList() : []);
         }
 
         private static string? Bucket(string? key) => key switch {

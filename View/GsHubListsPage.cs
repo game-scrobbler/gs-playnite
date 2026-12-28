@@ -14,12 +14,13 @@ namespace GsPlugin.View {
         private static async Task<HubContent> LoadListsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var lists = (await GetAsync(hub, ListsUrl, ct)).Items("lists").Where(l => l.Str("slug") != null).ToList();
             var slugs = lists.Select(l => l.Str("slug")!).ToList();
-            var content = new HubContent {
-                Blocks = {
-                    new HubButtons([NewList(query) with { IsPrimary = true }, Go(query, Loc.hub_import(), Loc.hub_import(), LoadImportAsync)])
-                }
-            };
-            if (lists.Count > 0 && lists.All(l => l.Flag("isSystem"))) {
+            HubAction[] add = [NewList(query) with { IsPrimary = true }, Go(query, Loc.hub_import(), Loc.hub_import(), LoadImportAsync)];
+            if (lists.Count == 0) {
+                return new HubContent { Blocks = { new HubStart("\uE8FD", Loc.hub_lists_first(), Loc.hub_lists_first_hint(), add) } };
+            }
+
+            var content = new HubContent { Blocks = { new HubButtons(add) } };
+            if (lists.All(l => l.Flag("isSystem"))) {
                 content.Blocks.Add(new HubText(Loc.hub_lists_first(), Loc.hub_lists_first_hint()));
             }
 
@@ -30,7 +31,7 @@ namespace GsPlugin.View {
                 return new HubRow(
                     name,
                     string.Join("\n", new[] {
-                        Join(Loc.hub_lists_games(HubFormat.Number(l.Num("itemCount"))), l.Flag("isImported") ? Loc.hub_lists_imported() : null),
+                        Join(HubFormat.Games(l.Num("itemCount")), l.Flag("isImported") ? Loc.hub_lists_imported() : null),
                         l.Str("description") is { Length: > 0 } description ? description : l.Flag("isSmart") ? Loc.hub_lists_smart() : null
                     }.Where(t => !string.IsNullOrEmpty(t))),
                     Actions: [EditList(query, slugs, slug)],
@@ -41,7 +42,7 @@ namespace GsPlugin.View {
                         _ => new HubMark("\uE8FD", 2)
                     }
                 };
-            }).ToList(), Loc.hub_lists_none(), HubLayout.Cards));
+            }).ToList(), string.Empty, HubLayout.Cards));
             return content;
         }
 

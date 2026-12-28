@@ -137,7 +137,7 @@ namespace GsPlugin.View {
             var added = games.Where(g => g.All(e => e.Str("type") == AddedEvent)).ToList();
             var entries = new List<(DateTimeOffset? time, string text, int kind, HubRow row)>();
             if (added.Count > 1) {
-                var text = Loc.hub_event_games_added(HubFormat.Number(added.Count));
+                var text = HubFormat.Count(added.Count, Loc.hub_event_game_added_one, Loc.hub_event_games_added);
                 var rows = added.Select(g => GameEntry(query, g.ToList()).row).ToList();
                 entries.Add((added[0].First().Date("timestamp"), text, KindHue(AddedEvent), new HubRow(text, string.Join(", ", added.Take(4).Select(g => g.Key)) + (added.Count > 4 ? ", ..." : string.Empty)) {
                     Mark = Mark(AddedEvent),
@@ -180,7 +180,7 @@ namespace GsPlugin.View {
                 Join(
                     time,
                     string.Join(", ", events.Select(e => HubFormat.Platform(e.Str("metadata.source") ?? e.Str("platform"))).Where(p => p.Length > 0).Distinct()),
-                    sessions.Count > 1 ? Loc.hub_event_sessions(HubFormat.Number(sessions.Count)) : null,
+                    sessions.Count > 1 ? HubFormat.Count(sessions.Count, Loc.hub_event_session_one, Loc.hub_event_sessions) : null,
                     first ? Loc.hub_event_first_played() : null,
                     isAdded && kind != AddedEvent ? Loc.hub_event_game_added() : null),
                 seconds > 0 ? HubFormat.Duration(seconds) : kind == AddedEvent ? Loc.hub_event_game_added() : kind == FirstPlayedEvent ? Loc.hub_event_first_played() : null,

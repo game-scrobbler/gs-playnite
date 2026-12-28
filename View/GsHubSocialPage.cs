@@ -44,10 +44,14 @@ namespace GsPlugin.View {
         private static bool Matches(string? text, HubQuery query) =>
             (text ?? string.Empty).Contains(query.Search, StringComparison.CurrentCultureIgnoreCase);
 
+        /// <summary>For a view that is empty until an account is connected, which happens in the browser.</summary>
+        private static HubStart ConnectFirst(string glyph, string title, string text, params HubAction[] others) =>
+            new(glyph, title, text, GsHubShell.Actions([GsHubShell.Browse(Loc.hub_connect(), SettingsPage("accounts")) is { } connect ? connect with { IsPrimary = true } : null, .. others]));
+
         /// <summary>One page of a list that arrives whole.</summary>
-        private static HubContent PageOf<T>(IReadOnlyList<T> all, HubQuery query, out IReadOnlyList<T> page) {
+        private static HubContent PageOf<T>(IReadOnlyList<T> all, HubQuery query, out IReadOnlyList<T> page, string? searchLabel = null) {
             page = all.Skip(query.Offset).Take(PageSize).ToList();
-            return new HubContent { Offset = query.Offset, PageSize = PageSize, Total = all.Count };
+            return new HubContent { Offset = query.Offset, PageSize = PageSize, Total = all.Count, SearchLabel = searchLabel };
         }
 
         /// <summary>The friends list says since when, the shared libraries what they play. Neither has everyone.</summary>
@@ -94,7 +98,12 @@ namespace GsPlugin.View {
                 _ => all.OrderByDescending(f => f.Shared ?? -1)
             }).Where(f => Matches(f.Name, query)).ToList();
 
-            var content = PageOf(found, query, out var page);
+            var refresh = Change(hub, Loc.hub_social_refresh(), HttpMethod.Post, "hub/social/refresh-friends");
+            if (all.Count == 0 && social.Str("friendsError") == null) {
+                return new HubContent { HidesSearch = true, Blocks = { ConnectFirst("\uE716", Loc.hub_social_friends(), Loc.hub_social_empty(), refresh) } };
+            }
+
+            var content = PageOf(found, query, out var page, Loc.hub_search_name());
             content.Filters.Add(new HubFilter("sort", Loc.hub_filter_sort(), sort, [
                 new("shared", Loc.hub_social_both()),
                 new("name", Loc.hub_sort_name()),
@@ -103,7 +112,7 @@ namespace GsPlugin.View {
 
             var handle = pageTask.Result.Str("handle");
             content.Blocks.Add(new HubButtons(GsHubShell.Actions(
-                Change(hub, Loc.hub_social_refresh(), HttpMethod.Post, "hub/social/refresh-friends"),
+                refresh,
                 closest.Count == 0 ? null : new HubAction(Loc.hub_social_suggest(), _ => {
                     query.Set("view", "coop", "friends");
                     query.Set("party", string.Join(",", closest.Select(f => f.SteamId)));
@@ -127,7 +136,7 @@ namespace GsPlugin.View {
                 var longest = all.Where(f => f.Since != null).MinBy(f => f.Since);
                 content.Blocks.Add(new HubTiles(new[] {
                     new HubTile(Loc.hub_social_friends(), HubFormat.Number(social.Num("friends.total") ?? all.Count)),
-                    closest.Count > 0 ? new HubTile(Loc.hub_social_closest(), closest[0].Name, Loc.hub_social_shared(HubFormat.Number(closest[0].Shared))) : null,
+                    closest.Count > 0 ? new HubTile(Loc.hub_social_closest(), closest[0].Name, HubFormat.Count(closest[0].Shared, Loc.hub_social_shared_one, Loc.hub_social_shared)) : null,
                     longest == null ? null : new HubTile(Loc.hub_social_longest(), longest.Name, Loc.hub_social_since(HubFormat.Date(longest.Since)))
                 }.OfType<HubTile>().ToList()));
             }
@@ -138,12 +147,12 @@ namespace GsPlugin.View {
                     Join(
                         HubFormat.Platform(f.Platform),
                         f.Since is { } since ? Loc.hub_social_since(HubFormat.Date(since)) : null,
-                        f.Since is { } start ? Loc.hub_social_days(HubFormat.Number(Math.Floor((DateTimeOffset.Now - start).TotalDays))) : null),
+                        f.Since is { } start ? HubFormat.Days(Math.Floor((DateTimeOffset.Now - start).TotalDays)) : null),
                     f.TopGames
                 }.Where(t => t.Length > 0)),
-                f.Shared is { } shared ? Loc.hub_social_shared(HubFormat.Number(shared)) : null,
+                f.Shared is { } shared ? HubFormat.Count(shared, Loc.hub_social_shared_one, Loc.hub_social_shared) : null,
                 f.Avatar,
-                Open: OpenFriend(query, f.SteamId, f.Name))).ToList(), query.Search.Length > 0 ? Loc.hub_empty() : Loc.hub_social_empty()));
+                Open: OpenFriend(query, f.SteamId, f.Name))).ToList(), Loc.hub_empty()));
             return content;
         }
 
@@ -205,19 +214,23 @@ namespace GsPlugin.View {
                 g.Num("avgPlaytimeHours") is { } hours ? Loc.hub_social_average(HubFormat.Hours(hours)) : null,
                 Open: OpenGame(query, g.Str("gameId"), g.Str("title")),
                 IsGame: true) {
-                Badges = g.Num("friendCount") is { } count ? [new HubBadge("\uE716", HubFormat.Number(count), Loc.hub_social_friend_count(HubFormat.Number(count)))] : []
+                Badges = g.Num("friendCount") is { } count ? [new HubBadge("\uE716", HubFormat.Number(count), HubFormat.Count(count, Loc.hub_social_friend_one, Loc.hub_social_friend_count))] : []
             }).ToList(), Loc.hub_social_discovery_none()));
             return content;
         }
 
         private static async Task<HubContent> LoadServersAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var servers = (await GetAsync(hub, SocialUrl, ct)).Items("servers.items").Where(s => Matches(s.Str("name"), query)).ToList();
-            var content = PageOf(servers, query, out var page);
+            if (servers.Count == 0 && query.Search.Length == 0) {
+                return new HubContent { HidesSearch = true, Blocks = { ConnectFirst("\uE774", Loc.hub_social_servers(), Loc.hub_social_no_discord()) } };
+            }
+
+            var content = PageOf(servers, query, out var page, Loc.hub_search_name());
             content.Blocks.Add(new HubRows(null, page.Select(s => {
                 var features = s.Items("features").Where(f => f.ValueKind == JsonValueKind.String).Select(f => f.GetString()).ToHashSet();
                 return new HubRow(
                     s.Str("name") ?? string.Empty,
-                    s.Date("joinedAt") is { } joined ? Join(Loc.hub_social_joined(HubFormat.Date(joined)), s.Num("memberSince") is { } days ? Loc.hub_social_days(HubFormat.Number(days)) : null) : null,
+                    s.Date("joinedAt") is { } joined ? Join(Loc.hub_social_joined(HubFormat.Date(joined)), s.Num("memberSince") is { } days ? HubFormat.Days(days) : null) : null,
                     null,
                     s.Str("iconUrl")) {
                     Badges = new[] {
@@ -227,12 +240,16 @@ namespace GsPlugin.View {
                         features.Contains("COMMUNITY") ? new HubBadge(null, Loc.hub_social_community(), Loc.hub_social_community()) : null
                     }.OfType<HubBadge>().ToList()
                 };
-            }).ToList(), query.Search.Length > 0 ? Loc.hub_empty() : Loc.hub_social_no_discord()));
+            }).ToList(), Loc.hub_empty()));
             return content;
         }
 
         private static async Task<HubContent> LoadConnectionsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var accounts = (await GetAsync(hub, SocialUrl, ct)).Items("linkedAccounts.items");
+            var accounts = (await GetAsync(hub, SocialUrl, ct)).Items("linkedAccounts.items").ToList();
+            if (accounts.Count == 0) {
+                return new HubContent { HidesSearch = true, Blocks = { ConnectFirst("\uE71B", Loc.hub_social_accounts(), Loc.hub_social_no_discord()) } };
+            }
+
             return new HubContent {
                 HidesSearch = true,
                 Blocks = {
@@ -245,7 +262,7 @@ namespace GsPlugin.View {
                             Join(HubFormat.Platform(a.Str("connectionType")), a.Flag("verified") ? Loc.hub_social_verified() : null),
                             isConnected ? Loc.hub_connected() : canConnect ? null : Loc.hub_social_unsupported(),
                             Actions: canConnect ? GsHubShell.Actions(GsHubShell.Browse(Loc.hub_connect(), SettingsPage())) : null) { Icon = GsPlatformIcons.Find(a.Str("connectionType")) };
-                    }).ToList(), Loc.hub_social_no_discord())
+                    }).ToList(), string.Empty)
                 }
             };
         }
@@ -259,10 +276,14 @@ namespace GsPlugin.View {
                 .Where(f => f.Str("steamId") != null)
                 .Select(f => (id: f.Str("steamId")!, name: f.Str("displayName") ?? string.Empty, avatar: f.Str("avatarUrl")))
                 .ToList();
+            if (friends.Count == 0) {
+                return new HubContent { HidesSearch = true, Blocks = { ConnectFirst("\uE716", Loc.hub_social_coop(), Loc.hub_social_empty()) } };
+            }
+
             var party = Party(query);
             party.RemoveAll(id => friends.All(f => f.id != id));
             var names = friends.ToDictionary(f => f.id, f => f.name);
-            var content = new HubContent { Blocks = { new HubText(null, Loc.hub_coop_hint(Text(MaxParty))) } };
+            var content = new HubContent { SearchLabel = Loc.hub_search_name(), Blocks = { new HubText(null, Loc.hub_coop_hint(Text(MaxParty))) } };
             if (party.Count >= MinParty) {
                 await AddCoopGamesAsync(content, hub, query, party, savedTask.Result, names, ct);
             }
@@ -285,7 +306,7 @@ namespace GsPlugin.View {
                         return Task.FromResult<string?>(null);
                     })
                 ]))
-                .ToList(), Loc.hub_social_empty()));
+                .ToList(), Loc.hub_empty()));
             return content;
         }
 
@@ -369,7 +390,7 @@ namespace GsPlugin.View {
             return new HubRow(
                 name,
                 string.Join(", ", party.Select(names.GetValueOrDefault).Where(n => n != null)),
-                Loc.hub_lists_games(HubFormat.Number(list.Items("gameIds").Count())),
+                HubFormat.Games(list.Items("gameIds").Count()),
                 Actions: [
                     Plan(hub, Loc.hub_action_remove(), ShortlistSection, value => {
                         var lists = List(value, "shortlists");

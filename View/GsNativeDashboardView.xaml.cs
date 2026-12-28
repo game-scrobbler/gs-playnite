@@ -196,6 +196,7 @@ namespace GsPlugin.View {
                 }
 
                 SearchPanel.Visibility = Visible(hasSearch && !content.HidesSearch);
+                SearchLabel.Text = content.SearchLabel ?? Loc.hub_search_hint();
                 DataContext = content;
                 ShowPager(content);
             }

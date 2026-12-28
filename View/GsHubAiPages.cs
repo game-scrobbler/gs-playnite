@@ -16,7 +16,6 @@ namespace GsPlugin.View {
         private const string FeedbackSection = "recommendation-feedback";
         private const int MaxFeedback = 200;
 
-        /// <summary>The server falls back to English for a language it does not write in.</summary>
         /// <summary>The language for written texts. They do not exist in Russian and Hindi.</summary>
         internal static string Locale() => Loc.Language is var code && code is "ru" or "hi" ? "en" : code;
 
@@ -83,6 +82,9 @@ namespace GsPlugin.View {
         private static string? NextGeneration(JsonElement result) =>
             result.Date("nextRefreshAt") is { } next && next > DateTimeOffset.Now ? Loc.hub_generate_next(HubFormat.DateAndTime(next)) : null;
 
+        private static HubStart StartGeneration(string glyph, string title, string text, HubAction generate, string? wait) =>
+            new(glyph, title, wait == null ? text : $"{text}\n{wait}", wait == null ? [generate] : []);
+
         private static string? Made(DateTimeOffset? time) => time == null ? null : Loc.hub_generated(HubFormat.DateAndTime(time));
 
         private static async Task<HubContent> LoadDossierAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
@@ -101,13 +103,14 @@ namespace GsPlugin.View {
             var generate = Generate(hub, query, "hub/dossier/generate", (startedAt, token) =>
                 hub.SendAsync(HttpMethod.Get, Latest(startedAt), null, token), text.Length > 0);
             var content = new HubContent {
-                Filters = { filterTask.Result },
-                Blocks = { new HubButtons(GsHubShell.Actions(wait == null ? generate : null, text.Length > 0 ? GsHubShell.Copy(HubFormat.PlainText(text), Loc.hub_dossier_copy()) : null)) }
+                Filters = { filterTask.Result }
             };
             if (text.Length == 0) {
-                content.Blocks.Add(new HubText(Loc.hub_dossier_start(), Loc.hub_dossier_about()));
+                content.Blocks.Add(StartGeneration("\uE8A5", Loc.hub_dossier_start(), Loc.hub_dossier_about(), generate, wait));
                 return content;
             }
+
+            content.Blocks.Add(new HubButtons(GsHubShell.Actions(wait == null ? generate : null, GsHubShell.Copy(HubFormat.PlainText(text), Loc.hub_dossier_copy()))));
 
             var notes = BoardNotes(query, dossier.At("boardData")).ToList();
             if (notes.Count > 0) {
@@ -172,17 +175,14 @@ namespace GsPlugin.View {
             var generate = Generate(hub, query, RoastUrl, (startedAt, token) =>
                 hub.SendAsync(HttpMethod.Post, RoastUrl, AiBody(source, ("cacheOnly", true), ("generationStartedAt", startedAt)), token), findings.Count > 0);
             var content = new HubContent {
-                Filters = { filterTask.Result },
-                Blocks = {
-                    new HubButtons(GsHubShell.Actions(
-                        wait == null ? generate : null,
-                        findings.Count > 0 ? GsHubShell.Copy(string.Join("\n\n", findings.Select(f => f.text)), Loc.hub_roast_copy_all()) : null))
-                }
+                Filters = { filterTask.Result }
             };
             if (findings.Count == 0) {
-                content.Blocks.Add(new HubText(Loc.hub_roast_start(), needsConsent ? Loc.hub_error_ai_consent() : Loc.hub_roast_about()));
+                content.Blocks.Add(StartGeneration("\uE945", Loc.hub_roast_start(), needsConsent ? Loc.hub_error_ai_consent() : Loc.hub_roast_about(), generate, wait));
                 return content;
             }
+
+            content.Blocks.Add(new HubButtons(GsHubShell.Actions(wait == null ? generate : null, GsHubShell.Copy(string.Join("\n\n", findings.Select(f => f.text)), Loc.hub_roast_copy_all()))));
 
             content.Filters.Insert(0, new HubFilter("view", Loc.hub_filter_show(), view, [
                 new("list", Loc.hub_filter_list()),

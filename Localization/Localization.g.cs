@@ -1509,7 +1509,7 @@ public static partial class Loc
         return GetString("hub_action_wishlist");
     }
     /// <summary>
-    /// Generate new
+    /// Generate
     /// </summary>
     public static string hub_generate()
     {
@@ -1607,7 +1607,7 @@ public static partial class Loc
         return GetString("hub_empty");
     }
     /// <summary>
-    /// This feature uses AI and needs your consent. Select Generate new to read the terms.
+    /// This feature uses AI and needs your consent. Select Generate to read the terms.
     /// </summary>
     public static string hub_error_ai_consent()
     {
@@ -5968,13 +5968,6 @@ public static partial class Loc
         return GetString("hub_lists_first_hint");
     }
     /// <summary>
-    /// {$count} games
-    /// </summary>
-    public static string hub_lists_games(object count)
-    {
-        return GetString("hub_lists_games", ("count", count));
-    }
-    /// <summary>
     /// Imported
     /// </summary>
     public static string hub_lists_imported()
@@ -6281,13 +6274,6 @@ public static partial class Loc
     public static string hub_social_since(object date)
     {
         return GetString("hub_social_since", ("date", date));
-    }
-    /// <summary>
-    /// {$count} days
-    /// </summary>
-    public static string hub_social_days(object count)
-    {
-        return GetString("hub_social_days", ("count", count));
     }
     /// <summary>
     /// Suggest a co-op game
@@ -7226,6 +7212,146 @@ public static partial class Loc
     public static string hub_chat_reuse()
     {
         return GetString("hub_chat_reuse");
+    }
+    /// <summary>
+    /// 1 game
+    /// </summary>
+    public static string hub_games_one()
+    {
+        return GetString("hub_games_one");
+    }
+    /// <summary>
+    /// 1 day
+    /// </summary>
+    public static string hub_days_one()
+    {
+        return GetString("hub_days_one");
+    }
+    /// <summary>
+    /// 1 session
+    /// </summary>
+    public static string hub_event_session_one()
+    {
+        return GetString("hub_event_session_one");
+    }
+    /// <summary>
+    /// 1 game added
+    /// </summary>
+    public static string hub_event_game_added_one()
+    {
+        return GetString("hub_event_game_added_one");
+    }
+    /// <summary>
+    /// 1 game in common
+    /// </summary>
+    public static string hub_social_shared_one()
+    {
+        return GetString("hub_social_shared_one");
+    }
+    /// <summary>
+    /// 1 friend plays it
+    /// </summary>
+    public static string hub_social_friend_one()
+    {
+        return GetString("hub_social_friend_one");
+    }
+    /// <summary>
+    /// Last synced: 1 game · {$time}
+    /// </summary>
+    public static string last_synced_one(object time)
+    {
+        return GetString("last_synced_one", ("time", time));
+    }
+    /// <summary>
+    /// Search by name
+    /// </summary>
+    public static string hub_search_name()
+    {
+        return GetString("hub_search_name");
+    }
+    /// <summary>
+    /// No achievements yet
+    /// </summary>
+    public static string hub_achievements_start()
+    {
+        return GetString("hub_achievements_start");
+    }
+    /// <summary>
+    /// They come from the SuccessStory or Playnite Achievements add-on, or from a connected account such as Steam.
+    /// </summary>
+    public static string hub_achievements_start_hint()
+    {
+        return GetString("hub_achievements_start_hint");
+    }
+    /// <summary>
+    /// Currently playing
+    /// </summary>
+    public static string hub_reason_playing()
+    {
+        return GetString("hub_reason_playing");
+    }
+    /// <summary>
+    /// Started but unfinished
+    /// </summary>
+    public static string hub_reason_unfinished()
+    {
+        return GetString("hub_reason_unfinished");
+    }
+    /// <summary>
+    /// Priority {$priority}
+    /// </summary>
+    public static string hub_reason_priority(object priority)
+    {
+        return GetString("hub_reason_priority", ("priority", priority));
+    }
+    /// <summary>
+    /// Worth another visit
+    /// </summary>
+    public static string hub_reason_revisit()
+    {
+        return GetString("hub_reason_revisit");
+    }
+    /// <summary>
+    /// {$time} left
+    /// </summary>
+    public static string hub_reason_remaining(object time)
+    {
+        return GetString("hub_reason_remaining", ("time", time));
+    }
+    /// <summary>
+    /// Short game
+    /// </summary>
+    public static string hub_reason_short()
+    {
+        return GetString("hub_reason_short");
+    }
+    /// <summary>
+    /// Epic adventure
+    /// </summary>
+    public static string hub_reason_epic()
+    {
+        return GetString("hub_reason_epic");
+    }
+    /// <summary>
+    /// Matches your taste
+    /// </summary>
+    public static string hub_reason_taste()
+    {
+        return GetString("hub_reason_taste");
+    }
+    /// <summary>
+    /// Relaxing
+    /// </summary>
+    public static string hub_reason_relaxing()
+    {
+        return GetString("hub_reason_relaxing");
+    }
+    /// <summary>
+    /// Challenging
+    /// </summary>
+    public static string hub_reason_challenging()
+    {
+        return GetString("hub_reason_challenging");
     }
     /// <summary>
     /// Game Scrobbler library sync
@@ -8230,7 +8356,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_action_wishlist = "hub_action_wishlist";
     /// <summary>
-    /// Generate new
+    /// Generate
     /// </summary>
     public const string hub_generate = "hub_generate";
     /// <summary>
@@ -8286,7 +8412,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_empty = "hub_empty";
     /// <summary>
-    /// This feature uses AI and needs your consent. Select Generate new to read the terms.
+    /// This feature uses AI and needs your consent. Select Generate to read the terms.
     /// </summary>
     public const string hub_error_ai_consent = "hub_error_ai_consent";
     /// <summary>
@@ -10778,10 +10904,6 @@ public static partial class LocId
     /// </summary>
     public const string hub_lists_first_hint = "hub_lists_first_hint";
     /// <summary>
-    /// {$count} games
-    /// </summary>
-    public const string hub_lists_games = "hub_lists_games";
-    /// <summary>
     /// Imported
     /// </summary>
     public const string hub_lists_imported = "hub_lists_imported";
@@ -10957,10 +11079,6 @@ public static partial class LocId
     /// Friends since {$date}
     /// </summary>
     public const string hub_social_since = "hub_social_since";
-    /// <summary>
-    /// {$count} days
-    /// </summary>
-    public const string hub_social_days = "hub_social_days";
     /// <summary>
     /// Suggest a co-op game
     /// </summary>
@@ -11497,6 +11615,86 @@ public static partial class LocId
     /// Ask again
     /// </summary>
     public const string hub_chat_reuse = "hub_chat_reuse";
+    /// <summary>
+    /// 1 game
+    /// </summary>
+    public const string hub_games_one = "hub_games_one";
+    /// <summary>
+    /// 1 day
+    /// </summary>
+    public const string hub_days_one = "hub_days_one";
+    /// <summary>
+    /// 1 session
+    /// </summary>
+    public const string hub_event_session_one = "hub_event_session_one";
+    /// <summary>
+    /// 1 game added
+    /// </summary>
+    public const string hub_event_game_added_one = "hub_event_game_added_one";
+    /// <summary>
+    /// 1 game in common
+    /// </summary>
+    public const string hub_social_shared_one = "hub_social_shared_one";
+    /// <summary>
+    /// 1 friend plays it
+    /// </summary>
+    public const string hub_social_friend_one = "hub_social_friend_one";
+    /// <summary>
+    /// Last synced: 1 game · {$time}
+    /// </summary>
+    public const string last_synced_one = "last_synced_one";
+    /// <summary>
+    /// Search by name
+    /// </summary>
+    public const string hub_search_name = "hub_search_name";
+    /// <summary>
+    /// No achievements yet
+    /// </summary>
+    public const string hub_achievements_start = "hub_achievements_start";
+    /// <summary>
+    /// They come from the SuccessStory or Playnite Achievements add-on, or from a connected account such as Steam.
+    /// </summary>
+    public const string hub_achievements_start_hint = "hub_achievements_start_hint";
+    /// <summary>
+    /// Currently playing
+    /// </summary>
+    public const string hub_reason_playing = "hub_reason_playing";
+    /// <summary>
+    /// Started but unfinished
+    /// </summary>
+    public const string hub_reason_unfinished = "hub_reason_unfinished";
+    /// <summary>
+    /// Priority {$priority}
+    /// </summary>
+    public const string hub_reason_priority = "hub_reason_priority";
+    /// <summary>
+    /// Worth another visit
+    /// </summary>
+    public const string hub_reason_revisit = "hub_reason_revisit";
+    /// <summary>
+    /// {$time} left
+    /// </summary>
+    public const string hub_reason_remaining = "hub_reason_remaining";
+    /// <summary>
+    /// Short game
+    /// </summary>
+    public const string hub_reason_short = "hub_reason_short";
+    /// <summary>
+    /// Epic adventure
+    /// </summary>
+    public const string hub_reason_epic = "hub_reason_epic";
+    /// <summary>
+    /// Matches your taste
+    /// </summary>
+    public const string hub_reason_taste = "hub_reason_taste";
+    /// <summary>
+    /// Relaxing
+    /// </summary>
+    public const string hub_reason_relaxing = "hub_reason_relaxing";
+    /// <summary>
+    /// Challenging
+    /// </summary>
+    public const string hub_reason_challenging = "hub_reason_challenging";
     /// <summary>
     /// Game Scrobbler library sync
     /// </summary>

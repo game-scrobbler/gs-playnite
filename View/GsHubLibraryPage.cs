@@ -93,7 +93,7 @@ namespace GsPlugin.View {
             var summary = body.At("summary");
             if (summary.Num("totalGames") is > 0 and var games) {
                 content.Blocks.Add(new HubText(null, Join(
-                    Loc.hub_games_count(HubFormat.Number(games)),
+                    HubFormat.Games(games),
                     Loc.hub_library_played(HubFormat.Number(summary.Num("playedCount"))),
                     HubFormat.Duration(summary.Num("totalPlaytime")),
                     Loc.hub_library_platforms(HubFormat.Number(summary.Num("platformCount"))))));
@@ -478,7 +478,7 @@ namespace GsPlugin.View {
             criteria.Str("genre"),
             criteria.Num("maxHours") is { } hours ? $"{Loc.hub_filters_hours()}: {HubFormat.Number(hours)}" : null,
             criteria.Num("inactiveDays") is { } days ? $"{Loc.hub_filters_idle()}: {HubFormat.Number(days)}" : null,
-            criteria.Items("gameIds").Count() is > 0 and var count ? Loc.hub_games_count(HubFormat.Number(count)) : null,
+            criteria.Items("gameIds").Count() is > 0 and var count ? HubFormat.Games(count) : null,
             criteria.Str("search"));
     }
 }

@@ -38,17 +38,18 @@ namespace GsPlugin.View {
             var content = new HubContent {
                 Filters = { views, new HubFilter("year", Loc.hub_filter_year(), year, years.Select(y => new HubOption(y, y)).ToList()) }
             };
-            if (int.TryParse(year, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) {
+            var quick = data.At("quick").ValueKind == JsonValueKind.Object ? data.At("quick") : response.At("quick");
+            var isQuick = quick.ValueKind == JsonValueKind.Object;
+            var slides = (isQuick ? QuickStory(query, quick, year) : YearStory(query, data, year)).ToList();
+
+            // Without any play time there is nothing to share, but what is shared already can still be stopped.
+            if ((slides.Count > 0 || response.Flag("isPublic")) && int.TryParse(year, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) {
                 content.Blocks.Add(new HubButtons(ShareWrapped(hub, query, response, number).ToList()));
             }
 
-            var quick = data.At("quick").ValueKind == JsonValueKind.Object ? data.At("quick") : response.At("quick");
-            var isQuick = quick.ValueKind == JsonValueKind.Object;
             if (view == "story") {
-                var slides = (isQuick ? QuickStory(query, quick, year) : YearStory(query, data, year)).ToList();
-
                 // An introduction, an end and nothing between them is no story.
-                content.Blocks.Add(slides.Count > 3 ? new HubStory(Loc.hub_wrapped_title(year), slides) : new HubText(Loc.hub_wrapped_so_far(year), Loc.hub_wrapped_grows()));
+                content.Blocks.Add(slides.Count > 3 ? new HubStory(Loc.hub_wrapped_title(year), slides) : new HubStart("\uE787", Loc.hub_wrapped_so_far(year), Loc.hub_wrapped_grows(), []));
                 return content;
             }
 
@@ -127,7 +128,7 @@ namespace GsPlugin.View {
                 var value = HubFormat.Percent(e.Num("value"));
                 return e.Str("kind") switch {
                     "hours" => HubFormat.Hours(e.Num("value")),
-                    "games" => Loc.hub_games_count(HubFormat.Number(e.Num("value"))),
+                    "games" => HubFormat.Games(e.Num("value")),
                     "topGameShare" => Loc.hub_evidence_top(value, e.Str("label") ?? "#1"),
                     "genreShare" => Loc.hub_evidence_style(value),
                     "stores" => e.Str("label"),
@@ -169,7 +170,7 @@ namespace GsPlugin.View {
                         "days" => Loc.hub_standing_days(year),
                         _ => b.Str("gameTitle") is { } game ? Loc.hub_standing_session_game(game) : Loc.hub_stats_longest_session()
                     },
-                    b.Str("kind") == "days" ? Loc.hub_days_count(HubFormat.Number(value)) : HubFormat.Hours(value),
+                    b.Str("kind") == "days" ? HubFormat.Days(value) : HubFormat.Hours(value),
                     b.Num("topPct") is > 0 and <= 25 and var top && b.Str("kind") != "session" ? Loc.hub_standing_top(HubFormat.Percent(top)) : Loc.hub_standing_beat(HubFormat.Percent(b.Num("beatPct")))) {
                     Progress = (b.Num("beatPct") ?? 0) / 100,
                     Mark = new("\uE9D9", i)
@@ -324,7 +325,7 @@ namespace GsPlugin.View {
             }
 
             if (data.Num("longestStreak") is > 1 and var streak) {
-                yield return new(Loc.hub_stats_longest_streak(), null, Loc.hub_days_count(HubFormat.Number(streak))) { Mark = new("\uECAD", 1) };
+                yield return new(Loc.hub_stats_longest_streak(), null, HubFormat.Days(streak)) { Mark = new("\uECAD", 1) };
             }
 
             if (Localized(data.Str("mostActiveMonth")) is { Length: > 0 } month) {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
@@ -223,9 +224,34 @@ namespace GsPlugin.View {
             };
         }
 
+        /// <summary>The reasons come in English. One without a translation is better than none.</summary>
+        internal static string? Reason(string reason, bool isPlayed) {
+            if (Regex.Match(reason, @"^(\d+)h remaining$") is { Success: true } left) {
+                // For a game not played yet, this is the length its badge already shows.
+                return isPlayed ? Loc.hub_reason_remaining(HubFormat.Hours(int.Parse(left.Groups[1].Value, CultureInfo.InvariantCulture))) : null;
+            }
+
+            if (Regex.Match(reason, @"^Priority (\d+)$") is { Success: true } priority) {
+                return Loc.hub_reason_priority(priority.Groups[1].Value);
+            }
+
+            return reason switch {
+                "Currently playing" => Loc.hub_reason_playing(),
+                "Started but unfinished" => Loc.hub_reason_unfinished(),
+                "Revisit opportunity" => Loc.hub_reason_revisit(),
+                "Never played" => Loc.hub_library_not_played(),
+                "Short game" => Loc.hub_reason_short(),
+                "Epic adventure" => Loc.hub_reason_epic(),
+                "Matches your taste" => Loc.hub_reason_taste(),
+                "Relaxing" => Loc.hub_reason_relaxing(),
+                "Challenging" => Loc.hub_reason_challenging(),
+                _ => reason
+            };
+        }
+
         private static HubRow PlayNextRow(IGsHubClient hub, HubQuery query, JsonElement game) => new(
             game.Str("gameTitle") ?? string.Empty,
-            string.Join("\n", game.Items("reasons").Where(r => r.ValueKind == JsonValueKind.String).Select(r => r.GetString())),
+            string.Join("\n", game.Items("reasons").Where(r => r.ValueKind == JsonValueKind.String).Select(r => Reason(r.GetString()!, game.Num("playtimeHours") is > 0)).OfType<string>()),
             null,
             game.Str("coverUrl"),
             Actions: GsHubShell.Actions(QueueGame(hub, game.Str("gameId"), game.Str("gameTitle"), game.Str("slug"))),

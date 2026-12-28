@@ -58,7 +58,7 @@ namespace GsPlugin.Tests {
             var hub = Hub();
             hub.Answers["hub/wrapped"] = $$"""{"year":2026,"data":{{data}}}""";
             foreach (var view in new[] { "story", "report" }) {
-                Assert.Contains((await LoadAsync(hub, "wrapped", Query("view", view))).Blocks, b => b is HubText or HubStory);
+                Assert.Contains((await LoadAsync(hub, "wrapped", Query("view", view))).Blocks, b => b is HubText or HubStory or HubStart);
             }
         }
 

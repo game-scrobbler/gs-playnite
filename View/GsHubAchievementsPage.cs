@@ -35,6 +35,11 @@ namespace GsPlugin.View {
             await Task.WhenAll(bodyTask, sourceTask);
             var body = bodyTask.Result;
 
+            // Not one on the whole account, so there is nothing to search or sort either.
+            if (source.Length == 0 && body.Num("summary.totalUnlocked") is null or 0 && body.Num("summary.totalGamesWithAchievements") is null or 0) {
+                return new HubContent { HidesSearch = true, Blocks = { new HubStart("\uE734", Loc.hub_achievements_start(), Loc.hub_achievements_start_hint(), []) } };
+            }
+
             var hidesSearch = view is not ("list" or "by_game");
             var content = view == "by_rarity" ? new HubContent { HidesSearch = true } : Paged(body, query, hidesSearch);
             content.Filters.Add(new HubFilter("view", Loc.hub_filter_show(), view, [

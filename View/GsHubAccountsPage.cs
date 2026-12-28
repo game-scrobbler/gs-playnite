@@ -101,8 +101,8 @@ namespace GsPlugin.View {
                 name,
                 string.Join("\n", new[] {
                     Join(
-                        HubFormat.Platform(provider),
-                        account.Num("totalGames") is > 0 and var games ? Loc.hub_lists_games(HubFormat.Number(games)) : null,
+                        HubFormat.Platform(provider) is var platform && platform != name ? platform : null,
+                        account.Num("totalGames") is > 0 and var games ? HubFormat.Games(games) : null,
                         account.Date("integration.last_synced_at") is { } synced ? Loc.hub_account_synced(HubFormat.Ago(synced)) : Loc.hub_account_never()),
                     health switch {
                         AccountHealth.Stale => isPlaynite ? Loc.hub_account_stale_playnite() : Loc.hub_account_stale(),

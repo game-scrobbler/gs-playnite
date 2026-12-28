@@ -28,7 +28,10 @@ namespace GsPlugin.View {
         public long Total { get; init; }
 
         /// <summary>For a view of a page that the page's search does not narrow down.</summary>
-        public bool HidesSearch { get; init; }
+        public bool HidesSearch { get; set; }
+
+        /// <summary>What the search looks for, when it is not a game's name.</summary>
+        public string? SearchLabel { get; init; }
 
         /// <summary>Every list on the page, also those beside others.</summary>
         public IEnumerable<HubRows> Lists => Blocks.Concat(Blocks.OfType<HubPanels>().SelectMany(p => p.Items)).OfType<HubRows>();
@@ -461,6 +464,9 @@ namespace GsPlugin.View {
         public bool IsArticle => !IsHeadline && Text.Length > ArticleLength;
     }
 
+    /// <summary>In place of a page's content while there is none: what will be here and how to get it.</summary>
+    internal sealed record HubStart(string Glyph, string Title, string Text, IReadOnlyList<HubAction> Actions);
+
     internal sealed record HubButtons(IReadOnlyList<HubAction> Actions);
 
     /// <summary>Text for figures, in the user's culture.</summary>
@@ -470,6 +476,13 @@ namespace GsPlugin.View {
 
         public static string Number(double? value) =>
             (value ?? 0).ToString("N0", CultureInfo.CurrentCulture);
+
+        public static string Games(double? count) => Count(count, Loc.hub_games_one, Loc.hub_games_count);
+
+        public static string Days(double? count) => Count(count, Loc.hub_days_one, Loc.hub_days_count);
+
+        /// <summary>Languages have different plurals, but all of these have a text of their own for one.</summary>
+        public static string Count(double? count, Func<string> one, Func<object, string> many) => count == 1 ? one() : many(Number(count));
 
         public static string Percent(double? value) =>
             Loc.hub_percent((value ?? 0).ToString("0.#", CultureInfo.CurrentCulture));
