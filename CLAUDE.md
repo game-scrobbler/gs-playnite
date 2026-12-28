@@ -87,6 +87,8 @@ GsPlugin.cs              — Entry point (namespace: GsPlugin); extends Plugin (
 │   ├── GsHubLayout.cs                — Column grid and cover shape for those pages (P11)
 │   ├── GsPlatformIcons.cs           # Platform logos as vector shapes (Simple Icons, Font Awesome)
 │   ├── GsLocalCovers.cs              — Covers Playnite already has on disk, by game title (P11)
+│   ├── GsHubShellPages.cs            — Quick search, notifications and unseen results (partial GsHubPages)
+│   ├── GsNativeDashboardView.Shell.cs, .Chat.cs — What surrounds the pages, and the chat (partial view, P11)
 │   ├── GsHubShell.cs                 — Clipboard, browser and file dialogs, replaceable in tests (P11)
 │   ├── GsHubBlocks.cs                — Content blocks those pages are built from (P11)
 │   ├── GsNativeUi.cs                 — Menu, sidebar and search items (P11)

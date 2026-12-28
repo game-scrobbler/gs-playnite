@@ -41,6 +41,7 @@ namespace GsPlugin.Api {
     internal sealed class GsHubClient : IGsHubClient {
         internal static readonly Uri BaseUri = new("https://gamescrobbler.com/");
         internal const string PlanningPath = "hub/workspace";
+        internal const string TabActivityPath = "hub/tab-activity";
         internal const string AiConsentPath = "/api/consent/ai";
 
         /// <summary>Names the text in the hub_consent_* strings. Change both together.</summary>
@@ -140,7 +141,7 @@ namespace GsPlugin.Api {
 
                 using var request = CreateRequest(session, method, path);
                 var isPlanning = path.StartsWith(PlanningPath, StringComparison.Ordinal);
-                if (isPlanning || method != HttpMethod.Get) {
+                if (isPlanning || path == TabActivityPath || method != HttpMethod.Get) {
                     // Changes are bound to the account they were made for.
                     session.UserId ??= await GetUserIdAsync(session, cancellationToken).ConfigureAwait(false);
                     if (session.UserId != null) {

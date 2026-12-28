@@ -17,6 +17,7 @@ namespace GsPlugin.View {
         internal const string ChatConversation = "conversation";
         internal const string ChatDeleted = "deleted";
 
+        private const int RecentChats = 3;
         private const string ConversationsUrl = "hub/ai-chat/conversations";
         private static readonly string[] CompletionStatuses = ["not_started", "in_progress", "beaten", "completed", "shelved", "dropped"];
 
@@ -81,29 +82,31 @@ namespace GsPlugin.View {
 
         private static async Task<HubContent> LoadConversationsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var body = await GetAsync(hub, ConversationsUrl, ct);
-            var items = body.ValueKind == JsonValueKind.Array ? body.EnumerateArray() : body.Items("data");
-            return new HubContent {
-                Blocks = {
-                    new HubRows(null, items.Where(c => c.Str("conversationId") != null).Select(c => {
-                        var id = c.Str("conversationId")!;
-                        void Show(string conversation) {
-                            query.Set(ChatView, string.Empty);
-                            query.Set(ChatConversation, conversation);
-                        }
-
-                        var title = c.Str("title") is { Length: > 0 } name ? name : Loc.hub_tab_chat();
-                        return new HubRow(
-                            title,
-                            HubFormat.DateAndTime(c.Date("updatedAt")),
-                            Actions: [Change(hub, Loc.hub_delete(), HttpMethod.Delete, ConversationUrl(id), confirm: Loc.hub_chat_delete_confirm(title), then: () => query.Set(ChatConversation, ChatDeleted))],
-                            Open: new HubAction(title, _ => {
-                                Show(id);
-                                return Task.FromResult<string?>(null);
-                            }));
-                    }).ToList(), Loc.hub_chat_none())
-                }
-            };
+            return new HubContent { Blocks = { new HubRows(null, Conversations(hub, query, body).ToList(), Loc.hub_chat_none()) } };
         }
+
+        private static IEnumerable<HubRow> Conversations(IGsHubClient hub, HubQuery query, JsonElement body) =>
+            (body.ValueKind == JsonValueKind.Array ? body.EnumerateArray() : body.Items("data")).Where(c => c.Str("conversationId") != null).Select(c => {
+                var id = c.Str("conversationId")!;
+                var title = c.Str("title") is { Length: > 0 } name ? name : Loc.hub_tab_chat();
+                return new HubRow(
+                    title,
+                    Join(HubFormat.Ago(c.Date("updatedAt")), c.Num("messageCount") is > 0 and var count ? Loc.hub_chat_messages(HubFormat.Number(count)) : null),
+                    Actions: [Change(hub, Loc.hub_delete(), HttpMethod.Delete, ConversationUrl(id), confirm: Loc.hub_chat_delete_confirm(title), then: () => query.Set(ChatConversation, ChatDeleted))],
+                    Open: new HubAction(title, _ => {
+                        query.Set(ChatView, string.Empty);
+                        query.Set(ChatConversation, id);
+                        return Task.FromResult<string?>(null);
+                    }));
+            });
+
+        internal static async Task<IReadOnlyList<HubAction>> RecentConversationsAsync(IGsHubClient hub, HubQuery query) =>
+            Conversations(hub, query, await TryGetAsync(hub, ConversationsUrl, CancellationToken.None)).Take(RecentChats).Select(c => c.Open!).ToList();
+
+        internal static HubOption AllGames => new(string.Empty, Loc.hub_chat_all_platforms());
+
+        internal static async Task<IReadOnlyList<HubOption>> ChatSourcesAsync(IGsHubClient hub) =>
+            (await SourceFilterAsync(hub, new HubQuery(), string.Empty, CancellationToken.None)).Options.Skip(1).Prepend(AllGames).ToList();
 
         /// <summary>Questions to start a conversation with, by topic.</summary>
         internal static IReadOnlyList<IReadOnlyList<string>> ChatPrompts() => [

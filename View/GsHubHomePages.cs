@@ -21,7 +21,8 @@ namespace GsPlugin.View {
             var queueTask = PlanningAsync(hub, QueueSection, ct);
             var layoutTask = PlanningAsync(hub, HomeSection, ct);
             var sourceTask = SourceFilterAsync(hub, query, "source", ct);
-            await Task.WhenAll(statsTask, nextTask, sessionsTask, recentTask, playingTask, queueTask, layoutTask, sourceTask);
+            var goalsTask = PlanningAsync(hub, GoalsSection, ct);
+            await Task.WhenAll(goalsTask, statsTask, nextTask, sessionsTask, recentTask, playingTask, queueTask, layoutTask, sourceTask);
 
             var stats = statsTask.Result;
             var summary = stats.At("summary");
@@ -29,6 +30,11 @@ namespace GsPlugin.View {
             var hidden = HiddenModules(layoutTask.Result);
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var isEmpty = summary.Num("totalGames") is null or 0;
+
+            // The figures for the goals are only needed when there are some.
+            var month = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var goals = GoalsOf(goalsTask.Result, month, source);
+            var progress = goals.Count == 0 ? default : Data(await TryGetAsync(hub, Url("hub/wrapped", ("month", month), ("source", source)), ct)).At("current");
 
             var content = new HubContent { Filters = { sourceTask.Result, MeasureFilter(measure) } };
             void Add(string? module, object? block) {
@@ -52,6 +58,7 @@ namespace GsPlugin.View {
                     IsGame: true) { Playtime = g.Num("totalPlaytime") > 0 ? HubFormat.ShortDuration(g.Num("totalPlaytime")) : null })
                 .ToList(), string.Empty, HubLayout.Shelf));
             Add(null, Queue(hub, query, queueTask.Result));
+            Add(null, progress.ValueKind == JsonValueKind.Object ? Goals(hub, goals, progress) : null);
             Add("continue", new HubRows(Loc.hub_play_next_title(), nextTask.Result.Items("suggestions").Select(g => PlayNextRow(hub, query, g)).ToList(), string.Empty, HubLayout.Cards));
             Add("activity", Heatmap(stats, today));
             Add("breakdowns", new HubPanels([

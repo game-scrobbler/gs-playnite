@@ -6927,6 +6927,307 @@ public static partial class Loc
         return GetString("hub_account_layout_home");
     }
     /// <summary>
+    /// Go to a page, list or game
+    /// </summary>
+    public static string hub_find_text()
+    {
+        return GetString("hub_find_text");
+    }
+    /// <summary>
+    /// Search pages, lists and games (Ctrl+K)
+    /// </summary>
+    public static string hub_find_hint()
+    {
+        return GetString("hub_find_hint");
+    }
+    /// <summary>
+    /// Page
+    /// </summary>
+    public static string hub_find_page()
+    {
+        return GetString("hub_find_page");
+    }
+    /// <summary>
+    /// List
+    /// </summary>
+    public static string hub_find_list()
+    {
+        return GetString("hub_find_list");
+    }
+    /// <summary>
+    /// Website
+    /// </summary>
+    public static string hub_find_website()
+    {
+        return GetString("hub_find_website");
+    }
+    /// <summary>
+    /// Browse all games
+    /// </summary>
+    public static string hub_find_catalog()
+    {
+        return GetString("hub_find_catalog");
+    }
+    /// <summary>
+    /// Gaming events
+    /// </summary>
+    public static string hub_find_events()
+    {
+        return GetString("hub_find_events");
+    }
+    /// <summary>
+    /// New results
+    /// </summary>
+    public static string hub_tab_news()
+    {
+        return GetString("hub_tab_news");
+    }
+    /// <summary>
+    /// Your library is syncing. This page updates once it is done.
+    /// </summary>
+    public static string hub_sync_running()
+    {
+        return GetString("hub_sync_running");
+    }
+    /// <summary>
+    /// Syncing {$names}. This page updates once it is done.
+    /// </summary>
+    public static string hub_sync_running_names(object names)
+    {
+        return GetString("hub_sync_running_names", ("names", names));
+    }
+    /// <summary>
+    /// This PC is not linked to a Game Scrobbler account yet
+    /// </summary>
+    public static string hub_link_title()
+    {
+        return GetString("hub_link_title");
+    }
+    /// <summary>
+    /// Sign in, or create an account, on the website and link this PC there. Then confirm it in Playnite.
+    /// </summary>
+    public static string hub_link_text()
+    {
+        return GetString("hub_link_text");
+    }
+    /// <summary>
+    /// Link in the browser
+    /// </summary>
+    public static string hub_link_open()
+    {
+        return GetString("hub_link_open");
+    }
+    /// <summary>
+    /// Not now
+    /// </summary>
+    public static string hub_link_later()
+    {
+        return GetString("hub_link_later");
+    }
+    /// <summary>
+    /// Notifications
+    /// </summary>
+    public static string hub_notifications()
+    {
+        return GetString("hub_notifications");
+    }
+    /// <summary>
+    /// Inbox
+    /// </summary>
+    public static string hub_notifications_active()
+    {
+        return GetString("hub_notifications_active");
+    }
+    /// <summary>
+    /// Needs an answer
+    /// </summary>
+    public static string hub_notifications_attention()
+    {
+        return GetString("hub_notifications_attention");
+    }
+    /// <summary>
+    /// History
+    /// </summary>
+    public static string hub_notifications_history()
+    {
+        return GetString("hub_notifications_history");
+    }
+    /// <summary>
+    /// Type
+    /// </summary>
+    public static string hub_notifications_type()
+    {
+        return GetString("hub_notifications_type");
+    }
+    /// <summary>
+    /// Information
+    /// </summary>
+    public static string hub_notifications_info()
+    {
+        return GetString("hub_notifications_info");
+    }
+    /// <summary>
+    /// Success
+    /// </summary>
+    public static string hub_notifications_success()
+    {
+        return GetString("hub_notifications_success");
+    }
+    /// <summary>
+    /// Warnings
+    /// </summary>
+    public static string hub_notifications_warning()
+    {
+        return GetString("hub_notifications_warning");
+    }
+    /// <summary>
+    /// Errors
+    /// </summary>
+    public static string hub_notifications_error()
+    {
+        return GetString("hub_notifications_error");
+    }
+    /// <summary>
+    /// Announcements
+    /// </summary>
+    public static string hub_notifications_announcement()
+    {
+        return GetString("hub_notifications_announcement");
+    }
+    /// <summary>
+    /// Priority
+    /// </summary>
+    public static string hub_notifications_priority()
+    {
+        return GetString("hub_notifications_priority");
+    }
+    /// <summary>
+    /// Low
+    /// </summary>
+    public static string hub_notifications_low()
+    {
+        return GetString("hub_notifications_low");
+    }
+    /// <summary>
+    /// Normal
+    /// </summary>
+    public static string hub_notifications_normal()
+    {
+        return GetString("hub_notifications_normal");
+    }
+    /// <summary>
+    /// High
+    /// </summary>
+    public static string hub_notifications_high()
+    {
+        return GetString("hub_notifications_high");
+    }
+    /// <summary>
+    /// Urgent
+    /// </summary>
+    public static string hub_notifications_urgent()
+    {
+        return GetString("hub_notifications_urgent");
+    }
+    /// <summary>
+    /// New
+    /// </summary>
+    public static string hub_notifications_new()
+    {
+        return GetString("hub_notifications_new");
+    }
+    /// <summary>
+    /// There are no notifications.
+    /// </summary>
+    public static string hub_notifications_none()
+    {
+        return GetString("hub_notifications_none");
+    }
+    /// <summary>
+    /// Mark as read
+    /// </summary>
+    public static string hub_notifications_read()
+    {
+        return GetString("hub_notifications_read");
+    }
+    /// <summary>
+    /// Mark all as read
+    /// </summary>
+    public static string hub_notifications_read_all()
+    {
+        return GetString("hub_notifications_read_all");
+    }
+    /// <summary>
+    /// OK, understood
+    /// </summary>
+    public static string hub_notifications_acknowledge()
+    {
+        return GetString("hub_notifications_acknowledge");
+    }
+    /// <summary>
+    /// Dismiss
+    /// </summary>
+    public static string hub_notifications_dismiss()
+    {
+        return GetString("hub_notifications_dismiss");
+    }
+    /// <summary>
+    /// Answered in {$seconds} s
+    /// </summary>
+    public static string hub_chat_responded(object seconds)
+    {
+        return GetString("hub_chat_responded", ("seconds", seconds));
+    }
+    /// <summary>
+    /// {$count} messages
+    /// </summary>
+    public static string hub_chat_messages(object count)
+    {
+        return GetString("hub_chat_messages", ("count", count));
+    }
+    /// <summary>
+    /// Continue a recent conversation
+    /// </summary>
+    public static string hub_chat_recent()
+    {
+        return GetString("hub_chat_recent");
+    }
+    /// <summary>
+    /// All platforms
+    /// </summary>
+    public static string hub_chat_all_platforms()
+    {
+        return GetString("hub_chat_all_platforms");
+    }
+    /// <summary>
+    /// Which platform to ask about
+    /// </summary>
+    public static string hub_chat_scope()
+    {
+        return GetString("hub_chat_scope");
+    }
+    /// <summary>
+    /// Enter sends, Shift+Enter starts a new line
+    /// </summary>
+    public static string hub_chat_keys()
+    {
+        return GetString("hub_chat_keys");
+    }
+    /// <summary>
+    /// This answer did not finish. What arrived is kept.
+    /// </summary>
+    public static string hub_chat_incomplete()
+    {
+        return GetString("hub_chat_incomplete");
+    }
+    /// <summary>
+    /// Ask again
+    /// </summary>
+    public static string hub_chat_reuse()
+    {
+        return GetString("hub_chat_reuse");
+    }
+    /// <summary>
     /// Game Scrobbler library sync
     /// </summary>
     public static string sync_operation_name()
@@ -10975,6 +11276,178 @@ public static partial class LocId
     /// Choose what Home shows
     /// </summary>
     public const string hub_account_layout_home = "hub_account_layout_home";
+    /// <summary>
+    /// Go to a page, list or game
+    /// </summary>
+    public const string hub_find_text = "hub_find_text";
+    /// <summary>
+    /// Search pages, lists and games (Ctrl+K)
+    /// </summary>
+    public const string hub_find_hint = "hub_find_hint";
+    /// <summary>
+    /// Page
+    /// </summary>
+    public const string hub_find_page = "hub_find_page";
+    /// <summary>
+    /// List
+    /// </summary>
+    public const string hub_find_list = "hub_find_list";
+    /// <summary>
+    /// Website
+    /// </summary>
+    public const string hub_find_website = "hub_find_website";
+    /// <summary>
+    /// Browse all games
+    /// </summary>
+    public const string hub_find_catalog = "hub_find_catalog";
+    /// <summary>
+    /// Gaming events
+    /// </summary>
+    public const string hub_find_events = "hub_find_events";
+    /// <summary>
+    /// New results
+    /// </summary>
+    public const string hub_tab_news = "hub_tab_news";
+    /// <summary>
+    /// Your library is syncing. This page updates once it is done.
+    /// </summary>
+    public const string hub_sync_running = "hub_sync_running";
+    /// <summary>
+    /// Syncing {$names}. This page updates once it is done.
+    /// </summary>
+    public const string hub_sync_running_names = "hub_sync_running_names";
+    /// <summary>
+    /// This PC is not linked to a Game Scrobbler account yet
+    /// </summary>
+    public const string hub_link_title = "hub_link_title";
+    /// <summary>
+    /// Sign in, or create an account, on the website and link this PC there. Then confirm it in Playnite.
+    /// </summary>
+    public const string hub_link_text = "hub_link_text";
+    /// <summary>
+    /// Link in the browser
+    /// </summary>
+    public const string hub_link_open = "hub_link_open";
+    /// <summary>
+    /// Not now
+    /// </summary>
+    public const string hub_link_later = "hub_link_later";
+    /// <summary>
+    /// Notifications
+    /// </summary>
+    public const string hub_notifications = "hub_notifications";
+    /// <summary>
+    /// Inbox
+    /// </summary>
+    public const string hub_notifications_active = "hub_notifications_active";
+    /// <summary>
+    /// Needs an answer
+    /// </summary>
+    public const string hub_notifications_attention = "hub_notifications_attention";
+    /// <summary>
+    /// History
+    /// </summary>
+    public const string hub_notifications_history = "hub_notifications_history";
+    /// <summary>
+    /// Type
+    /// </summary>
+    public const string hub_notifications_type = "hub_notifications_type";
+    /// <summary>
+    /// Information
+    /// </summary>
+    public const string hub_notifications_info = "hub_notifications_info";
+    /// <summary>
+    /// Success
+    /// </summary>
+    public const string hub_notifications_success = "hub_notifications_success";
+    /// <summary>
+    /// Warnings
+    /// </summary>
+    public const string hub_notifications_warning = "hub_notifications_warning";
+    /// <summary>
+    /// Errors
+    /// </summary>
+    public const string hub_notifications_error = "hub_notifications_error";
+    /// <summary>
+    /// Announcements
+    /// </summary>
+    public const string hub_notifications_announcement = "hub_notifications_announcement";
+    /// <summary>
+    /// Priority
+    /// </summary>
+    public const string hub_notifications_priority = "hub_notifications_priority";
+    /// <summary>
+    /// Low
+    /// </summary>
+    public const string hub_notifications_low = "hub_notifications_low";
+    /// <summary>
+    /// Normal
+    /// </summary>
+    public const string hub_notifications_normal = "hub_notifications_normal";
+    /// <summary>
+    /// High
+    /// </summary>
+    public const string hub_notifications_high = "hub_notifications_high";
+    /// <summary>
+    /// Urgent
+    /// </summary>
+    public const string hub_notifications_urgent = "hub_notifications_urgent";
+    /// <summary>
+    /// New
+    /// </summary>
+    public const string hub_notifications_new = "hub_notifications_new";
+    /// <summary>
+    /// There are no notifications.
+    /// </summary>
+    public const string hub_notifications_none = "hub_notifications_none";
+    /// <summary>
+    /// Mark as read
+    /// </summary>
+    public const string hub_notifications_read = "hub_notifications_read";
+    /// <summary>
+    /// Mark all as read
+    /// </summary>
+    public const string hub_notifications_read_all = "hub_notifications_read_all";
+    /// <summary>
+    /// OK, understood
+    /// </summary>
+    public const string hub_notifications_acknowledge = "hub_notifications_acknowledge";
+    /// <summary>
+    /// Dismiss
+    /// </summary>
+    public const string hub_notifications_dismiss = "hub_notifications_dismiss";
+    /// <summary>
+    /// Answered in {$seconds} s
+    /// </summary>
+    public const string hub_chat_responded = "hub_chat_responded";
+    /// <summary>
+    /// {$count} messages
+    /// </summary>
+    public const string hub_chat_messages = "hub_chat_messages";
+    /// <summary>
+    /// Continue a recent conversation
+    /// </summary>
+    public const string hub_chat_recent = "hub_chat_recent";
+    /// <summary>
+    /// All platforms
+    /// </summary>
+    public const string hub_chat_all_platforms = "hub_chat_all_platforms";
+    /// <summary>
+    /// Which platform to ask about
+    /// </summary>
+    public const string hub_chat_scope = "hub_chat_scope";
+    /// <summary>
+    /// Enter sends, Shift+Enter starts a new line
+    /// </summary>
+    public const string hub_chat_keys = "hub_chat_keys";
+    /// <summary>
+    /// This answer did not finish. What arrived is kept.
+    /// </summary>
+    public const string hub_chat_incomplete = "hub_chat_incomplete";
+    /// <summary>
+    /// Ask again
+    /// </summary>
+    public const string hub_chat_reuse = "hub_chat_reuse";
     /// <summary>
     /// Game Scrobbler library sync
     /// </summary>

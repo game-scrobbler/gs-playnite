@@ -1048,7 +1048,7 @@ namespace GsPlugin.Tests {
             await view.RunActionAsync(Rows(Assert.IsType<HubContent>(view.DataContext))[0].Open!);
 
             Assert.Equal(Visibility.Visible, view.ChatPanel.Visibility);
-            Assert.Equal(["Hi", "Hello"], view.ChatList.Items.Cast<GsNativeDashboardView.ChatMessage>().Select(m => m.Text));
+            Assert.Equal(["Hi", "**Hello**"], view.ChatList.Items.Cast<GsNativeDashboardView.ChatMessage>().Select(m => m.Text));
         });
 
         [Fact]

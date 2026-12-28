@@ -458,8 +458,16 @@ namespace GsPlugin.View {
                     (change > 0 ? "+" : change < 0 ? "-" : string.Empty) + Amount(metric, Math.Abs(change)), Amount(metric, before)));
             }).ToList()));
             content.Blocks.Add(new HubRows(Loc.native_dashboard_most_played(), current.Items("topGames").Take(12).Select(g => WrappedGame(query, g, "hours")).ToList(), Loc.hub_month_none(), HubLayout.Covers));
-            var goals = goalsTask.Result.Items("goals").Where(g => g.Str("month") == month && (g.Str("source") ?? string.Empty) == source).ToList();
-            content.Blocks.Add(new HubRows(Loc.hub_goals(), goals.Select(g => {
+            content.Blocks.Add(Goals(hub, GoalsOf(goalsTask.Result, month, source), current));
+            content.Blocks.Add(GoalForm(hub, month, source));
+            return content;
+        }
+
+        private static List<JsonElement> GoalsOf(JsonElement saved, string month, string source) =>
+            saved.Items("goals").Where(g => g.Str("month") == month && (g.Str("source") ?? string.Empty) == source).ToList();
+
+        private static HubRows Goals(IGsHubClient hub, IEnumerable<JsonElement> goals, JsonElement current) =>
+            new(Loc.hub_goals(), goals.Select(g => {
                 var metric = g.Str("metric") ?? "hours";
                 var done = current.Num(metric) ?? 0;
                 var target = g.Num("target") ?? 1;
@@ -475,10 +483,7 @@ namespace GsPlugin.View {
 
                         return null;
                     })]) { Progress = done / target };
-            }).ToList(), Loc.hub_goals_none()));
-            content.Blocks.Add(GoalForm(hub, month, source));
-            return content;
-        }
+            }).ToList(), Loc.hub_goals_none());
 
         private static string Metric(string metric) => metric switch {
             "hours" => Loc.native_dashboard_total_playtime(),

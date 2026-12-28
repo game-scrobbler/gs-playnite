@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Net.Http;
@@ -24,7 +25,35 @@ namespace GsPlugin.View {
         HubLoader Load,
         string Icon,
         bool HasSearch = false,
-        bool IsChat = false);
+        bool IsChat = false) : INotifyPropertyChanged {
+        private bool _isPinned;
+        private bool _hasNews;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        // The list of tabs finds the selected one by comparing, which must not depend on its state.
+        public bool Equals(HubPage? other) => Id == other?.Id;
+
+        public override int GetHashCode() => Id.GetHashCode(StringComparison.Ordinal);
+
+        /// <summary>Kept at the top by the user.</summary>
+        public bool IsPinned {
+            get => _isPinned;
+            set {
+                _isPinned = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsPinned)));
+            }
+        }
+
+        /// <summary>Has results the user has not seen yet, shown as a dot.</summary>
+        public bool HasNews {
+            get => _hasNews;
+            set {
+                _hasNews = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasNews)));
+            }
+        }
+    }
 
     /// <summary>
     /// The pages of the native dashboard, in the web hub's order. All figures come from the
