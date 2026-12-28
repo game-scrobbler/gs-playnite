@@ -80,12 +80,12 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
-        public void WebDashboardIsTheDefault_AndPauseOverridesTheChoice() {
+        public void NativeDashboardIsTheDefault_AndPauseOverridesTheChoice() {
             using var temp = TempPluginDir.CreateWithDataManager();
-            Assert.Equal(GsDashboardKind.Web, GsDashboardSurface.CurrentKind);
-
-            SetNative(true);
             Assert.Equal(GsDashboardKind.Native, GsDashboardSurface.CurrentKind);
+
+            SetNative(false);
+            Assert.Equal(GsDashboardKind.Web, GsDashboardSurface.CurrentKind);
 
             GsDataManager.PerformOptOut();
             Assert.Equal(GsDashboardKind.OptedOut, GsDashboardSurface.CurrentKind);
@@ -94,20 +94,20 @@ namespace GsPlugin.Tests {
         [Fact]
         public void Settings_RadioButtonsMirrorOneStoredChoice() {
             var settings = new GsPluginSettings();
-            Assert.True(settings.UseWebDashboard);
+            Assert.True(settings.UseNativeDashboard);
 
             var changed = new List<string?>();
             settings.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-            settings.UseWebDashboard = false;
+            settings.UseWebDashboard = true;
 
-            Assert.True(settings.UseNativeDashboard);
+            Assert.False(settings.UseNativeDashboard);
             Assert.Contains(nameof(GsPluginSettings.UseWebDashboard), changed);
             Assert.Contains(nameof(GsPluginSettings.UseNativeDashboard), changed);
 
             var json = JsonSerializer.Serialize(settings);
             Assert.DoesNotContain(nameof(GsPluginSettings.UseWebDashboard), json);
-            Assert.True(JsonSerializer.Deserialize<GsPluginSettings>(json)!.UseNativeDashboard);
-            Assert.False(JsonSerializer.Deserialize<GsPluginSettings>("{}")!.UseNativeDashboard);
+            Assert.False(JsonSerializer.Deserialize<GsPluginSettings>(json)!.UseNativeDashboard);
+            Assert.True(JsonSerializer.Deserialize<GsPluginSettings>("{}")!.UseNativeDashboard);
         }
 
         [Fact]
@@ -117,10 +117,10 @@ namespace GsPlugin.Tests {
             await using var view = CreateView(created);
             await view.ActivateViewAsync(new AppViewItem.ActivateViewAsyncArgs());
 
-            SetNative(true);
+            SetNative(false);
             await DrainAsync();
 
-            Assert.Equal([GsDashboardKind.Web, GsDashboardKind.Native], created.Select(c => c.Kind));
+            Assert.Equal([GsDashboardKind.Native, GsDashboardKind.Web], created.Select(c => c.Kind));
             Assert.True(created[0].IsDisposed);
             Assert.Same(created[1], view.View);
             Assert.Equal(1, created[1].Activations);
@@ -134,12 +134,12 @@ namespace GsPlugin.Tests {
             await view.ActivateViewAsync(new AppViewItem.ActivateViewAsyncArgs());
             await view.DeactivateViewAsync(new AppViewItem.DeactivateViewAsyncArgs());
 
-            SetNative(true);
+            SetNative(false);
             await DrainAsync();
             Assert.Single(created);
 
             await view.ActivateViewAsync(new AppViewItem.ActivateViewAsyncArgs());
-            Assert.Equal(GsDashboardKind.Native, created.Last().Kind);
+            Assert.Equal(GsDashboardKind.Web, created.Last().Kind);
         });
 
         [Fact]
@@ -185,7 +185,7 @@ namespace GsPlugin.Tests {
             await view.ActivateViewAsync(new AppViewItem.ActivateViewAsyncArgs());
             await view.DisposeAsync();
 
-            SetNative(true);
+            SetNative(false);
             await DrainAsync();
 
             Assert.True(Assert.Single(created).IsDisposed);

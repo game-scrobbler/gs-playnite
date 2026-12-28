@@ -267,15 +267,15 @@
                                  Foreground="{DynamicResource TextBrush}"
                                  FontSize="12"
                                  Margin="0,0,0,6"
-                                 IsChecked="{Binding Settings.UseWebDashboard, Mode=TwoWay}">
-                        <TextBlock TextWrapping="Wrap" Text="{loc:LocalizedString dashboard_interface_web}"/>
+                                 IsChecked="{Binding Settings.UseNativeDashboard, Mode=TwoWay}">
+                        <TextBlock TextWrapping="Wrap" Text="{loc:LocalizedString dashboard_interface_native}"/>
                     </RadioButton>
                     <RadioButton GroupName="GsDashboardInterface"
                                  Foreground="{DynamicResource TextBrush}"
                                  FontSize="12"
                                  Margin="0,0,0,14"
-                                 IsChecked="{Binding Settings.UseNativeDashboard, Mode=TwoWay}">
-                        <TextBlock TextWrapping="Wrap" Text="{loc:LocalizedString dashboard_interface_native}"/>
+                                 IsChecked="{Binding Settings.UseWebDashboard, Mode=TwoWay}">
+                        <TextBlock TextWrapping="Wrap" Text="{loc:LocalizedString dashboard_interface_web}"/>
                     </RadioButton>
 
                     <TextBlock Style="{StaticResource MutedTextStyle}"

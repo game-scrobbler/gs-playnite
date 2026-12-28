@@ -92,7 +92,7 @@ namespace GsPlugin.Models {
         public bool NewDashboardExperience { get; set; } = false;
 
         /// <summary>Show the native WPF dashboard instead of the web hub. Local only, never sent.</summary>
-        public bool UseNativeDashboard { get; set; } = false;
+        public bool UseNativeDashboard { get; set; } = true;
         public List<string> AllowedPlugins { get; set; } = new List<string>();
         public DateTime? AllowedPluginsLastFetched { get; set; }
         public List<PendingScrobble> PendingScrobbles { get; set; } = new List<PendingScrobble>();

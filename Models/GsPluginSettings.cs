@@ -50,7 +50,7 @@ namespace GsPlugin.Models {
             }
         }
 
-        private bool _useNativeDashboard = false;
+        private bool _useNativeDashboard = true;
 
         /// <summary>Which dashboard to show: the native one, or the web hub when false.</summary>
         public bool UseNativeDashboard {
