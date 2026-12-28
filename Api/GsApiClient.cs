@@ -241,9 +241,11 @@ namespace GsPlugin.Api {
             var hasStartInstant = !string.IsNullOrEmpty(sendData.started_at);
 
             if (string.IsNullOrEmpty(sendData.session_id) || !Guid.TryParse(sendData.session_id, out _)) {
-                var fallback = hasStartInstant
+                var hasGameName = !string.IsNullOrEmpty(sendData.game_name);
+                var hasGameId = !string.IsNullOrEmpty(sendData.game_id);
+                var fallback = hasStartInstant && (hasGameId || hasGameName)
                     ? "using the session start instant"
-                    : "using the game name";
+                    : hasGameName ? "using the game name" : "no other identifier available";
                 if (!string.IsNullOrEmpty(sendData.session_id)) {
                     // Non-null but non-UUID: likely a stale "queued" placeholder from an older
                     // plugin version in the pending-scrobble queue. Cleared so the request
