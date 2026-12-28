@@ -39,10 +39,8 @@ namespace GsPlugin.Api {
                 };
             }
 
-            // The server reads this on every token-authenticated request to populate
-            // playnite_users.plugin_version. Setting it as a default header covers registration,
-            // all v3/v4 writes, notifications and the dashboard token in one place; without it,
-            // version telemetry only exists for users who happen to open the sidebar.
+            // Report the plugin version on every request. Setting it as a default header covers
+            // registration, all v3/v4 writes, notifications and the dashboard token in one place.
             // Guarded because a throw in a static constructor is unrecoverable: it would surface as
             // TypeInitializationException on every later access to this type.
             try {
@@ -86,9 +84,9 @@ namespace GsPlugin.Api {
         #region Request Preconditions
 
         /// <summary>
-        /// Legacy v2/v3 write routes resolve the install from either the x-playnite-token header
-        /// or the body user_id, so a request is sendable when at least one of them is present.
-        /// v4 routes are strictly token-authenticated, see <see cref="HasInstallToken"/>.
+        /// A v2/v3 write identifies the install by the x-playnite-token header or the body user_id,
+        /// so a request is sendable when at least one of them is present.
+        /// v4 requests always need the token, see <see cref="HasInstallToken"/>.
         /// </summary>
         private static bool HasIdentity(string userId) =>
             !string.IsNullOrEmpty(userId) || !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
@@ -229,12 +227,12 @@ namespace GsPlugin.Api {
 
             if (string.IsNullOrEmpty(sendData.session_id) || !Guid.TryParse(sendData.session_id, out _)) {
                 var fallback = hasStartInstant
-                    ? "backend will match on the session start instant"
-                    : "backend will use name-based matching";
+                    ? "using the session start instant"
+                    : "using the game name";
                 if (!string.IsNullOrEmpty(sendData.session_id)) {
                     // Non-null but non-UUID: likely a stale "queued" placeholder from an older
-                    // plugin version in the pending-scrobble queue. Cleared so the backend falls
-                    // back to another matching strategy instead of rejecting the request.
+                    // plugin version in the pending-scrobble queue. Cleared so the request
+                    // is not rejected and the other identifiers are used.
                     GsLogger.Warn($"Clearing non-UUID session_id '{sendData.session_id}' before finish, {fallback} (game: {sendData.game_name ?? "unknown"})");
                 }
                 else {
@@ -244,13 +242,11 @@ namespace GsPlugin.Api {
                 sendData.session_id = null;
             }
 
-            // Without a session_id the backend needs something exact to match on. A start
-            // instant plus either identifier is exact; a bare game_name is the legacy
-            // "most recent open session" guess, and nothing at all would let that guess
-            // land on an arbitrary session.
+            // Without a session_id the request must still identify its session: a start instant
+            // plus either identifier, or at least the game name. Send nothing otherwise.
             if (sendData.session_id == null && string.IsNullOrEmpty(sendData.game_name)
                 && !(hasStartInstant && !string.IsNullOrEmpty(sendData.game_id))) {
-                GsLogger.Error("FinishGameSession aborted: no session_id, no game_name, and no (started_at + game_id); the backend would match an arbitrary open session");
+                GsLogger.Error("FinishGameSession aborted: no session_id, no game_name, and no (started_at + game_id); nothing identifies the session");
                 return null;
             }
 
@@ -534,8 +530,8 @@ namespace GsPlugin.Api {
         }
 
         /// <summary>
-        /// v4 is token-authenticated by contract; unlike legacy routes, the server never trusts
-        /// a body identity. Do not start a session that its chunk/commit calls cannot authenticate.
+        /// v4 is token-authenticated by contract. Do not start a session that its chunk/commit
+        /// calls cannot authenticate.
         /// </summary>
         private static bool HasInstallToken() =>
             !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
@@ -627,9 +623,8 @@ namespace GsPlugin.Api {
         /// Requests a short-lived (10-minute) dashboard read token from the server.
         /// The plugin embeds this token in the WebView2 URL as ?access_token=...
         /// instead of the raw install UUID, keeping the UUID out of browser history.
-        /// Sends a dashboard context object in the POST body so the server can store
-        /// it alongside the token and return it (tamper-proof) when the frontend resolves
-        /// the token — eliminating the need for client-side URL query params.
+        /// Sends the dashboard context object in the POST body, so it does not have to travel
+        /// in URL query params.
         /// Requires a valid InstallToken (x-playnite-token header).
         /// Returns the raw token string on success, or null on failure.
         /// </summary>
@@ -742,11 +737,10 @@ namespace GsPlugin.Api {
         }
 
         /// <summary>
-        /// Polls the terminal status of a previously queued sync job. Unauthenticated on the
-        /// server (keyed by the opaque queueId returned at enqueue time) and intentionally
-        /// bypasses the shared circuit breaker — a poll loop can call this several times per
-        /// sync attempt, and transient failures here must not burn the failure budget shared
-        /// with core sync/scrobble calls.
+        /// Polls the terminal status of a previously queued sync job, by the queueId returned at
+        /// enqueue time. Intentionally bypasses the shared circuit breaker: a poll loop can call
+        /// this several times per sync attempt, and transient failures here must not burn the
+        /// failure budget shared with core sync/scrobble calls.
         /// </summary>
         public async Task<QueueStatusRes> GetQueueStatus(string queueId) {
             if (string.IsNullOrEmpty(queueId)) {
@@ -865,8 +859,8 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            // The request DTO carries no identity: the server resolves the install from the
-            // x-playnite-token header alone. Only a transport error returns null.
+            // The request DTO carries no identity: the x-playnite-token header identifies the
+            // install. Only a transport error returns null.
             return await SendAndParseAsync<DeleteDataRes>(
                 HttpMethod.Post,
                 $"{_apiBaseUrl}/api/playnite/v2/delete-data",
@@ -879,8 +873,7 @@ namespace GsPlugin.Api {
                             _logger.Warn("RequestDeleteMyData rate limited by server");
                             return new DeleteDataRes { success = false, rateLimited = true };
 
-                        // 403 = install already opted out server-side (data already deleted, or
-                        // removed via a linked web-account deletion). Retrying can never succeed;
+                        // 403 = install already opted out. Retrying can never succeed;
                         // signal the caller to sync local opt-out state instead of looping on a
                         // generic "failed" message.
                         case 403:
@@ -910,8 +903,8 @@ namespace GsPlugin.Api {
 
             req.user_id = installId;
 
-            // Stays unauthenticated: opt-in runs while the install is opted out, when the local
-            // token has been cleared, so the server keys off the body user_id instead.
+            // Sent without a token: opt-in runs while the install is opted out, when the local
+            // token has been cleared.
             return await SendAndParseAsync<OptInRes>(
                 HttpMethod.Post,
                 $"{_apiBaseUrl}/api/playnite/v2/opt-in",
@@ -1152,9 +1145,7 @@ namespace GsPlugin.Api {
                 string responseBody = null;
 
                 try {
-                    // Attach the per-install auth token when available. The server resolves the
-                    // install identity from the token, so the route handler does not need to trust
-                    // the user_id field in the request body.
+                    // Attach the per-install auth token when available.
                     var installToken = GsDataManager.DataOrNull?.InstallToken;
 
                     HttpRequestMessage requestMessage = null;

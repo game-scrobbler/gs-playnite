@@ -100,10 +100,10 @@ namespace GsPlugin.Services {
     }
 
     /// <summary>
-    /// Represents a discovered integration account identity sent to the backend during library sync.
+    /// Represents a discovered integration account identity sent during library sync.
     /// </summary>
     public class IntegrationAccountDto {
-        /// <summary>Provider slug matching the backend's provider_id (e.g. "steam", "gog").</summary>
+        /// <summary>Provider slug (e.g. "steam", "gog").</summary>
         public string provider_id { get; set; }
 
         /// <summary>External account identifier (e.g. Steam64 ID, GOG user ID).</summary>
