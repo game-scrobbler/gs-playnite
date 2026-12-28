@@ -2027,13 +2027,6 @@ public static partial class Loc
         return GetString("hub_social_friends");
     }
     /// <summary>
-    /// Leaderboard
-    /// </summary>
-    public static string hub_social_leaderboard()
-    {
-        return GetString("hub_social_leaderboard");
-    }
-    /// <summary>
     /// Games your friends play
     /// </summary>
     public static string hub_social_discovery()
@@ -2048,18 +2041,11 @@ public static partial class Loc
         return GetString("hub_social_servers");
     }
     /// <summary>
-    /// Linked accounts
+    /// Discord connections
     /// </summary>
     public static string hub_social_accounts()
     {
         return GetString("hub_social_accounts");
-    }
-    /// <summary>
-    /// {$name} (you)
-    /// </summary>
-    public static string hub_social_you(object name)
-    {
-        return GetString("hub_social_you", ("name", name));
     }
     /// <summary>
     /// {$time} on average
@@ -2076,7 +2062,7 @@ public static partial class Loc
         return GetString("hub_social_shared", ("count", count));
     }
     /// <summary>
-    /// Nothing to show. Connect Steam or Discord under Account settings first.
+    /// Nothing to show. Connect Steam under Account settings first.
     /// </summary>
     public static string hub_social_empty()
     {
@@ -6276,6 +6262,671 @@ public static partial class Loc
         return GetString("hub_connect_browser");
     }
     /// <summary>
+    /// Longest friends
+    /// </summary>
+    public static string hub_social_longest()
+    {
+        return GetString("hub_social_longest");
+    }
+    /// <summary>
+    /// Most in common
+    /// </summary>
+    public static string hub_social_closest()
+    {
+        return GetString("hub_social_closest");
+    }
+    /// <summary>
+    /// Friends since {$date}
+    /// </summary>
+    public static string hub_social_since(object date)
+    {
+        return GetString("hub_social_since", ("date", date));
+    }
+    /// <summary>
+    /// {$count} days
+    /// </summary>
+    public static string hub_social_days(object count)
+    {
+        return GetString("hub_social_days", ("count", count));
+    }
+    /// <summary>
+    /// Suggest a co-op game
+    /// </summary>
+    public static string hub_social_suggest()
+    {
+        return GetString("hub_social_suggest");
+    }
+    /// <summary>
+    /// Finds a co-op game that all of you own: you, {$names}.
+    /// </summary>
+    public static string hub_social_suggest_hint(object names)
+    {
+        return GetString("hub_social_suggest_hint", ("names", names));
+    }
+    /// <summary>
+    /// Copy invite link
+    /// </summary>
+    public static string hub_social_invite()
+    {
+        return GetString("hub_social_invite");
+    }
+    /// <summary>
+    /// Copy my page link
+    /// </summary>
+    public static string hub_social_invite_page()
+    {
+        return GetString("hub_social_invite_page");
+    }
+    /// <summary>
+    /// Anyone with your page link sees only the sections you chose to make public.
+    /// </summary>
+    public static string hub_social_invite_hint()
+    {
+        return GetString("hub_social_invite_hint");
+    }
+    /// <summary>
+    /// Your Steam friends list is private. Set it to public in Steam's privacy settings to see your friends here.
+    /// </summary>
+    public static string hub_social_private()
+    {
+        return GetString("hub_social_private");
+    }
+    /// <summary>
+    /// Your Steam friends have not been synced yet. Select Refresh friends to fetch them.
+    /// </summary>
+    public static string hub_social_not_synced()
+    {
+        return GetString("hub_social_not_synced");
+    }
+    /// <summary>
+    /// Your Steam friends could not be loaded.
+    /// </summary>
+    public static string hub_social_failed()
+    {
+        return GetString("hub_social_failed");
+    }
+    /// <summary>
+    /// The library of {$name} is private or has not been synced yet.
+    /// </summary>
+    public static string hub_social_library_private(object name)
+    {
+        return GetString("hub_social_library_private", ("name", name));
+    }
+    /// <summary>
+    /// Their playtime
+    /// </summary>
+    public static string hub_social_their_playtime()
+    {
+        return GetString("hub_social_their_playtime");
+    }
+    /// <summary>
+    /// My playtime
+    /// </summary>
+    public static string hub_social_my_playtime()
+    {
+        return GetString("hub_social_my_playtime");
+    }
+    /// <summary>
+    /// Games that at least two of your friends play and you do not own.
+    /// </summary>
+    public static string hub_social_discovery_hint()
+    {
+        return GetString("hub_social_discovery_hint");
+    }
+    /// <summary>
+    /// Nothing yet. Games that at least two of your friends play and you do not own appear here.
+    /// </summary>
+    public static string hub_social_discovery_none()
+    {
+        return GetString("hub_social_discovery_none");
+    }
+    /// <summary>
+    /// {$count} friends play it
+    /// </summary>
+    public static string hub_social_friend_count(object count)
+    {
+        return GetString("hub_social_friend_count", ("count", count));
+    }
+    /// <summary>
+    /// Joined {$date}
+    /// </summary>
+    public static string hub_social_joined(object date)
+    {
+        return GetString("hub_social_joined", ("date", date));
+    }
+    /// <summary>
+    /// Owner
+    /// </summary>
+    public static string hub_social_owner()
+    {
+        return GetString("hub_social_owner");
+    }
+    /// <summary>
+    /// Verified
+    /// </summary>
+    public static string hub_social_verified()
+    {
+        return GetString("hub_social_verified");
+    }
+    /// <summary>
+    /// Partnered
+    /// </summary>
+    public static string hub_social_partnered()
+    {
+        return GetString("hub_social_partnered");
+    }
+    /// <summary>
+    /// Community
+    /// </summary>
+    public static string hub_social_community()
+    {
+        return GetString("hub_social_community");
+    }
+    /// <summary>
+    /// Nothing to show. Connect Discord under Account settings first.
+    /// </summary>
+    public static string hub_social_no_discord()
+    {
+        return GetString("hub_social_no_discord");
+    }
+    /// <summary>
+    /// The gaming accounts on your Discord profile, and which of them Game Scrobbler can sync.
+    /// </summary>
+    public static string hub_social_accounts_hint()
+    {
+        return GetString("hub_social_accounts_hint");
+    }
+    /// <summary>
+    /// Not supported
+    /// </summary>
+    public static string hub_social_unsupported()
+    {
+        return GetString("hub_social_unsupported");
+    }
+    /// <summary>
+    /// Saved groups
+    /// </summary>
+    public static string hub_coop_saved()
+    {
+        return GetString("hub_coop_saved");
+    }
+    /// <summary>
+    /// Save this group
+    /// </summary>
+    public static string hub_coop_save()
+    {
+        return GetString("hub_coop_save");
+    }
+    /// <summary>
+    /// Saves your group with the {$count} games shown. Only you can see it.
+    /// </summary>
+    public static string hub_coop_save_hint(object count)
+    {
+        return GetString("hub_coop_save_hint", ("count", count));
+    }
+    /// <summary>
+    /// You can save up to {$max} groups.
+    /// </summary>
+    public static string hub_coop_saved_full(object max)
+    {
+        return GetString("hub_coop_saved_full", ("max", max));
+    }
+    /// <summary>
+    /// Remove the saved group "{$name}"?
+    /// </summary>
+    public static string hub_coop_remove_confirm(object name)
+    {
+        return GetString("hub_coop_remove_confirm", ("name", name));
+    }
+    /// <summary>
+    /// Start over
+    /// </summary>
+    public static string hub_coop_clear()
+    {
+        return GetString("hub_coop_clear");
+    }
+    /// <summary>
+    /// Co-op
+    /// </summary>
+    public static string hub_coop_mode()
+    {
+        return GetString("hub_coop_mode");
+    }
+    /// <summary>
+    /// Group size
+    /// </summary>
+    public static string hub_coop_size()
+    {
+        return GetString("hub_coop_size");
+    }
+    /// <summary>
+    /// Owned by
+    /// </summary>
+    public static string hub_coop_owned()
+    {
+        return GetString("hub_coop_owned");
+    }
+    /// <summary>
+    /// Everyone on Steam
+    /// </summary>
+    public static string hub_coop_everyone_steam()
+    {
+        return GetString("hub_coop_everyone_steam");
+    }
+    /// <summary>
+    /// {$choice}, or unknown
+    /// </summary>
+    public static string hub_coop_or_unknown(object choice)
+    {
+        return GetString("hub_coop_or_unknown", ("choice", choice));
+    }
+    /// <summary>
+    /// No online co-op
+    /// </summary>
+    public static string hub_coop_offline()
+    {
+        return GetString("hub_coop_offline");
+    }
+    /// <summary>
+    /// Online co-op unknown
+    /// </summary>
+    public static string hub_coop_unknown()
+    {
+        return GetString("hub_coop_unknown");
+    }
+    /// <summary>
+    /// Enter a name first.
+    /// </summary>
+    public static string hub_error_name()
+    {
+        return GetString("hub_error_name");
+    }
+    /// <summary>
+    /// Open
+    /// </summary>
+    public static string hub_open_page()
+    {
+        return GetString("hub_open_page");
+    }
+    /// <summary>
+    /// The platforms Game Scrobbler syncs from, and how each one is doing.
+    /// </summary>
+    public static string hub_account_about()
+    {
+        return GetString("hub_account_about");
+    }
+    /// <summary>
+    /// Your name, picture, handle and public page.
+    /// </summary>
+    public static string hub_account_about_profile()
+    {
+        return GetString("hub_account_about_profile");
+    }
+    /// <summary>
+    /// Which tabs are at the top and what Home shows, on all your devices.
+    /// </summary>
+    public static string hub_account_about_layout()
+    {
+        return GetString("hub_account_about_layout");
+    }
+    /// <summary>
+    /// A live picture of the game you are playing, for your own website or profile.
+    /// </summary>
+    public static string hub_account_about_playing()
+    {
+        return GetString("hub_account_about_playing");
+    }
+    /// <summary>
+    /// What the AI features may use, and which apps can reach your account.
+    /// </summary>
+    public static string hub_account_about_ai()
+    {
+        return GetString("hub_account_about_ai");
+    }
+    /// <summary>
+    /// Export, disconnect or delete your data.
+    /// </summary>
+    public static string hub_account_about_data()
+    {
+        return GetString("hub_account_about_data");
+    }
+    /// <summary>
+    /// Layout
+    /// </summary>
+    public static string hub_account_layout()
+    {
+        return GetString("hub_account_layout");
+    }
+    /// <summary>
+    /// Accounts that need your attention: {$count}
+    /// </summary>
+    public static string hub_account_attention(object count)
+    {
+        return GetString("hub_account_attention", ("count", count));
+    }
+    /// <summary>
+    /// Sync all
+    /// </summary>
+    public static string hub_account_sync_all()
+    {
+        return GetString("hub_account_sync_all");
+    }
+    /// <summary>
+    /// The sync has started. New data appears in a few minutes.
+    /// </summary>
+    public static string hub_account_sync_started()
+    {
+        return GetString("hub_account_sync_started");
+    }
+    /// <summary>
+    /// {$failed} of {$count} accounts could not be synced. Please try again later.
+    /// </summary>
+    public static string hub_account_sync_some(object failed, object count)
+    {
+        return GetString("hub_account_sync_some", ("failed", failed), ("count", count));
+    }
+    /// <summary>
+    /// Never synced
+    /// </summary>
+    public static string hub_account_never()
+    {
+        return GetString("hub_account_never");
+    }
+    /// <summary>
+    /// No successful sync in over a week.
+    /// </summary>
+    public static string hub_account_stale()
+    {
+        return GetString("hub_account_stale");
+    }
+    /// <summary>
+    /// No sync in over a week. Open Playnite on that PC to sync its library.
+    /// </summary>
+    public static string hub_account_stale_playnite()
+    {
+        return GetString("hub_account_stale_playnite");
+    }
+    /// <summary>
+    /// Reconnect
+    /// </summary>
+    public static string hub_account_reconnect()
+    {
+        return GetString("hub_account_reconnect");
+    }
+    /// <summary>
+    /// Sign in to this platform again on the website.
+    /// </summary>
+    public static string hub_account_reconnect_hint()
+    {
+        return GetString("hub_account_reconnect_hint");
+    }
+    /// <summary>
+    /// Reconnect needed
+    /// </summary>
+    public static string hub_account_health_reconnect()
+    {
+        return GetString("hub_account_health_reconnect");
+    }
+    /// <summary>
+    /// Pending
+    /// </summary>
+    public static string hub_account_health_paused()
+    {
+        return GetString("hub_account_health_paused");
+    }
+    /// <summary>
+    /// Retired
+    /// </summary>
+    public static string hub_account_health_retired()
+    {
+        return GetString("hub_account_health_retired");
+    }
+    /// <summary>
+    /// Out of date
+    /// </summary>
+    public static string hub_account_health_stale()
+    {
+        return GetString("hub_account_health_stale");
+    }
+    /// <summary>
+    /// Synced
+    /// </summary>
+    public static string hub_account_health_synced()
+    {
+        return GetString("hub_account_health_synced");
+    }
+    /// <summary>
+    /// Main
+    /// </summary>
+    public static string hub_account_main()
+    {
+        return GetString("hub_account_main");
+    }
+    /// <summary>
+    /// Connected services
+    /// </summary>
+    public static string hub_account_services()
+    {
+        return GetString("hub_account_services");
+    }
+    /// <summary>
+    /// IsThereAnyDeal, itch.io, RetroAchievements and Speedrun.com
+    /// </summary>
+    public static string hub_account_services_hint()
+    {
+        return GetString("hub_account_services_hint");
+    }
+    /// <summary>
+    /// Shows your channel and live status. Connect it on the website.
+    /// </summary>
+    public static string hub_account_twitch()
+    {
+        return GetString("hub_account_twitch");
+    }
+    /// <summary>
+    /// Name of this PC
+    /// </summary>
+    public static string hub_account_pc_name()
+    {
+        return GetString("hub_account_pc_name");
+    }
+    /// <summary>
+    /// Include DLC
+    /// </summary>
+    public static string hub_account_steam_dlc()
+    {
+        return GetString("hub_account_steam_dlc");
+    }
+    /// <summary>
+    /// Track achievements
+    /// </summary>
+    public static string hub_account_steam_achievements()
+    {
+        return GetString("hub_account_steam_achievements");
+    }
+    /// <summary>
+    /// Gamer ID
+    /// </summary>
+    public static string hub_account_gamer_id()
+    {
+        return GetString("hub_account_gamer_id");
+    }
+    /// <summary>
+    /// I no longer use this PC
+    /// </summary>
+    public static string hub_account_retire()
+    {
+        return GetString("hub_account_retire");
+    }
+    /// <summary>
+    /// Retiring a PC stops its sync and keeps the games and hours recorded on it. Disconnecting removes what was recorded only there.
+    /// </summary>
+    public static string hub_account_retire_hint()
+    {
+        return GetString("hub_account_retire_hint");
+    }
+    /// <summary>
+    /// Retire {$name}? Its sync stops. Its games and hours are kept, and you can resume at any time.
+    /// </summary>
+    public static string hub_account_retire_confirm(object name)
+    {
+        return GetString("hub_account_retire_confirm", ("name", name));
+    }
+    /// <summary>
+    /// Resume syncing
+    /// </summary>
+    public static string hub_account_resume()
+    {
+        return GetString("hub_account_resume");
+    }
+    /// <summary>
+    /// Email
+    /// </summary>
+    public static string hub_account_email()
+    {
+        return GetString("hub_account_email");
+    }
+    /// <summary>
+    /// The address for sign-in codes and account notices is changed on the website.
+    /// </summary>
+    public static string hub_account_email_hint()
+    {
+        return GetString("hub_account_email_hint");
+    }
+    /// <summary>
+    /// Authorized apps
+    /// </summary>
+    public static string hub_account_apps()
+    {
+        return GetString("hub_account_apps");
+    }
+    /// <summary>
+    /// Apps you have let into your account are listed on the website, where you can remove them.
+    /// </summary>
+    public static string hub_account_apps_hint()
+    {
+        return GetString("hub_account_apps_hint");
+    }
+    /// <summary>
+    /// Name and picture
+    /// </summary>
+    public static string hub_profile_identity()
+    {
+        return GetString("hub_profile_identity");
+    }
+    /// <summary>
+    /// Name from
+    /// </summary>
+    public static string hub_profile_name_source()
+    {
+        return GetString("hub_profile_name_source");
+    }
+    /// <summary>
+    /// Picture from
+    /// </summary>
+    public static string hub_profile_picture_source()
+    {
+        return GetString("hub_profile_picture_source");
+    }
+    /// <summary>
+    /// Turn off or replace the page on the website
+    /// </summary>
+    public static string hub_profile_turn_off()
+    {
+        return GetString("hub_profile_turn_off");
+    }
+    /// <summary>
+    /// Pinned tabs
+    /// </summary>
+    public static string hub_pinned()
+    {
+        return GetString("hub_pinned");
+    }
+    /// <summary>
+    /// Pinned
+    /// </summary>
+    public static string hub_pinned_yes()
+    {
+        return GetString("hub_pinned_yes");
+    }
+    /// <summary>
+    /// You can pin up to {$max} tabs.
+    /// </summary>
+    public static string hub_pinned_full(object max)
+    {
+        return GetString("hub_pinned_full", ("max", max));
+    }
+    /// <summary>
+    /// Pin
+    /// </summary>
+    public static string hub_pin()
+    {
+        return GetString("hub_pin");
+    }
+    /// <summary>
+    /// Unpin
+    /// </summary>
+    public static string hub_unpin()
+    {
+        return GetString("hub_unpin");
+    }
+    /// <summary>
+    /// Data of disconnected accounts
+    /// </summary>
+    public static string hub_data_kept()
+    {
+        return GetString("hub_data_kept");
+    }
+    /// <summary>
+    /// No longer synced, data kept
+    /// </summary>
+    public static string hub_data_kept_hint()
+    {
+        return GetString("hub_data_kept_hint");
+    }
+    /// <summary>
+    /// Delete everything that was synced from {$name}? This cannot be undone.
+    /// </summary>
+    public static string hub_data_kept_confirm(object name)
+    {
+        return GetString("hub_data_kept_confirm", ("name", name));
+    }
+    /// <summary>
+    /// Disconnect all platforms
+    /// </summary>
+    public static string hub_data_disconnect_all()
+    {
+        return GetString("hub_data_disconnect_all");
+    }
+    /// <summary>
+    /// Stops the sync of every platform. Your stored data and your main account stay.
+    /// </summary>
+    public static string hub_data_disconnect_all_hint()
+    {
+        return GetString("hub_data_disconnect_all_hint");
+    }
+    /// <summary>
+    /// Disconnect every platform except your main account?
+    /// </summary>
+    public static string hub_data_disconnect_all_confirm()
+    {
+        return GetString("hub_data_disconnect_all_confirm");
+    }
+    /// <summary>
+    /// Delete your data
+    /// </summary>
+    public static string hub_data_delete()
+    {
+        return GetString("hub_data_delete");
+    }
+    /// <summary>
+    /// Choose what Home shows
+    /// </summary>
+    public static string hub_account_layout_home()
+    {
+        return GetString("hub_account_layout_home");
+    }
+    /// <summary>
     /// Game Scrobbler library sync
     /// </summary>
     public static string sync_operation_name()
@@ -7525,10 +8176,6 @@ public static partial class LocId
     /// </summary>
     public const string hub_social_friends = "hub_social_friends";
     /// <summary>
-    /// Leaderboard
-    /// </summary>
-    public const string hub_social_leaderboard = "hub_social_leaderboard";
-    /// <summary>
     /// Games your friends play
     /// </summary>
     public const string hub_social_discovery = "hub_social_discovery";
@@ -7537,13 +8184,9 @@ public static partial class LocId
     /// </summary>
     public const string hub_social_servers = "hub_social_servers";
     /// <summary>
-    /// Linked accounts
+    /// Discord connections
     /// </summary>
     public const string hub_social_accounts = "hub_social_accounts";
-    /// <summary>
-    /// {$name} (you)
-    /// </summary>
-    public const string hub_social_you = "hub_social_you";
     /// <summary>
     /// {$time} on average
     /// </summary>
@@ -7553,7 +8196,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_social_shared = "hub_social_shared";
     /// <summary>
-    /// Nothing to show. Connect Steam or Discord under Account settings first.
+    /// Nothing to show. Connect Steam under Account settings first.
     /// </summary>
     public const string hub_social_empty = "hub_social_empty";
     /// <summary>
@@ -9952,6 +10595,386 @@ public static partial class LocId
     /// Connect in the browser
     /// </summary>
     public const string hub_connect_browser = "hub_connect_browser";
+    /// <summary>
+    /// Longest friends
+    /// </summary>
+    public const string hub_social_longest = "hub_social_longest";
+    /// <summary>
+    /// Most in common
+    /// </summary>
+    public const string hub_social_closest = "hub_social_closest";
+    /// <summary>
+    /// Friends since {$date}
+    /// </summary>
+    public const string hub_social_since = "hub_social_since";
+    /// <summary>
+    /// {$count} days
+    /// </summary>
+    public const string hub_social_days = "hub_social_days";
+    /// <summary>
+    /// Suggest a co-op game
+    /// </summary>
+    public const string hub_social_suggest = "hub_social_suggest";
+    /// <summary>
+    /// Finds a co-op game that all of you own: you, {$names}.
+    /// </summary>
+    public const string hub_social_suggest_hint = "hub_social_suggest_hint";
+    /// <summary>
+    /// Copy invite link
+    /// </summary>
+    public const string hub_social_invite = "hub_social_invite";
+    /// <summary>
+    /// Copy my page link
+    /// </summary>
+    public const string hub_social_invite_page = "hub_social_invite_page";
+    /// <summary>
+    /// Anyone with your page link sees only the sections you chose to make public.
+    /// </summary>
+    public const string hub_social_invite_hint = "hub_social_invite_hint";
+    /// <summary>
+    /// Your Steam friends list is private. Set it to public in Steam's privacy settings to see your friends here.
+    /// </summary>
+    public const string hub_social_private = "hub_social_private";
+    /// <summary>
+    /// Your Steam friends have not been synced yet. Select Refresh friends to fetch them.
+    /// </summary>
+    public const string hub_social_not_synced = "hub_social_not_synced";
+    /// <summary>
+    /// Your Steam friends could not be loaded.
+    /// </summary>
+    public const string hub_social_failed = "hub_social_failed";
+    /// <summary>
+    /// The library of {$name} is private or has not been synced yet.
+    /// </summary>
+    public const string hub_social_library_private = "hub_social_library_private";
+    /// <summary>
+    /// Their playtime
+    /// </summary>
+    public const string hub_social_their_playtime = "hub_social_their_playtime";
+    /// <summary>
+    /// My playtime
+    /// </summary>
+    public const string hub_social_my_playtime = "hub_social_my_playtime";
+    /// <summary>
+    /// Games that at least two of your friends play and you do not own.
+    /// </summary>
+    public const string hub_social_discovery_hint = "hub_social_discovery_hint";
+    /// <summary>
+    /// Nothing yet. Games that at least two of your friends play and you do not own appear here.
+    /// </summary>
+    public const string hub_social_discovery_none = "hub_social_discovery_none";
+    /// <summary>
+    /// {$count} friends play it
+    /// </summary>
+    public const string hub_social_friend_count = "hub_social_friend_count";
+    /// <summary>
+    /// Joined {$date}
+    /// </summary>
+    public const string hub_social_joined = "hub_social_joined";
+    /// <summary>
+    /// Owner
+    /// </summary>
+    public const string hub_social_owner = "hub_social_owner";
+    /// <summary>
+    /// Verified
+    /// </summary>
+    public const string hub_social_verified = "hub_social_verified";
+    /// <summary>
+    /// Partnered
+    /// </summary>
+    public const string hub_social_partnered = "hub_social_partnered";
+    /// <summary>
+    /// Community
+    /// </summary>
+    public const string hub_social_community = "hub_social_community";
+    /// <summary>
+    /// Nothing to show. Connect Discord under Account settings first.
+    /// </summary>
+    public const string hub_social_no_discord = "hub_social_no_discord";
+    /// <summary>
+    /// The gaming accounts on your Discord profile, and which of them Game Scrobbler can sync.
+    /// </summary>
+    public const string hub_social_accounts_hint = "hub_social_accounts_hint";
+    /// <summary>
+    /// Not supported
+    /// </summary>
+    public const string hub_social_unsupported = "hub_social_unsupported";
+    /// <summary>
+    /// Saved groups
+    /// </summary>
+    public const string hub_coop_saved = "hub_coop_saved";
+    /// <summary>
+    /// Save this group
+    /// </summary>
+    public const string hub_coop_save = "hub_coop_save";
+    /// <summary>
+    /// Saves your group with the {$count} games shown. Only you can see it.
+    /// </summary>
+    public const string hub_coop_save_hint = "hub_coop_save_hint";
+    /// <summary>
+    /// You can save up to {$max} groups.
+    /// </summary>
+    public const string hub_coop_saved_full = "hub_coop_saved_full";
+    /// <summary>
+    /// Remove the saved group "{$name}"?
+    /// </summary>
+    public const string hub_coop_remove_confirm = "hub_coop_remove_confirm";
+    /// <summary>
+    /// Start over
+    /// </summary>
+    public const string hub_coop_clear = "hub_coop_clear";
+    /// <summary>
+    /// Co-op
+    /// </summary>
+    public const string hub_coop_mode = "hub_coop_mode";
+    /// <summary>
+    /// Group size
+    /// </summary>
+    public const string hub_coop_size = "hub_coop_size";
+    /// <summary>
+    /// Owned by
+    /// </summary>
+    public const string hub_coop_owned = "hub_coop_owned";
+    /// <summary>
+    /// Everyone on Steam
+    /// </summary>
+    public const string hub_coop_everyone_steam = "hub_coop_everyone_steam";
+    /// <summary>
+    /// {$choice}, or unknown
+    /// </summary>
+    public const string hub_coop_or_unknown = "hub_coop_or_unknown";
+    /// <summary>
+    /// No online co-op
+    /// </summary>
+    public const string hub_coop_offline = "hub_coop_offline";
+    /// <summary>
+    /// Online co-op unknown
+    /// </summary>
+    public const string hub_coop_unknown = "hub_coop_unknown";
+    /// <summary>
+    /// Enter a name first.
+    /// </summary>
+    public const string hub_error_name = "hub_error_name";
+    /// <summary>
+    /// Open
+    /// </summary>
+    public const string hub_open_page = "hub_open_page";
+    /// <summary>
+    /// The platforms Game Scrobbler syncs from, and how each one is doing.
+    /// </summary>
+    public const string hub_account_about = "hub_account_about";
+    /// <summary>
+    /// Your name, picture, handle and public page.
+    /// </summary>
+    public const string hub_account_about_profile = "hub_account_about_profile";
+    /// <summary>
+    /// Which tabs are at the top and what Home shows, on all your devices.
+    /// </summary>
+    public const string hub_account_about_layout = "hub_account_about_layout";
+    /// <summary>
+    /// A live picture of the game you are playing, for your own website or profile.
+    /// </summary>
+    public const string hub_account_about_playing = "hub_account_about_playing";
+    /// <summary>
+    /// What the AI features may use, and which apps can reach your account.
+    /// </summary>
+    public const string hub_account_about_ai = "hub_account_about_ai";
+    /// <summary>
+    /// Export, disconnect or delete your data.
+    /// </summary>
+    public const string hub_account_about_data = "hub_account_about_data";
+    /// <summary>
+    /// Layout
+    /// </summary>
+    public const string hub_account_layout = "hub_account_layout";
+    /// <summary>
+    /// Accounts that need your attention: {$count}
+    /// </summary>
+    public const string hub_account_attention = "hub_account_attention";
+    /// <summary>
+    /// Sync all
+    /// </summary>
+    public const string hub_account_sync_all = "hub_account_sync_all";
+    /// <summary>
+    /// The sync has started. New data appears in a few minutes.
+    /// </summary>
+    public const string hub_account_sync_started = "hub_account_sync_started";
+    /// <summary>
+    /// {$failed} of {$count} accounts could not be synced. Please try again later.
+    /// </summary>
+    public const string hub_account_sync_some = "hub_account_sync_some";
+    /// <summary>
+    /// Never synced
+    /// </summary>
+    public const string hub_account_never = "hub_account_never";
+    /// <summary>
+    /// No successful sync in over a week.
+    /// </summary>
+    public const string hub_account_stale = "hub_account_stale";
+    /// <summary>
+    /// No sync in over a week. Open Playnite on that PC to sync its library.
+    /// </summary>
+    public const string hub_account_stale_playnite = "hub_account_stale_playnite";
+    /// <summary>
+    /// Reconnect
+    /// </summary>
+    public const string hub_account_reconnect = "hub_account_reconnect";
+    /// <summary>
+    /// Sign in to this platform again on the website.
+    /// </summary>
+    public const string hub_account_reconnect_hint = "hub_account_reconnect_hint";
+    /// <summary>
+    /// Reconnect needed
+    /// </summary>
+    public const string hub_account_health_reconnect = "hub_account_health_reconnect";
+    /// <summary>
+    /// Pending
+    /// </summary>
+    public const string hub_account_health_paused = "hub_account_health_paused";
+    /// <summary>
+    /// Retired
+    /// </summary>
+    public const string hub_account_health_retired = "hub_account_health_retired";
+    /// <summary>
+    /// Out of date
+    /// </summary>
+    public const string hub_account_health_stale = "hub_account_health_stale";
+    /// <summary>
+    /// Synced
+    /// </summary>
+    public const string hub_account_health_synced = "hub_account_health_synced";
+    /// <summary>
+    /// Main
+    /// </summary>
+    public const string hub_account_main = "hub_account_main";
+    /// <summary>
+    /// Connected services
+    /// </summary>
+    public const string hub_account_services = "hub_account_services";
+    /// <summary>
+    /// IsThereAnyDeal, itch.io, RetroAchievements and Speedrun.com
+    /// </summary>
+    public const string hub_account_services_hint = "hub_account_services_hint";
+    /// <summary>
+    /// Shows your channel and live status. Connect it on the website.
+    /// </summary>
+    public const string hub_account_twitch = "hub_account_twitch";
+    /// <summary>
+    /// Name of this PC
+    /// </summary>
+    public const string hub_account_pc_name = "hub_account_pc_name";
+    /// <summary>
+    /// Include DLC
+    /// </summary>
+    public const string hub_account_steam_dlc = "hub_account_steam_dlc";
+    /// <summary>
+    /// Track achievements
+    /// </summary>
+    public const string hub_account_steam_achievements = "hub_account_steam_achievements";
+    /// <summary>
+    /// Gamer ID
+    /// </summary>
+    public const string hub_account_gamer_id = "hub_account_gamer_id";
+    /// <summary>
+    /// I no longer use this PC
+    /// </summary>
+    public const string hub_account_retire = "hub_account_retire";
+    /// <summary>
+    /// Retiring a PC stops its sync and keeps the games and hours recorded on it. Disconnecting removes what was recorded only there.
+    /// </summary>
+    public const string hub_account_retire_hint = "hub_account_retire_hint";
+    /// <summary>
+    /// Retire {$name}? Its sync stops. Its games and hours are kept, and you can resume at any time.
+    /// </summary>
+    public const string hub_account_retire_confirm = "hub_account_retire_confirm";
+    /// <summary>
+    /// Resume syncing
+    /// </summary>
+    public const string hub_account_resume = "hub_account_resume";
+    /// <summary>
+    /// Email
+    /// </summary>
+    public const string hub_account_email = "hub_account_email";
+    /// <summary>
+    /// The address for sign-in codes and account notices is changed on the website.
+    /// </summary>
+    public const string hub_account_email_hint = "hub_account_email_hint";
+    /// <summary>
+    /// Authorized apps
+    /// </summary>
+    public const string hub_account_apps = "hub_account_apps";
+    /// <summary>
+    /// Apps you have let into your account are listed on the website, where you can remove them.
+    /// </summary>
+    public const string hub_account_apps_hint = "hub_account_apps_hint";
+    /// <summary>
+    /// Name and picture
+    /// </summary>
+    public const string hub_profile_identity = "hub_profile_identity";
+    /// <summary>
+    /// Name from
+    /// </summary>
+    public const string hub_profile_name_source = "hub_profile_name_source";
+    /// <summary>
+    /// Picture from
+    /// </summary>
+    public const string hub_profile_picture_source = "hub_profile_picture_source";
+    /// <summary>
+    /// Turn off or replace the page on the website
+    /// </summary>
+    public const string hub_profile_turn_off = "hub_profile_turn_off";
+    /// <summary>
+    /// Pinned tabs
+    /// </summary>
+    public const string hub_pinned = "hub_pinned";
+    /// <summary>
+    /// Pinned
+    /// </summary>
+    public const string hub_pinned_yes = "hub_pinned_yes";
+    /// <summary>
+    /// You can pin up to {$max} tabs.
+    /// </summary>
+    public const string hub_pinned_full = "hub_pinned_full";
+    /// <summary>
+    /// Pin
+    /// </summary>
+    public const string hub_pin = "hub_pin";
+    /// <summary>
+    /// Unpin
+    /// </summary>
+    public const string hub_unpin = "hub_unpin";
+    /// <summary>
+    /// Data of disconnected accounts
+    /// </summary>
+    public const string hub_data_kept = "hub_data_kept";
+    /// <summary>
+    /// No longer synced, data kept
+    /// </summary>
+    public const string hub_data_kept_hint = "hub_data_kept_hint";
+    /// <summary>
+    /// Delete everything that was synced from {$name}? This cannot be undone.
+    /// </summary>
+    public const string hub_data_kept_confirm = "hub_data_kept_confirm";
+    /// <summary>
+    /// Disconnect all platforms
+    /// </summary>
+    public const string hub_data_disconnect_all = "hub_data_disconnect_all";
+    /// <summary>
+    /// Stops the sync of every platform. Your stored data and your main account stay.
+    /// </summary>
+    public const string hub_data_disconnect_all_hint = "hub_data_disconnect_all_hint";
+    /// <summary>
+    /// Disconnect every platform except your main account?
+    /// </summary>
+    public const string hub_data_disconnect_all_confirm = "hub_data_disconnect_all_confirm";
+    /// <summary>
+    /// Delete your data
+    /// </summary>
+    public const string hub_data_delete = "hub_data_delete";
+    /// <summary>
+    /// Choose what Home shows
+    /// </summary>
+    public const string hub_account_layout_home = "hub_account_layout_home";
     /// <summary>
     /// Game Scrobbler library sync
     /// </summary>

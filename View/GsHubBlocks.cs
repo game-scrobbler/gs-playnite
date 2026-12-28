@@ -161,6 +161,9 @@ namespace GsPlugin.View {
         /// <summary>Says more than a short label.</summary>
         public string? Hint { get; init; }
 
+        /// <summary>Changes which tabs are kept at the top.</summary>
+        public bool ChangesTabs { get; init; }
+
         /// <summary>Only changes what is on screen, so nothing is loaded again.</summary>
         public Action? Local { get; init; }
 

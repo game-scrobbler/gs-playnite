@@ -288,7 +288,6 @@ namespace GsPlugin.Tests {
                 ["hub/handle"] = """{"handle":"me","canClaim":true}""",
                 ["hub/public-profile-sections"] = """{"enabled":true,"library":true}""",
                 ["hub/now-playing/sharing"] = """{"enabled":true,"token":"t"}""",
-                ["hub/social/leaderboard"] = """{"entries":[{"displayName":"me","totalPlaytimeSec":7200,"isCurrentUser":true}]}"""
             }
         };
 
@@ -950,7 +949,7 @@ namespace GsPlugin.Tests {
             Assert.Null(GsPlatformIcons.Find("something new"));
             Assert.Same(GsPlatformIcons.Find("itch"), GsPlatformIcons.Find("ItchIO"));
 
-            var rows = Rows(await LoadAsync(Hub(), "settings"));
+            var rows = (await LoadAsync(Hub(), "settings")).Blocks.OfType<HubRows>().Take(2).SelectMany(b => b.Rows).ToList();
             Assert.All(rows, r => Assert.NotNull(r.Icon));
             Assert.All(rows, r => Assert.True(r.ShowsImage));
         }

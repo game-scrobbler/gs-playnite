@@ -57,7 +57,7 @@ namespace GsPlugin.View {
             new("lists", Loc.hub_tab_lists(), LoadListsAsync, "\uE8FD"),
             new("achievements", Loc.hub_tab_achievements(), LoadAchievementsAsync, "\uE734", HasSearch: true),
             new("stats", Loc.hub_tab_stats(), LoadStatsAsync, "\uE9D9"),
-            new("social", Loc.hub_tab_social(), LoadSocialAsync, "\uE716"),
+            new("social", Loc.hub_tab_social(), LoadSocialAsync, "\uE716", HasSearch: true),
             new("settings", Loc.hub_tab_settings(), LoadAccountAsync, "\uE77B")
         ];
 

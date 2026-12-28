@@ -1,0 +1,154 @@
+using System;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using GsPlugin.Api;
+using GsPlugin.View;
+using Playnite;
+using Xunit;
+
+namespace GsPlugin.Tests {
+    /// <summary>The social and account pages of the native dashboard.</summary>
+    public partial class GsDashboardTests {
+        private static async Task<HubContent> RunAsync(FakeHub hub, HubQuery query, HubAction action) {
+            Assert.Null(await action.Run(CancellationToken.None));
+            return await query.Current.Load!(hub, query.Current, CancellationToken.None);
+        }
+
+        private static HubAction ActionOf(HubRow row, string label) => row.Actions!.Single(a => a.Label == label);
+
+        private static HubAction ButtonOf(HubContent content, string label) =>
+            content.Blocks.OfType<HubButtons>().SelectMany(b => b.Actions).Single(a => a.Label == label);
+
+        [Theory]
+        [InlineData("""{"integration":{"requires_reauth":true}}""", "Reconnect")]
+        [InlineData("""{"integration":{"sync_status":"error","last_error":"Token refresh failed (400)"}}""", "Reconnect")]
+        [InlineData("""{"integration":{"sync_status":"error"}}""", "Error")]
+        [InlineData("""{"integration":{"sync_status":"paused"}}""", "Paused")]
+        [InlineData("""{"providerId":"playnite","integration":{"sync_status":"inactive"}}""", "Retired")]
+        [InlineData("""{"integration":{"sync_status":"active","last_synced_at":"2020-01-01T00:00:00Z"}}""", "Stale")]
+        [InlineData("""{"integration":{"sync_status":"active","last_synced_at":"2100-01-01T00:00:00Z"}}""", "Synced")]
+        [InlineData("{}", "Connected")]
+        public void Account_SaysHowItIsDoing(string json, string expected) =>
+            Assert.Equal(expected, GsHubPages.HealthOf(JsonDocument.Parse(json).RootElement).ToString());
+
+        [Fact]
+        public async Task Accounts_ShowWhatNeedsTheUserFirst_AndSyncTheRest() {
+            var hub = Hub();
+            hub.Answers["/api/accounts/connected"] = """
+                {"connectedAccounts":[
+                    {"id":"ok","providerId":"gog","name":"fine","integration":{"sync_status":"active","last_synced_at":"2100-01-01T00:00:00Z"}},
+                    {"id":"pc","providerId":"playnite","label":"Old PC","integration":{"sync_status":"inactive"}},
+                    {"id":"out","providerId":"steam","name":"signed out","integration":{"requires_reauth":true}}]}
+                """;
+            var content = await LoadAsync(hub, "settings");
+            var rows = content.Blocks.OfType<HubRows>().First().Rows;
+            Assert.Equal(["signed out", "fine", "Old PC"], rows.Select(r => r.Title));
+            Assert.DoesNotContain(rows[0].Actions!, a => a.Label == LocId.hub_account_sync);
+
+            hub.Answers["/api/accounts/pc/settings"] = "{}";
+            Assert.Null(await ActionOf(rows[2], LocId.hub_account_resume).Run(CancellationToken.None));
+            Assert.Equal(("PATCH /api/accounts/pc/settings", """{"retired":false}"""), hub.Requests[^1]);
+
+            hub.Requests.Clear();
+            hub.Answers["/api/accounts/ok/sync"] = "{}";
+            Assert.Null(await ButtonOf(content, LocId.hub_account_sync_all).Run(CancellationToken.None));
+            Assert.Equal("POST /api/accounts/ok/sync", Assert.Single(hub.Requests).request);
+        }
+
+        [Fact]
+        public async Task SteamAccount_KeepsTheServersDefaults() {
+            var hub = Hub();
+            var query = new HubQuery();
+            var form = (await RunAsync(hub, query, ActionOf(Rows(await LoadAsync(hub, "settings", query))[0], LocId.hub_edit))).Blocks.OfType<HubForm>().Single();
+            hub.Answers["/api/accounts/a1/settings"] = "{}";
+            Assert.Null(await form.Submit.Run(CancellationToken.None));
+            Assert.Equal(("PATCH /api/accounts/a1/settings", """{"label":null,"privacy_level":"public","include_dlc":false,"track_achievements":true}"""), hub.Requests[^1]);
+        }
+
+        [Fact]
+        public async Task Data_DeletesOnlyAfterAQuestion() {
+            var hub = Hub();
+            hub.Answers["/api/accounts/disconnected"] = """{"accounts":[{"integrationId":"old","providerId":"steam","displayName":"me"}]}""";
+            var content = await LoadAsync(hub, "settings", Query("section", "data"));
+            var delete = ActionOf(Rows(content).Single(r => r.Title == "me"), LocId.hub_delete);
+            Assert.NotNull(delete.Confirm);
+            Assert.NotNull(ButtonOf(content, LocId.hub_data_disconnect_all).Confirm);
+            await delete.Run(CancellationToken.None);
+            Assert.Equal("DELETE /api/accounts/old?deleteData=true", hub.Requests[^1].request);
+        }
+
+        [Fact]
+        public async Task Profile_SendsOnlyTheSourceThatChanged() {
+            var hub = Hub();
+            hub.Answers["/api/accounts/identity-sources"] = """{"identitySources":{"displayNameSource":"steam","avatarSource":"steam"}}""";
+            hub.Answers["/api/accounts/identity"] = "{}";
+            var form = (await LoadAsync(hub, "settings", Query("section", "profile"))).Blocks.OfType<HubForm>().First();
+            form.Fields[1].Choice = "gog";
+            Assert.Null(await form.Submit.Run(CancellationToken.None));
+            Assert.Equal(("PUT /api/accounts/identity", """{"avatarSource":"gog"}"""), hub.Requests[^1]);
+        }
+
+        [Fact]
+        public async Task Layout_PinsATab() {
+            var hub = Hub();
+            hub.Answers["hub/workspace"] = """{"revision":3,"value":{"version":1,"pinned":["stats"]}}""";
+            var rows = Rows(await LoadAsync(hub, "settings", Query("section", "layout")));
+            Assert.Equal(LocId.hub_unpin, rows.Single(r => r.Value != null).Actions![0].Label);
+            await ActionOf(rows.Single(r => r.Title == LocId.hub_tab_library), LocId.hub_pin).Run(CancellationToken.None);
+            Assert.Equal("""{"section":"navigation","revision":3,"value":{"version":1,"pinned":["stats","library"]}}""", hub.Requests[^1].body);
+        }
+
+        [Fact]
+        public async Task Friends_CombineTheFriendsListAndTheLibraries() {
+            var hub = Hub();
+            hub.Answers["hub/social"] = """{"friends":{"total":2,"items":[{"platformId":"1","displayName":"Ana","platform":"steam","friendSince":"2020-01-01T00:00:00Z"},{"platformId":"2","displayName":"Ben","platform":"steam"}]}}""";
+            hub.Answers["hub/social/friend-games"] = """{"friends":[{"steamId":"2","displayName":"ben","sharedGames":7},{"steamId":"3","displayName":"Cem","sharedGames":9}]}""";
+            var query = new HubQuery();
+            var content = await LoadAsync(hub, "social", query);
+            Assert.Equal(["Cem", "Ben", "Ana"], Rows(content).Select(r => r.Title));
+            Assert.Null(Rows(content)[2].Open);
+
+            query.Search = "be";
+            Assert.Equal("Ben", Assert.Single(Rows(await LoadAsync(hub, "social", query))).Title);
+        }
+
+        [Fact]
+        public async Task Friend_ShowsEveryGameInCommon() {
+            var hub = Hub();
+            hub.Answers["hub/social/friend-games"] = """
+                {"friends":[{"steamId":"2","displayName":"Ben","sharedGames":2}],"total":900,"sharedTotal":2,
+                 "games":[{"gameId":1,"title":"Theirs","playtimeHours":5}],
+                 "sharedGames":[{"gameId":8,"title":"Hades","playtimeHours":3,"userPlaytimeHours":4},{"gameId":7,"title":"Portal","playtimeHours":1}]}
+                """;
+            var query = new HubQuery();
+            var both = await RunAsync(hub, query, Rows(await LoadAsync(hub, "social", query))[0].Open!);
+            Assert.Equal(["Hades", "Portal"], Rows(both).Select(r => r.Title));
+        }
+
+        [Fact]
+        public async Task Coop_TreatsUnknownAsNeitherYesNorNo_AndSavesTheGroup() {
+            var hub = Hub();
+            hub.Answers["hub/social/friend-games"] = """{"friends":[{"steamId":"1","displayName":"Ana"},{"steamId":"2","displayName":"Ben"}]}""";
+            hub.Answers["hub/social/coop"] = """{"partySize":3,"games":[{"gameId":1,"title":"Yes","onlineCoop":true},{"gameId":2,"title":"No","onlineCoop":false},{"gameId":3,"title":"Unsure","onlineCoop":null}]}""";
+            hub.Answers["hub/workspace"] = """{"revision":0,"value":null}""";
+            var query = Query("view", "coop");
+            query.Set("party", "1,2");
+            async Task<string[]> Games() => (await LoadAsync(hub, "social", query)).Blocks.OfType<HubRows>().First().Rows.Select(r => r.Title).ToArray();
+            Assert.Equal(["Yes", "No", "Unsure"], await Games());
+            query.Set("mode", "unknown");
+            Assert.Equal(["Yes", "Unsure"], await Games());
+            query.Set("mode", "online");
+            Assert.Equal(["Yes"], await Games());
+
+            var form = (await RunAsync(hub, query, ButtonOf(await LoadAsync(hub, "social", query), LocId.hub_coop_save))).Blocks.OfType<HubForm>().Single();
+            Assert.Equal("Ana, Ben", form.Fields[0].Text);
+            Assert.Null(await form.Submit.Run(CancellationToken.None));
+            var saved = JsonDocument.Parse(hub.Requests[^1].body).RootElement.At("value").Items("shortlists").Single();
+            Assert.Equal("""["1","2"]""", saved.At("friendIds").GetRawText());
+            Assert.Equal("[1]", saved.At("gameIds").GetRawText());
+            Assert.True(Guid.TryParse(saved.Str("id"), out _));
+        }
+    }
+}

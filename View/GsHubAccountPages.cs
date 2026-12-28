@@ -10,125 +10,10 @@ using GsPlugin.Api;
 using Playnite;
 
 namespace GsPlugin.View {
-    /// <summary>Friends and account settings.</summary>
+    /// <summary>Account settings.</summary>
     internal static partial class GsHubPages {
-        private const int MaxParty = 4;
-        private static readonly string[] AccountPrivacy = ["public", "friends_only", "private"];
-
-        private static async Task<HubContent> LoadSocialAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var view = query.Get("view", "friends");
-            var content = new HubContent {
-                Filters = {
-                    new HubFilter("view", Loc.hub_filter_show(), view, [
-                        new("friends", Loc.hub_social_friends()),
-                        new("leaderboard", Loc.hub_social_leaderboard()),
-                        new("discovery", Loc.hub_social_discovery()),
-                        new("coop", Loc.hub_social_coop()),
-                        new("servers", Loc.hub_social_servers()),
-                        new("accounts", Loc.hub_social_accounts())
-                    ]) { IsTabs = true }
-                }
-            };
-            if (view == "coop") {
-                await AddCoopAsync(content, hub, query, ct);
-                return content;
-            }
-
-            if (view == "friends") {
-                content.Blocks.Add(new HubButtons([Change(hub, Loc.hub_social_refresh(), HttpMethod.Post, "hub/social/refresh-friends")]));
-            }
-
-            var rows = view switch {
-                "leaderboard" => (await GetAsync(hub, "hub/social/leaderboard", ct)).Items("entries").Select((e, i) => new HubRow(
-                    $"{i + 1}. {(e.Flag("isCurrentUser") ? Loc.hub_social_you(e.Str("displayName") ?? string.Empty) : e.Str("displayName"))}",
-                    null,
-                    HubFormat.Duration(e.Num("totalPlaytimeSec")),
-                    e.Str("avatarUrl"))),
-                "discovery" => (await GetAsync(hub, "hub/social/friend-games?view=discovery", ct)).Items("games").Select(g => new HubRow(
-                    g.Str("title") ?? string.Empty,
-                    string.Join(", ", g.Items("friendNames").Where(n => n.ValueKind == JsonValueKind.String).Select(n => n.GetString())),
-                    g.Num("avgPlaytimeHours") is { } hours ? Loc.hub_social_average(HubFormat.Hours(hours)) : null,
-                    Open: OpenGame(query, g.Str("gameId"), g.Str("title")),
-                    IsGame: true)),
-                "servers" => (await GetAsync(hub, "hub/social", ct)).Items("servers.items").Select(s => new HubRow(
-                    s.Str("name") ?? string.Empty,
-                    HubFormat.Date(s.Date("joinedAt")),
-                    null,
-                    s.Str("iconUrl"))),
-                "accounts" => (await GetAsync(hub, "hub/social", ct)).Items("linkedAccounts.items").Select(a => new HubRow(
-                    a.Str("connectionName") ?? string.Empty,
-                    HubFormat.Platform(a.Str("connectionType")))),
-                _ => (await GetAsync(hub, "hub/social/friend-games", ct)).Items("friends").Select(f => new HubRow(
-                    f.Str("displayName") ?? string.Empty,
-                    string.Join(", ", f.Items("topGames").Select(g => g.Str("title"))),
-                    Loc.hub_social_shared(HubFormat.Number(f.Num("sharedGames"))),
-                    f.Str("avatarUrl"),
-                    Open: OpenFriend(query, f.Str("steamId"), f.Str("displayName"))))
-            };
-            content.Blocks.Add(new HubRows(null, rows.ToList(), Loc.hub_social_empty()));
-            return content;
-        }
-
-        private static HubAction? OpenFriend(HubQuery query, string? id, string? name) =>
-            id == null || string.IsNullOrEmpty(name) ? null : Go(query, name, name, async (hub, detail, ct) => {
-                var shown = detail.Get("show", "shared");
-                var body = await GetAsync(hub, Url("hub/social/friend-games", ("friendSteamId", id)), ct);
-                return new HubContent {
-                    Filters = {
-                        new HubFilter("show", Loc.hub_filter_show(), shown, [
-                            new("shared", Loc.hub_social_both()),
-                            new("all", Loc.hub_filter_all())
-                        ])
-                    },
-                    Blocks = {
-                        new HubTiles([
-                            new(Loc.native_dashboard_games(), HubFormat.Number(body.Num("total"))),
-                            new(Loc.hub_social_both(), HubFormat.Number(body.Num("sharedTotal") ?? body.Num("sharedGames")))
-                        ]),
-                        new HubRows(null, body.Items("games").Where(g => shown == "all" || g.Flag("isShared")).Select(g => new HubRow(
-                            g.Str("title") ?? string.Empty,
-                            g.Num("userPlaytimeHours") is { } mine ? Loc.hub_social_your_time(HubFormat.Hours(mine)) : null,
-                            g.Num("playtimeHours") is { } theirs ? HubFormat.Hours(theirs) : null,
-                            Open: OpenGame(detail, g.Str("gameId"), g.Str("title")),
-                            IsGame: true)).ToList(), Loc.hub_empty())
-                    }
-                };
-            });
-
-        /// <summary>The user selects friends; from two on, the page lists games for all of them.</summary>
-        private static async Task AddCoopAsync(HubContent content, IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var party = query.Get("party").Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
-            var friends = (await GetAsync(hub, "hub/social/friend-games", ct)).Items("friends")
-                .Where(f => f.Str("steamId") != null)
-                .Select(f => (id: f.Str("steamId")!, name: f.Str("displayName") ?? string.Empty, avatar: f.Str("avatarUrl")))
-                .ToList();
-            party.RemoveAll(id => friends.All(f => f.id != id));
-
-            HubAction Toggle(string id) => new(party.Contains(id) ? Loc.hub_action_remove() : Loc.hub_add(), _ => {
-                if (!party.Contains(id) && party.Count >= MaxParty) {
-                    return Task.FromResult<string?>(Loc.hub_coop_full(Text(MaxParty)));
-                }
-
-                query.Set("party", string.Join(",", party.Contains(id) ? party.Where(p => p != id) : party.Append(id)));
-                return Task.FromResult<string?>(null);
-            });
-
-            content.Blocks.Add(new HubText(null, Loc.hub_coop_hint(Text(MaxParty))));
-            if (party.Count >= 2) {
-                var plan = await GetAsync(hub, Url("hub/social/coop", ("friends", string.Join(",", party))), ct);
-                content.Blocks.Add(new HubRows(Loc.hub_coop_games(HubFormat.Number(plan.Num("partySize"))), plan.Items("games").Select(g => new HubRow(
-                    g.Str("title") ?? string.Empty,
-                    Join(g.Flag("onlineCoop") ? Loc.hub_coop_online() : null, g.Num("maxPlayers") is { } players ? Loc.hub_coop_players(HubFormat.Number(players)) : null),
-                    g.Flag("fitsParty") ? Loc.hub_coop_fits() : null,
-                    Open: OpenGame(query, g.Str("gameId"), g.Str("title")),
-                    IsGame: true)).ToList(), Loc.hub_coop_none()));
-            }
-
-            content.Blocks.Add(new HubRows(Loc.hub_social_friends(), friends
-                .OrderByDescending(f => party.Contains(f.id))
-                .Select(f => new HubRow(f.name, party.Contains(f.id) ? Loc.hub_coop_selected() : null, ImageUrl: f.avatar, Actions: [Toggle(f.id)]))
-                .ToList(), Loc.hub_social_empty()));
-        }
+        internal const string NavigationSection = "navigation";
+        private const int MaxPinnedTabs = 6;
 
         private static async Task<HubContent> LoadAccountAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var section = query.Get("section", "accounts");
@@ -137,14 +22,26 @@ namespace GsPlugin.View {
                     new HubFilter("section", Loc.hub_filter_show(), section, [
                         new("accounts", Loc.hub_account_connected()),
                         new("profile", Loc.hub_account_public_page()),
+                        new("layout", Loc.hub_account_layout()),
                         new("playing", Loc.hub_account_now_playing()),
                         new("ai", Loc.hub_account_ai()),
                         new("data", Loc.hub_account_data())
                     ]) { IsTabs = true }
+                },
+                Blocks = {
+                    new HubText(null, section switch {
+                        "profile" => Loc.hub_account_about_profile(),
+                        "layout" => Loc.hub_account_about_layout(),
+                        "playing" => Loc.hub_account_about_playing(),
+                        "ai" => Loc.hub_account_about_ai(),
+                        "data" => Loc.hub_account_about_data(),
+                        _ => Loc.hub_account_about()
+                    })
                 }
             };
             await (section switch {
                 "profile" => AddPublicPageAsync(content, hub, ct),
+                "layout" => AddLayoutAsync(content, hub, query, ct),
                 "playing" => AddNowPlayingSharingAsync(content, hub, ct),
                 "ai" => AddAiAsync(content, hub, ct),
                 "data" => AddDataAsync(content, hub, ct),
@@ -153,58 +50,8 @@ namespace GsPlugin.View {
             return content;
         }
 
-        private static async Task AddAccountsAsync(HubContent content, IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var accountsTask = GetAsync(hub, "/api/accounts/connected", ct);
-            var missingTask = TryGetAsync(hub, "/api/accounts/missing-platforms", ct);
-            await Task.WhenAll(accountsTask, missingTask);
-
-            content.Blocks.Add(new HubRows(Loc.hub_account_connected(), accountsTask.Result.Items("connectedAccounts").Where(a => a.Str("id") != null).Select(a => {
-                var name = a.Str("label") ?? a.Str("integration.display_name") ?? a.Str("name") ?? string.Empty;
-                return new HubRow(
-                    name,
-                    Join(
-                        HubFormat.Platform(a.Str("providerId")),
-                        a.Str("integration.sync_status") == "error" ? Loc.hub_account_error() : null,
-                        a.Date("integration.last_synced_at") is { } synced ? Loc.hub_account_synced(HubFormat.DateAndTime(synced)) : null),
-                    Actions: [
-                        Change(hub, Loc.hub_account_sync(), HttpMethod.Post, $"/api/accounts/{Uri.EscapeDataString(a.Str("id")!)}/sync"),
-                        EditAccount(query, a, name)
-                    ]) { Icon = GsPlatformIcons.Find(a.Str("providerId")) };
-            }).ToList(), Loc.hub_account_none()));
-
-            var settingsPage = GsHubShell.Browse(Loc.hub_connect(), $"{GsHubShell.Site}/dashboard/hub/settings");
-            content.Blocks.Add(new HubRows(Loc.hub_account_more(), missingTask.Result.Items("missingPlatforms")
-                .Where(p => p.Flag("available"))
-                .Select(p => new HubRow(p.Str("name") ?? string.Empty, Actions: GsHubShell.Actions(settingsPage)) { Icon = GsPlatformIcons.Find(p.Str("id")) })
-                .ToList(), Loc.hub_account_all_connected()));
-            content.Blocks.Add(new HubText(null, Loc.hub_account_connect_hint()));
-        }
-
-        private static HubAction EditAccount(HubQuery query, JsonElement account, string name) => Go(query, Loc.hub_edit(), name, (hub, form, _) => {
-            var url = $"/api/accounts/{Uri.EscapeDataString(account.Str("id")!)}";
-            var label = new HubField(Loc.hub_account_label(), account.Str("label") ?? string.Empty) { MaxLength = 50 };
-            var privacy = new HubField(Loc.hub_account_privacy(), account.Str("integration.privacy_level") ?? "private") {
-                Options = AccountPrivacy.Select(p => new HubOption(p, p switch {
-                    "public" => Loc.hub_privacy_public(),
-                    "friends_only" => Loc.hub_privacy_friends(),
-                    _ => Loc.hub_privacy_private()
-                })).ToList()
-            };
-            return Task.FromResult(new HubContent {
-                Blocks = {
-                    new HubForm(null, [label, privacy], Submit(hub, Loc.hub_save(), HttpMethod.Patch, $"{url}/settings",
-                        () => new { label = label.Text.Trim().Length == 0 ? null : label.Text.Trim(), privacy_level = privacy.Text }, then: form.Close)),
-                    account.Flag("integration.is_primary")
-                        ? new HubText(null, Loc.hub_account_primary())
-                        : new HubButtons([
-                            Change(hub, Loc.hub_disconnect(), HttpMethod.Delete, url, confirm: Loc.hub_disconnect_confirm(name), then: form.Close),
-                            Change(hub, Loc.hub_disconnect_delete(), HttpMethod.Delete, $"{url}?deleteData=true", confirm: Loc.hub_disconnect_delete_confirm(name), then: form.Close)
-                        ])
-                }
-            });
-        });
-
         private static async Task AddPublicPageAsync(HubContent content, IGsHubClient hub, CancellationToken ct) {
+            await AddIdentityAsync(content, hub, ct);
             const string HandleUrl = "hub/handle";
             const string SectionsUrl = "hub/public-profile-sections";
             var stateTask = GetAsync(hub, HandleUrl, ct);
@@ -237,10 +84,8 @@ namespace GsPlugin.View {
             var sections = sectionsTask.Result;
             if (!sections.Flag("enabled")) {
                 content.Blocks.Add(new HubText(null, Loc.hub_profile_off()));
-                if (GsHubShell.Browse(Loc.hub_profile_turn_on(), $"{GsHubShell.Site}/dashboard/hub/settings") is { } open) {
-                    content.Blocks.Add(new HubButtons([open]));
-                }
-
+                content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Browse(Loc.hub_profile_turn_on(), SettingsPage("profile")))));
+                AddEmail(content);
                 return;
             }
 
@@ -252,7 +97,46 @@ namespace GsPlugin.View {
                 ("nowPlaying", Loc.hub_session_active()),
                 ("indexing", Loc.hub_profile_indexing())
             }.Select(s => Switch(hub, s.label, sections.Flag(s.key), SectionsUrl, on => new Dictionary<string, bool> { [s.key] = on })).ToList(), string.Empty));
+            content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Browse(Loc.hub_profile_turn_off(), SettingsPage("profile")))));
+            AddEmail(content);
         }
+
+        private static void AddEmail(HubContent content) {
+            content.Blocks.Add(new HubText(Loc.hub_account_email(), Loc.hub_account_email_hint()));
+            content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Browse(Loc.hub_open_website(), SettingsPage("email")))));
+        }
+
+        /// <summary>The tabs the user keeps at the top, on every device.</summary>
+        private static async Task AddLayoutAsync(HubContent content, IGsHubClient hub, HubQuery query, CancellationToken ct) {
+            var pinned = PinnedTabs(await PlanningAsync(hub, NavigationSection, ct));
+            content.Blocks.Add(new HubButtons([CustomizeHome(query) with { Label = Loc.hub_account_layout_home() }]));
+            content.Blocks.Add(new HubRows(Loc.hub_pinned(), Create().Select(page => {
+                var isPinned = pinned.Contains(page.Id);
+                return new HubRow(page.Title, Value: isPinned ? Loc.hub_pinned_yes() : null, Actions: [
+                    Plan(hub, isPinned ? Loc.hub_unpin() : Loc.hub_pin(), NavigationSection, value => {
+                        var tabs = List(value, "pinned");
+                        for (var i = tabs.Count - 1; i >= 0; i--) {
+                            if (tabs[i]?.ToString() == page.Id) {
+                                tabs.RemoveAt(i);
+                            }
+                        }
+
+                        if (!isPinned) {
+                            if (tabs.Count >= MaxPinnedTabs) {
+                                return Loc.hub_pinned_full(Text(MaxPinnedTabs));
+                            }
+
+                            tabs.Add(page.Id);
+                        }
+
+                        return null;
+                    }) with { ChangesTabs = true }
+                ]) { Mark = new HubMark(page.Icon, isPinned ? 0 : 2) };
+            }).ToList(), string.Empty));
+        }
+
+        internal static List<string> PinnedTabs(JsonElement navigation) =>
+            navigation.Items("pinned").Where(p => p.ValueKind == JsonValueKind.String).Select(p => p.GetString()!).Take(MaxPinnedTabs).ToList();
 
         private static HubRow Switch(IGsHubClient hub, string label, bool isOn, string url, Func<bool, object> body, string? detail = null) =>
             new(label, detail, OnOff(isOn), Actions: [Change(hub, isOn ? Loc.hub_turn_off() : Loc.hub_turn_on(), HttpMethod.Put, url, body(!isOn))]);
@@ -280,6 +164,8 @@ namespace GsPlugin.View {
             content.Blocks.Add(new HubText(null, hasConsent ? Loc.hub_consent_given() : Loc.hub_consent_not_given()));
             content.Blocks.Add(ConsentText());
             content.Blocks.Add(ConsentButton(hub, hasConsent));
+            content.Blocks.Add(new HubText(Loc.hub_account_apps(), Loc.hub_account_apps_hint()));
+            content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Browse(Loc.hub_open_website(), SettingsPage("authorized-apps")))));
         }
 
         private static async Task AddDataAsync(HubContent content, IGsHubClient hub, CancellationToken ct) {
@@ -295,7 +181,8 @@ namespace GsPlugin.View {
             content.Blocks.Add(new HubButtons([
                 GsHubShell.Save(hub, Loc.hub_data_export_save(), () => "/api/accounts/export", "game-scrobbler-data.json")
             ]));
-            content.Blocks.Add(new HubText(null, Loc.hub_data_delete_hint()));
+            await AddKeptDataAsync(content, hub, ct);
+            content.Blocks.Add(new HubText(Loc.hub_data_delete(), Loc.hub_data_delete_hint()));
         }
     }
 }
