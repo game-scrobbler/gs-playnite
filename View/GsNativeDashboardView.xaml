@@ -135,7 +135,7 @@
         </Style>
 
         <DataTemplate x:Key="ActionTemplate" DataType="{x:Type view:HubAction}">
-            <Button x:Name="Button" Style="{StaticResource ActionButton}" Content="{Binding Label, Mode=OneTime}" Click="Action_Click"/>
+            <Button x:Name="Button" Style="{StaticResource ActionButton}" Content="{Binding Label, Mode=OneTime}" ToolTip="{Binding Hint, Mode=OneTime}" Click="Action_Click"/>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsPrimary, Mode=OneTime}" Value="True">
                     <Setter TargetName="Button" Property="Style" Value="{StaticResource PrimaryButton}"/>
@@ -157,6 +157,13 @@
         <ItemsPanelTemplate x:Key="ColumnPanel">
             <view:HubGrid MinItemWidth="300" Fills="True" Packs="True"/>
         </ItemsPanelTemplate>
+        <!-- For blocks that bring their own space below. -->
+        <ItemsPanelTemplate x:Key="BarPanel">
+            <view:HubGrid MinItemWidth="300" Fills="True" Packs="True" RowGap="0"/>
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="ChartPanel">
+            <view:HubGrid MinItemWidth="400" Fills="True" Packs="True" RowGap="0"/>
+        </ItemsPanelTemplate>
         <ItemsPanelTemplate x:Key="CoverPanel">
             <view:HubGrid MinItemWidth="132" RowGap="20"/>
         </ItemsPanelTemplate>
@@ -177,7 +184,10 @@
             </Border>
         </DataTemplate>
         <DataTemplate DataType="{x:Type view:HubTiles}">
-            <ItemsControl ItemsSource="{Binding Tiles, Mode=OneTime}" ItemsPanel="{StaticResource TilePanel}" Focusable="False" Margin="0,0,0,16"/>
+            <StackPanel>
+                <TextBlock Style="{StaticResource SectionIfAny}" Text="{Binding Title, Mode=OneTime}"/>
+                <ItemsControl ItemsSource="{Binding Tiles, Mode=OneTime}" ItemsPanel="{StaticResource TilePanel}" Focusable="False" Margin="0,0,0,16"/>
+            </StackPanel>
         </DataTemplate>
 
         <!-- Bars -->
@@ -207,7 +217,7 @@
             </Grid>
         </DataTemplate>
         <DataTemplate DataType="{x:Type view:HubBars}">
-            <Border Style="{StaticResource Card}" Padding="18,16,18,6">
+            <Border Style="{StaticResource Card}" Padding="18,16,18,6" Margin="0,0,0,16">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Section}" Text="{Binding Title, Mode=OneTime}"/>
                     <ItemsControl ItemsSource="{Binding Bars, Mode=OneTime}" Focusable="False"/>
@@ -228,7 +238,7 @@
             </Border>
         </DataTemplate>
         <DataTemplate DataType="{x:Type view:HubBarGroup}">
-            <ItemsControl ItemsSource="{Binding Lists, Mode=OneTime}" ItemsPanel="{StaticResource ColumnPanel}" Focusable="False" Margin="0,0,0,16"/>
+            <ItemsControl ItemsSource="{Binding Lists, Mode=OneTime}" ItemsPanel="{StaticResource BarPanel}" Focusable="False"/>
         </DataTemplate>
 
         <!-- The whole column answers the pointer, not only the bar. -->
@@ -247,7 +257,7 @@
                             Background="{DynamicResource GlyphBrush}" Opacity="0.85"/>
                 </StackPanel>
                 <Border Grid.Row="1" Background="{DynamicResource NormalBorderBrush}" Opacity="0.6"/>
-                <TextBlock Grid.Row="2" Text="{Binding Label, Mode=OneTime}" Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+                <TextBlock Grid.Row="2" Text="{Binding Label, Mode=OneTime}" Style="{StaticResource Muted}" TextWrapping="NoWrap" HorizontalAlignment="Center" Margin="-40,6,-40,0"/>
             </Grid>
             <DataTemplate.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
@@ -274,6 +284,38 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type view:HubPlotData}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionIfAny}" Text="{Binding Title, Mode=OneTime}"/>
+                    <view:HubPlot Data="{Binding Mode=OneTime}" Visibility="{Binding HasData, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
+                    <TextBlock Text="{Binding EmptyText, Mode=OneTime}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasData, Mode=OneTime}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubPanels}">
+            <ItemsControl ItemsSource="{Binding Items, Mode=OneTime}" ItemsPanel="{StaticResource ChartPanel}" Focusable="False"/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubTable}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionIfAny}" Text="{Binding Title, Mode=OneTime}"/>
+                    <view:HubTableView Data="{Binding Mode=OneTime}"/>
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -334,6 +376,7 @@
                     <TextBlock Text="{Binding Initial, Mode=OneTime}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrushDarker}"/>
                 </Viewbox>
                 <Path x:Name="Logo" Margin="9" Stretch="Uniform" Fill="{DynamicResource TextBrush}" Data="{Binding Icon, Mode=OneTime}" Visibility="Collapsed"/>
+                <TextBlock x:Name="Symbol" Style="{StaticResource Icon}" FontSize="17" Text="{Binding Mark.Glyph, Mode=OneTime}" view:HubHue.Index="{Binding Mark.Hue, Mode=OneTime, FallbackValue=-1}" Visibility="Collapsed"/>
                 <Border CornerRadius="6">
                     <Border.Background>
                         <ImageBrush ImageSource="{Binding Image}" Stretch="UniformToFill"/>
@@ -345,15 +388,21 @@
                     <Setter TargetName="Letter" Property="Visibility" Value="Collapsed"/>
                     <Setter TargetName="Logo" Property="Visibility" Value="Visible"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding Mark, Mode=OneTime, Converter={StaticResource IsSet}}" Value="True">
+                    <Setter TargetName="Letter" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="Symbol" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type view:HubRow}">
+            <StackPanel>
             <Border x:Name="Row" CornerRadius="8" Padding="10,8" Margin="-10,0" Background="Transparent" MouseLeftButtonUp="Row_MouseLeftButtonUp">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition x:Name="AmountColumn" Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
@@ -365,13 +414,50 @@
                                 Visibility="{Binding Label, Mode=OneTime, Converter={StaticResource TextToVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}"/>
                         <TextBlock Text="{Binding Detail, Mode=OneTime}" Style="{StaticResource Muted}" Margin="0,2,0,0"
                                    Visibility="{Binding Detail, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
+                        <ItemsControl x:Name="Marks" Margin="0,6,0,-4" ItemsSource="{Binding Badges, Mode=OneTime}" ItemTemplate="{StaticResource BadgeTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"/>
+                        <Grid x:Name="Track" Height="5" Margin="0,7,0,1" MaxWidth="560" HorizontalAlignment="Stretch" Visibility="Collapsed">
+                            <Border CornerRadius="2.5" Background="{DynamicResource GlyphBrush}" Opacity="0.14"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{Binding Filled, Mode=OneTime}"/>
+                                    <ColumnDefinition Width="{Binding Rest, Mode=OneTime}"/>
+                                </Grid.ColumnDefinitions>
+                                <Border CornerRadius="2.5" Background="{DynamicResource GlyphBrush}"/>
+                            </Grid>
+                        </Grid>
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Margin="16,0,0,0" Style="{StaticResource Body}" FontSize="13" VerticalAlignment="Center" Text="{Binding Value, Mode=OneTime}"/>
+                    <StackPanel x:Name="Amount" Grid.Column="2" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <Border Width="8" Height="8" CornerRadius="4" Margin="0,1,8,0" VerticalAlignment="Center" view:HubHue.Index="{Binding ValueHue, Mode=OneTime}"
+                                Visibility="{Binding HasValueHue, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
+                        <TextBlock Style="{StaticResource Body}" FontSize="13" VerticalAlignment="Center" Text="{Binding Value, Mode=OneTime}"/>
+                    </StackPanel>
                     <ItemsControl Grid.Column="3" Margin="16,0,-8,0" VerticalAlignment="Center" ItemsSource="{Binding Actions, Mode=OneTime}" Focusable="False"
                                   ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource HorizontalPanel}"/>
+                    <Button x:Name="Toggle" Grid.Column="4" Style="{StaticResource IconButton}" FontSize="11" Margin="8,0,-6,0" VerticalAlignment="Center" Content="&#xE70D;" ToolTip="{loc:LocalizedString hub_show_more}" Click="Expand_Click"
+                            Visibility="{Binding CanExpand, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
                 </Grid>
             </Border>
+            <ItemsControl x:Name="Below" Margin="54,0,0,8" ItemsSource="{Binding Children, Mode=OneTime}" Focusable="False" Visibility="Collapsed"/>
+            </StackPanel>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                    <Setter TargetName="Below" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="Toggle" Property="Content" Value="&#xE70E;"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Badges.Count, Mode=OneTime}" Value="0">
+                    <Setter TargetName="Marks" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Progress, Mode=OneTime, Converter={StaticResource IsSet}}" Value="True">
+                    <Setter TargetName="Track" Property="Visibility" Value="Visible"/>
+                    <!-- Bars are only comparable when they are equally long. -->
+                    <Setter TargetName="AmountColumn" Property="MinWidth" Value="104"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CanExpand, Mode=OneTime}" Value="True">
+                    <Setter TargetName="Row" Property="Cursor" Value="Hand"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource PanelSeparatorBrush}"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsGame, Mode=OneTime}" Value="True">
                     <Setter TargetName="Picture" Property="Height" Value="54"/>
                 </DataTrigger>
@@ -442,6 +528,11 @@
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Ring" Property="Opacity" Value="1"/>
                             </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Ring" Property="Opacity" Value="1"/>
+                                <Setter TargetName="Ring" Property="BorderThickness" Value="4"/>
+                                <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource GlyphBrush}"/>
+                            </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Button.Template>
@@ -532,6 +623,8 @@
                 <StackPanel>
                     <TextBlock x:Name="Heading" Style="{StaticResource SectionIfAny}" Text="{Binding Title, Mode=OneTime}"/>
                     <TextBlock x:Name="Text" Style="{StaticResource Muted}" FontSize="13" Text="{Binding Text, Mode=OneTime}"/>
+                    <TextBlock Style="{StaticResource Muted}" FontSize="13.5" Margin="0,6,0,0" Text="{Binding Note, Mode=OneTime}"
+                               Visibility="{Binding Note, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
                 </StackPanel>
             </Border>
             <DataTemplate.Triggers>
@@ -556,6 +649,15 @@
                     <Setter TargetName="Text" Property="FontWeight" Value="SemiBold"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubMarkdown}">
+            <Border Style="{StaticResource Card}" Padding="24,20" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionIfAny}" Text="{Binding Title, Mode=OneTime}"/>
+                    <!-- Longer lines are hard to read. -->
+                    <view:HubMarkdownView MaxWidth="820" HorizontalAlignment="Left" Text="{Binding Text, Mode=OneTime}"/>
+                </StackPanel>
+            </Border>
         </DataTemplate>
         <DataTemplate DataType="{x:Type view:HubButtons}">
             <ItemsControl ItemsSource="{Binding Actions, Mode=OneTime}" Focusable="False" Margin="0,0,0,8" ItemsPanel="{StaticResource WrappingPanel}"

@@ -67,6 +67,7 @@ namespace GsPlugin.View {
         public GsNativeDashboardView(IGsHubClient hub, Func<string, FrameworkElement> createWebTab, Action syncLibrary, Action openSettings, Func<string, string?>? findCover = null) {
             InitializeComponent();
             SizeChanged += View_SizeChanged;
+            AddHandler(HubRequestArgs.Event, new RoutedEventHandler((_, e) => Request(((HubRequestArgs)e).Action)));
             _hub = hub;
             _createWebTab = createWebTab;
             _syncLibrary = syncLibrary;
@@ -190,7 +191,7 @@ namespace GsPlugin.View {
 
             // After a failed refresh the previous content stays, below the message.
             if (content != null) {
-                foreach (var row in content.Blocks.OfType<HubRows>().SelectMany(b => b.Rows).Where(r => r.IsGame)) {
+                foreach (var row in content.Lists.SelectMany(b => b.Rows).Where(r => r.IsGame)) {
                     row.LocalCover = _findCover?.Invoke(row.Title);
                 }
 
@@ -294,8 +295,31 @@ namespace GsPlugin.View {
         private void Row_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) => OpenRow(sender);
 
         private void OpenRow(object sender) {
-            if (sender is FrameworkElement { DataContext: HubRow { Open: { } open } }) {
-                Request(open);
+            if (sender is FrameworkElement { DataContext: HubRow row }) {
+                if (row.Open is { } open) {
+                    Request(open);
+                }
+                else if (row.CanExpand) {
+                    Observe(ExpandAsync(row));
+                }
+            }
+        }
+
+        private void Expand_Click(object sender, RoutedEventArgs e) {
+            if (sender is FrameworkElement { DataContext: HubRow row }) {
+                Observe(ExpandAsync(row));
+            }
+        }
+
+        internal async Task ExpandAsync(HubRow row) {
+            var load = _load;
+            try {
+                await row.ToggleAsync(_findCover, load?.Token ?? default);
+            }
+            catch (OperationCanceledException) when (load?.IsCancellationRequested == true) {
+            }
+            catch (HubException ex) {
+                ShowMessage(ex.Message);
             }
         }
 
@@ -309,6 +333,11 @@ namespace GsPlugin.View {
         /// <summary>Runs an action, after a confirmation if it asks for one.</summary>
         internal void Request(HubAction action) {
             CancelConfirmation();
+            if (action.Local is { } local) {
+                local();
+                return;
+            }
+
             if (action.Confirm == null) {
                 Observe(RunActionAsync(action));
                 return;

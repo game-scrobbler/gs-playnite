@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
@@ -26,10 +27,31 @@ namespace GsPlugin.View {
         public int PageSize { get; init; }
         public long Total { get; init; }
 
+        /// <summary>Every list on the page, also those beside others.</summary>
+        public IEnumerable<HubRows> Lists => Blocks.Concat(Blocks.OfType<HubPanels>().SelectMany(p => p.Items)).OfType<HubRows>();
+
+        private static bool HasSomething(object block) => block switch {
+            HubRows rows => !rows.IsEmpty,
+            HubChart chart => chart.HasData,
+            HubPlotData plot => plot.HasData,
+            HubTable table => table.HasData,
+            HubBars bars => bars.Bars.Count > 0,
+            HubBarGroup group => group.Lists.Any(l => l.Bars.Count > 0),
+            HubPanels panels => panels.Items.Count > 0,
+            HubTiles tiles => tiles.Tiles.Count > 0,
+            HubButtons buttons => buttons.Actions.Count > 0,
+            _ => true
+        };
+
         /// <summary>Leaves out the lists and charts that have nothing to show.</summary>
         public HubContent WithoutEmptyBlocks() {
-            Blocks.RemoveAll(b => b is HubRows { IsEmpty: true } or HubChart { HasData: false }
-                || (b is HubBarGroup group && group.Lists.All(l => l.Bars.Count == 0)));
+            for (var i = Blocks.Count - 1; i >= 0; i--) {
+                if (Blocks[i] is HubPanels panels) {
+                    Blocks[i] = new HubPanels(panels.Items.Where(HasSomething).ToList());
+                }
+            }
+
+            Blocks.RemoveAll(b => !HasSomething(b));
             return this;
         }
     }
@@ -105,6 +127,14 @@ namespace GsPlugin.View {
     internal sealed record HubAction(string Label, Func<CancellationToken, Task<string?>> Run, string? Confirm = null, string? Done = null) {
         /// <summary>The main thing to do on the page.</summary>
         public bool IsPrimary { get; init; }
+
+        /// <summary>Says more than a short label.</summary>
+        public string? Hint { get; init; }
+
+        /// <summary>Only changes what is on screen, so nothing is loaded again.</summary>
+        public Action? Local { get; init; }
+
+        public static HubAction OnScreen(string label, Action run) => new(label, _ => Task.FromResult<string?>(null)) { Local = run };
     }
 
     /// <summary>An input. <see cref="Text"/> follows what the user enters.</summary>
@@ -152,7 +182,9 @@ namespace GsPlugin.View {
         public string Tooltip => string.IsNullOrEmpty(Note) ? $"{Label}: {Value}" : $"{Label}: {Value}, {Note}";
     }
 
-    internal sealed record HubTiles(IReadOnlyList<HubTile> Tiles);
+    internal sealed record HubTiles(IReadOnlyList<HubTile> Tiles) {
+        public string? Title { get; init; }
+    }
 
     /// <summary>A labelled bar. <paramref name="Share"/> is its size next to the largest one, 0 to 1.</summary>
     internal sealed record HubBar(string Name, string Value, double Share) {
@@ -178,6 +210,9 @@ namespace GsPlugin.View {
     /// <summary>A short mark on a cover. <paramref name="Glyph"/> is from the icon font.</summary>
     internal sealed record HubBadge(string? Glyph, string? Text, string Tooltip);
 
+    /// <summary>A colored symbol in place of an image. <paramref name="Hue"/> is a number of <see cref="HubHue"/>.</summary>
+    internal sealed record HubMark(string Glyph, int Hue);
+
     /// <param name="IsGame">The title is a game's, and the image its cover.</param>
     internal sealed record HubRow(
         string Title,
@@ -192,11 +227,65 @@ namespace GsPlugin.View {
 
         private ImageSource? _image;
         private bool _isRequested;
+        private bool _isSelected;
+        private bool _isExpanded;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
         /// <summary>The cover file Playnite already has. Preferred over <see cref="ImageUrl"/>.</summary>
         public string? LocalCover { get; set; }
+
+        /// <summary>Reads what the row shows below itself once the user expands it.</summary>
+        public Func<CancellationToken, Task<IReadOnlyList<HubRow>>>? Expand { get; init; }
+        public bool CanExpand => Expand != null;
+        public ObservableCollection<HubRow> Children { get; } = [];
+
+        public bool IsExpanded {
+            get => _isExpanded;
+            private set {
+                _isExpanded = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+            }
+        }
+
+        /// <summary>For a page that changes several games at once.</summary>
+        public bool IsSelected {
+            get => _isSelected;
+            set {
+                _isSelected = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+            }
+        }
+
+        /// <summary>From 0 to 1, shown as a bar below the text.</summary>
+        public double? Progress { get; init; }
+        public GridLength Filled => new(Math.Clamp(Progress ?? 0, 0, 1), GridUnitType.Star);
+        public GridLength Rest => new(1 - Math.Clamp(Progress ?? 0, 0, 1), GridUnitType.Star);
+
+        public HubMark? Mark { get; init; }
+
+        /// <summary>A dot in this color next to the value. -1 is none.</summary>
+        public int ValueHue { get; init; } = -1;
+        public bool HasValueHue => ValueHue >= 0;
+
+        internal async Task ToggleAsync(Func<string, string?>? findCover, CancellationToken cancellationToken) {
+            if (IsExpanded || Expand == null) {
+                IsExpanded = false;
+                return;
+            }
+
+            if (Children.Count == 0) {
+                var rows = await Expand(cancellationToken);
+                if (Children.Count == 0) {
+                    foreach (var row in new HubRows(null, rows, string.Empty).Rows) {
+                        row.LocalCover = row.IsGame ? findCover?.Invoke(row.Title) : null;
+                        Children.Add(row);
+                    }
+                }
+            }
+
+            IsExpanded = true;
+        }
 
         /// <summary>Loaded when the row is bound, which is on the UI thread. A local file follows a moment later.</summary>
         public ImageSource? Image {
@@ -316,7 +405,7 @@ namespace GsPlugin.View {
             Rows = rows;
             EmptyText = emptyText;
             Layout = layout;
-            var showsImages = rows.Any(r => r.HasImage || r.IsGame || r.Icon != null);
+            var showsImages = rows.Any(r => r.HasImage || r.IsGame || r.Icon != null || r.Mark != null);
             foreach (var row in rows) {
                 row.ShowsImage = showsImages;
             }
@@ -334,6 +423,7 @@ namespace GsPlugin.View {
 
         /// <summary>A short statement to stand out.</summary>
         public bool IsHeadline { get; init; }
+        public string? Note { get; init; }
         public bool IsArticle => !IsHeadline && Text.Length > ArticleLength;
     }
 
@@ -355,6 +445,26 @@ namespace GsPlugin.View {
 
         public static string DateAndTime(DateTimeOffset? value) =>
             value?.ToLocalTime().ToString("g", CultureInfo.CurrentCulture) ?? string.Empty;
+
+        /// <summary>How long ago, up to a month. An older time is a date.</summary>
+        public static string Ago(DateTimeOffset? value) {
+            if (value is not { } time) {
+                return string.Empty;
+            }
+
+            var days = (DateTime.Now.Date - time.ToLocalTime().Date).Days;
+            return (DateTimeOffset.Now - time) switch {
+                { TotalMinutes: < 1 } => Loc.hub_ago_now(),
+                { TotalMinutes: < 60 } ago => Loc.hub_ago_minutes(Number(Math.Floor(ago.TotalMinutes))),
+                { TotalHours: < 12 } ago => Loc.hub_ago_hours(Number(Math.Floor(ago.TotalHours))),
+                _ => days switch {
+                    0 => Loc.hub_ago_today(),
+                    1 => Loc.hub_ago_yesterday(),
+                    <= 30 => Loc.hub_ago_days(Number(days)),
+                    _ => Date(value)
+                }
+            };
+        }
 
         public static string Time(DateTimeOffset? value) =>
             value?.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) ?? string.Empty;

@@ -35,7 +35,6 @@ namespace GsPlugin.View {
     /// </summary>
     internal static partial class GsHubPages {
         private const int PageSize = 50;
-        private const int ChartDays = 14;
         private const int ShelfSize = 12;
         private const string ConsentRequired = "ai_consent_required";
 
@@ -198,41 +197,6 @@ namespace GsPlugin.View {
         private static string Join(params string?[] parts) =>
             string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
 
-        private static HubBars PlaytimeBars(string title, JsonElement body, string path, Func<string?, string?>? name = null) =>
-            new(title, HubFormat.Bars(
-                body.Items(path).Select(i => (name == null ? i.Str("name") : name(i.Str("name")), i.Num("playtime") ?? 0)),
-                HubFormat.Duration));
-
-        private static HubChart DailyChart(JsonElement stats, DateOnly utcToday) {
-            var perDay = PlaytimeByDate(stats).ToDictionary(d => d.date, d => d.seconds);
-            var days = Enumerable.Range(0, ChartDays)
-                .Select(i => utcToday.AddDays(i - ChartDays + 1))
-                .Select(d => (d.ToString("%d", CultureInfo.CurrentCulture), d.ToString("D", CultureInfo.CurrentCulture), perDay.GetValueOrDefault(d)))
-                .ToList();
-            return new HubChart(Loc.native_dashboard_activity(), HubFormat.Columns(days, HubFormat.Duration), Loc.native_dashboard_no_activity());
-        }
-
-        private static HubChart MonthlyChart(JsonElement stats, DateOnly utcToday) {
-            var perMonth = PlaytimeByDate(stats)
-                .GroupBy(d => new DateOnly(d.date.Year, d.date.Month, 1))
-                .ToDictionary(g => g.Key, g => g.Sum(d => d.seconds));
-            var thisMonth = new DateOnly(utcToday.Year, utcToday.Month, 1);
-            var months = Enumerable.Range(-11, 12)
-                .Select(thisMonth.AddMonths)
-                .Select(m => (m.ToString("MMM", CultureInfo.CurrentCulture), m.ToString("Y", CultureInfo.CurrentCulture), perMonth.GetValueOrDefault(m)))
-                .ToList();
-            return new HubChart(Loc.hub_stats_by_month(), HubFormat.Columns(months, HubFormat.Duration), Loc.hub_empty());
-        }
-
-        /// <summary>The server groups sessions by UTC day.</summary>
-        private static IEnumerable<(DateOnly date, double seconds)> PlaytimeByDate(JsonElement stats) {
-            foreach (var day in stats.Items("playtimeByDate")) {
-                if (DateOnly.TryParseExact(day.Str("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) {
-                    yield return (date, day.Num("playtime") ?? 0);
-                }
-            }
-        }
-
         private static async Task<HubFilter> SourceFilterAsync(IGsHubClient hub, HubQuery query, string key, CancellationToken ct) {
             var sources = await TryGetAsync(hub, "hub/library-sources", ct);
             var options = sources.Items("sources")
@@ -242,137 +206,12 @@ namespace GsPlugin.View {
             return new HubFilter(key, Loc.hub_filter_platform(), query.Get(key), [All, .. options]);
         }
 
-        private static async Task<HubContent> LoadHomeAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var statsTask = GetAsync(hub, "hub/stats?period=all_time", ct);
-            var nextTask = TryGetAsync(hub, "hub/play-next?limit=12", ct);
-            var sessionsTask = TryGetAsync(hub, "hub/sessions?limit=5", ct);
-            var playingTask = TryGetAsync(hub, "hub/now-playing", ct);
-            await Task.WhenAll(statsTask, nextTask, sessionsTask, playingTask);
-            var stats = statsTask.Result;
-
-            var content = new HubContent {
-                Blocks = {
-                    SummaryTiles(stats),
-                    DailyChart(stats, DateOnly.FromDateTime(DateTime.UtcNow)),
-                    new HubRows(Loc.native_dashboard_most_played(), stats.Items("playtime")
-                        .OrderByDescending(g => g.Num("playtime") ?? 0)
-                        .Take(ShelfSize)
-                        .Select(g => new HubRow(
-                            g.Str("gameTitle") ?? string.Empty,
-                            Value: HubFormat.Duration(g.Num("playtime")),
-                            ImageUrl: Cover(stats, g.Str("gameId")),
-                            Open: OpenGame(query, g.Str("gameId"), g.Str("gameTitle")),
-                            IsGame: true))
-                        .ToList(), Loc.hub_empty(), HubLayout.Shelf),
-                    new HubRows(Loc.hub_play_next_title(), nextTask.Result.Items("suggestions").Select(g => PlayNextRow(query, g)).ToList(), Loc.hub_empty(), HubLayout.Shelf),
-                    new HubRows(Loc.hub_home_recent_sessions(), sessionsTask.Result.Items("sessions").Select(s => SessionRow(query, s)).ToList(), Loc.hub_empty()),
-                    new HubBarGroup([
-                        PlaytimeBars(Loc.native_dashboard_genres(), stats, "genres"),
-                        PlaytimeBars(Loc.native_dashboard_by_source(), stats, "platforms", HubFormat.Platform)
-                    ]),
-                    new HubText(null, stats.Num("summary.totalPlaytime") > 0 ? Loc.native_dashboard_scope() : Loc.hub_home_no_playtime())
-                }
-            }.WithoutEmptyBlocks();
-            if (NowPlaying(query, playingTask.Result) is { } playing) {
-                content.Blocks.Insert(0, playing);
-            }
-
-            return content;
-        }
-
-        private static HubRows? NowPlaying(HubQuery query, JsonElement body) {
-            HubRow Row(JsonElement item, string label, string? detail) => new(
-                item.Str("game.title") ?? string.Empty,
-                detail,
-                label,
-                ImageUrl: item.Str("game.coverUrl"),
-                Open: OpenGame(query, item.Str("game.gameId"), item.Str("game.title")),
-                IsGame: true);
-
-            if (body.Str("status") == "playing" && body.Str("primary.game.title") != null) {
-                return new HubRows(null, body.Items("others")
-                    .Prepend(body.At("primary"))
-                    .Select(p => Row(p, Loc.hub_session_active(), Join(HubFormat.Platform(p.Str("source")), p.Str("device"), Loc.hub_playing_since(HubFormat.DateAndTime(p.Date("startedAt"))))))
-                    .ToList(), string.Empty, HubLayout.Hero);
-            }
-
-            return body.Str("lastPlayed.game.title") == null
-                ? null
-                : new HubRows(null, [Row(body.At("lastPlayed"), Loc.hub_sort_last_played(), HubFormat.DateAndTime(body.Date("lastPlayed.lastPlayedAt")))], string.Empty, HubLayout.Hero);
-        }
-
-        private static HubTiles SummaryTiles(JsonElement stats) {
-            var summary = stats.At("summary");
-            return new HubTiles([
-                new(Loc.native_dashboard_total_playtime(), HubFormat.Duration(summary.Num("totalPlaytime"))),
-                new(Loc.native_dashboard_games(), HubFormat.Number(summary.Num("totalGames"))),
-
-                // Named after play counts, but it is the number of games with playtime.
-                new(Loc.native_dashboard_games_played(), HubFormat.Number(summary.Num("totalPlayCount"))),
-                new(Loc.native_dashboard_sessions(), HubFormat.Number(summary.Num("totalSessions"))),
-                new(Loc.native_dashboard_streak(), HubFormat.Number(summary.Num("currentStreak"))),
-                new(Loc.native_dashboard_achievements(), HubFormat.Number(summary.Num("totalAchievementsUnlocked")))
-            ]);
-        }
-
-        private static IReadOnlyList<HubBar> MostPlayed(JsonElement stats) =>
-            HubFormat.Bars(stats.Items("playtime").Select(g => (g.Str("gameTitle"), g.Num("playtime") ?? 0)), HubFormat.Duration);
-
         private static HubRow SessionRow(HubQuery query, JsonElement session) => new(
             session.Str("gameTitle") ?? string.Empty,
-            Join(HubFormat.DateAndTime(session.Date("startedAt")), HubFormat.Platform(session.Str("platform"))),
+            Join(HubFormat.Ago(session.Date("startedAt")), HubFormat.Platform(session.Str("platform"))),
             session.Flag("isActive") ? Loc.hub_session_active() : HubFormat.Duration(session.Num("duration")),
             Open: OpenGame(query, session.Str("gameId"), session.Str("gameTitle")),
             IsGame: true);
-
-        private static HubRow PlayNextRow(HubQuery query, JsonElement game) => new(
-            game.Str("gameTitle") ?? string.Empty,
-            string.Join(" · ", game.Items("reasons").Where(r => r.ValueKind == JsonValueKind.String).Select(r => r.GetString())),
-            game.Num("mainStoryHours") is { } hours ? Loc.hub_main_story(HubFormat.Hours(hours)) : null,
-            game.Str("coverUrl"),
-            Open: OpenGame(query, game.Str("gameId"), game.Str("gameTitle")),
-            IsGame: true);
-
-        private static async Task<HubContent> LoadTimelineAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var body = await GetAsync(hub, Url("hub/timeline",
-                ("eventTypes", query.Get("type")),
-                ("source", query.Get("source")),
-                ("search", query.Search),
-                ("limit", Text(PageSize)),
-                ("offset", Text(query.Offset))), ct);
-
-            var content = Paged(body, query);
-            content.Filters.Add(new HubFilter("type", Loc.hub_filter_show(), query.Get("type"), [
-                All,
-                new("session", Loc.native_dashboard_sessions()),
-                new("achievement_unlocked", Loc.hub_tab_achievements()),
-                new("game_added", Loc.hub_event_game_added()),
-                new("first_played", Loc.hub_event_first_played())
-            ]));
-            content.Filters.Add(await SourceFilterAsync(hub, query, "source", ct));
-            foreach (var day in body.Items("events").GroupBy(e => e.Date("timestamp")?.ToLocalTime().Date)) {
-                content.Blocks.Add(new HubRows(day.Key?.ToString("D", CultureInfo.CurrentCulture), day.Select(e => TimelineRow(query, e)).ToList(), string.Empty));
-            }
-
-            if (content.Blocks.Count == 0) {
-                content.Blocks.Add(new HubText(null, Loc.hub_empty()));
-            }
-
-            return content;
-        }
-
-        private static HubRow TimelineRow(HubQuery query, JsonElement item) {
-            var title = item.Str("game.title") ?? string.Empty;
-            var place = Join(HubFormat.Time(item.Date("timestamp")), HubFormat.Platform(item.Str("platform")));
-            var open = OpenGame(query, item.Str("game.gameId"), title);
-            return item.Str("type") switch {
-                "session" => new HubRow(title, place, HubFormat.Duration(item.Num("metadata.sessionDuration")), Open: open, IsGame: true),
-                "achievement_unlocked" => new HubRow(item.Str("metadata.achievementName") ?? title, Join(title, place), Loc.hub_event_achievement(), item.Str("metadata.iconUrl")),
-                "game_added" => new HubRow(title, place, Loc.hub_event_game_added(), Open: open, IsGame: true),
-                "first_played" => new HubRow(title, place, Loc.hub_event_first_played(), Open: open, IsGame: true),
-                _ => new HubRow(title, place, Open: open, IsGame: true)
-            };
-        }
 
         private static HubContent Paged(JsonElement body, HubQuery query) => new() {
             Offset = query.Offset,
@@ -635,101 +474,6 @@ namespace GsPlugin.View {
             _ => string.Empty
         };
 
-        private static async Task<HubContent> LoadStatsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var period = query.Get("period", "all_time");
-            var statsTask = GetAsync(hub, Url("hub/stats", ("period", period), ("source", query.Get("source"))), ct);
-            var insightsTask = TryGetAsync(hub, Url("hub/insights", ("period", period), ("source", query.Get("source"))), ct);
-            await Task.WhenAll(statsTask, insightsTask);
-            var stats = statsTask.Result;
-            var insights = insightsTask.Result;
-            var summary = stats.At("summary");
-            var completion = stats.At("completionStats");
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-
-            var content = new HubContent {
-                Filters = {
-                    new HubFilter("period", Loc.hub_filter_period(), period, [
-                        new("all_time", Loc.hub_period_all()),
-                        new("365d", Loc.hub_period_year()),
-                        new("30d", Loc.hub_period_month()),
-                        new("7d", Loc.hub_period_week())
-                    ]) { IsTabs = true },
-                    await SourceFilterAsync(hub, query, "source", ct)
-                },
-                Blocks = {
-                    SummaryTiles(stats),
-                    new HubTiles(StatsDetails(summary).ToList()),
-                    period is "7d" or "30d" ? DailyChart(stats, today) : MonthlyChart(stats, today),
-                    new HubBarGroup([
-                        new HubBars(Loc.native_dashboard_most_played(), MostPlayed(stats)),
-                        PlaytimeBars(Loc.native_dashboard_genres(), stats, "genres"),
-                        PlaytimeBars(Loc.native_dashboard_by_source(), stats, "platforms", HubFormat.Platform),
-                        PlaytimeBars(Loc.hub_stats_themes(), stats, "themes"),
-                        PlaytimeBars(Loc.hub_stats_companies(), stats, "companies"),
-                        PlaytimeBars(Loc.hub_stats_franchises(), stats, "franchises"),
-                        PlaytimeBars(Loc.hub_stats_modes(), stats, "gameModes"),
-                        PlaytimeBars(Loc.hub_stats_perspectives(), stats, "playerPerspectives"),
-                        PlaytimeBars(Loc.hub_stats_engines(), stats, "engines"),
-                        new HubBars(Loc.hub_stats_release_years(), HubFormat.Bars(stats.Items("gamesByReleaseYear").Select(y => (y.Str("year"), y.Num("count") ?? 0)), HubFormat.Number)),
-                        new HubBars(Loc.hub_stats_achievement_years(), HubFormat.Bars(stats.Items("achievementsByYear").Select(y => (y.Str("year"), y.Num("count") ?? 0)), HubFormat.Number)),
-                        new HubBars(Loc.hub_stats_completion(), HubFormat.Bars([
-                            (Loc.hub_status_not_started(), completion.Num("completionTiers.notStarted") ?? 0),
-                            (Loc.hub_status_in_progress(), completion.Num("completionTiers.inProgress") ?? 0),
-                            (Loc.hub_stats_halfway(), completion.Num("completionTiers.halfway") ?? 0),
-                            (Loc.hub_status_beaten(), completion.Num("completionTiers.beaten") ?? 0),
-                            (Loc.hub_stats_overplayed(), completion.Num("completionTiers.overplayed") ?? 0)
-                        ], HubFormat.Number)),
-                        Buckets(Loc.hub_stats_playtime_spread(), insights, "playtimeStats.distribution", "value"),
-                        Buckets(Loc.hub_stats_backlog(), insights, "gameStats.backlogBreakdown", "size"),
-                        new HubBars(Loc.hub_stats_release_playtime(), HubFormat.Bars(insights.Items("gameStats.releaseTimeline").Select(y => (y.Str("year"), y.Num("seconds") ?? 0)), HubFormat.Duration))
-                    ]),
-                    new HubRows(Loc.hub_stats_almost_done(), completion.Items("topAlmostDone").Select(g => new HubRow(
-                        g.Str("gameTitle") ?? string.Empty,
-                        Loc.hub_main_story(HubFormat.Hours(g.Num("mainStoryHours"))),
-                        HubFormat.Percent(g.Num("completionPct")),
-                        Cover(stats, g.Str("gameId")),
-                        Open: OpenGame(query, g.Str("gameId"), g.Str("gameTitle")),
-                        IsGame: true)).ToList(), Loc.hub_empty()),
-                    new HubText(null, Loc.native_dashboard_scope())
-                }
-            };
-            return content;
-        }
-
-        private static HubBars Buckets(string title, JsonElement body, string path, string value) =>
-            new(title, HubFormat.Bars(body.Items(path).Select(b => (Bucket(b.Str("bucketKey")), b.Num(value) ?? 0)), HubFormat.Number));
-
-        private static string? Bucket(string? key) => key switch {
-            "lt1h" => Loc.hub_bucket_under(HubFormat.Hours(1)),
-            "h1to10" => Loc.hub_bucket_range(HubFormat.Hours(1), HubFormat.Hours(10)),
-            "h10to50" => Loc.hub_bucket_range(HubFormat.Hours(10), HubFormat.Hours(50)),
-            "h50to100" => Loc.hub_bucket_range(HubFormat.Hours(50), HubFormat.Hours(100)),
-            "h100plus" => Loc.hub_bucket_over(HubFormat.Hours(100)),
-            "unplayed" => Loc.hub_library_unplayed(),
-            "started" => Loc.hub_bucket_under(HubFormat.Hours(2)),
-            "played" => Loc.hub_bucket_range(HubFormat.Hours(2), HubFormat.Hours(50)),
-            "dedicated" => Loc.hub_bucket_over(HubFormat.Hours(50)),
-            _ => null
-        };
-
-        private static IEnumerable<HubTile> StatsDetails(JsonElement summary) {
-            yield return new(Loc.hub_stats_longest_streak(), HubFormat.Number(summary.Num("longestStreak")));
-            yield return new(Loc.hub_stats_average_session(), HubFormat.Duration(summary.Num("averageSessionDuration")));
-            yield return new(Loc.hub_achievements_completion(), HubFormat.Percent(summary.Num("completionRate")));
-            if (summary.Num("longestSessionDurationSec") is { } longest) {
-                yield return new(Loc.hub_stats_longest_session(), HubFormat.Duration(longest), summary.Str("longestSessionGameTitle"));
-            }
-
-            // 0 is Sunday, as in DayOfWeek.
-            if (summary.Num("mostPlayedDayOfWeek") is >= 0 and <= 6 and var day) {
-                yield return new(Loc.hub_stats_favorite_day(), CultureInfo.CurrentCulture.DateTimeFormat.GetDayName((DayOfWeek)(int)day));
-            }
-
-            if (summary.Str("oldestGameTitle") is { } oldest) {
-                yield return new(Loc.hub_stats_oldest_game(), oldest, summary.Str("oldestGameAddedYear"));
-            }
-        }
-
         private static async Task<HubContent> LoadRecommendationsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             const string AiUrl = "hub/ai-recommendations";
             var locale = Locale();
@@ -753,7 +497,7 @@ namespace GsPlugin.View {
                     ])
                 },
                 Blocks = {
-                    new HubRows(Loc.hub_play_next_title(), nextTask.Result.Items("suggestions").Select(g => PlayNextRow(query, g)).ToList(), Loc.hub_empty(), HubLayout.Covers),
+                    new HubRows(Loc.hub_play_next_title(), nextTask.Result.Items("suggestions").Select(g => PlayNextRow(hub, query, g)).ToList(), Loc.hub_empty(), HubLayout.Covers),
                     ai.Body.Str("data.profile_summary") is { Length: > 0 } summary
                         ? new HubText(Loc.hub_ai_picks_title(), HubFormat.PlainText(summary))
                         : new HubText(Loc.hub_ai_picks_title(), ai.IsSuccess ? Loc.hub_ai_none() : DescribeFailure(ai)),

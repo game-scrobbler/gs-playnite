@@ -410,14 +410,94 @@ namespace GsPlugin.Tests {
         public async Task Home_ShowsTheServersFigures() {
             var content = await LoadAsync(Hub(), "home");
 
-            Assert.Equal(["2", "3", "2", "41", "5", "0"], content.Blocks.OfType<HubTiles>().Single().Tiles.Select(t => t.Value.StartsWith("native") ? "2" : t.Value));
-            var lists = content.Blocks.OfType<HubBarGroup>().Single().Lists;
-            Assert.Equal(["GOG", "Steam"], lists[1].Bars.Select(b => b.Name));
+            var tiles = content.Blocks.OfType<HubTiles>().First().Tiles;
+            Assert.Equal(HubFormat.Duration(7200), tiles[0].Value);
+            Assert.Equal(["3", "41", "5", "0"], tiles.Skip(2).Take(4).Select(t => t.Value));
+            var platforms = Panels(content).OfType<HubDonut>().Single();
+            Assert.Equal(["GOG", "Steam"], platforms.Slices.Select(s => s.Name));
+            Assert.Equal(LocId.hub_persona_dedicated, content.Blocks.OfType<HubText>().First().Title);
 
-            // Most played, play next, latest sessions.
-            Assert.Equal(["Hades", "Portal", "Portal", "Hades"], Rows(content).Select(r => r.Title));
-            Assert.All(Rows(content), r => Assert.True(r.IsGame));
+            var most = content.Lists.Single(l => l.Title == LocId.native_dashboard_most_played).Rows;
+            Assert.Equal(["Hades", "Portal"], most.Select(r => r.Title));
+            Assert.Equal([1, 0.5], most.Select(r => r.Progress));
         }
+
+        private static IEnumerable<object> Panels(HubContent content) =>
+            content.Blocks.OfType<HubPanels>().SelectMany(p => p.Items);
+
+        [Fact]
+        public async Task Charts_CountGames_UntilSomethingWasPlayed() {
+            var hub = Hub();
+            hub.Answers["hub/stats"] = """{"summary":{"totalGames":16,"totalPlaytime":0},"platforms":[{"name":"steam","gameCount":11,"playtime":0},{"name":"gog","gameCount":5,"playtime":0}]}""";
+            foreach (var page in new[] { "home", "stats" }) {
+                Assert.Equal([11.0, 5], Panels(await LoadAsync(hub, page)).OfType<HubDonut>().Single().Slices.Select(s => s.Value));
+                Assert.Empty(Panels(await LoadAsync(hub, page, Query("measure", "playtime"))).OfType<HubDonut>());
+            }
+        }
+
+        [Fact]
+        public async Task PlayQueue_KeepsWhatWasSavedElsewhere() {
+            var hub = Hub();
+            hub.Answers["hub/workspace"] = """{"revision":4,"value":{"version":1,"items":[{"gameId":9,"title":"Celeste","slug":null,"later":1}]}}""";
+            var next = (await LoadAsync(hub, "home")).Lists.Single(l => l.Title == LocId.hub_play_next_title).Rows[0];
+
+            Assert.Null(await next.Actions!.Single().Run(CancellationToken.None));
+
+            Assert.Equal("GET hub/workspace?section=play-queue", hub.Requests[^2].request);
+            Assert.Equal(("PUT hub/workspace", """{"section":"play-queue","revision":4,"value":{"version":1,"items":[{"gameId":9,"title":"Celeste","slug":null,"later":1},{"gameId":7,"title":"Portal","slug":null}]}}"""), hub.Requests[^1]);
+        }
+
+        [Fact]
+        public async Task Timeline_ShowsOneRowPerGameAndDay_AndGroupsAdditions() {
+            var hub = Hub();
+            hub.Answers["hub/timeline"] = """
+                {"events":[{"type":"session","timestamp":"2026-03-20T12:00:00Z","platform":"steam","game":{"title":"Hades","gameId":"8"},"metadata":{"sessionDuration":3600}},
+                 {"type":"session","timestamp":"2026-03-20T11:00:00Z","platform":"steam","game":{"title":"Hades","gameId":"8"},"metadata":{"sessionDuration":1800}},
+                 {"type":"achievement_unlocked","timestamp":"2026-03-20T11:30:00Z","platform":"steam","game":{"title":"Hades","gameId":"8"},"metadata":{"achievementName":"Escape"}},
+                 {"type":"game_added","timestamp":"2026-03-20T10:00:00Z","platform":"gog","game":{"title":"Portal","gameId":"7"}},
+                 {"type":"game_added","timestamp":"2026-03-20T10:00:00Z","platform":"gog","game":{"title":"Celeste","gameId":"9"}}]}
+                """;
+
+            var rows = Rows(await LoadAsync(hub, "timeline"));
+            Assert.Equal(["Hades", "Escape", LocId.hub_event_games_added], rows.Select(r => r.Title));
+            Assert.Equal(HubFormat.Duration(5400), rows[0].Value);
+            Assert.Equal("Escape", rows[1].Open!.Label);
+            await rows[2].ToggleAsync(null, CancellationToken.None);
+            Assert.Equal(["Portal", "Celeste"], rows[2].Children.Select(r => r.Title));
+
+            var query = Query("layout", "calendar");
+            query.Set("month", "2026-03");
+            var month = (await LoadAsync(hub, "timeline", query)).Blocks.OfType<HubMonth>().Single();
+            Assert.Equal(3, Assert.Single(month.Days).Value.Count);
+            await month.Open(new DateOnly(2026, 3, 20)).Run(CancellationToken.None);
+            Assert.Equal(3, Rows(await LoadAsync(hub, "timeline", query)).Count);
+        }
+
+        [Fact]
+        public void Table_SortsByFigures() => RunOnSta(() => {
+            var view = new HubTableView {
+                Data = new HubTable(null, ["Name", "Hours"], [
+                    new([new("b"), new("9 h", 9)]), new([new("a"), new("10 h", 10)]), new([new("c"), new("2 h", 2)])
+                ])
+            };
+            IEnumerable<string> Names() => view.Ordered().Select(l => l.Cells[0].Text);
+
+            Assert.Equal(["b", "a", "c"], Names());
+            view.Sort(1);
+            Assert.Equal(["a", "b", "c"], Names());
+            view.Sort(1);
+            Assert.Equal(["c", "b", "a"], Names());
+            view.Sort(0);
+            Assert.Equal(["a", "b", "c"], Names());
+            return Task.CompletedTask;
+        });
+
+        [Fact]
+        public void Markdown_ShowsNoMarkers() => RunOnSta(() => {
+            var view = new HubMarkdownView { Text = "# Title\n\nSome **bold** and *thin* `code`, 2 * 3 * 4.\n- one\n2. two\n> said\n\n---\n| a | b |\n|---|---|\n| 1 | [x](https://e.example) |" };
+            Assert.Equal("Title\nSome bold and thin code, 2 * 3 * 4.\n•\none\n2.\ntwo\nsaid\na\nb\n1\nx", view.Shown);
+            return Task.CompletedTask;
+        });
 
         [Fact]
         public void Covers_ComeFromPlaynite_BeforeTheWeb() => RunOnSta(async () => {
@@ -474,12 +554,12 @@ namespace GsPlugin.Tests {
             var hub = Hub();
             var today = DateTime.UtcNow.Date;
             hub.Answers["hub/stats"] = $$"""
-                {"playtimeByDate":[{"date":"{{today:yyyy-MM-dd}}","playtime":3600},{"date":"{{today.AddDays(-13):yyyy-MM-dd}}","playtime":1800},{"date":"{{today.AddDays(-14):yyyy-MM-dd}}","playtime":9000}]}
+                {"playtimeByDate":[{"date":"{{today:yyyy-MM-dd}}","playtime":3600},{"date":"{{today.AddDays(-6):yyyy-MM-dd}}","playtime":1800},{"date":"{{today.AddDays(-7):yyyy-MM-dd}}","playtime":9000}]}
                 """;
 
-            var columns = (await LoadAsync(hub, "home")).Blocks.OfType<HubChart>().Single().Columns;
+            var columns = (await LoadAsync(hub, "stats", Query("period", "7d"))).Blocks.OfType<HubChart>().Single().Columns;
 
-            Assert.Equal(14, columns.Count);
+            Assert.Equal(7, columns.Count);
             Assert.Equal(HubFormat.MaxBarHeight, columns[^1].BarHeight);
             Assert.Equal(HubFormat.MaxBarHeight / 2, columns[0].BarHeight);
             Assert.Single(columns, c => c.Value.Length > 0);
@@ -638,7 +718,7 @@ namespace GsPlugin.Tests {
             await view.OnActivatedAsync();
             var opened = 0;
             foreach (var (page, key, value) in new[] {
-                ("home", "", ""), ("library", "", ""), ("lists", "", ""), ("lists", "list", "wishlist"), ("universe", "", ""), ("social", "", ""),
+                ("home", "", ""), ("stats", "view", "charts"), ("stats", "view", "tables"), ("stats", "view", "sessions"), ("timeline", "layout", "calendar"), ("timeline", "layout", "covers"), ("library", "", ""), ("lists", "", ""), ("lists", "list", "wishlist"), ("universe", "", ""), ("social", "", ""),
                 ("social", "view", "coop"), ("settings", "", ""), ("settings", "section", "profile"), ("settings", "section", "playing"),
                 ("settings", "section", "ai"), ("settings", "section", "data"), ("wrapped", "", "")
             }) {
@@ -651,10 +731,10 @@ namespace GsPlugin.Tests {
                 // Only actions that open a detail page send nothing, so every other one is left alone.
                 var root = view.Query;
                 var content = Assert.IsType<HubContent>(view.DataContext);
-                var actions = content.Blocks.OfType<HubRows>().SelectMany(b => b.Rows).SelectMany(r => (r.Actions ?? []).Append(r.Open))
+                var actions = content.Lists.SelectMany(b => b.Rows).SelectMany(r => (r.Actions ?? []).Append(r.Open))
                     .Concat(content.Blocks.OfType<HubButtons>().SelectMany(b => b.Actions))
                     .OfType<HubAction>()
-                    .Where(a => a.Label is LocId.hub_edit or LocId.hub_lists_new or LocId.hub_lists_edit or LocId.hub_lists_add_game or LocId.hub_import or LocId.hub_deals or "Hades" or "Portal")
+                    .Where(a => a.Label is LocId.hub_edit or LocId.hub_lists_new or LocId.hub_lists_edit or LocId.hub_lists_add_game or LocId.hub_import or LocId.hub_deals or LocId.hub_tonight or LocId.hub_home_customize or "Hades" or "Portal")
                     .ToList();
                 foreach (var action in actions) {
                     await view.RunActionAsync(action);
@@ -859,7 +939,9 @@ namespace GsPlugin.Tests {
 
             var blocks = (await LoadAsync(hub, "home")).Blocks;
             Assert.Collection(blocks,
+                b => Assert.IsType<HubText>(b),
                 b => Assert.IsType<HubTiles>(b),
+                b => Assert.IsType<HubButtons>(b),
                 b => Assert.Equal(LocId.hub_home_no_playtime, Assert.IsType<HubText>(b).Text));
         }
 
