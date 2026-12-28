@@ -22,6 +22,9 @@ namespace GsPlugin.View {
     /// <summary>A table that sorts by the column the user selects. The first column takes the free space.</summary>
     internal sealed record HubTable(string? Title, IReadOnlyList<string> Columns, IReadOnlyList<HubLine> Lines) {
         public bool HasData => Lines.Count > 0;
+
+        /// <summary>Otherwise a long table starts with its first lines.</summary>
+        public bool ShowsAll { get; init; }
     }
 
     /// <summary>Colors of <see cref="HubPlotPen"/> for elements in XAML, by their number.</summary>
@@ -314,7 +317,7 @@ namespace GsPlugin.View {
             }
 
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var lines = Ordered().Take(_showsAll ? int.MaxValue : FirstLines).ToList();
+            var lines = Ordered().Take(_showsAll || data.ShowsAll ? int.MaxValue : FirstLines).ToList();
             foreach (var line in lines) {
                 var row = RowDefinitions.Count;
                 RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

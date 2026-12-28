@@ -435,6 +435,8 @@
                     </StackPanel>
                     <ItemsControl Grid.Column="3" Margin="16,0,-8,0" VerticalAlignment="Center" ItemsSource="{Binding SideActions, Mode=OneTime}" Focusable="False"
                                   ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource HorizontalPanel}"/>
+                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Margin="8,0,-8,0" VerticalAlignment="Center" Content="&#xE712;" ToolTip="{loc:LocalizedString hub_library_options}" Click="CoverMenu_Click"
+                            Visibility="{Binding HasMenu, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
                     <Button x:Name="Toggle" Grid.Column="4" Style="{StaticResource IconButton}" FontSize="11" Margin="8,0,-6,0" VerticalAlignment="Center" Content="&#xE70D;" ToolTip="{loc:LocalizedString hub_show_more}" Click="Expand_Click"
                             Visibility="{Binding CanExpand, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
                 </Grid>
@@ -576,6 +578,7 @@
                                        Visibility="{Binding Title, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
                             <TextBlock Text="{Binding Detail, Mode=OneTime}" Style="{StaticResource Body}" Opacity="0.8"
                                        Visibility="{Binding Detail, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
+                            <ItemsControl Margin="0,8,0,-6" ItemsSource="{Binding Badges, Mode=OneTime}" ItemTemplate="{StaticResource BadgeTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"/>
                             <ItemsControl Margin="0,14,0,0" ItemsSource="{Binding HeroActions, Mode=OneTime}" Focusable="False"
                                           ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource WrappingPanel}"/>
                         </StackPanel>
@@ -699,6 +702,10 @@
                             Content="{Binding Label, Mode=OneTime}" Click="Action_Click"/>
                 </StackPanel>
             </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type view:HubSelection}">
+            <TextBlock Style="{StaticResource Section}" Text="{Binding Text}"/>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type view:HubUniverse}">
@@ -882,7 +889,7 @@
                             <StackPanel x:Name="SearchPanel" Margin="0,0,12,16">
                                 <TextBlock Style="{StaticResource Muted}" Text="{loc:LocalizedString hub_search_hint}" Margin="0,0,0,4"/>
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBox x:Name="SearchBox" Width="220" MinHeight="32" MaxLength="100" VerticalContentAlignment="Center" KeyDown="SearchBox_KeyDown"/>
+                                    <TextBox x:Name="SearchBox" Width="220" MinHeight="32" MaxLength="100" VerticalContentAlignment="Center" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged"/>
                                     <Button Style="{StaticResource IconButton}" Margin="4,0,0,0" Content="&#xE721;" ToolTip="{loc:LocalizedString hub_search}" Click="Search_Click"/>
                                 </StackPanel>
                             </StackPanel>

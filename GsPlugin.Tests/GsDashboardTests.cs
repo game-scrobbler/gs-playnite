@@ -814,13 +814,13 @@ namespace GsPlugin.Tests {
             var game = await query.Current.Load!(hub, query.Current, CancellationToken.None);
 
             var form = game.Blocks.OfType<HubForm>().Single();
-            Assert.Equal(["in_progress", "8"], form.Fields.Select(f => f.Text));
+            Assert.Equal(["in_progress", "8", "0"], form.Fields.Select(f => f.Text));
             form.Fields[0].Choice = "beaten";
             form.Fields[1].Choice = string.Empty;
             await form.Submit.Run(CancellationToken.None);
-            Assert.Equal(("PATCH /api/games/by-id/8/user-state", """{"completionStatus":"beaten","userRating":null}"""), hub.Requests[^1]);
+            Assert.Equal(("PATCH /api/games/by-id/8/user-state", """{"completionStatus":"beaten","userRating":null,"backlogPriority":0}"""), hub.Requests[^1]);
 
-            var deals = game.Blocks.OfType<HubRows>().Single(r => r.Title == LocId.hub_deals).Rows;
+            var deals = game.Lists.Single(r => r.Title == LocId.hub_deals).Rows;
             Assert.Equal([1, 0], deals.Select(d => d.Actions!.Count));
         }
 

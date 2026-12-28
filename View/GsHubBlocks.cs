@@ -68,6 +68,7 @@ namespace GsPlugin.View {
         private HubQuery? _parent;
         private HubQuery? _detail;
         private HubAction? _next;
+        private string _search = string.Empty;
 
         /// <summary>Set on a detail page. A tab uses its <see cref="HubPage"/> instead.</summary>
         public string? Title { get; private init; }
@@ -100,7 +101,19 @@ namespace GsPlugin.View {
         }
 
         public int Offset { get; set; }
-        public string Search { get; set; } = string.Empty;
+
+        public string Search {
+            get => _search;
+            set {
+                if (_search != value) {
+                    _search = value;
+                    Picked.Clear();
+                }
+            }
+        }
+
+        /// <summary>The games to change at once. Another selection of games starts over.</summary>
+        public HashSet<string> Picked { get; } = [];
 
         public string Get(string key, string fallback = "") => _values.GetValueOrDefault(key, fallback);
 
@@ -112,7 +125,14 @@ namespace GsPlugin.View {
 
             _values[key] = value;
             Offset = 0;
+            Picked.Clear();
             return true;
+        }
+
+        /// <summary>Like <see cref="Set"/>, for what does not change which games are shown.</summary>
+        public void Pick(string key, string value) {
+            _values[key] = value;
+            Picked.Clear();
         }
     }
 
@@ -220,6 +240,7 @@ namespace GsPlugin.View {
         bool IsGame = false) : INotifyPropertyChanged {
         private const int CoverWidth = 300;
         private const int ThumbnailWidth = 80;
+        private const int MaxSideActions = 3;
 
         private ImageSource? _image;
         private bool _isRequested;
@@ -322,7 +343,8 @@ namespace GsPlugin.View {
         public bool HasActions => Actions is { Count: > 0 };
 
         /// <summary>Beside the text, or below it where they would leave no room for it.</summary>
-        public IReadOnlyList<HubAction>? SideActions => IsCard ? null : Actions;
+        public IReadOnlyList<HubAction>? SideActions => IsCard || HasMenu ? null : Actions;
+        public bool HasMenu => !IsCard && Actions?.Count > MaxSideActions;
         public IReadOnlyList<HubAction>? LowerActions => IsCard ? Actions : null;
         public bool IsCard { get; internal set; }
 

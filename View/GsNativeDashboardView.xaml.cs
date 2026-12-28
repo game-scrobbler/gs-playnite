@@ -11,6 +11,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
 using GsPlugin.Models;
@@ -49,6 +50,7 @@ namespace GsPlugin.View {
         private readonly Action _syncLibrary;
         private readonly Action _openSettings;
         private readonly Func<string, string?>? _findCover;
+        private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
         private readonly Dictionary<string, HubQuery> _queries = [];
         private readonly HashSet<string> _webTabs = [];
         private readonly ObservableCollection<ChatMessage> _chat = [];
@@ -73,6 +75,7 @@ namespace GsPlugin.View {
             _syncLibrary = syncLibrary;
             _openSettings = openSettings;
             _findCover = findCover;
+            _searchDelay.Tick += (_, _) => Search();
             ChatList.ItemsSource = _chat;
             ChatPrompts.ItemsSource = GsHubPages.PickChatPrompts();
             Navigation.ItemsSource = GsHubPages.Create();
@@ -105,6 +108,7 @@ namespace GsPlugin.View {
 
         public void Dispose() {
             IsDisposed = true;
+            _searchDelay.Stop();
             _load?.Cancel();
             _chatRequest?.Cancel();
             CloseWebTab();
@@ -138,7 +142,11 @@ namespace GsPlugin.View {
             SyncStatusText.Text = GsPluginSettingsViewModel.LastSyncStatus;
             BackButton.Visibility = Visible(query.IsDetail && !web);
             SearchPanel.Visibility = Visible(!web && !chat && (query.IsDetail ? query.HasSearch : page.HasSearch));
-            SearchBox.Text = query.Search;
+            _searchDelay.Stop();
+            if (SearchBox.Text.Trim() != query.Search) {
+                SearchBox.Text = query.Search;
+            }
+
             NativeActions.Visibility = Visible(!web);
             RefreshButton.Visibility = Visible(!chat);
             NewChatButton.Visibility = Visible(chat);
@@ -235,7 +243,16 @@ namespace GsPlugin.View {
             }
         }
 
+        /// <summary>Searches once the user stops typing.</summary>
+        private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) {
+            _searchDelay.Stop();
+            if (SearchBox.Text.Trim() != Query.Search) {
+                _searchDelay.Start();
+            }
+        }
+
         private void Search() {
+            _searchDelay.Stop();
             Query.Search = SearchBox.Text.Trim();
             Query.Offset = 0;
             Observe(ShowPageAsync());

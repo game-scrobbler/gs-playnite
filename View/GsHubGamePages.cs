@@ -10,7 +10,7 @@ using GsPlugin.Api;
 using Playnite;
 
 namespace GsPlugin.View {
-    /// <summary>One game, deals, the universe graph, saved chats and the AI terms.</summary>
+    /// <summary>Deals, the universe graph, saved chats and the AI terms.</summary>
     internal static partial class GsHubPages {
         internal const string ChatView = "view";
         internal const string ChatHistory = "history";
@@ -21,118 +21,6 @@ namespace GsPlugin.View {
         private static readonly string[] CompletionStatuses = ["not_started", "in_progress", "beaten", "completed", "shelved", "dropped"];
 
         internal static string ConversationUrl(string id) => $"{ConversationsUrl}/{Uri.EscapeDataString(id)}";
-
-        internal static async Task<HubContent> LoadGameAsync(IGsHubClient hub, HubQuery query, string id, CancellationToken ct) {
-            var stateUrl = $"/api/games/by-id/{id}/user-state";
-            var libraryTask = GetAsync(hub, Url("library", ("gameIds", id), ("includeHidden", "true")), ct);
-            var stateTask = TryGetAsync(hub, stateUrl, ct);
-            var sessionsTask = TryGetAsync(hub, Url("hub/sessions", ("gameId", id), ("limit", "10")), ct);
-            var achievementsTask = TryGetAsync(hub, Url("hub/achievements", ("gameId", id), ("limit", "50")), ct);
-            var dealsTask = TryGetAsync(hub, Url("hub/deals", ("gameId", id)), ct);
-            var listsTask = TryGetAsync(hub, "hub/lists", ct);
-            var membershipTask = TryGetAsync(hub, Url("hub/lists/membership", ("gameIds", id)), ct);
-            await Task.WhenAll(libraryTask, stateTask, sessionsTask, achievementsTask, dealsTask, listsTask, membershipTask);
-
-            var body = libraryTask.Result;
-            var game = body.Items("games").FirstOrDefault();
-            var state = stateTask.Result;
-            var content = new HubContent();
-            var inLibrary = state.Flag("inLibrary");
-            var isFavorite = state.Flag("isFavorite");
-            var isHidden = state.Flag("isHidden");
-            content.Blocks.Add(new HubRows(null, [new HubRow(
-                query.Title ?? string.Empty,
-                Join(Texts(game, "developers"), Texts(game, "genres"), Texts(game, "themes")),
-                Status(state.Str("completionStatus")),
-                Cover(body, game.Str("imageGameId") ?? id),
-                GsHubShell.Actions(
-                    inLibrary ? Change(hub, isFavorite ? Loc.hub_action_unfavorite() : Loc.hub_action_favorite(), HttpMethod.Patch, $"hub/library/{id}/favorite", new { isFavorite = !isFavorite }) : null,
-                    inLibrary ? Change(hub, isHidden ? Loc.hub_action_unhide() : Loc.hub_action_hide(), HttpMethod.Patch, $"hub/library/{id}/hidden", new { isHidden = !isHidden }) : null,
-                    GamePage(game)),
-                IsGame: true)], string.Empty, HubLayout.Hero));
-            content.Blocks.Add(new HubTiles(GameTiles(game, state).ToList()));
-
-            if (inLibrary) {
-                var status = new HubField(Loc.hub_filter_status(), state.Str("completionStatus") ?? string.Empty) {
-                    Options = [new(string.Empty, Loc.hub_none()), .. CompletionStatuses.Select(s => new HubOption(s, Status(s)))]
-                };
-                var rating = new HubField(Loc.hub_game_rating(), state.Str("userRating") ?? string.Empty) {
-                    Options = [new(string.Empty, Loc.hub_none()), .. Enumerable.Range(1, 10).Select(r => new HubOption(Text(r), Text(r)))]
-                };
-                content.Blocks.Add(new HubForm(Loc.hub_game_yours(), [status, rating], Submit(hub, Loc.hub_save(), HttpMethod.Patch, stateUrl, () => new {
-                    completionStatus = status.Text.Length == 0 ? null : status.Text,
-                    userRating = int.TryParse(rating.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var stars) ? stars : (int?)null
-                })));
-            }
-
-            var member = membershipTask.Result.At("membership").At(id);
-            var inLists = member.ValueKind == JsonValueKind.Array
-                ? member.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.String).Select(s => s.GetString()).ToHashSet()
-                : [];
-            var lists = listsTask.Result.Items("lists")
-                .Where(l => !l.Flag("isSmart") && l.Str("slug") != null)
-                .Select(l => (name: l.Str("name") ?? string.Empty, slug: l.Str("slug")!))
-                .Select(l => new HubRow(l.name, inLists.Contains(l.slug) ? Loc.hub_game_in_list() : null, Actions: [
-                    inLists.Contains(l.slug)
-                        ? Change(hub, Loc.hub_action_remove(), HttpMethod.Delete, $"{ListUrl(l.slug)}/items/{id}")
-                        : Change(hub, Loc.hub_add(), HttpMethod.Post, $"{ListUrl(l.slug)}/items", new { gameIds = new[] { long.Parse(id, CultureInfo.InvariantCulture) } })
-                ])).ToList();
-            if (lists.Count > 0) {
-                content.Blocks.Add(new HubRows(Loc.hub_tab_lists(), lists, string.Empty));
-            }
-
-            AddRows(content, Loc.hub_deals(), dealsTask.Result.Items("deals").Select(d => DealRow(query, d, d.Str("storeName") ?? string.Empty, null) with { Open = null, IsGame = false }));
-            AddRows(content, Loc.hub_home_recent_sessions(), sessionsTask.Result.Items("sessions").Select(s => SessionRow(query, s) with {
-                Title = HubFormat.DateAndTime(s.Date("startedAt")),
-                Detail = HubFormat.Platform(s.Str("platform")),
-                Open = null,
-                IsGame = false
-            }));
-            AddRows(content, Loc.hub_tab_achievements(), achievementsTask.Result.Items("achievements").Select(AchievementRow));
-            return content;
-        }
-
-        private static void AddRows(HubContent content, string title, IEnumerable<HubRow> rows) {
-            var list = rows.ToList();
-            if (list.Count > 0) {
-                content.Blocks.Add(new HubRows(title, list, string.Empty));
-            }
-        }
-
-        private static string Texts(JsonElement element, string path) =>
-            string.Join(", ", element.Items(path)
-                .Select(i => i.ValueKind == JsonValueKind.String ? i.GetString() : i.Str("name"))
-                .Where(t => !string.IsNullOrEmpty(t))
-                .Take(4));
-
-        /// <summary>The public page, which also has related games and add-ons.</summary>
-        private static HubAction? GamePage(JsonElement game) =>
-            game.Str("slug") is { Length: > 0 } slug
-                ? GsHubShell.Browse(Loc.hub_game_public_page(), $"{GsHubShell.Site}/games/{Uri.EscapeDataString(slug)}")
-                : null;
-
-        private static IEnumerable<HubTile> GameTiles(JsonElement game, JsonElement state) {
-            yield return new(Loc.hub_sort_playtime(), HubFormat.Duration(game.Num("totalPlaytime") ?? state.Num("totalPlaytimeSec")));
-            yield return new(Loc.hub_game_play_count(), HubFormat.Number(game.Num("playCount") ?? state.Num("playCount")));
-            if ((game.Date("lastPlayedAt") ?? state.Date("lastPlayedAt")) is { } played) {
-                yield return new(Loc.hub_sort_last_played(), HubFormat.Date(played));
-            }
-
-            var total = game.Num("achievementsTotal") ?? state.Num("achievementsTotal") ?? 0;
-            if (total > 0) {
-                yield return new(Loc.hub_tab_achievements(), $"{HubFormat.Number(game.Num("achievementsUnlocked") ?? state.Num("achievementsUnlocked"))} / {HubFormat.Number(total)}");
-            }
-
-            foreach (var (label, path) in new[] {
-                (Loc.hub_game_main_story(), "mainStoryHours"),
-                (Loc.hub_game_completionist(), "completionistHours"),
-                (Loc.hub_game_community(), "communityPlaytimeHours")
-            }) {
-                if (game.Num(path) is > 0 and var hours) {
-                    yield return new(label, HubFormat.Hours(hours));
-                }
-            }
-        }
 
         private static async Task<HubContent> LoadDealsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var body = await GetAsync(hub, "hub/deals?limit=50", ct);

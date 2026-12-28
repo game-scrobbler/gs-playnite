@@ -78,6 +78,7 @@ GsPlugin.cs              — Entry point (namespace: GsPlugin); extends Plugin (
 │   ├── GsHubPlanning.cs              — Play queue, tonight and Home layout: saved per account on the server (P11)
 │   ├── GsHubCharts.cs                — Charts that draw themselves in the theme's colors (P11)
 │   ├── GsHubControls.cs              — Markdown and sortable table blocks (P11)
+│   ├── GsHubLibraryPage.cs, GsHubGamePage.cs — Library with filters, saved views and selection, and one game (partial GsHubPages)
 │   ├── GsHubAiPages.cs, GsHubWrappedPage.cs — Dossier, Roast, Recommendations and Wrapped (partial GsHubPages)
 │   ├── GsHubBoard.cs, GsHubStory.cs  — The Dossier's evidence board and the slides of a story (P11)
 │   ├── GsHubUniverse.cs, GsHubUniverseView.cs — Universe map layout and its interactive view (P11)
