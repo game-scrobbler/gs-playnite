@@ -138,20 +138,14 @@ namespace GsPlugin.Tests {
         }
 
         // ──────────────────────────────────────────────────────────
-        // Cross-repo hash contract (golden vectors)
+        // Hash contract (golden vectors)
         //
-        // GsHashUtils.ComputeGameMetadataHash / ComputeLibraryHash must produce
-        // byte-identical output to the backend's computeGameMetadataHashV3 /
-        // createLibraryHashV3 (the backend's playnite hashUtils.ts). The expected
-        // values below match the backend's golden vectors in its
-        // hashUtils.test.ts. If either side changes field
-        // order, null handling, separators, or date formatting, one of these
-        // assertions fails before the divergence ships and causes permanent
-        // force-full-sync loops in production.
+        // GsHashUtils.ComputeGameMetadataHash / ComputeLibraryHash are part of
+        // the API contract. If a change touches field order, null handling,
+        // separators, or date formatting, one of these assertions fails before
+        // the divergence ships and causes permanent force-full-sync loops.
         //
-        // Note: this plugin only implements the slim v3 recipe. The v2 26-field
-        // hash was removed in the v3 migration; the backend retains it solely for its
-        // still-live v2 endpoints, so the v2 golden vectors are asserted there.
+        // Note: this plugin only implements the slim v3 recipe.
         // ──────────────────────────────────────────────────────────
 
         /// <summary>

@@ -43,7 +43,7 @@ namespace GsPlugin.Tests {
 
         [Theory]
         [InlineData(HttpStatusCode.NotFound, "{\"success\":false,\"code\":\"QUEUE_JOB_NOT_FOUND\"}", true)]
-        // The server's old answer to both a missing job and a failed Redis lookup.
+        // A 404 without the code does not confirm that the job is gone.
         [InlineData(HttpStatusCode.NotFound, "{\"success\":false,\"error\":\"Queue item not found\"}", false)]
         [InlineData(HttpStatusCode.NotFound, "<html>not found</html>", false)]
         [InlineData(HttpStatusCode.NotFound, "", false)]
@@ -329,7 +329,7 @@ namespace GsPlugin.Tests {
                     session_id = null
                 });
 
-                // Null session_id is allowed — backend uses name-based matching (Strategy 2)
+                // Null session_id is allowed when the game name is sent.
                 Assert.NotNull(result);
                 Assert.True(handler.CallCount > 0);
                 Assert.Contains("\"game_name\":\"Test Game\"", handler.LastRequestBody ?? "");
@@ -377,9 +377,8 @@ namespace GsPlugin.Tests {
                 };
                 var client = new GsApiClient(new HttpClient(handler));
 
-                // The application-stopped payload: no game_name, and a session the
-                // server may have never opened. started_at plus game_id is exact, so
-                // this is no longer the "match an arbitrary open session" case.
+                // The application-stopped payload: no game_name and no session_id.
+                // started_at plus game_id identifies the session exactly.
                 var result = await client.FinishGameSession(new ScrobbleFinishReq {
                     user_id = "user-1",
                     game_id = "game-guid-1",
@@ -408,8 +407,7 @@ namespace GsPlugin.Tests {
                     finished_at = "2026-01-01T11:00:00+02:00"
                 });
 
-                // Nothing exact to match on: sending would let the backend close
-                // whichever session it guessed at.
+                // Nothing identifies the session, so nothing may be sent.
                 Assert.Null(result);
                 Assert.Equal(0, handler.CallCount);
             }

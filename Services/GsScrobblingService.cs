@@ -439,16 +439,14 @@ namespace GsPlugin.Services {
         /// <summary>
         /// Maps a Playnite Game to the slim v3 sync DTO.
         /// Genre/theme/company/score/release-date metadata is intentionally
-        /// not mapped — see backend ADR-011.
+        /// not mapped: it is not part of the contract.
         /// </summary>
         private GameSyncDto MapGameToDto(Playnite.SDK.Models.Game g, bool syncAchievements) {
             var achievementCounts = syncAchievements
                 ? _achievementHelper.GetCounts(g.Id)
                 : null;
 
-            // v3 slim DTO — IGDB owns genre/theme/company/score/release-date
-            // metadata server-side, so we only ship identity, activity, and
-            // per-user state fields. See backend ADR-011.
+            // v3 slim DTO: identity, activity, and per-user state fields only.
             return new GameSyncDto {
                 game_id = g.GameId,
                 plugin_id = g.PluginId.ToString(),
@@ -530,11 +528,10 @@ namespace GsPlugin.Services {
         private const int V4FullSyncMaxChunkBytes = 5 * 1024 * 1024;
 
         /// <summary>
-        /// Splits v4 items by both the negotiated item limit and the backend's UTF-8 JSON
-        /// payload limit. The backend measures JSON.stringify(items), so measuring the array
-        /// rather than the enclosing request keeps this calculation aligned with its contract.
-        /// System.Text.Json can escape more non-ASCII characters than JSON.stringify, which
-        /// only makes this client-side calculation conservatively larger.
+        /// Splits v4 items by both the negotiated item limit and the UTF-8 JSON payload limit.
+        /// The limit applies to the serialized items array, not the enclosing request.
+        /// System.Text.Json can escape more non-ASCII characters than other serializers, which
+        /// only makes this calculation conservatively larger.
         /// </summary>
         internal static List<List<TItem>> CreateV4FullSyncChunks<TItem>(
             List<TItem> items,
@@ -1221,7 +1218,7 @@ namespace GsPlugin.Services {
                 if (!IsCurrentIdentity(installId, generation)) return SyncLibraryResult.Error;
 
                 // If only integration accounts changed (no library diff), still send the request
-                // with empty diff so the backend can process the new accounts.
+                // with empty diff so the new accounts are uploaded.
                 if (added.Count == 0 && updated.Count == 0 && removed.Count == 0 && !accountsChanged) {
                     _logger.Info("Library diff is empty — skipping.");
                     GsDataManager.MutateAndSave(d => d.LastLibraryHash = libraryHash);
@@ -1246,7 +1243,7 @@ namespace GsPlugin.Services {
                     base_snapshot_hash = GsDataManager.Data.LastLibraryHash ?? "",
 
                     // libraryHash is computed over the current (post-diff) library, so it is
-                    // the exact baseline for the server to store — no DB reconstruction needed.
+                    // the exact baseline for the next diff.
                     result_snapshot_hash = libraryHash,
                     flags = GsDataManager.Data.Flags.ToArray(),
                     integration_accounts = integrationAccounts.Count > 0 ? integrationAccounts : null
