@@ -205,7 +205,7 @@ namespace GsPlugin.View {
             .GroupBy(e => DateOnly.FromDateTime(e.Date("timestamp")!.Value.LocalDateTime))
             .OrderByDescending(g => g.Key)
             .SelectMany(g => DayEntries(query, g).Select(e => e.row.IsGame
-                ? e.row with { Title = g.Key.ToString("D", CultureInfo.CurrentCulture), Open = null, IsGame = false, Mark = new("\uE768", e.kind) }
+                ? e.row with { Title = g.Key.ToString("D", Loc.Culture), Open = null, IsGame = false, Mark = new("\uE768", e.kind) }
                 : e.row with { Detail = Join(g.Key.ToString("d", CultureInfo.CurrentCulture), e.row.Detail), Open = null }));
 
         private static async Task AddRelatedAsync(HubContent content, IGsHubClient hub, HubQuery query, JsonElement detail, JsonElement related, CancellationToken ct) {

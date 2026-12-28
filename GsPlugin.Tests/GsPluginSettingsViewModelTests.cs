@@ -6,6 +6,7 @@ namespace GsPlugin.Tests {
     [Collection("StaticManagerTests")]
     public class GsPluginSettingsViewModelTests : IDisposable {
         private readonly TempPluginDir _temp;
+        private readonly PlayniteLanguage _language = PlayniteLanguage.Use("en_US");
 
         public GsPluginSettingsViewModelTests() {
             _temp = TempPluginDir.CreateWithDataManager();
@@ -13,6 +14,7 @@ namespace GsPlugin.Tests {
 
         public void Dispose() {
             _temp.Dispose();
+            _language.Dispose();
         }
 
         private static void SetSyncData(DateTime? lastSyncAt, int? lastSyncGameCount) {

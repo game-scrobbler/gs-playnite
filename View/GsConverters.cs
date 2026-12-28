@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
+using Playnite;
 
 namespace GsPlugin.View {
     /// <summary>Whether there is a value at all, for triggers.</summary>
@@ -27,5 +28,18 @@ namespace GsPlugin.View {
             // One-way only: nothing meaningful to write back to the source string.
             return Binding.DoNothing;
         }
+    }
+
+    /// <summary>The saved theme value in the user's language.</summary>
+    [ValueConversion(typeof(string), typeof(string))]
+    public class ThemeNameConverter : IValueConverter {
+        public object? Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch {
+            "Dark" => Loc.theme_dark(),
+            "Light" => Loc.theme_light(),
+            "System" => Loc.theme_system(),
+            _ => value
+        };
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
     }
 }

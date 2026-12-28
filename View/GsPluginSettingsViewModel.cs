@@ -38,8 +38,8 @@ namespace GsPlugin.Models {
 
         public static bool IsLinked => GsDataManager.IsAccountLinked;
         public static string ConnectionStatus => IsLinked
-            ? "Connected to GameScrobbler"
-            : "Disconnected";
+            ? Loc.connection_status_connected()
+            : Loc.connection_status_disconnected();
         public static bool ShowLinkingControls => !IsLinked;
 
         /// <summary>True when the install has a server-issued auth token.</summary>
@@ -62,10 +62,10 @@ namespace GsPlugin.Models {
                 var syncAt = GsDataManager.Data.LastSyncAt;
                 var count = GsDataManager.Data.LastSyncGameCount;
                 if (syncAt == null || count == null)
-                    return "Never synced";
+                    return Loc.never_synced();
 
                 var ago = GsTime.FormatElapsed(DateTime.UtcNow - syncAt.Value);
-                return $"Last synced: {count.Value:N0} games · {ago}";
+                return Loc.last_synced_format(count.Value.ToString("N0"), ago);
             }
         }
 
@@ -255,7 +255,7 @@ namespace GsPlugin.Models {
             try {
                 var result = await _linkingService.UnlinkAccountAsync();
                 if (result.Success) {
-                    Settings.LinkStatusMessage = "Account disconnected.";
+                    Settings.LinkStatusMessage = Loc.status_disconnected();
                 }
                 else if (result.ErrorMessage != "Cancelled") {
                     Settings.LinkStatusMessage = result.ErrorMessage;
@@ -264,7 +264,7 @@ namespace GsPlugin.Models {
             catch (Exception ex) {
                 GsLogger.Error("Unhandled exception in UnlinkAccount", ex);
                 GsSentry.CaptureException(ex, "Unhandled exception in UnlinkAccount");
-                Settings.LinkStatusMessage = $"Error: {ex.Message}";
+                Settings.LinkStatusMessage = Loc.error_format(ex.Message);
             }
         }
 
@@ -289,7 +289,7 @@ namespace GsPlugin.Models {
         /// <returns>True if token is valid, false otherwise.</returns>
         private bool ValidateLinkToken() {
             if (string.IsNullOrWhiteSpace(Settings.LinkToken)) {
-                Settings.LinkStatusMessage = "Please enter a token";
+                Settings.LinkStatusMessage = Loc.please_enter_token();
                 return false;
             }
 
@@ -301,23 +301,23 @@ namespace GsPlugin.Models {
         /// </summary>
         private async Task PerformLinking() {
             Settings.IsLinking = true;
-            Settings.LinkStatusMessage = "Verifying token...";
+            Settings.LinkStatusMessage = Loc.verifying_token();
             bool preserveToken = false;
 
             try {
                 var result = await _linkingService.LinkAccountAsync(Settings.LinkToken, LinkingContext.ManualSettings);
 
                 if (result.Success) {
-                    Settings.LinkStatusMessage = "Successfully linked account!";
+                    Settings.LinkStatusMessage = Loc.link_success();
 
                     // Note: OnLinkingStatusChanged() is already called inside LinkAccountAsync
                 }
                 else if (result.IsTokenExpiry) {
-                    Settings.LinkStatusMessage = "Token expired — click \"Open website to link\" to get a new one.";
+                    Settings.LinkStatusMessage = Loc.status_token_expired();
                 }
                 else if (result.IsNetworkError) {
                     preserveToken = true;
-                    Settings.LinkStatusMessage = $"{result.ErrorMessage} Click \"Link Account\" to retry.";
+                    Settings.LinkStatusMessage = Loc.network_error_retry_format(result.ErrorMessage);
                 }
                 else {
                     Settings.LinkStatusMessage = result.ErrorMessage;
@@ -325,7 +325,7 @@ namespace GsPlugin.Models {
             }
             catch (Exception ex) {
                 preserveToken = true;
-                Settings.LinkStatusMessage = $"Error: {ex.Message} Click \"Link Account\" to retry.";
+                Settings.LinkStatusMessage = Loc.error_retry_format(ex.Message);
             }
             finally {
                 Settings.IsLinking = false;
@@ -376,7 +376,7 @@ namespace GsPlugin.Models {
                 return;
             }
 
-            Settings.TokenCountdown = $"Token expires in ~{(int)remaining.TotalMinutes}:{remaining.Seconds:D2}";
+            Settings.TokenCountdown = Loc.token_countdown_format(((int)remaining.TotalMinutes).ToString(), remaining.Seconds.ToString("D2"));
         }
 
         #endregion
@@ -389,7 +389,7 @@ namespace GsPlugin.Models {
         public async Task DeleteMyData() {
             try {
                 Settings.IsDeleting = true;
-                Settings.DeleteStatusMessage = "Requesting data deletion...";
+                Settings.DeleteStatusMessage = Loc.deleting_requesting();
 
                 // Deletion is strictly token-authenticated. If startup registration failed
                 // (e.g. transient network error), the local token stays empty for the whole
@@ -430,17 +430,17 @@ namespace GsPlugin.Models {
                     OnLinkingStatusChanged();
                 }
                 else if (result != null && result.rateLimited) {
-                    Settings.DeleteStatusMessage = "Too many deletion requests. Please wait 15 minutes and try again.";
+                    Settings.DeleteStatusMessage = Loc.delete_rate_limited();
                 }
                 else if (result != null && result.authFailed) {
                     Settings.DeleteStatusMessage = Loc.delete_auth_failed();
                 }
                 else {
-                    Settings.DeleteStatusMessage = "Failed to request data deletion. Please try again later.";
+                    Settings.DeleteStatusMessage = Loc.delete_failed();
                 }
             }
             catch (Exception ex) {
-                Settings.DeleteStatusMessage = "An error occurred. Please try again later.";
+                Settings.DeleteStatusMessage = Loc.delete_error();
                 GsLogger.Error("Error requesting data deletion", ex);
                 GsSentry.CaptureException(ex, "Error requesting data deletion");
             }

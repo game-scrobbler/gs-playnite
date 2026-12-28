@@ -79,7 +79,7 @@ namespace GsPlugin.View {
         private static List<HubBar> WrappedBars(JsonElement data, string path, string name, int limit = 10) => HubFormat.Bars(
             data.Items(path).Select(i => (name == "platform" ? HubFormat.Platform(i.Str(name)) : i.Str(name), i.Num("playtimeHours") ?? 0)), HubFormat.Hours, limit).ToList();
 
-        private static string Month(int month) => CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(month);
+        private static string Month(int month) => Loc.Culture.DateTimeFormat.GetMonthName(month);
 
         /// <summary>The server names months and weekdays in English.</summary>
         private static string? Localized(string? name) {
@@ -90,7 +90,7 @@ namespace GsPlugin.View {
             }
 
             var day = Array.FindIndex(english.DayNames, d => string.Equals(d, name, StringComparison.OrdinalIgnoreCase));
-            return day >= 0 ? CultureInfo.CurrentCulture.DateTimeFormat.DayNames[day] : name;
+            return day >= 0 ? Loc.Culture.DateTimeFormat.DayNames[day] : name;
         }
 
         private static List<(int month, double hours)> Months(JsonElement data) => data.Items("monthlyPlaytime")
@@ -443,7 +443,7 @@ namespace GsPlugin.View {
             var first = DateTime.TryParseExact(recap.Str("earliestMonth"), "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var earliest) ? earliest : new DateTime(now.Year, now.Month, 1);
             var months = new List<HubOption>();
             for (var m = new DateTime(now.Year, now.Month, 1); m >= first && months.Count < 120; m = m.AddMonths(-1)) {
-                months.Add(new(m.ToString("yyyy-MM", CultureInfo.InvariantCulture), m.ToString("MMMM yyyy", CultureInfo.CurrentCulture)));
+                months.Add(new(m.ToString("yyyy-MM", CultureInfo.InvariantCulture), m.ToString("MMMM yyyy", Loc.Culture)));
             }
 
             if (months.All(m => m.Value != month)) {

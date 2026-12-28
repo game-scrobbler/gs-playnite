@@ -1123,3 +1123,12 @@ delete_already_done = Your data has already been deleted. The plugin is now disa
 delete_auth_failed = This installation couldn't be verified. Reconnect your account, then try deleting again.
 data_unreadable = Game Scrobbler could not read its saved data and is disabled for this session. The file was left untouched at { $path } so it can be repaired or removed.
 dashboard_profile_failed = Game Scrobbler could not open a private browser profile for the dashboard, so it was not loaded. Restart Playnite to try again.
+
+# The code of the language of this file, not a text to translate
+language_code = en
+link_opted_out = Plugin is disabled. Opt back in to link your account.
+dashboard_load_failed = Failed to load the Game Scrobbler dashboard. Please try again later.
+dashboard_webview_missing = Failed to load the Game Scrobbler dashboard. The WebView2 runtime may not be installed.
+theme_dark = Dark
+theme_light = Light
+theme_system = System

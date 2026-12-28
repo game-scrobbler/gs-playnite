@@ -196,7 +196,7 @@ namespace GsPlugin.View {
             if (summary.Num("mostPlayedDayOfWeek") is >= 0 and <= 6 and var day) {
                 yield return new(Loc.hub_stats_favorite_day(),
                     summary.Num("mostPlayedDayOfWeekPlaytimeSec") is > 0 and var seconds ? HubFormat.Duration(seconds) : null,
-                    CultureInfo.CurrentCulture.DateTimeFormat.GetDayName((DayOfWeek)(int)day)) { Mark = new("\uE706", 2) };
+                    Loc.Culture.DateTimeFormat.GetDayName((DayOfWeek)(int)day)) { Mark = new("\uE706", 2) };
             }
 
             if (summary.Num("totalGames") is > 0 and var games && summary.Num("totalPlayCount") is { } played) {

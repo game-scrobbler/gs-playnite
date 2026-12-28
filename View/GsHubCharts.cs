@@ -358,7 +358,7 @@ namespace GsPlugin.View {
             var values = Days.Values.Select(d => d.value).Where(v => v > 0).OrderBy(v => v).ToList();
             var full = values[(int)((values.Count - 1) * 0.9)];
             for (var row = 1; row < 7; row += 2) {
-                pen.Write(CultureInfo.CurrentCulture.DateTimeFormat.GetShortestDayName((DayOfWeek)(((int)firstDay + row) % 7)), new Point(0, Top + (row * step) - 1), 0, 10.5);
+                pen.Write(Loc.Culture.DateTimeFormat.GetShortestDayName((DayOfWeek)(((int)firstDay + row) % 7)), new Point(0, Top + (row * step) - 1), 0, 10.5);
             }
 
             var labelledMonth = 0;
@@ -368,10 +368,10 @@ namespace GsPlugin.View {
                 var box = new Rect(Left + ((index / 7) * step), Top + ((index % 7) * step), step - 3, step - 3);
                 var (value, text) = Days.GetValueOrDefault(day);
                 pen.Box(box, value > 0 ? pen.Accent : pen.Border, 2, value > 0 ? 0.3 + (0.7 * Math.Min(1, value / full)) : 0.22);
-                pen.Area(box, $"{day.ToString("D", CultureInfo.CurrentCulture)}: {text ?? Loc.native_dashboard_no_activity()}");
+                pen.Area(box, $"{day.ToString("D", Loc.Culture)}: {text ?? Loc.native_dashboard_no_activity()}");
                 if (index % 7 == 0 && day.Month != labelledMonth && day.Day <= 7 && box.Left >= labelEnd) {
                     labelledMonth = day.Month;
-                    labelEnd = box.Left + 6 + pen.Write(day.ToString("MMM", CultureInfo.CurrentCulture), new Point(box.Left, 0), 0, 11);
+                    labelEnd = box.Left + 6 + pen.Write(day.ToString("MMM", Loc.Culture), new Point(box.Left, 0), 0, 11);
                 }
             }
         }
@@ -464,7 +464,7 @@ namespace GsPlugin.View {
 
     /// <summary>A month of days that each list what happened.</summary>
     internal sealed record HubMonth(DateOnly Month, IReadOnlyDictionary<DateOnly, IReadOnlyList<HubDayItem>> Days, DateOnly Today, DateOnly? Selected, Func<DateOnly, HubAction> Open)
-        : HubPlotData(Month.ToString("Y", CultureInfo.CurrentCulture)) {
+        : HubPlotData(Month.ToString("Y", Loc.Culture)) {
         private const double Header = 26;
         private const double RowHeight = 92;
 
@@ -477,7 +477,7 @@ namespace GsPlugin.View {
         public override void Draw(HubPlotPen pen) {
             var width = pen.Size.Width / 7;
             for (var i = 0; i < 7; i++) {
-                pen.Write(CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedDayName((DayOfWeek)(((int)FirstDay + i) % 7)), new Point((i * width) + 8, 2), 0, 12);
+                pen.Write(Loc.Culture.DateTimeFormat.GetAbbreviatedDayName((DayOfWeek)(((int)FirstDay + i) % 7)), new Point((i * width) + 8, 2), 0, 12);
             }
 
             var lines = (int)((RowHeight - 34) / 18);
@@ -505,7 +505,7 @@ namespace GsPlugin.View {
                     pen.Write(Loc.hub_more(HubFormat.Number(items.Count - shown)), new Point(box.X + 8, box.Y + 24 + (shown * 18)), 0, 11);
                 }
 
-                pen.Area(box, string.Join("\n", items.Take(12).Select(d => d.Text).Prepend(day.ToString("D", CultureInfo.CurrentCulture))), items.Count > 0 ? Open(day) : null);
+                pen.Area(box, string.Join("\n", items.Take(12).Select(d => d.Text).Prepend(day.ToString("D", Loc.Culture))), items.Count > 0 ? Open(day) : null);
             }
         }
     }

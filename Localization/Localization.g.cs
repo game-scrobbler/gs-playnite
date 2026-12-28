@@ -7306,6 +7306,55 @@ public static partial class Loc
     {
         return GetString("dashboard_profile_failed");
     }
+    /// <summary>
+    /// en
+    /// </summary>
+    public static string language_code()
+    {
+        return GetString("language_code");
+    }
+    /// <summary>
+    /// Plugin is disabled. Opt back in to link your account.
+    /// </summary>
+    public static string link_opted_out()
+    {
+        return GetString("link_opted_out");
+    }
+    /// <summary>
+    /// Failed to load the Game Scrobbler dashboard. Please try again later.
+    /// </summary>
+    public static string dashboard_load_failed()
+    {
+        return GetString("dashboard_load_failed");
+    }
+    /// <summary>
+    /// Failed to load the Game Scrobbler dashboard. The WebView2 runtime may not be installed.
+    /// </summary>
+    public static string dashboard_webview_missing()
+    {
+        return GetString("dashboard_webview_missing");
+    }
+    /// <summary>
+    /// Dark
+    /// </summary>
+    public static string theme_dark()
+    {
+        return GetString("theme_dark");
+    }
+    /// <summary>
+    /// Light
+    /// </summary>
+    public static string theme_light()
+    {
+        return GetString("theme_light");
+    }
+    /// <summary>
+    /// System
+    /// </summary>
+    public static string theme_system()
+    {
+        return GetString("theme_system");
+    }
 }
 
 public static partial class LocId
@@ -11494,4 +11543,32 @@ public static partial class LocId
     /// Game Scrobbler could not open a private browser profile for the dashboard, so it was not loaded. Restart Playnite to try again.
     /// </summary>
     public const string dashboard_profile_failed = "dashboard_profile_failed";
+    /// <summary>
+    /// en
+    /// </summary>
+    public const string language_code = "language_code";
+    /// <summary>
+    /// Plugin is disabled. Opt back in to link your account.
+    /// </summary>
+    public const string link_opted_out = "link_opted_out";
+    /// <summary>
+    /// Failed to load the Game Scrobbler dashboard. Please try again later.
+    /// </summary>
+    public const string dashboard_load_failed = "dashboard_load_failed";
+    /// <summary>
+    /// Failed to load the Game Scrobbler dashboard. The WebView2 runtime may not be installed.
+    /// </summary>
+    public const string dashboard_webview_missing = "dashboard_webview_missing";
+    /// <summary>
+    /// Dark
+    /// </summary>
+    public const string theme_dark = "theme_dark";
+    /// <summary>
+    /// Light
+    /// </summary>
+    public const string theme_light = "theme_light";
+    /// <summary>
+    /// System
+    /// </summary>
+    public const string theme_system = "theme_system";
 }

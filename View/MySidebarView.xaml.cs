@@ -127,13 +127,13 @@ namespace GsPlugin.View {
                     }
                     else {
                         GsLogger.Error("GetDashboardToken failed for a registered install; aborting dashboard navigation");
-                        ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                        ShowErrorMessage(Loc.dashboard_load_failed());
                         return;
                     }
                 }
                 else {
                     GsLogger.Error("NavigateToDashboard called without install token; aborting");
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                    ShowErrorMessage(Loc.dashboard_load_failed());
                     return;
                 }
 
@@ -143,7 +143,7 @@ namespace GsPlugin.View {
 
                 var core = _browser.CoreWebView2;
                 if (core == null) {
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                    ShowErrorMessage(Loc.dashboard_load_failed());
                     return;
                 }
 
@@ -167,7 +167,7 @@ namespace GsPlugin.View {
 
                 GsLogger.Error("Failed to navigate to dashboard", ex);
                 GsSentry.CaptureException(ex, "Failed to navigate to dashboard");
-                ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                ShowErrorMessage(Loc.dashboard_load_failed());
             }
         }
 
@@ -222,7 +222,7 @@ namespace GsPlugin.View {
 
             if (_browser.CoreWebView2 == null) {
                 GsLogger.Error("WebView2 initialization failed: CoreWebView2 is null after initialization");
-                ShowErrorMessage("Failed to load Game Scrobbler dashboard. WebView2 runtime may not be installed.");
+                ShowErrorMessage(Loc.dashboard_webview_missing());
                 return false;
             }
 

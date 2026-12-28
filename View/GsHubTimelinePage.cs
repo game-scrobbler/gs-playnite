@@ -59,7 +59,7 @@ namespace GsPlugin.View {
                 sourceTask.Result,
                 new HubFilter("month", Loc.hub_filter_month(), month == null ? string.Empty : MonthKey(month.Value), [
                     .. isCalendar ? [] : new[] { All },
-                    .. months.Select(m => new HubOption(MonthKey(m), m.ToString("Y", CultureInfo.CurrentCulture)))
+                    .. months.Select(m => new HubOption(MonthKey(m), m.ToString("Y", Loc.Culture)))
                 ])
             ]);
 
@@ -94,9 +94,9 @@ namespace GsPlugin.View {
             day?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
 
         private static string DayTitle(DateOnly date) => (DateOnly.FromDateTime(DateTime.Now).DayNumber - date.DayNumber) switch {
-            0 => Loc.hub_day_today(date.ToString("D", CultureInfo.CurrentCulture)),
-            1 => Loc.hub_day_yesterday(date.ToString("D", CultureInfo.CurrentCulture)),
-            _ => date.ToString("D", CultureInfo.CurrentCulture)
+            0 => Loc.hub_day_today(date.ToString("D", Loc.Culture)),
+            1 => Loc.hub_day_yesterday(date.ToString("D", Loc.Culture)),
+            _ => date.ToString("D", Loc.Culture)
         };
 
         private static void AddCalendar(HubContent content, HubQuery query, DateOnly month, IReadOnlyList<(DateOnly date, List<(string text, int kind, HubRow row)> entries)> days) {
@@ -110,8 +110,8 @@ namespace GsPlugin.View {
             DateOnly? selected = DateOnly.TryParseExact(query.Get("day"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day.Year == month.Year && day.Month == month.Month ? day : null;
             var next = month.AddMonths(1);
             content.Blocks.Add(new HubButtons(GsHubShell.Actions(
-                Month(month.AddMonths(-1).ToString("Y", CultureInfo.CurrentCulture), month.AddMonths(-1)),
-                next <= today ? Month(next.ToString("Y", CultureInfo.CurrentCulture), next) : null)));
+                Month(month.AddMonths(-1).ToString("Y", Loc.Culture), month.AddMonths(-1)),
+                next <= today ? Month(next.ToString("Y", Loc.Culture), next) : null)));
             content.Blocks.Add(new HubMonth(
                 month,
                 days.ToDictionary(d => d.date, d => (IReadOnlyList<HubDayItem>)d.entries.Select(e => new HubDayItem(e.text, e.kind)).ToList()),

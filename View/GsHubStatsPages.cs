@@ -80,7 +80,7 @@ namespace GsPlugin.View {
             var perDay = PlaytimeByDate(stats).GroupBy(d => d.date).ToDictionary(g => g.Key, g => g.Sum(d => d.seconds));
             var columns = Enumerable.Range(0, days)
                 .Select(i => today.AddDays(i - days + 1))
-                .Select(d => (d.ToString("%d", CultureInfo.CurrentCulture), d.ToString("D", CultureInfo.CurrentCulture), perDay.GetValueOrDefault(d)))
+                .Select(d => (d.ToString("%d", CultureInfo.CurrentCulture), d.ToString("D", Loc.Culture), perDay.GetValueOrDefault(d)))
                 .ToList();
             return new HubChart(Loc.hub_stats_by_day(), HubFormat.Columns(columns, HubFormat.Duration), Loc.native_dashboard_no_activity());
         }
@@ -202,7 +202,7 @@ namespace GsPlugin.View {
         private static void AddCharts(HubContent content, JsonElement insights) {
             static string Month(string? value, string format) =>
                 DateOnly.TryParseExact(value?.Length >= 7 ? value[..7] + "-01" : value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var month)
-                    ? month.ToString(format, CultureInfo.CurrentCulture)
+                    ? month.ToString(format, Loc.Culture)
                     : value ?? string.Empty;
 
             var months = insights.Items("sessionStats.monthlyActivity").ToList();
@@ -288,7 +288,7 @@ namespace GsPlugin.View {
             content.Blocks.Add(new HubRows(null, sessions.Select(s => new HubRow(
                 s.Str("gameTitle") ?? string.Empty,
                 Join(
-                    s.Date("startedAt") is { } start ? start.ToLocalTime().ToString("D", CultureInfo.CurrentCulture) : null,
+                    s.Date("startedAt") is { } start ? start.ToLocalTime().ToString("D", Loc.Culture) : null,
                     s.Date("endedAt") is { } end ? Loc.hub_bucket_range(HubFormat.Time(s.Date("startedAt")), HubFormat.Time(end)) : HubFormat.Time(s.Date("startedAt")),
                     HubFormat.Platform(s.Str("source") ?? s.Str("platform"))),
                 s.Flag("isActive") ? Loc.hub_session_active() : HubFormat.Duration(s.Num("duration")),
@@ -349,7 +349,7 @@ namespace GsPlugin.View {
 
             // 0 is Sunday, as in DayOfWeek.
             if (summary.Num("mostPlayedDayOfWeek") is >= 0 and <= 6 and var day) {
-                yield return new(Loc.hub_stats_favorite_day(), CultureInfo.CurrentCulture.DateTimeFormat.GetDayName((DayOfWeek)(int)day));
+                yield return new(Loc.hub_stats_favorite_day(), Loc.Culture.DateTimeFormat.GetDayName((DayOfWeek)(int)day));
             }
 
             if (summary.Str("oldestGameTitle") is { } oldest) {

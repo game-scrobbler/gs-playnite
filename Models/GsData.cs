@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
+using Playnite;
 using Sentry;
 
 namespace GsPlugin.Models {
@@ -281,10 +282,20 @@ namespace GsPlugin.Models {
     /// Utility methods for formatting time spans as human-readable strings.
     /// </summary>
     public static class GsTime {
+        /// <summary>English gets its singular forms below; the other files word the count so that it fits any number.</summary>
+        private static bool IsEnglish => Loc.Language == "en";
+
         /// <summary>
         /// Formats an elapsed <see cref="TimeSpan"/> as a past-tense string, e.g. "just now", "5 minutes ago", "2 hours ago", "3 days ago".
         /// </summary>
         public static string FormatElapsed(TimeSpan elapsed) {
+            if (!IsEnglish) {
+                return elapsed.TotalMinutes < 1 ? Loc.elapsed_just_now()
+                    : elapsed.TotalHours < 1 ? Loc.elapsed_minutes_format((int)elapsed.TotalMinutes)
+                    : elapsed.TotalDays < 1 ? Loc.elapsed_hours_format((int)elapsed.TotalHours)
+                    : Loc.elapsed_days_format((int)elapsed.TotalDays);
+            }
+
             if (elapsed.TotalMinutes < 1)
                 return "just now";
             if (elapsed.TotalHours < 1) {
@@ -305,6 +316,13 @@ namespace GsPlugin.Models {
         /// Formats a remaining <see cref="TimeSpan"/> as a future-tense string, e.g. "less than a minute", "45 minutes", "2 hours", "1 hour 30 minutes".
         /// </summary>
         public static string FormatRemaining(TimeSpan remaining) {
+            if (!IsEnglish) {
+                return remaining.TotalMinutes < 1 ? Loc.remaining_less_than_minute()
+                    : remaining.TotalHours < 1 ? Loc.remaining_minutes_format((int)remaining.TotalMinutes)
+                    : remaining.Minutes > 0 ? Loc.remaining_hours_minutes_format((int)remaining.TotalHours, remaining.Minutes)
+                    : Loc.remaining_hours_format((int)remaining.TotalHours);
+            }
+
             if (remaining.TotalMinutes < 1)
                 return "less than a minute";
             if (remaining.TotalHours < 1) {

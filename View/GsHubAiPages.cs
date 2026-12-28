@@ -17,7 +17,8 @@ namespace GsPlugin.View {
         private const int MaxFeedback = 200;
 
         /// <summary>The server falls back to English for a language it does not write in.</summary>
-        internal static string Locale() => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        /// <summary>The language for written texts. They do not exist in Russian and Hindi.</summary>
+        internal static string Locale() => Loc.Language is var code && code is "ru" or "hi" ? "en" : code;
 
         /// <summary>An empty platform is left out, because the server reads it as one.</summary>
         private static Dictionary<string, object> AiBody(string source, params (string key, object value)[] values) {

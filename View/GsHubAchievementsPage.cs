@@ -87,7 +87,7 @@ namespace GsPlugin.View {
                 }).ToList(), Loc.hub_achievements_none()),
                 "timeline" => new HubRows(null, body.Items("months").Where(m => m.Str("month") != null).Select(m => {
                     var month = m.Str("month")!;
-                    var title = DateOnly.TryParseExact(month, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date.ToString("Y", CultureInfo.CurrentCulture) : month;
+                    var title = DateOnly.TryParseExact(month, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date.ToString("Y", Loc.Culture) : month;
                     return Group(hub, query, title, m.Num("count"), ("month", month), ("source", source)) with {
                         Detail = m.Str("rarestName") is { } name ? Loc.hub_achievements_rarest(name) : null,
                         Progress = m.Num("count") / Math.Max(1, body.Items("months").Max(x => x.Num("count") ?? 0))

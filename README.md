@@ -220,7 +220,7 @@ You can disable achievement sync in `Settings -> Experimental Features -> Sync a
 
 ## Localization
 
-The plugin UI is fully localized. Playnite automatically selects the matching language file based on your system locale.
+The plugin UI is fully localized. Playnite automatically selects the matching language file based on the language set in Playnite. Other languages show English.
 
 | Language | Locale | Contributors |
 | --- | --- | --- |
@@ -231,8 +231,13 @@ The plugin UI is fully localized. Playnite automatically selects the matching la
 | French | `fr_FR` | — |
 | Chinese (Simplified) | `zh_CN` | — |
 | Hindi | `hi_IN` | — |
+| Spanish | `es_ES` | — |
+| Italian | `it_IT` | — |
+| Dutch | `nl_NL` | — |
+| Polish | `pl_PL` | — |
+| Turkish | `tr_TR` | — |
 
-Want to add a language or fix a translation? See [`Localization/`](Localization/) — each file is a standalone XAML resource dictionary with 117 string keys.
+Want to add a language or fix a translation? See [`Localization/`](Localization/) — each file is a [Fluent](https://projectfluent.org/) `.ftl` file with the same keys as `en_US.ftl`.
 
 ---
 
@@ -283,7 +288,7 @@ gs-playnite/
 ├── Models/             — settings, persistent data, compact sync indexes
 ├── Infrastructure/     — logging, telemetry, localization, atomic files
 ├── View/
-├── Localization/       — en_US, ru_RU, pt_BR, de_DE, fr_FR, zh_CN, hi_IN
+├── Localization/       — one .ftl file per language
 └── GsPlugin.Tests/
 ```
 
