@@ -75,6 +75,7 @@ GsPlugin.cs              — Entry point (namespace: GsPlugin); extends Plugin (
 │   ├── GsHubPages.cs                 — The native hub's tabs and their loaders (P11)
 │   ├── GsHubGamePages.cs, GsHubListPages.cs, GsHubAccountPages.cs — Game, list and account pages (partial GsHubPages)
 │   ├── GsHubHomePages.cs, GsHubStatsPages.cs, GsHubTimelinePage.cs — Home, Stats and Timeline (partial GsHubPages)
+│   ├── GsHubListsPage.cs, GsHubImportPages.cs, GsHubAchievementsPage.cs — Lists, imports and Achievements (partial GsHubPages)
 │   ├── GsHubPlanning.cs              — Play queue, tonight and Home layout: saved per account on the server (P11)
 │   ├── GsHubCharts.cs                — Charts that draw themselves in the theme's colors (P11)
 │   ├── GsHubControls.cs              — Markdown and sortable table blocks (P11)

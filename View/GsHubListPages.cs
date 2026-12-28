@@ -1,21 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
-using GsPlugin.Infrastructure;
 using Playnite;
 
 namespace GsPlugin.View {
     /// <summary>Everything that edits or fills a list.</summary>
     internal static partial class GsHubPages {
         private const string ListsUrl = "hub/lists";
-        private const string ImportUrl = "hub/lists/integrations";
 
         private static string ListUrl(string slug) => $"{ListsUrl}/{Uri.EscapeDataString(slug)}";
 
@@ -34,11 +31,7 @@ namespace GsPlugin.View {
                             return DescribeRefusal(response);
                         }
 
-                        form.Close();
-                        if (response.Body.Str("list.slug") is { } slug) {
-                            query.Set("list", slug);
-                        }
-
+                        form.Close(response.Body.Str("list.slug") is { } slug ? OpenList(query, slug, name.Text.Trim()) : null);
                         return null;
                     }))
                 }
@@ -107,133 +100,7 @@ namespace GsPlugin.View {
             var note = new HubField(Loc.hub_lists_note(), item.Str("note") ?? string.Empty) { MaxLength = 280, IsMultiline = true };
             content.Blocks.Add(new HubForm(null, [note], Submit(hub, Loc.hub_save(), HttpMethod.Patch, $"{url}/note",
                 () => new { note = note.Text.Trim().Length == 0 ? null : note.Text.Trim() }, then: form.Close)));
-            var gameId = long.Parse(id, CultureInfo.InvariantCulture);
-            content.Blocks.Add(new HubButtons([
-                Change(hub, Loc.hub_move_up(), HttpMethod.Patch, $"{ListUrl(slug)}/items/reorder", new { gameId, direction = "earlier" }, then: form.Close),
-                Change(hub, Loc.hub_move_down(), HttpMethod.Patch, $"{ListUrl(slug)}/items/reorder", new { gameId, direction = "later" }, then: form.Close)
-            ]));
             return Task.FromResult(content);
         });
-
-        private static async Task<HubContent> LoadImportAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var steamTask = TryGetAsync(hub, $"{ImportUrl}/steam/accounts", ct);
-            var gogTask = TryGetAsync(hub, $"{ImportUrl}/gog/accounts", ct);
-            var retroTask = TryGetAsync(hub, $"{ImportUrl}/retroachievements/status", ct);
-            var speedrunTask = TryGetAsync(hub, $"{ImportUrl}/speedrun/status", ct);
-            await Task.WhenAll(steamTask, gogTask, retroTask, speedrunTask);
-
-            IEnumerable<HubRow> Wishlists(JsonElement body, string provider) => body.Items("data.accounts")
-                .Where(a => a.Str("id") != null)
-                .Select(a => new HubRow(Loc.hub_import_wishlist(HubFormat.Platform(provider)), a.Str("name"), Actions: [
-                    PreviewImport(hub, query, _ => Task.FromResult<(object?, string?)>((new { provider, accountId = a.Str("id") }, null)))
-                ]));
-
-            var format = new HubField(Loc.hub_import_format(), "generic") {
-                Options = [
-                    new("generic", Loc.hub_import_generic()),
-                    new("grouvee", "Grouvee"),
-                    new("backloggery", "Backloggery"),
-                    new("infinite_backlog", "Infinite Backlog")
-                ]
-            };
-            var content = new HubContent {
-                Blocks = {
-                    new HubRows(Loc.hub_import_wishlists(), Wishlists(steamTask.Result, "steam").Concat(Wishlists(gogTask.Result, "gog")).ToList(), Loc.hub_import_no_accounts()),
-                    new HubForm(Loc.hub_import_file(), [format], PreviewImport(hub, query, async token => {
-                        if (GsHubShell.AskOpenPath() is not { } path) {
-                            return (null, Loc.hub_import_no_file());
-                        }
-
-                        try {
-                            return new FileInfo(path).Length is 0 or > GsHubShell.MaxImportBytes
-                                ? (null, Loc.hub_import_too_large())
-                                : (new { provider = "file", format = format.Text, content = await File.ReadAllTextAsync(path, token) }, null);
-                        }
-                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
-                            GsLogger.Warn($"Could not read an import file: {ex.Message}");
-                            return (null, Loc.hub_import_unreadable());
-                        }
-                    }) with { Label = Loc.hub_import_choose() })
-                }
-            };
-            AddService(content, hub, query, "retroachievements", "RetroAchievements", Data(retroTask.Result), needsKey: true);
-            AddService(content, hub, query, "speedrun", "Speedrun.com", Data(speedrunTask.Result), needsKey: false);
-            return content;
-        }
-
-        private static HubAction PreviewImport(IGsHubClient hub, HubQuery query, Func<CancellationToken, Task<(object? body, string? error)>> read) => new(Loc.hub_import_preview(), async ct => {
-            var (body, error) = await read(ct);
-            if (body == null) {
-                return error;
-            }
-
-            var response = await hub.SendAsync(HttpMethod.Post, $"{ImportUrl}/import/preview", body, ct);
-            var preview = Data(response.Body);
-            if (!response.IsSuccess || preview.Str("previewId") is not { } previewId) {
-                return response.IsSuccess ? Loc.hub_error_change_failed() : DescribeRefusal(response);
-            }
-
-            query.Open(Loc.hub_import_preview(), (_, detail, _) => {
-                var lists = preview.Items("lists").ToList();
-                var content = new HubContent {
-                    Blocks = {
-                        new HubButtons([Change(hub, Loc.hub_import_apply(), HttpMethod.Post, $"{ImportUrl}/import/apply", new { previewId }, then: () => {
-                            detail.Close();
-                            query.Close();
-                        })]),
-                        new HubText(null, Loc.hub_import_apply_hint())
-                    }
-                };
-                foreach (var list in lists) {
-                    content.Blocks.Add(new HubRows(
-                        $"{list.Str("name")}: {Loc.hub_import_matched(HubFormat.Number(list.Num("matched")), HubFormat.Number(list.Items("items").Count()))}",
-                        list.Items("items").Take(200).Select(i => new HubRow(i.Str("title") ?? string.Empty, Value: i.Str("status") == "matched" ? Loc.hub_import_found() : Loc.hub_import_not_found())).ToList(),
-                        Loc.hub_empty()));
-                }
-
-                return Task.FromResult(content);
-            });
-            return null;
-        });
-
-        /// <summary>A service that is connected with a user name, and a key where it needs one.</summary>
-        private static void AddService(HubContent content, IGsHubClient hub, HubQuery query, string id, string name, JsonElement status, bool needsKey) {
-            if (!status.Flag("configured")) {
-                return;
-            }
-
-            var url = $"{ImportUrl}/{id}";
-            if (!status.Flag("connected")) {
-                var user = new HubField(Loc.hub_import_username()) { MaxLength = 64 };
-                var key = new HubField(Loc.hub_import_key()) { MaxLength = 128, IsSecret = true };
-                content.Blocks.Add(new HubForm(name, needsKey ? [user, key] : [user], Submit(hub, Loc.hub_connect(), HttpMethod.Post, $"{url}/connect",
-                    () => needsKey ? new { username = user.Text.Trim(), apiKey = key.Text.Trim() } : new { username = user.Text.Trim() })));
-                return;
-            }
-
-            var preview = new HubAction(Loc.hub_import_preview(), async ct => {
-                var response = await hub.SendAsync(HttpMethod.Post, $"{url}/sync/preview", new { }, ct);
-                var body = Data(response.Body);
-                if (!response.IsSuccess || body.Str("previewId") is not { } previewId) {
-                    return response.IsSuccess ? Loc.hub_error_change_failed() : DescribeRefusal(response);
-                }
-
-                query.Open(name, (_, detail, _) => Task.FromResult(new HubContent {
-                    Blocks = {
-                        new HubTiles([
-                            new(Loc.hub_import_new(), HubFormat.Number(body.Num("additions"))),
-                            new(Loc.hub_import_present(), HubFormat.Number(body.Num("alreadyPresent"))),
-                            new(Loc.hub_import_not_found(), HubFormat.Number((body.Num("unmapped") ?? 0) + (body.Num("ambiguous") ?? 0)))
-                        ]),
-                        new HubButtons([Change(hub, Loc.hub_import_apply(), HttpMethod.Post, $"{url}/sync/apply", new { previewId }, then: detail.Close)])
-                    }
-                }));
-                return null;
-            });
-            content.Blocks.Add(new HubRows(name, [new HubRow(
-                status.Str("username") ?? name,
-                status.Date("lastSyncedAt") is { } synced ? Loc.hub_account_synced(HubFormat.DateAndTime(synced)) : null,
-                Actions: [preview, Change(hub, Loc.hub_disconnect(), HttpMethod.Post, $"{url}/disconnect", new { }, Loc.hub_disconnect_confirm(name))])], string.Empty));
-        }
     }
 }

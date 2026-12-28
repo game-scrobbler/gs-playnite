@@ -54,7 +54,7 @@ namespace GsPlugin.View {
             new("chat", Loc.hub_tab_chat(), LoadConversationsAsync, "\uE8BD", IsChat: true),
             new("recommendations", Loc.hub_tab_recommendations(), LoadRecommendationsAsync, "\uE82F"),
             new("library", Loc.hub_tab_library(), LoadLibraryAsync, "\uE8F1", HasSearch: true),
-            new("lists", Loc.hub_tab_lists(), LoadListsAsync, "\uE8FD", HasSearch: true),
+            new("lists", Loc.hub_tab_lists(), LoadListsAsync, "\uE8FD"),
             new("achievements", Loc.hub_tab_achievements(), LoadAchievementsAsync, "\uE734", HasSearch: true),
             new("stats", Loc.hub_tab_stats(), LoadStatsAsync, "\uE9D9"),
             new("social", Loc.hub_tab_social(), LoadSocialAsync, "\uE716"),
@@ -167,7 +167,8 @@ namespace GsPlugin.View {
             Open: OpenGame(query, session.Str("gameId"), session.Str("gameTitle")),
             IsGame: true);
 
-        private static HubContent Paged(JsonElement body, HubQuery query) => new() {
+        private static HubContent Paged(JsonElement body, HubQuery query, bool hidesSearch = false) => new() {
+            HidesSearch = hidesSearch,
             Offset = query.Offset,
             PageSize = PageSize,
             Total = (long)(body.Num("pagination.total") ?? 0)
@@ -180,136 +181,6 @@ namespace GsPlugin.View {
             "completed" => Loc.hub_status_completed(),
             "shelved" => Loc.hub_status_shelved(),
             "dropped" => Loc.hub_status_dropped(),
-            _ => string.Empty
-        };
-
-        private static async Task<HubContent> LoadListsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var lists = (await GetAsync(hub, "hub/lists", ct)).Items("lists").ToList();
-            var slugs = lists.Select(l => l.Str("slug")).OfType<string>().ToList();
-            if (slugs.Count == 0) {
-                return new HubContent { Blocks = { new HubText(null, Loc.hub_lists_none()), new HubButtons([NewList(query)]) } };
-            }
-
-            // The selected list may have been deleted on the web since.
-            var slug = slugs.Contains(query.Get("list")) ? query.Get("list") : slugs[0];
-            var filter = query.Get("filter", "all");
-            var sort = query.Get("sort", "default");
-            var list = (await GetAsync(hub, Url($"{ListUrl(slug)}",
-                ("page", Text((query.Offset / PageSize) + 1)),
-                ("pageSize", Text(PageSize)),
-                ("search", query.Search),
-                ("filter", filter),
-                ("sort", sort)), ct)).At("list");
-
-            var content = new HubContent { Offset = query.Offset, PageSize = PageSize, Total = (long)(list.Num("total") ?? 0) };
-            content.Filters.Add(new HubFilter("list", Loc.hub_filter_list(), slug,
-                lists.Where(l => l.Str("slug") != null).Select(l => new HubOption(l.Str("slug")!, $"{l.Str("name")} ({HubFormat.Number(l.Num("itemCount"))})")).ToList()));
-            content.Filters.Add(new HubFilter("filter", Loc.hub_filter_show(), filter, [
-                new("all", Loc.hub_filter_all()),
-                new("unplayed", Loc.hub_library_unplayed()),
-                new("played", Loc.native_dashboard_games_played()),
-                new("in_progress", Loc.hub_status_in_progress())
-            ]));
-            content.Filters.Add(new HubFilter("sort", Loc.hub_filter_sort(), sort, [
-                new("default", Loc.hub_sort_list_order()),
-                new("name", Loc.hub_sort_name()),
-                new("playtime", Loc.hub_sort_playtime())
-            ]));
-            content.Blocks.Add(new HubButtons(GsHubShell.Actions(
-                NewList(query),
-                EditList(query, slugs, slug),
-                list.Flag("isSmart") ? null : AddGames(query, slug),
-                Go(query, Loc.hub_import(), Loc.hub_import(), LoadImportAsync))));
-            content.Blocks.Add(new HubRows(list.Str("description"), list.Items("items").Select(i => ListRow(hub, query, slug, list, i)).ToList(), Loc.hub_lists_empty()));
-            return content;
-        }
-
-        private static HubRow ListRow(IGsHubClient hub, HubQuery query, string slug, JsonElement list, JsonElement item) {
-            var id = item.Str("gameId");
-
-            // A smart list is computed, so a game leaves it when its status changes.
-            var action = list.Flag("isSmart")
-                ? Change(hub, Loc.hub_action_complete(), HttpMethod.Patch, $"hub/lists/backlog/{id}/complete", new { status = "completed" })
-                : Change(hub, Loc.hub_action_remove(), HttpMethod.Delete, $"{ListUrl(slug)}/items/{id}");
-            return new HubRow(
-                item.Str("title") ?? string.Empty,
-                item.Str("note"),
-                item.Num("playtimeSec") is > 0 and var seconds ? HubFormat.Duration(seconds) : null,
-                null,
-                id == null ? null : [EditListItem(query, slug, list.Flag("isSmart"), item, id), action],
-                OpenGame(query, id, item.Str("title")),
-                true);
-        }
-
-        private static async Task<HubContent> LoadAchievementsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var view = query.Get("view", "list");
-            var rarity = query.Get("rarity");
-            var body = await GetAsync(hub, Url("hub/achievements",
-                ("view", view),
-                ("rarity", view == "list" ? rarity : null),
-                ("source", query.Get("source")),
-                ("gameSearch", query.Search),
-                ("limit", Text(PageSize)),
-                ("offset", Text(query.Offset))), ct);
-
-            var content = Paged(body, query);
-            content.Filters.Add(new HubFilter("view", Loc.hub_filter_show(), view, [
-                new("list", Loc.hub_achievements_latest()),
-                new("by_game", Loc.hub_achievements_by_game()),
-                new("by_rarity", Loc.hub_achievements_by_rarity()),
-                new("timeline", Loc.hub_achievements_by_month()),
-                new("showcase", Loc.hub_achievements_showcase())
-            ]) { IsTabs = true });
-            if (view == "list") {
-                content.Filters.Add(new HubFilter("rarity", Loc.hub_filter_rarity(), rarity, [
-                    All,
-                    .. new[] { "ultra_rare", "rare", "uncommon", "common" }.Select(r => new HubOption(r, Rarity(r)))
-                ]));
-            }
-
-            content.Filters.Add(await SourceFilterAsync(hub, query, "source", ct));
-
-            var summary = body.At("summary");
-            content.Blocks.Add(new HubTiles([
-                new(Loc.native_dashboard_achievements(), HubFormat.Number(summary.Num("totalUnlocked"))),
-                new(Loc.hub_achievements_completion(), HubFormat.Percent(summary.Num("completionRate"))),
-                new(Loc.hub_achievements_ultra_rare(), HubFormat.Number(summary.Num("ultraRareCount")))
-            ]));
-            content.Blocks.Add(view switch {
-                "by_rarity" => new HubBarGroup([new HubBars(Loc.hub_achievements_by_rarity(), HubFormat.Bars(
-                    body.Items("tiers").Select(t => ((string?)Rarity(t.Str("rarity")), t.Num("count") ?? 0)), HubFormat.Number))]),
-                "timeline" => new HubRows(null, body.Items("months").Select(m => new HubRow(
-                    m.Str("month") ?? string.Empty,
-                    m.Str("rarestName") is { } name ? Loc.hub_achievements_rarest(name) : null,
-                    HubFormat.Number(m.Num("count")))).ToList(), Loc.hub_empty()),
-                "by_game" => new HubRows(null, body.Items("games").Select(g => new HubRow(
-                    g.Str("gameName") ?? string.Empty,
-                    Join(HubFormat.Platform(g.Str("platform")), Loc.hub_library_achievements(HubFormat.Number(g.Num("unlocked")), HubFormat.Number(g.Num("total")))),
-                    HubFormat.Percent(g.Num("completionPct")),
-                    Cover(body, g.Str("gameId")),
-                    Open: OpenGame(query, g.Str("gameId"), g.Str("gameName")),
-                    IsGame: true)).ToList(), Loc.hub_empty()),
-                _ => new HubRows(null, body.Items("achievements").Select(AchievementRow).ToList(), Loc.hub_empty())
-            });
-            return content;
-        }
-
-        private static HubRow AchievementRow(JsonElement achievement) => new(
-            achievement.Str("name") ?? string.Empty,
-            Join(
-                achievement.Str("gameName"),
-                achievement.Str("description"),
-                HubFormat.Date(achievement.Date("unlockDate"))),
-            achievement.Num("globalPercentage") is { } percent
-                ? $"{Rarity(achievement.Str("rarity"))} ({HubFormat.Percent(percent)})"
-                : Rarity(achievement.Str("rarity")),
-            achievement.Str("iconUrl"));
-
-        private static string Rarity(string? rarity) => rarity switch {
-            "ultra_rare" => Loc.hub_rarity_ultra_rare(),
-            "rare" => Loc.hub_rarity_rare(),
-            "uncommon" => Loc.hub_rarity_uncommon(),
-            "common" => Loc.hub_rarity_common(),
             _ => string.Empty
         };
     }

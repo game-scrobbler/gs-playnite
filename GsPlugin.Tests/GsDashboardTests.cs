@@ -591,14 +591,11 @@ namespace GsPlugin.Tests {
             var hub = Hub();
             hub.Override = path => path.Contains("/items/") || path.EndsWith("/complete") ? Task.FromResult(new HubResponse(200, default)) : null;
 
-            Assert.Null(await Rows(await LoadAsync(hub, "lists"))[0].Actions![1].Run(CancellationToken.None));
+            Assert.Null(await Rows(await OpenListAsync(hub, "Backlog"))[0].Actions![1].Run(CancellationToken.None));
             Assert.Equal(("PATCH hub/lists/backlog/7/complete", "{\"status\":\"completed\"}"), hub.Requests[^1]);
 
-            Assert.Null(await Rows(await LoadAsync(hub, "lists", Query("list", "wishlist")))[0].Actions![1].Run(CancellationToken.None));
+            Assert.Null(await Rows(await OpenListAsync(hub, "Wishlist"))[0].Actions![1].Run(CancellationToken.None));
             Assert.Equal("DELETE hub/lists/wishlist/items/9", hub.Requests[^1].request);
-
-            // Deleted on the web since it was selected.
-            Assert.Equal("backlog", (await LoadAsync(hub, "lists", Query("list", "gone"))).Filters[0].Selected);
         }
 
         [Fact]
@@ -793,9 +790,8 @@ namespace GsPlugin.Tests {
             share = (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubButtons>().First().Actions;
             Assert.NotNull(share.Single(a => a.Label == LocId.hub_share_stop).Confirm);
 
-            var query = Query("list", "wishlist");
-            var lists = await LoadAsync(hub, "lists", query);
-            await lists.Blocks.OfType<HubButtons>().Single().Actions.Single(a => a.Label == LocId.hub_lists_edit).Run(CancellationToken.None);
+            var query = new HubQuery();
+            await Rows(await LoadAsync(hub, "lists", query))[1].Actions!.Single(a => a.Label == LocId.hub_lists_edit).Run(CancellationToken.None);
             var edit = await query.Current.Load!(hub, query.Current, CancellationToken.None);
             Assert.NotNull(edit.Blocks.OfType<HubButtons>().Single().Actions.Single(a => a.Label == LocId.hub_delete).Confirm);
 
@@ -837,13 +833,14 @@ namespace GsPlugin.Tests {
             Assert.Null(await form.Submit.Run(CancellationToken.None));
             Assert.Equal(("POST hub/lists", """{"name":"New one","description":""}"""), hub.Requests[^1]);
             Assert.False(query.Current.IsDetail);
-            Assert.Equal("new-one", query.Get("list"));
+            Assert.Equal("New one", query.TakeNext()?.Label);
 
             hub = Hub();
             hub.Answers["/api/games/search"] = """{"suggestions":[{"id":"9","title":"Celeste","releaseYear":2018}]}""";
-            query = Query("list", "wishlist");
-            await (await LoadAsync(hub, "lists", query)).Blocks.OfType<HubButtons>().Single().Actions.Single(a => a.Label == LocId.hub_lists_add_game).Run(CancellationToken.None);
-            query.Current.Search = "cel";
+            query = new HubQuery();
+            await (await OpenListAsync(hub, "Wishlist", query)).Blocks.OfType<HubButtons>().Single().Actions.Single(a => a.Label == LocId.hub_lists_add_game).Run(CancellationToken.None);
+            query = query.Current;
+            query.Search = "cel";
             await Rows(await query.Current.Load!(hub, query.Current, CancellationToken.None))[0].Actions![0].Run(CancellationToken.None);
             Assert.Equal(("POST hub/lists/wishlist/items", """{"gameIds":[9]}"""), hub.Requests[^1]);
         }
@@ -863,9 +860,13 @@ namespace GsPlugin.Tests {
 
             var preview = await query.Current.Load!(hub, query.Current, CancellationToken.None);
             Assert.Equal(["Celeste", "Gone"], Rows(preview).Select(r => r.Title));
-            Assert.Null(await preview.Blocks.OfType<HubButtons>().Single().Actions[0].Run(CancellationToken.None));
-            Assert.Equal(("POST hub/lists/integrations/import/apply", """{"previewId":"p1"}"""), hub.Requests[^1]);
-            Assert.False(query.Current.IsDetail);
+            var apply = preview.Blocks.OfType<HubForm>().Single();
+            Assert.Null(await apply.Submit.Run(CancellationToken.None));
+            Assert.Equal(("POST hub/lists/integrations/import/apply", """{"previewId":"p1","targets":[{"key":"k"}]}"""), hub.Requests[^1]);
+            Assert.Equal(LocId.hub_import_done, query.Current.Title);
+            apply.Fields[0].Text = "wishlist";
+            await apply.Submit.Run(CancellationToken.None);
+            Assert.EndsWith("""[{"key":"k","slug":"wishlist"}]}""", hub.Requests[^1].body);
         }
 
         [Fact]

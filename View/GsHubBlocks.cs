@@ -27,6 +27,9 @@ namespace GsPlugin.View {
         public int PageSize { get; init; }
         public long Total { get; init; }
 
+        /// <summary>For a view of a page that the page's search does not narrow down.</summary>
+        public bool HidesSearch { get; init; }
+
         /// <summary>Every list on the page, also those beside others.</summary>
         public IEnumerable<HubRows> Lists => Blocks.Concat(Blocks.OfType<HubPanels>().SelectMany(p => p.Items)).OfType<HubRows>();
 

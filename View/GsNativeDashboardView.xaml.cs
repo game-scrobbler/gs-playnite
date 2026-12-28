@@ -131,6 +131,11 @@ namespace GsPlugin.View {
             var web = ShowsWeb;
             var chat = ShowsChat;
 
+            var hasSearch = !web && !chat && (query.IsDetail ? query.HasSearch : page.HasSearch);
+            if (_shown != query || !hasSearch) {
+                SearchPanel.Visibility = Visible(hasSearch);
+            }
+
             if (_shown != query) {
                 // Never leave another page's content under this page's title.
                 _shown = query;
@@ -141,7 +146,6 @@ namespace GsPlugin.View {
             PageTitle.Text = query.Title ?? page.Title;
             SyncStatusText.Text = GsPluginSettingsViewModel.LastSyncStatus;
             BackButton.Visibility = Visible(query.IsDetail && !web);
-            SearchPanel.Visibility = Visible(!web && !chat && (query.IsDetail ? query.HasSearch : page.HasSearch));
             _searchDelay.Stop();
             if (SearchBox.Text.Trim() != query.Search) {
                 SearchBox.Text = query.Search;
@@ -203,6 +207,7 @@ namespace GsPlugin.View {
                     row.LocalCover = _findCover?.Invoke(row.Game);
                 }
 
+                SearchPanel.Visibility = Visible(hasSearch && !content.HidesSearch);
                 DataContext = content;
                 ShowPager(content);
             }

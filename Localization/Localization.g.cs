@@ -5884,6 +5884,398 @@ public static partial class Loc
         return GetString("hub_cloud_play");
     }
     /// <summary>
+    /// All
+    /// </summary>
+    public static string hub_achievements_all()
+    {
+        return GetString("hub_achievements_all");
+    }
+    /// <summary>
+    /// Unlocked
+    /// </summary>
+    public static string hub_achievements_unlocked()
+    {
+        return GetString("hub_achievements_unlocked");
+    }
+    /// <summary>
+    /// of {$total}
+    /// </summary>
+    public static string hub_achievements_of(object total)
+    {
+        return GetString("hub_achievements_of", ("total", total));
+    }
+    /// <summary>
+    /// Games with achievements
+    /// </summary>
+    public static string hub_achievements_games()
+    {
+        return GetString("hub_achievements_games");
+    }
+    /// <summary>
+    /// {$percent} average completion
+    /// </summary>
+    public static string hub_achievements_average(object percent)
+    {
+        return GetString("hub_achievements_average", ("percent", percent));
+    }
+    /// <summary>
+    /// under {$percent} of players
+    /// </summary>
+    public static string hub_achievements_below(object percent)
+    {
+        return GetString("hub_achievements_below", ("percent", percent));
+    }
+    /// <summary>
+    /// Latest unlock
+    /// </summary>
+    public static string hub_achievements_last()
+    {
+        return GetString("hub_achievements_last");
+    }
+    /// <summary>
+    /// Share of players who unlocked it: ultra rare is under {$ultra}, rare under {$rare}, uncommon under {$uncommon}.
+    /// </summary>
+    public static string hub_achievements_legend(object ultra, object rare, object uncommon)
+    {
+        return GetString("hub_achievements_legend", ("ultra", ultra), ("rare", rare), ("uncommon", uncommon));
+    }
+    /// <summary>
+    /// No achievements found.
+    /// </summary>
+    public static string hub_achievements_none()
+    {
+        return GetString("hub_achievements_none");
+    }
+    /// <summary>
+    /// {$count} unlocked
+    /// </summary>
+    public static string hub_achievements_count(object count)
+    {
+        return GetString("hub_achievements_count", ("count", count));
+    }
+    /// <summary>
+    /// Show all
+    /// </summary>
+    public static string hub_achievements_show_all()
+    {
+        return GetString("hub_achievements_show_all");
+    }
+    /// <summary>
+    /// {$count} more
+    /// </summary>
+    public static string hub_achievements_more(object count)
+    {
+        return GetString("hub_achievements_more", ("count", count));
+    }
+    /// <summary>
+    /// You have not made a list yet
+    /// </summary>
+    public static string hub_lists_first()
+    {
+        return GetString("hub_lists_first");
+    }
+    /// <summary>
+    /// Make one to sort games you want to play. Wishlist and Backlog are always there.
+    /// </summary>
+    public static string hub_lists_first_hint()
+    {
+        return GetString("hub_lists_first_hint");
+    }
+    /// <summary>
+    /// {$count} games
+    /// </summary>
+    public static string hub_lists_games(object count)
+    {
+        return GetString("hub_lists_games", ("count", count));
+    }
+    /// <summary>
+    /// Imported
+    /// </summary>
+    public static string hub_lists_imported()
+    {
+        return GetString("hub_lists_imported");
+    }
+    /// <summary>
+    /// Fills itself with games you own and have not finished.
+    /// </summary>
+    public static string hub_lists_smart()
+    {
+        return GetString("hub_lists_smart");
+    }
+    /// <summary>
+    /// This list fills itself from your library with games you have not started or are still playing. A game leaves when you mark it beaten, completed, shelved or dropped.
+    /// </summary>
+    public static string hub_lists_smart_hint()
+    {
+        return GetString("hub_lists_smart_hint");
+    }
+    /// <summary>
+    /// Your backlog is empty.
+    /// </summary>
+    public static string hub_lists_finished()
+    {
+        return GetString("hub_lists_finished");
+    }
+    /// <summary>
+    /// This list is empty. Add games here, from your library or from a game's page.
+    /// </summary>
+    public static string hub_lists_nothing()
+    {
+        return GetString("hub_lists_nothing");
+    }
+    /// <summary>
+    /// View on Backloggd
+    /// </summary>
+    public static string hub_lists_backloggd()
+    {
+        return GetString("hub_lists_backloggd");
+    }
+    /// <summary>
+    /// Import games into your lists. An import changes neither what you own nor your playtime.
+    /// </summary>
+    public static string hub_import_hint()
+    {
+        return GetString("hub_import_hint");
+    }
+    /// <summary>
+    /// Linked list (the wishlist, if none)
+    /// </summary>
+    public static string hub_import_linked_list()
+    {
+        return GetString("hub_import_linked_list");
+    }
+    /// <summary>
+    /// Adds missing games to your list and to your IsThereAnyDeal waitlist.
+    /// </summary>
+    public static string hub_import_itad()
+    {
+        return GetString("hub_import_itad");
+    }
+    /// <summary>
+    /// Adds the games of your itch.io collections. Nothing is changed on itch.io.
+    /// </summary>
+    public static string hub_import_itchio()
+    {
+        return GetString("hub_import_itchio");
+    }
+    /// <summary>
+    /// Adds games you played on RetroAchievements.
+    /// </summary>
+    public static string hub_import_retro()
+    {
+        return GetString("hub_import_retro");
+    }
+    /// <summary>
+    /// Adds games in which you hold a personal best.
+    /// </summary>
+    public static string hub_import_speedrun()
+    {
+        return GetString("hub_import_speedrun");
+    }
+    /// <summary>
+    /// Remove here what was removed there
+    /// </summary>
+    public static string hub_import_pull_removals()
+    {
+        return GetString("hub_import_pull_removals");
+    }
+    /// <summary>
+    /// Remove there what was removed here
+    /// </summary>
+    public static string hub_import_push_removals()
+    {
+        return GetString("hub_import_push_removals");
+    }
+    /// <summary>
+    /// Games to import
+    /// </summary>
+    public static string hub_import_games()
+    {
+        return GetString("hub_import_games");
+    }
+    /// <summary>
+    /// All played
+    /// </summary>
+    public static string hub_import_all_played()
+    {
+        return GetString("hub_import_all_played");
+    }
+    /// <summary>
+    /// Beaten or better
+    /// </summary>
+    public static string hub_import_beaten()
+    {
+        return GetString("hub_import_beaten");
+    }
+    /// <summary>
+    /// Mastered
+    /// </summary>
+    public static string hub_import_mastered()
+    {
+        return GetString("hub_import_mastered");
+    }
+    /// <summary>
+    /// Daily updates
+    /// </summary>
+    public static string hub_import_daily()
+    {
+        return GetString("hub_import_daily");
+    }
+    /// <summary>
+    /// Adds missing games once a day.
+    /// </summary>
+    public static string hub_import_daily_hint()
+    {
+        return GetString("hub_import_daily_hint");
+    }
+    /// <summary>
+    /// Missing games are added to this list once a day. Nothing is ever removed.
+    /// </summary>
+    public static string hub_import_daily_about()
+    {
+        return GetString("hub_import_daily_about");
+    }
+    /// <summary>
+    /// The last update failed
+    /// </summary>
+    public static string hub_import_daily_failed()
+    {
+        return GetString("hub_import_daily_failed");
+    }
+    /// <summary>
+    /// Connect one of the services above first.
+    /// </summary>
+    public static string hub_import_daily_none()
+    {
+        return GetString("hub_import_daily_none");
+    }
+    /// <summary>
+    /// Account
+    /// </summary>
+    public static string hub_import_account()
+    {
+        return GetString("hub_import_account");
+    }
+    /// <summary>
+    /// Add "{$name}" to
+    /// </summary>
+    public static string hub_import_target(object name)
+    {
+        return GetString("hub_import_target", ("name", name));
+    }
+    /// <summary>
+    /// Wishlist
+    /// </summary>
+    public static string hub_import_default()
+    {
+        return GetString("hub_import_default");
+    }
+    /// <summary>
+    /// A new list
+    /// </summary>
+    public static string hub_import_new_list()
+    {
+        return GetString("hub_import_new_list");
+    }
+    /// <summary>
+    /// Several matches
+    /// </summary>
+    public static string hub_import_ambiguous()
+    {
+        return GetString("hub_import_ambiguous");
+    }
+    /// <summary>
+    /// This preview is no longer valid. Go back and create a new one.
+    /// </summary>
+    public static string hub_import_expired()
+    {
+        return GetString("hub_import_expired");
+    }
+    /// <summary>
+    /// Import finished
+    /// </summary>
+    public static string hub_import_done()
+    {
+        return GetString("hub_import_done");
+    }
+    /// <summary>
+    /// Added
+    /// </summary>
+    public static string hub_import_added()
+    {
+        return GetString("hub_import_added");
+    }
+    /// <summary>
+    /// Added there
+    /// </summary>
+    public static string hub_import_pushed()
+    {
+        return GetString("hub_import_pushed");
+    }
+    /// <summary>
+    /// Removed here
+    /// </summary>
+    public static string hub_import_removed()
+    {
+        return GetString("hub_import_removed");
+    }
+    /// <summary>
+    /// Removed there
+    /// </summary>
+    public static string hub_import_removed_there()
+    {
+        return GetString("hub_import_removed_there");
+    }
+    /// <summary>
+    /// To add there
+    /// </summary>
+    public static string hub_import_to_push()
+    {
+        return GetString("hub_import_to_push");
+    }
+    /// <summary>
+    /// To remove here
+    /// </summary>
+    public static string hub_import_to_remove()
+    {
+        return GetString("hub_import_to_remove");
+    }
+    /// <summary>
+    /// To remove there
+    /// </summary>
+    public static string hub_import_to_remove_there()
+    {
+        return GetString("hub_import_to_remove_there");
+    }
+    /// <summary>
+    /// Disconnect {$name}? Games that were already imported stay in your lists.
+    /// </summary>
+    public static string hub_import_disconnect(object name)
+    {
+        return GetString("hub_import_disconnect", ("name", name));
+    }
+    /// <summary>
+    /// Connected
+    /// </summary>
+    public static string hub_connected()
+    {
+        return GetString("hub_connected");
+    }
+    /// <summary>
+    /// Not connected
+    /// </summary>
+    public static string hub_not_connected()
+    {
+        return GetString("hub_not_connected");
+    }
+    /// <summary>
+    /// Connect in the browser
+    /// </summary>
+    public static string hub_connect_browser()
+    {
+        return GetString("hub_connect_browser");
+    }
+    /// <summary>
     /// Game Scrobbler library sync
     /// </summary>
     public static string sync_operation_name()
@@ -9336,6 +9728,230 @@ public static partial class LocId
     /// Play
     /// </summary>
     public const string hub_cloud_play = "hub_cloud_play";
+    /// <summary>
+    /// All
+    /// </summary>
+    public const string hub_achievements_all = "hub_achievements_all";
+    /// <summary>
+    /// Unlocked
+    /// </summary>
+    public const string hub_achievements_unlocked = "hub_achievements_unlocked";
+    /// <summary>
+    /// of {$total}
+    /// </summary>
+    public const string hub_achievements_of = "hub_achievements_of";
+    /// <summary>
+    /// Games with achievements
+    /// </summary>
+    public const string hub_achievements_games = "hub_achievements_games";
+    /// <summary>
+    /// {$percent} average completion
+    /// </summary>
+    public const string hub_achievements_average = "hub_achievements_average";
+    /// <summary>
+    /// under {$percent} of players
+    /// </summary>
+    public const string hub_achievements_below = "hub_achievements_below";
+    /// <summary>
+    /// Latest unlock
+    /// </summary>
+    public const string hub_achievements_last = "hub_achievements_last";
+    /// <summary>
+    /// Share of players who unlocked it: ultra rare is under {$ultra}, rare under {$rare}, uncommon under {$uncommon}.
+    /// </summary>
+    public const string hub_achievements_legend = "hub_achievements_legend";
+    /// <summary>
+    /// No achievements found.
+    /// </summary>
+    public const string hub_achievements_none = "hub_achievements_none";
+    /// <summary>
+    /// {$count} unlocked
+    /// </summary>
+    public const string hub_achievements_count = "hub_achievements_count";
+    /// <summary>
+    /// Show all
+    /// </summary>
+    public const string hub_achievements_show_all = "hub_achievements_show_all";
+    /// <summary>
+    /// {$count} more
+    /// </summary>
+    public const string hub_achievements_more = "hub_achievements_more";
+    /// <summary>
+    /// You have not made a list yet
+    /// </summary>
+    public const string hub_lists_first = "hub_lists_first";
+    /// <summary>
+    /// Make one to sort games you want to play. Wishlist and Backlog are always there.
+    /// </summary>
+    public const string hub_lists_first_hint = "hub_lists_first_hint";
+    /// <summary>
+    /// {$count} games
+    /// </summary>
+    public const string hub_lists_games = "hub_lists_games";
+    /// <summary>
+    /// Imported
+    /// </summary>
+    public const string hub_lists_imported = "hub_lists_imported";
+    /// <summary>
+    /// Fills itself with games you own and have not finished.
+    /// </summary>
+    public const string hub_lists_smart = "hub_lists_smart";
+    /// <summary>
+    /// This list fills itself from your library with games you have not started or are still playing. A game leaves when you mark it beaten, completed, shelved or dropped.
+    /// </summary>
+    public const string hub_lists_smart_hint = "hub_lists_smart_hint";
+    /// <summary>
+    /// Your backlog is empty.
+    /// </summary>
+    public const string hub_lists_finished = "hub_lists_finished";
+    /// <summary>
+    /// This list is empty. Add games here, from your library or from a game's page.
+    /// </summary>
+    public const string hub_lists_nothing = "hub_lists_nothing";
+    /// <summary>
+    /// View on Backloggd
+    /// </summary>
+    public const string hub_lists_backloggd = "hub_lists_backloggd";
+    /// <summary>
+    /// Import games into your lists. An import changes neither what you own nor your playtime.
+    /// </summary>
+    public const string hub_import_hint = "hub_import_hint";
+    /// <summary>
+    /// Linked list (the wishlist, if none)
+    /// </summary>
+    public const string hub_import_linked_list = "hub_import_linked_list";
+    /// <summary>
+    /// Adds missing games to your list and to your IsThereAnyDeal waitlist.
+    /// </summary>
+    public const string hub_import_itad = "hub_import_itad";
+    /// <summary>
+    /// Adds the games of your itch.io collections. Nothing is changed on itch.io.
+    /// </summary>
+    public const string hub_import_itchio = "hub_import_itchio";
+    /// <summary>
+    /// Adds games you played on RetroAchievements.
+    /// </summary>
+    public const string hub_import_retro = "hub_import_retro";
+    /// <summary>
+    /// Adds games in which you hold a personal best.
+    /// </summary>
+    public const string hub_import_speedrun = "hub_import_speedrun";
+    /// <summary>
+    /// Remove here what was removed there
+    /// </summary>
+    public const string hub_import_pull_removals = "hub_import_pull_removals";
+    /// <summary>
+    /// Remove there what was removed here
+    /// </summary>
+    public const string hub_import_push_removals = "hub_import_push_removals";
+    /// <summary>
+    /// Games to import
+    /// </summary>
+    public const string hub_import_games = "hub_import_games";
+    /// <summary>
+    /// All played
+    /// </summary>
+    public const string hub_import_all_played = "hub_import_all_played";
+    /// <summary>
+    /// Beaten or better
+    /// </summary>
+    public const string hub_import_beaten = "hub_import_beaten";
+    /// <summary>
+    /// Mastered
+    /// </summary>
+    public const string hub_import_mastered = "hub_import_mastered";
+    /// <summary>
+    /// Daily updates
+    /// </summary>
+    public const string hub_import_daily = "hub_import_daily";
+    /// <summary>
+    /// Adds missing games once a day.
+    /// </summary>
+    public const string hub_import_daily_hint = "hub_import_daily_hint";
+    /// <summary>
+    /// Missing games are added to this list once a day. Nothing is ever removed.
+    /// </summary>
+    public const string hub_import_daily_about = "hub_import_daily_about";
+    /// <summary>
+    /// The last update failed
+    /// </summary>
+    public const string hub_import_daily_failed = "hub_import_daily_failed";
+    /// <summary>
+    /// Connect one of the services above first.
+    /// </summary>
+    public const string hub_import_daily_none = "hub_import_daily_none";
+    /// <summary>
+    /// Account
+    /// </summary>
+    public const string hub_import_account = "hub_import_account";
+    /// <summary>
+    /// Add "{$name}" to
+    /// </summary>
+    public const string hub_import_target = "hub_import_target";
+    /// <summary>
+    /// Wishlist
+    /// </summary>
+    public const string hub_import_default = "hub_import_default";
+    /// <summary>
+    /// A new list
+    /// </summary>
+    public const string hub_import_new_list = "hub_import_new_list";
+    /// <summary>
+    /// Several matches
+    /// </summary>
+    public const string hub_import_ambiguous = "hub_import_ambiguous";
+    /// <summary>
+    /// This preview is no longer valid. Go back and create a new one.
+    /// </summary>
+    public const string hub_import_expired = "hub_import_expired";
+    /// <summary>
+    /// Import finished
+    /// </summary>
+    public const string hub_import_done = "hub_import_done";
+    /// <summary>
+    /// Added
+    /// </summary>
+    public const string hub_import_added = "hub_import_added";
+    /// <summary>
+    /// Added there
+    /// </summary>
+    public const string hub_import_pushed = "hub_import_pushed";
+    /// <summary>
+    /// Removed here
+    /// </summary>
+    public const string hub_import_removed = "hub_import_removed";
+    /// <summary>
+    /// Removed there
+    /// </summary>
+    public const string hub_import_removed_there = "hub_import_removed_there";
+    /// <summary>
+    /// To add there
+    /// </summary>
+    public const string hub_import_to_push = "hub_import_to_push";
+    /// <summary>
+    /// To remove here
+    /// </summary>
+    public const string hub_import_to_remove = "hub_import_to_remove";
+    /// <summary>
+    /// To remove there
+    /// </summary>
+    public const string hub_import_to_remove_there = "hub_import_to_remove_there";
+    /// <summary>
+    /// Disconnect {$name}? Games that were already imported stay in your lists.
+    /// </summary>
+    public const string hub_import_disconnect = "hub_import_disconnect";
+    /// <summary>
+    /// Connected
+    /// </summary>
+    public const string hub_connected = "hub_connected";
+    /// <summary>
+    /// Not connected
+    /// </summary>
+    public const string hub_not_connected = "hub_not_connected";
+    /// <summary>
+    /// Connect in the browser
+    /// </summary>
+    public const string hub_connect_browser = "hub_connect_browser";
     /// <summary>
     /// Game Scrobbler library sync
     /// </summary>
