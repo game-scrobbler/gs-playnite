@@ -13,7 +13,7 @@ using Xunit;
 namespace GsPlugin.Tests {
     /// <summary>The covers of games that are not in Playnite.</summary>
     public partial class GsDashboardTests {
-        /// <summary>Answers with a cover for every game it is asked for.</summary>
+        /// <summary>Answers with a cover for every game it is asked for. The address refuses at once, without a name lookup that can take long.</summary>
         private static FakeHub HubWithCovers() {
             var hub = Hub();
             hub.Override = path => {
@@ -23,7 +23,7 @@ namespace GsPlugin.Tests {
 
                 var asked = JsonDocument.Parse(hub.Requests.Last().body).RootElement.Items("games").Count();
                 return Task.FromResult(new HubResponse(200, JsonSerializer.SerializeToElement(new {
-                    results = Enumerable.Range(0, asked).Select(i => new { index = i, image = new { imageUrl = $"https://img.example/found{i}.webp" } })
+                    results = Enumerable.Range(0, asked).Select(i => new { index = i, image = new { imageUrl = $"https://127.0.0.1:1/found{i}.webp" } })
                 })));
             };
             return hub;
@@ -46,6 +46,8 @@ namespace GsPlugin.Tests {
             hub.Answers["hub/dossier/latest"] = """{"dossier":"# Report","generatedAt":"2026-03-20T10:00:00Z","boardData":{"notes":[{"id":"a","type":"game-poster","gameTitle":"Hades","gameId":8}],"connections":[]}}""";
             hub.Answers["hub/ai-recommendations"] = """{"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11,"game_db_id":"55","steam_app_id":588650}]}}""";
             hub.Answers["hub/social/friend-games"] = """{"friends":[{"steamId":"1","displayName":"Ana"},{"steamId":"2","displayName":"Ben"}],"games":[{"title":"Hades","friendNames":["Ana"]}]}""";
+            hub.Answers["hub/workspace"] = """{"revision":1,"value":{"version":1,"entries":[{"igdbId":12,"title":"Celeste","action":"interested","until":null}]}}""";
+            hub.Answers["/api/games/by-id/8/detail"] = """{"slug":"hades","similarGames":[{"id":"5","title":"Bastion"}]}""";
             var view = NativeView(hub);
             await view.OnActivatedAsync();
             var empty = new List<string>();
@@ -54,7 +56,8 @@ namespace GsPlugin.Tests {
             foreach (var (page, key, value) in new[] {
                 ("home", "", ""), ("universe", "", ""), ("timeline", "", ""), ("timeline", "layout", "covers"), ("wrapped", "", ""), ("wrapped", "view", "report"),
                 ("dossier", "", ""), ("recommendations", "", ""), ("library", "", ""), ("lists", "open", "Backlog"), ("lists", "open", "Wishlist"), ("achievements", "view", "by_game"),
-                ("stats", "view", "overview"), ("stats", "view", "sessions"), ("social", "view", "discovery"), ("social", "view", "coop")
+                ("stats", "view", "overview"), ("stats", "view", "sessions"), ("social", "view", "discovery"), ("social", "view", "coop"),
+                ("library", "open", "Hades"), ("library", "open", nameof(Loc.hub_deals)), ("home", "open", nameof(Loc.hub_tonight)), ("recommendations", "open", nameof(Loc.hub_ratings))
             }) {
                 view.Navigate(page);
                 view.Query.Set(key, value);
@@ -63,7 +66,10 @@ namespace GsPlugin.Tests {
                 view.Query.Set("party", "1,2");
                 await view.ShowPageAsync();
                 if (key == "open") {
-                    await Assert.IsType<HubContent>(view.DataContext).Blocks.OfType<HubRows>().SelectMany(b => b.Rows).Single(r => r.Title == value).Open!.Run(CancellationToken.None);
+                    var blocks = Assert.IsType<HubContent>(view.DataContext).Blocks;
+                    var links = blocks.OfType<HubRows>().SelectMany(b => b.Rows).Where(r => r.Open != null).Select(r => r.Open! with { Label = r.Title }).Concat(blocks.OfType<HubButtons>().SelectMany(b => b.Actions));
+                    await links.First(l => l.Label == value).Run(CancellationToken.None);
+                    Assert.True(view.Query.IsDetail);
                     await view.ShowPageAsync();
                 }
 
@@ -110,10 +116,10 @@ namespace GsPlugin.Tests {
             var hub = HubWithCovers();
             var local = GameRow("Local", 1);
             local.LocalCover = "cover.png";
-            var guess = GameRow("Guess", 4, "https://img.example/guess.jpg") with { IsImageGuess = true };
+            var guess = GameRow("Guess", 4, "https://127.0.0.1:1/guess.jpg") with { IsImageGuess = true };
             var button = GameRow("Button") with { Actions = [new HubAction("Open", _ => Task.FromResult<string?>(null)) { GameId = 5 }] };
             var rows = new[] {
-                local, GameRow("Known", 2, "https://img.example/known.jpg"), GameRow("Hades", 8), GameRow("Hades again", 8),
+                local, GameRow("Known", 2, "https://127.0.0.1:1/known.jpg"), GameRow("Hades", 8), GameRow("Hades again", 8),
                 GameRow("Untitled"), GameRow(" untitled "), guess, button, GameRow(string.Empty), new HubRow("Not a game")
             };
 
@@ -122,15 +128,15 @@ namespace GsPlugin.Tests {
             Assert.Equal(
                 """{"games":[{"name":"Hades","gameId":8},{"name":"Untitled"},{"name":"Guess","gameId":4},{"name":"Button","gameId":5}],"imageTypes":["vertical_poster"],"stream":true}""",
                 Assert.Single(CoverRequests(hub)));
-            Assert.Equal([null, null, "0", "0", "1", "1", "2", "3", null, null], rows.Select(r => r.FoundCover?.Substring("https://img.example/found".Length, 1)));
+            Assert.Equal([null, null, "0", "0", "1", "1", "2", "3", null, null], rows.Select(r => r.FoundCover?.Substring("https://127.0.0.1:1/found".Length, 1)));
         }
 
         [Fact]
         public async Task WebCovers_IgnoreWhatCannotBeShown() {
             var hub = Hub();
             hub.Override = _ => Covers("""
-                [{"index":0,"image":{"imageUrl":"https://img.example/adult.webp","isAdult":true}},{"index":1,"image":{"imageUrl":"http://img.example/plain.webp"}},
-                 {"index":2,"image":null},{"index":9,"image":{"imageUrl":"https://img.example/9.webp"}},{"index":-1,"image":{"imageUrl":"https://img.example/m.webp"}},{"image":{"imageUrl":"https://img.example/n.webp"}}]
+                [{"index":0,"image":{"imageUrl":"https://127.0.0.1:1/adult.webp","isAdult":true}},{"index":1,"image":{"imageUrl":"http://127.0.0.1:1/plain.webp"}},
+                 {"index":2,"image":null},{"index":9,"image":{"imageUrl":"https://127.0.0.1:1/9.webp"}},{"index":-1,"image":{"imageUrl":"https://127.0.0.1:1/m.webp"}},{"image":{"imageUrl":"https://127.0.0.1:1/n.webp"}}]
                 """);
             var rows = new[] { GameRow("A"), GameRow("B"), GameRow("C") };
 
@@ -255,7 +261,7 @@ namespace GsPlugin.Tests {
             var changes = new List<string?>();
             row.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
 
-            row.ShowFoundCover("https://img.example/8.webp");
+            row.ShowFoundCover("https://127.0.0.1:1/8.webp");
 
             Assert.Equal([nameof(HubRow.Image)], changes);
             Assert.NotNull(row.Image);
