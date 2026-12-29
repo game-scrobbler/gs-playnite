@@ -14,7 +14,8 @@ namespace GsPlugin.View {
     internal sealed class GsLocalCovers(Func<IEnumerable<Game>?> getGames, Func<string, string> getFullPath) {
         private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(1);
 
-        private Dictionary<string, string> _covers = [];
+        /// <summary>The cover files by title. Two entries can have the same title, for example from two stores.</summary>
+        private Dictionary<string, List<string>> _covers = [];
         private DateTime _readAt;
 
         /// <summary>The cover file of the game with this title, or null.</summary>
@@ -25,12 +26,12 @@ namespace GsPlugin.View {
             }
 
             // Playnite can still name a file that is gone, and then the server's cover is needed.
-            return (_covers.GetValueOrDefault(Key(title)) ?? _covers.GetValueOrDefault(Key(WithoutYear(title)))) is { } file && File.Exists(file) ? file : null;
+            return (_covers.GetValueOrDefault(Key(title)) ?? _covers.GetValueOrDefault(Key(WithoutYear(title))))?.FirstOrDefault(File.Exists);
         }
 
-        private Dictionary<string, string> Read() {
-            var covers = new Dictionary<string, string>();
-            var withoutYear = new Dictionary<string, string>();
+        private Dictionary<string, List<string>> Read() {
+            var covers = new Dictionary<string, List<string>>();
+            var withoutYear = new Dictionary<string, List<string>>();
             try {
                 foreach (var game in getGames() ?? []) {
                     var path = game.CoverImage;
@@ -40,14 +41,14 @@ namespace GsPlugin.View {
 
                     var file = Path.IsPathRooted(path) ? path : getFullPath(path);
                     if (!string.IsNullOrEmpty(file)) {
-                        covers.TryAdd(key, file);
-                        withoutYear.TryAdd(Key(WithoutYear(game.Name)), file);
+                        Add(covers, key, file);
+                        Add(withoutYear, Key(WithoutYear(game.Name)), file);
                     }
                 }
 
                 // A remake and its original can differ only in the year, so an exact title goes first.
-                foreach (var (key, file) in withoutYear) {
-                    covers.TryAdd(key, file);
+                foreach (var (key, files) in withoutYear) {
+                    covers.TryAdd(key, files);
                 }
             }
             catch (Exception ex) {
@@ -56,6 +57,14 @@ namespace GsPlugin.View {
             }
 
             return covers;
+        }
+
+        private static void Add(Dictionary<string, List<string>> covers, string key, string file) {
+            if (!covers.TryGetValue(key, out var files)) {
+                covers[key] = files = [];
+            }
+
+            files.Add(file);
         }
 
         /// <summary>Some stores add the year: "Beneath a Steel Sky (1994)".</summary>

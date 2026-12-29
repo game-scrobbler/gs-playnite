@@ -45,24 +45,43 @@ namespace GsPlugin.Tests {
             hub.Answers["hub/wrapped"] = FullYear;
             hub.Answers["hub/dossier/latest"] = """{"dossier":"# Report","generatedAt":"2026-03-20T10:00:00Z","boardData":{"notes":[{"id":"a","type":"game-poster","gameTitle":"Hades","gameId":8}],"connections":[]}}""";
             hub.Answers["hub/ai-recommendations"] = """{"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11,"game_db_id":"55","steam_app_id":588650}]}}""";
+            hub.Answers["hub/social/friend-games"] = """{"friends":[{"steamId":"1","displayName":"Ana"},{"steamId":"2","displayName":"Ben"}],"games":[{"title":"Hades","friendNames":["Ana"]}]}""";
             var view = NativeView(hub);
             await view.OnActivatedAsync();
-            var games = 0;
+            var empty = new List<string>();
+
+            // Roast is left out: its slides get only the ids of games, so they have no game rows.
             foreach (var (page, key, value) in new[] {
                 ("home", "", ""), ("universe", "", ""), ("timeline", "", ""), ("timeline", "layout", "covers"), ("wrapped", "", ""), ("wrapped", "view", "report"),
-                ("dossier", "", ""), ("roast", "view", "slides"), ("recommendations", "", ""), ("library", "", ""), ("lists", "list", "backlog"), ("lists", "list", "wishlist"), ("achievements", "view", "by_game"),
-                ("stats", "view", "tables"), ("stats", "view", "sessions"), ("social", "", ""), ("social", "view", "games")
+                ("dossier", "", ""), ("recommendations", "", ""), ("library", "", ""), ("lists", "open", "Backlog"), ("lists", "open", "Wishlist"), ("achievements", "view", "by_game"),
+                ("stats", "view", "overview"), ("stats", "view", "sessions"), ("social", "view", "discovery"), ("social", "view", "coop")
             }) {
                 view.Navigate(page);
                 view.Query.Set(key, value);
+
+                // Co-op lists games once there are two friends to play with.
+                view.Query.Set("party", "1,2");
                 await view.ShowPageAsync();
+                if (key == "open") {
+                    await Assert.IsType<HubContent>(view.DataContext).Blocks.OfType<HubRows>().SelectMany(b => b.Rows).Single(r => r.Title == value).Open!.Run(CancellationToken.None);
+                    await view.ShowPageAsync();
+                }
+
                 await RenderAsync(view);
-                var rows = Assert.IsType<HubContent>(view.DataContext).Covers.Where(r => r.IsGame).ToList();
+                var rows = Assert.IsType<HubContent>(view.DataContext).Covers.Where(r => r.IsGame && r.Game.Length > 0).ToList();
+                if (rows.Count == 0) {
+                    empty.Add($"{page} {value}");
+                }
+
+                if (view.Query.IsDetail) {
+                    view.Query.Close();
+                }
+
                 Assert.All(rows, r => Assert.True((r.HasImage && !r.IsImageGuess) || r.FoundCover != null, $"{page} {value}: {r.Title} has no cover"));
-                games += rows.Count;
             }
 
-            Assert.True(games >= 20, $"Only {games} games were checked");
+            // A page without a game would pass without being checked.
+            Assert.Empty(empty);
         });
 
         [Fact]
@@ -168,6 +187,66 @@ namespace GsPlugin.Tests {
             var covers = new GsLocalCovers(() => [new Playnite.SDK.Models.Game { Name = "Hades", CoverImage = "gone.png" }], path => System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString(), path));
             Assert.Null(covers.Find("Hades"));
         }
+
+        [Fact]
+        public void ALocalCoverThatIsGone_LeavesTheOneOfTheSameGameFromAnotherStore() {
+            using var temp = TempPluginDir.Create();
+            var file = System.IO.Path.Combine(temp.Path, "here.png");
+            System.IO.File.WriteAllText(file, string.Empty);
+            var covers = new GsLocalCovers(() => [
+                new Playnite.SDK.Models.Game { Name = "Hades", CoverImage = "gone.png" }, new Playnite.SDK.Models.Game { Name = "HADES", CoverImage = "here.png" }
+            ], path => System.IO.Path.Combine(temp.Path, path));
+            Assert.Equal(file, covers.Find("Hades"));
+        }
+
+        [Fact]
+        public async Task WebCovers_DoNotMixUpAnIdAndATitle() {
+            var hub = HubWithCovers();
+            var rows = new[] { GameRow("Hades", 8), GameRow("#8"), GameRow("id:8") };
+
+            await new GsWebCovers(hub).ShowAsync(rows, CancellationToken.None);
+
+            Assert.Equal(3, rows.Select(r => r.FoundCover).Distinct().Count());
+        }
+
+        [Fact]
+        public void WrappedReport_AsksForNoCover_OfAMonthWithoutAGame() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = HubWithCovers();
+            hub.Answers["hub/wrapped"] = FullYear;
+            var view = NativeView(hub);
+            view.Navigate("wrapped");
+            view.Query.Set("view", "report");
+            await view.ShowPageAsync();
+            await DrainAsync();
+
+            var months = Assert.IsType<HubContent>(view.DataContext).Covers.Where(r => r.IsGame && r.Game.Length == 0).ToList();
+            Assert.NotEmpty(months);
+            Assert.All(months, r => Assert.False(r.NeedsCover));
+            var asked = CoverRequests(hub).SelectMany(r => JsonDocument.Parse(r).RootElement.Items("games").Select(g => g.Str("name"))).ToList();
+            Assert.All(months, r => Assert.DoesNotContain(r.Title, asked));
+        });
+
+        [Theory]
+        [InlineData("not an address")]
+        [InlineData("https://127.0.0.1:1/refused.webp")]
+        public void AFoundCoverThatCannotBeShown_LeavesTheImageOfTheRow(string found) => RunOnSta(async () => {
+            const string own = "https://127.0.0.1:1/own.jpg";
+            var row = GameRow("Hades", 8, own) with { IsImageGuess = true };
+            Assert.NotNull(row.Image);
+            var isBack = new TaskCompletionSource<bool>();
+            string? Shown() => (row.Image as System.Windows.Media.Imaging.BitmapImage)?.UriSource?.OriginalString;
+            row.PropertyChanged += (_, _) => {
+                if (Shown() == own) {
+                    isBack.TrySetResult(true);
+                }
+            };
+
+            row.ShowFoundCover(found);
+
+            await Task.WhenAny(isBack.Task, Task.Delay(TimeSpan.FromSeconds(20)));
+            Assert.Equal(own, Shown());
+        });
 
         [Fact]
         public void AFoundCover_ReplacesTheLetterThatIsAlreadyShown() => RunOnSta(() => {

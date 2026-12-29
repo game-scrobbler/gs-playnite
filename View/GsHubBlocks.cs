@@ -445,7 +445,19 @@ namespace GsPlugin.View {
         }
 
         private BitmapImage? Download() {
-            var url = FoundCover ?? (HasImage ? ImageUrl : null);
+            var own = HasImage ? ImageUrl : null;
+            if (FoundCover == null) {
+                return Download(own, null);
+            }
+
+            // A found cover that cannot be shown must not cost the row the image it had.
+            return Download(FoundCover, () => {
+                _image = Download(own, null);
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+            }) ?? Download(own, null);
+        }
+
+        private BitmapImage? Download(string? url, Action? onFailed) {
             if (url == null) {
                 return null;
             }
@@ -458,8 +470,8 @@ namespace GsPlugin.View {
                 image.EndInit();
 
                 // Without a handler a failed download is raised on the dispatcher.
-                image.DownloadFailed += (_, _) => { };
-                image.DecodeFailed += (_, _) => { };
+                image.DownloadFailed += (_, _) => onFailed?.Invoke();
+                image.DecodeFailed += (_, _) => onFailed?.Invoke();
                 return image;
             }
             catch (Exception ex) {

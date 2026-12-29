@@ -82,7 +82,7 @@ namespace GsPlugin.View {
         private static long? IdOf(HubRow row) =>
             (row.Open?.GameId ?? row.Actions?.Select(a => a.GameId).FirstOrDefault(i => i != null)) is > 0 and var id ? id : null;
 
-        private static string Key(HubRow row) => IdOf(row) is { } id ? $"#{id}" : row.Game.Trim().ToUpperInvariant();
+        private static string Key(HubRow row) => IdOf(row) is { } id ? $"id:{id}" : $"name:{row.Game.Trim().ToUpperInvariant()}";
 
         /// <summary>The server refuses an id that is null, so it is left out.</summary>
         private static Dictionary<string, object> Describe(HubRow row) {
