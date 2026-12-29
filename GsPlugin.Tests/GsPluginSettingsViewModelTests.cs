@@ -300,5 +300,18 @@ namespace GsPlugin.Tests {
             GsDataManager.Initialize(_temp.Path, null);
             Assert.Null(GsDataManager.Data.DeviceLabel);
         }
+
+        [Fact]
+        public void ApplySettingsToData_KeepsTheDashboardChoice() {
+            Assert.True(new GsPluginSettings().UseNativeDashboard);
+
+            GsPluginSettingsViewModel.ApplySettingsToData(new GsPluginSettings { UseWebDashboard = true });
+            GsDataManager.Initialize(_temp.Path, null);
+            Assert.False(GsDataManager.Data.UseNativeDashboard);
+
+            GsPluginSettingsViewModel.ApplySettingsToData(new GsPluginSettings { UseNativeDashboard = true });
+            GsDataManager.Initialize(_temp.Path, null);
+            Assert.True(GsDataManager.Data.UseNativeDashboard);
+        }
     }
 }

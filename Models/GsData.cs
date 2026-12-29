@@ -133,6 +133,9 @@ namespace GsPlugin.Models {
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string LastSyncedDeviceLabel { get; set; } = null;
         public bool NewDashboardExperience { get; set; } = false;
+
+        /// <summary>Show the native WPF dashboard instead of the web hub. Local only, never sent.</summary>
+        public bool UseNativeDashboard { get; set; } = true;
         public bool SyncAchievements { get; set; } = true;
         public List<string> AllowedPlugins { get; set; } = new List<string>();
         public DateTime? AllowedPluginsLastFetched { get; set; }
@@ -1061,8 +1064,8 @@ namespace GsPlugin.Models {
 
         /// <summary>
         /// Returns the install ID to include in new outbound request bodies, or null when a token
-        /// is present. When x-playnite-token is sent the server resolves identity from the token,
-        /// so including the UUID in the body is redundant and re-exposes it in request payloads.
+        /// is present. The x-playnite-token header already identifies the install, so including the
+        /// UUID in the body is redundant and re-exposes it in request payloads.
         /// Note: pending scrobble DTOs already have user_id baked in at queue time, so omitting it
         /// here does not affect replay of previously serialized work.
         /// </summary>

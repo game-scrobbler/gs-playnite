@@ -13,6 +13,8 @@
     <TargetFrameworkVersion>v4.6.2</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
+    <!-- Shared with the Playnite 11 branch. GsNetPolyfills.cs adds what .NET Framework lacks. -->
+    <LangVersion>12.0</LangVersion>
     <UseWPF>true</UseWPF>
     <NuGetPackageImportStamp>
     </NuGetPackageImportStamp>
@@ -171,6 +173,9 @@
     <Compile Include="Infrastructure\GsAtomicFile.cs" />
     <Compile Include="Infrastructure\GsLocalization.cs" />
     <Compile Include="Infrastructure\GsLogger.cs" />
+    <Compile Include="Infrastructure\GsNetPolyfills.cs" />
+    <Compile Include="Infrastructure\Loc.cs" />
+    <Compile Include="Infrastructure\Loc.Texts.cs" />
     <Compile Include="Infrastructure\GsPostHog.cs" />
     <Compile Include="Infrastructure\GsPlayniteHelper.cs" />
     <Compile Include="Infrastructure\GsSentry.cs" />
@@ -180,6 +185,7 @@
     <Compile Include="Api\CanonicalDateTimeConverter.cs" />
     <Compile Include="Api\Dtos.cs" />
     <Compile Include="Api\GsApiClient.cs" />
+    <Compile Include="Api\GsHubClient.cs" />
     <Compile Include="Api\IGsApiClient.cs" />
     <Compile Include="Api\GsCircuitBreaker.cs" />
     <!-- Models -->
@@ -212,6 +218,49 @@
     <Compile Include="View\GsPluginSettingsViewModel.cs" />
     <Compile Include="View\GsConverters.cs" />
     <Compile Include="View\GsDashboardSurface.cs" />
+    <Compile Include="View\GsHubAccountPages.cs" />
+    <Compile Include="View\GsHubAccountsPage.cs" />
+    <Compile Include="View\GsHubAchievementsPage.cs" />
+    <Compile Include="View\GsHubAiPages.cs" />
+    <Compile Include="View\GsHubBlocks.cs" />
+    <Compile Include="View\GsHubBoard.cs" />
+    <Compile Include="View\GsHubCharts.cs" />
+    <Compile Include="View\GsHubControls.cs" />
+    <Compile Include="View\GsHubGamePage.cs" />
+    <Compile Include="View\GsHubGamePages.cs" />
+    <Compile Include="View\GsHubHomePages.cs" />
+    <Compile Include="View\GsHubImportPages.cs" />
+    <Compile Include="View\GsHubLayout.cs" />
+    <Compile Include="View\GsHubLibraryPage.cs" />
+    <Compile Include="View\GsHubListPages.cs" />
+    <Compile Include="View\GsHubListsPage.cs" />
+    <Compile Include="View\GsHubPages.cs" />
+    <Compile Include="View\GsHubPlanning.cs" />
+    <Compile Include="View\GsHubShell.cs" />
+    <Compile Include="View\GsHubShellPages.cs" />
+    <Compile Include="View\GsHubSocialPage.cs" />
+    <Compile Include="View\GsHubStatsPages.cs" />
+    <Compile Include="View\GsHubStory.cs" />
+    <Compile Include="View\GsHubTimelinePage.cs" />
+    <Compile Include="View\GsHubUniverse.cs" />
+    <Compile Include="View\GsHubUniverseView.cs" />
+    <Compile Include="View\GsHubWrappedPage.cs" />
+    <Compile Include="View\GsDashboardHost.cs" />
+    <Compile Include="View\GsLocalCovers.cs" />
+    <Compile Include="View\GsPlatformIcons.cs" />
+    <Compile Include="View\GsGameStats.cs" />
+    <Compile Include="View\GsNativeDashboardView.xaml.cs">
+      <DependentUpon>GsNativeDashboardView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="View\GsNativeDashboardView.Chat.cs">
+      <DependentUpon>GsNativeDashboardView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="View\GsNativeDashboardView.Generation.cs">
+      <DependentUpon>GsNativeDashboardView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="View\GsNativeDashboardView.Shell.cs">
+      <DependentUpon>GsNativeDashboardView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="View\GsPluginSettingsView.xaml.cs">
       <DependentUpon>GsPluginSettingsView.xaml</DependentUpon>
     </Compile>
@@ -246,6 +295,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="View\GsNativeDashboardView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="View\MySidebarView.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -265,8 +318,8 @@
   <ItemGroup>
     <Analyzer Include="packages\Microsoft.CodeAnalysis.NetAnalyzers.9.0.0\analyzers\dotnet\cs\Microsoft.CodeAnalysis.CSharp.NetAnalyzers.dll" />
     <Analyzer Include="packages\Microsoft.CodeAnalysis.NetAnalyzers.9.0.0\analyzers\dotnet\cs\Microsoft.CodeAnalysis.NetAnalyzers.dll" />
-    <Analyzer Include="packages\StyleCop.Analyzers.1.1.118\analyzers\dotnet\cs\StyleCop.Analyzers.CodeFixes.dll" />
-    <Analyzer Include="packages\StyleCop.Analyzers.1.1.118\analyzers\dotnet\cs\StyleCop.Analyzers.dll" />
+    <Analyzer Include="packages\StyleCop.Analyzers.Unstable.1.2.0.556\analyzers\dotnet\cs\StyleCop.Analyzers.CodeFixes.dll" />
+    <Analyzer Include="packages\StyleCop.Analyzers.Unstable.1.2.0.556\analyzers\dotnet\cs\StyleCop.Analyzers.dll" />
   </ItemGroup>
   <ItemGroup>
     <AdditionalFiles Include="stylecop.json" />
