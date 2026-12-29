@@ -1,0 +1,294 @@
+#nullable enable annotations
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using GsPlugin.Api;
+using GsPlugin.Infrastructure;
+using GsPlugin.Models;
+using GsPlugin.Services;
+
+namespace GsPlugin.View {
+    /// <summary>What surrounds the pages: pinned tabs, dots, banners, notifications and the quick search.</summary>
+    internal partial class GsNativeDashboardView {
+        private static readonly TimeSpan _statusInterval = TimeSpan.FromSeconds(60);
+        private static readonly TimeSpan _syncingInterval = TimeSpan.FromSeconds(10);
+
+        private readonly ObservableCollection<HubPage> _pages = new(GsHubPages.Create());
+        private readonly ObservableCollection<HubFind> _found = [];
+        private readonly DispatcherTimer _statusTimer = new() { Interval = _statusInterval };
+        private readonly DispatcherTimer _findDelay = new() { Interval = TimeSpan.FromMilliseconds(250) };
+        private CancellationTokenSource? _status;
+        private CancellationTokenSource? _find;
+        private Task<IReadOnlyList<HubFind>>? _lists;
+        private JsonElement _activity;
+        private bool _isSyncing;
+        private bool _hidesLinkBanner;
+
+        private void StartShell() {
+            Navigation.ItemsSource = _pages;
+            FindList.ItemsSource = _found;
+            _statusTimer.Tick += (_, _) => {
+                if (IsVisible) {
+                    Observe(RefreshStatusAsync());
+                }
+                else {
+                    // Started again when the dashboard is shown.
+                    _statusTimer.Stop();
+                }
+            };
+            _findDelay.Tick += (_, _) => Observe(FindGamesAsync());
+            PreviewKeyDown += Shell_PreviewKeyDown;
+            GsAccountLinkingService.LinkingStatusChanged += Account_Changed;
+            GsDataManager.DiagnosticsStateChanged += Data_Changed;
+        }
+
+        private void StopShell() {
+            GsAccountLinkingService.LinkingStatusChanged -= Account_Changed;
+            GsDataManager.DiagnosticsStateChanged -= Data_Changed;
+            _statusTimer.Stop();
+            _findDelay.Stop();
+            _status?.Cancel();
+            _find?.Cancel();
+        }
+
+        /// <summary>Everything on screen belongs to the previous account.</summary>
+        private void Account_Changed(object? sender, EventArgs e) => _ = Dispatcher.InvokeAsync(() => {
+            if (IsDisposed) {
+                return;
+            }
+
+            _queries.Clear();
+            StopGenerations();
+            _generated.Clear();
+            _shown = null;
+            _activity = default;
+            StartConversation(null);
+            Observe(OnActivatedAsync());
+        });
+
+        /// <summary>Opens a tab, after changing what it shows.</summary>
+        private void OpenTab(string pageId, Action<HubQuery>? prepare = null) {
+            _webTabs.Remove(pageId);
+            prepare?.Invoke(QueryOf(pageId));
+            if (Page.Id == pageId) {
+                Observe(ShowPageAsync());
+            }
+            else {
+                Navigate(pageId);
+            }
+        }
+
+        internal async Task RefreshPinsAsync() {
+            var response = await _hub.SendAsync(HttpMethod.Get, $"{GsHubClient.PlanningPath}?section={GsHubPages.NavigationSection}", null, CancellationToken.None);
+            if (!response.IsSuccess || IsDisposed) {
+                return;
+            }
+
+            var pinned = GsHubPages.PinnedTabs(response.Body.At("value"));
+            var order = GsHubPages.Create().Select(p => p.Id).ToList();
+            var target = pinned.Where(order.Contains).Distinct().Concat(order.Except(pinned)).ToList();
+            for (var i = 0; i < target.Count; i++) {
+                var page = _pages.First(p => p.Id == target[i]);
+                page.IsPinned = pinned.Contains(page.Id);
+
+                // Moving keeps the selection, unlike a new list.
+                if (_pages.IndexOf(page) is var from && from != i) {
+                    _pages.Move(from, i);
+                }
+            }
+        }
+
+        /// <summary>Unseen results, unread notifications and running syncs. Leaves everything as it is when that fails.</summary>
+        internal async Task RefreshStatusAsync() {
+            _status?.Cancel();
+            var status = _status = new CancellationTokenSource();
+            var activityTask = _hub.SendAsync(HttpMethod.Get, GsHubPages.TabActivityUrl, null, status.Token);
+            var syncTask = _hub.SendAsync(HttpMethod.Get, GsHubPages.SyncStatusUrl, null, status.Token);
+            var unreadTask = _hub.SendAsync(HttpMethod.Get, GsHubPages.UnreadUrl, null, status.Token);
+            try {
+                await Task.WhenAll(activityTask, syncTask, unreadTask);
+            }
+            catch (OperationCanceledException) {
+                return;
+            }
+
+            if (status != _status || IsDisposed) {
+                return;
+            }
+
+            if (activityTask.Result.IsSuccess) {
+                _activity = activityTask.Result.Body;
+                foreach (var page in _pages) {
+                    page.HasNews = page != Page && HubNews.Has(_activity, page.Id);
+                }
+            }
+
+            if (unreadTask.Result.IsSuccess) {
+                var count = unreadTask.Result.Body.Num("count") ?? 0;
+                UnreadBadge.Visibility = Visible(count > 0);
+                UnreadCount.Text = count > 99 ? "99+" : HubFormat.Number(count);
+            }
+
+            if (syncTask.Result.IsSuccess) {
+                await ShowSyncAsync(syncTask.Result.Body);
+            }
+        }
+
+        private async Task ShowSyncAsync(JsonElement body) {
+            var wasSyncing = _isSyncing;
+            _isSyncing = body.Flag("syncing");
+            _statusTimer.Interval = _isSyncing ? _syncingInterval : _statusInterval;
+            SyncBanner.Visibility = Visible(_isSyncing);
+            if (_isSyncing) {
+                var names = body.Items("providers").Select(p => p.Str("providerId")).Where(p => p is not (null or "hub")).Select(HubFormat.Platform).Distinct().ToList();
+                SyncBannerText.Text = names.Count == 0 ? Loc.hub_sync_running() : Loc.hub_sync_running_names(string.Join(", ", names));
+            }
+
+            // Not while the user is in the middle of something.
+            if (wasSyncing && !_isSyncing && !Query.IsDetail && !ShowsWeb && !ShowsChat && _busy == null && _pendingAction == null && Query.Picked.Count == 0) {
+                await ShowPageAsync();
+            }
+        }
+
+        /// <summary>Records that the user has seen this tab, which clears its dot on every device.</summary>
+        private async Task RecordVisitAsync() {
+            var page = Page;
+            page.HasNews = false;
+            if (HubNews.Visit(_activity, page.Id) is not { } visit) {
+                return;
+            }
+
+            var response = await _hub.SendAsync(HttpMethod.Put, GsHubPages.TabActivityUrl, visit, CancellationToken.None);
+            if (response.IsSuccess && response.Body.At("seen").ValueKind == JsonValueKind.Object && _activity.At("current").ValueKind == JsonValueKind.Object) {
+                // The answer leaves out what is current, and that has not changed.
+                _activity = JsonSerializer.SerializeToElement(new { seen = response.Body.At("seen"), current = _activity.At("current") });
+            }
+        }
+
+        private void ShowLinkBanner() => LinkBanner.Visibility = Visible(!_hidesLinkBanner && !GsDataManager.IsAccountLinked);
+
+        private void Link_Click(object sender, RoutedEventArgs e) {
+            if (GsHubShell.Browse(string.Empty, $"{GsHubShell.Site}/link?install_id={Uri.EscapeDataString(GsDataManager.Data.InstallID ?? string.Empty)}") is { } link) {
+                Request(link);
+            }
+        }
+
+        private void HideLinkBanner_Click(object sender, RoutedEventArgs e) {
+            _hidesLinkBanner = true;
+            ShowLinkBanner();
+        }
+
+        private void Notifications_Click(object sender, RoutedEventArgs e) {
+            _webTabs.Remove(Page.Id);
+            Query.Open(Loc.hub_notifications(), GsHubPages.LoadNotificationsAsync);
+            Observe(ShowPageAsync());
+        }
+
+        private void Shell_PreviewKeyDown(object sender, KeyEventArgs e) {
+            if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) {
+                e.Handled = true;
+                ToggleFind(FindPanel.Visibility != Visibility.Visible);
+            }
+        }
+
+        private void OpenFind_Click(object sender, RoutedEventArgs e) => ToggleFind(true);
+
+        private void FindBackdrop_Click(object sender, MouseButtonEventArgs e) => ToggleFind(false);
+
+        internal void ToggleFind(bool isOpen) {
+            _findDelay.Stop();
+            _find?.Cancel();
+            FindPanel.Visibility = Visible(isOpen);
+            if (!isOpen) {
+                return;
+            }
+
+            FindBox.Text = string.Empty;
+            _lists = GsHubPages.ReadListsAsync(_hub, CancellationToken.None);
+            ShowFound([]);
+            _ = Dispatcher.InvokeAsync(FindBox.Focus, DispatcherPriority.Input);
+        }
+
+        private void FindBox_TextChanged(object sender, TextChangedEventArgs e) {
+            _findDelay.Stop();
+            if (FindPanel.Visibility == Visibility.Visible) {
+                ShowFound([]);
+                _findDelay.Start();
+            }
+        }
+
+        /// <summary>Pages and lists are known at once, games follow from the server.</summary>
+        private void ShowFound(IReadOnlyList<HubFind> games) {
+            var text = FindBox.Text.Trim();
+            var lists = _lists is { Status: TaskStatus.RanToCompletion } read ? read.Result : [];
+            _found.Clear();
+            foreach (var item in GsHubPages.FindPages(_pages, text).Concat(lists.Where(l => l.Title.Contains(text, StringComparison.CurrentCultureIgnoreCase))).Concat(games)) {
+                _found.Add(item);
+            }
+
+            FindList.SelectedIndex = _found.Count > 0 ? 0 : -1;
+        }
+
+        internal async Task FindGamesAsync() {
+            _findDelay.Stop();
+            _find?.Cancel();
+            var find = _find = new CancellationTokenSource();
+            var games = GsHubPages.FindGamesAsync(_hub, FindBox.Text.Trim(), find.Token);
+            try {
+                await Task.WhenAll(games, _lists ?? Task.CompletedTask);
+            }
+            catch (OperationCanceledException) {
+                return;
+            }
+
+            if (find == _find && !find.IsCancellationRequested) {
+                ShowFound(games.Result);
+            }
+        }
+
+        private void FindBox_KeyDown(object sender, KeyEventArgs e) {
+            switch (e.Key) {
+                case Key.Escape:
+                    ToggleFind(false);
+                    break;
+                case Key.Enter:
+                    OpenFound(FindList.SelectedItem as HubFind);
+                    break;
+                case Key.Down or Key.Up when _found.Count > 0:
+                    var step = e.Key == Key.Down ? 1 : _found.Count - 1;
+                    FindList.SelectedIndex = (FindList.SelectedIndex + step) % _found.Count;
+                    FindList.ScrollIntoView(FindList.SelectedItem);
+                    break;
+                default:
+                    return;
+            }
+
+            e.Handled = true;
+        }
+
+        private void Found_Click(object sender, MouseButtonEventArgs e) => OpenFound((sender as FrameworkElement)?.DataContext as HubFind);
+
+        internal void OpenFound(HubFind? found) {
+            if (found == null) {
+                return;
+            }
+
+            ToggleFind(false);
+            if (found.PageId is { } page) {
+                OpenTab(page, found.Prepare);
+            }
+            else if (found.Browse is { } browse) {
+                Request(browse);
+            }
+        }
+    }
+}

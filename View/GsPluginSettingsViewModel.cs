@@ -224,7 +224,12 @@ namespace GsPlugin.Models {
             _plugin.SavePluginSettings(Settings);
 
             // Update global data manager
+            var dashboardChanged = GsDataManager.Data.UseNativeDashboard != Settings.UseNativeDashboard;
             ApplySettingsToData(Settings);
+            if (dashboardChanged) {
+                View.GsDashboardSurface.NotifyPreferenceChanged();
+            }
+
             _ = SyncDeviceLabelAsync(_apiClient).LogFaults("Failed to update device label");
 
             GsSentry.ApplyPreferences();
@@ -239,6 +244,7 @@ namespace GsPlugin.Models {
                 d.Theme = settings.Theme;
                 d.UpdateFlags(settings.DisableSentry, settings.DisableScrobbling, settings.DisablePostHog);
                 d.NewDashboardExperience = settings.NewDashboardExperience;
+                d.UseNativeDashboard = settings.UseNativeDashboard;
                 d.SyncAchievements = settings.SyncAchievements;
                 d.ShowUpdateNotifications = settings.ShowUpdateNotifications;
                 d.ShowImportantNotifications = settings.ShowImportantNotifications;

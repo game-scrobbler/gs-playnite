@@ -10,7 +10,7 @@ using GsPlugin.Services;
 using Microsoft.Web.WebView2.Core;
 
 namespace GsPlugin.View {
-    public partial class MySidebarView : UserControl, IDisposable {
+    public partial class MySidebarView : UserControl, IDisposable, IGsDashboardContent {
         private readonly IGsApiClient _apiClient;
         private readonly string _userDataFolder;
         private readonly Action _openSettings;
@@ -19,6 +19,8 @@ namespace GsPlugin.View {
         private bool _disposed;
         private bool _optedOutUiShown;
 
+        bool IGsDashboardContent.IsDisposed => _disposed;
+
         /// <param name="userDataFolder">
         /// Private WebView2 profile directory. Without one, WebView2 falls back to a folder derived
         /// from the host process, which every Playnite extension hosting a WebView2 shares — so the
@@ -26,10 +28,10 @@ namespace GsPlugin.View {
         /// (including the access_token carried in the URL) would be readable by any other extension.
         /// Passing null keeps the shared default, for callers that cannot supply a path.
         /// </param>
-        public MySidebarView(IGsApiClient apiClient, string userDataFolder = null, Action openSettings = null) {
+        public MySidebarView(IGsApiClient apiClient, string userDataFolder = null, Action openSettings = null, string hubTab = "home") {
             InitializeComponent();
             _apiClient = apiClient;
-            _navigationController = new GsDashboardNavigationController(apiClient);
+            _navigationController = new GsDashboardNavigationController(apiClient, hubTab);
             _userDataFolder = userDataFolder;
             _openSettings = openSettings;
 
@@ -39,6 +41,9 @@ namespace GsPlugin.View {
             GsDataManager.DiagnosticsStateChanged += OnDiagnosticsStateChanged;
             GsAccountLinkingService.LinkingStatusChanged += OnLinkingStatusChanged;
         }
+
+        /// <summary>Loads by itself when it is added to a window.</summary>
+        System.Threading.Tasks.Task IGsDashboardContent.OnActivatedAsync() => System.Threading.Tasks.Task.CompletedTask;
 
         private async void MySidebarView_Loaded(object sender, RoutedEventArgs e) {
             try {
@@ -89,7 +94,7 @@ namespace GsPlugin.View {
 
                 if (MyWebView2?.CoreWebView2 == null) {
                     GsLogger.Error("WebView2 initialization failed: CoreWebView2 is null after initialization");
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. WebView2 runtime may not be installed.");
+                    ShowErrorMessage(Loc.dashboard_webview_missing());
                     return;
                 }
 

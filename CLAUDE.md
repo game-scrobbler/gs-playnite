@@ -31,6 +31,7 @@ GsPlugin.cs              # Entry point (namespace: GsPlugin)
 │   ├── CanonicalDateTimeConverter.cs # Serializes hashed DateTime fields exactly as they were hashed
 │   ├── GsApiClient.cs       # HTTP API client
 │   ├── IGsApiClient.cs      # API client interface
+│   ├── GsHubClient.cs       # Session client for the web hub's routes (native dashboard)
 │   └── GsCircuitBreaker.cs  # Circuit breaker with exponential backoff
 │
 ├── Services/            # namespace: GsPlugin.Services
@@ -60,6 +61,8 @@ GsPlugin.cs              # Entry point (namespace: GsPlugin)
 ├── Infrastructure/      # namespace: GsPlugin.Infrastructure
 │   ├── GsAtomicFile.cs      # Shared temp recovery + atomic JSON replace/retry helpers
 │   ├── GsLocalization.cs    # XAML resource string lookup helper
+│   ├── Loc.cs, Loc.Texts.cs # Typed text accessors (one method per key) for the native dashboard
+│   ├── GsNetPolyfills.cs    # Newer .NET APIs the native dashboard code uses, for net462
 │   ├── GsLogger.cs          # Logging wrapper
 │   ├── GsPlayniteHelper.cs  # Trusted-host URL check, add-ons dialog
 │   ├── GsTaskExtensions.cs  # LogFaults() fire-and-forget fault observer
@@ -72,11 +75,19 @@ GsPlugin.cs              # Entry point (namespace: GsPlugin)
 │   ├── GsPluginSettingsView.xaml/.cs # Settings UI
 │   ├── GsPluginSettingsViewModel.cs  # Settings view model (namespace GsPlugin.Models, despite the folder)
 │   ├── GsConverters.cs               # StringToVisibilityConverter for binding-driven visibility
-│   ├── GsDashboardSurface.cs         # Picks WebView2 hub vs native opted-out panel
+│   ├── GsDashboardSurface.cs         # Decides which dashboard to show (web, native, opted out)
+│   ├── GsDashboardHost.cs            # Control that shows that dashboard and swaps it when the answer changes
+│   ├── GsNativeDashboardView.*       # Native WPF dashboard (.Shell: frame around the pages, .Chat, .Generation: AI runs)
+│   ├── GsHubPages.cs                 # The native hub's tabs and their loaders; GsHub*Page(s).cs hold the pages (partial)
+│   ├── GsHubBlocks.cs, GsHubControls.cs, GsHubCharts.cs, GsHubLayout.cs # What pages are built from
+│   ├── GsHubBoard.cs, GsHubStory.cs, GsHubUniverse*.cs # Evidence board, story slides, Universe map
+│   ├── GsHubPlanning.cs, GsHubShell.cs # Server-saved play queue and Home layout; clipboard, browser and file dialogs
+│   ├── GsLocalCovers.cs, GsPlatformIcons.cs # Covers Playnite already has; platform logos as vector shapes
+│   ├── GsGameStats.cs                # Text of the game menu's stats entry
 │   ├── OptedOutView.xaml/.cs         # Native opted-out dashboard (no WebView2)
 │   └── MySidebarView.xaml/.cs        # Sidebar with WebView2
 │
-├── Localization/        # {locale}.xaml string dictionaries, one per supported locale
+├── Localization/        # {locale}.xaml string dictionaries, one per supported locale (12)
 ├── scripts/             # PowerShell build/dev scripts
 ├── hooks/               # Git hook scripts
 ├── GsPlugin.Tests/      # xUnit test project (net462)
@@ -162,7 +173,17 @@ GsPlugin (entry point, IDisposable)
 - Keep DTOs source-aware: send the raw `plugin_id` plus `source_name = g.Source?.Name`. Do not map fork GUIDs to official plugin IDs in the client.
 
 ### Sidebar Dashboard
-- `GsDashboardSurface.Create(...)` is the single factory for sidebar, theme embed, and the Extensions window. Opted-out installs get `OptedOutView` (native WPF, no WebView2, no network). Active installs get `MySidebarView`.
+- **Two dashboards, chosen in settings** (`UseNativeDashboard`, default true = native): the web hub (`MySidebarView`) and `GsNativeDashboardView`, a WPF version of the same tabs. `GsDashboardSurface.CurrentKind` decides, `GsPlugin.CreateDashboardSurface(kind)` is the single factory, and `GsDashboardHost` is the control Playnite gets for the sidebar, a theme and the Extensions window. Paused installs always get `OptedOutView` (native WPF, no WebView2, no network). The choice stays on the machine; it is not in the dashboard token context.
+- The sidebar host is one cached instance that lives until `GsPlugin.Dispose()`, so the user finds the page they left and a running AI result survives visiting another view. Theme and window hosts dispose their content on `Unloaded`. The host also rebuilds content that reports `IsDisposed`, which `MySidebarView` does after its own `Unloaded`.
+- The native dashboard shows server data, never figures computed from the local library. Game covers are the one exception: `GsLocalCovers` finds the file Playnite already has by title, and the page's own image link is downloaded only without one. Do not add a request just to look up covers.
+- **Native hub session** (`Api/GsHubClient.cs`): kept in memory only, tied to the install ID, identity generation and linked user, and renewed once when it expires. Nothing is sent while `IsTrackingPaused`. `GsHubPages` reads every response field as optional.
+- **This repository is public.** Client code, comments, docs, commits and PR text name only features that are already released to users, and never describe how the server works inside. Anything unreleased stays in the web dashboard, where the server decides who sees it.
+- **Native AI pages** start their first generation by themselves, like the web hub: only when the read succeeded with nothing stored, the user has given AI consent and the page is on screen (`HubContent.FirstRun`). Generating costs money, so it happens at most once per page, platform, language and account while the dashboard is open, even after a failure, and never replaces a stored result. Everything else needs a click, and Chat never starts by itself.
+- The AI consent text (`hub_consent_*`) and the version sent with it in `GsHubClient` belong together: change both or neither.
+- `GsHubPages.Create()` lists the tabs in the web hub's order. A page opened from another one goes through `HubQuery.Open` and gets a Back button. A change that cannot be undone sets `HubAction.Confirm`.
+- Playnite 10's default Fullscreen theme lacks several brushes the default Desktop theme has (`TextBrushDarker`, `NormalBrush` and others). `GsDashboardHost.AddMissingBrushes` fills them from ones it does have, and swaps `TextBrushDark`, which there means muted text instead of text on an accent color; add a brush there before using a new one in the native views.
+- On .NET Framework a `ComboBox` raises `SelectionChanged` while `SelectedValue` still has the old value. Read `SelectedItem` in the handler.
+- The same code exists for Playnite 11 on the `playnite11` line. Carry a fix over to the other one. Here it needs `#nullable enable annotations`, C# 12 (`LangVersion`) and `GsNetPolyfills`, because the target is still net462.
 - `MySidebarView(IGsApiClient apiClient, string userDataFolder = null, Action openSettings = null)`. Plugin version and flags are sent server-side via the dashboard token POST body. `userDataFolder` is a private WebView2 profile inside the plugin's data folder; the default profile is derived from the host process and shared with every other extension hosting a WebView2, which would expose the dashboard's authenticated cookies and the `access_token` in its URL history. If that profile cannot be created the view fails closed and shows an error instead of silently using the shared one. If the user opts out while the WebView is already open, the hub is torn down and replaced with `OptedOutView`.
 - Dashboard URL passes only `theme` as a query param (cosmetic, needed for instant rendering); all other context is tamper-proof via the token.
 - Auto-refreshes the dashboard token when the sidebar becomes visible after 8+ minutes (tokens have a 10-minute TTL).
@@ -172,8 +193,11 @@ GsPlugin (entry point, IDisposable)
 ### Theme Integration (Desktop & Fullscreen)
 - The dashboard is exposed as a theme-embeddable custom element so it works in **Fullscreen mode**, which has no sidebar. The sidebar (`GetSidebarItems`) and the Extensions menu (`GetMainMenuItems`) are Desktop-only surfaces.
 - Registered in the `GsPlugin` constructor via `AddCustomElementSupport(SourceName = "GameScrobbler", ElementList = ["Dashboard"])`. Theme developers embed it with `<ContentControl x:Name="GameScrobbler_Dashboard" />` in either a Desktop or Fullscreen theme.
-- `GsPlugin.GetGameViewControl(GetGameViewControlArgs)` returns `GsDashboardSurface.Create(...)` when `args.Name == "Dashboard"`; returns `null` for unknown names or unreadable plugin data. Opted-out installs still get the native opted-out panel so a theme slot is never a blank hole. `args.Mode` distinguishes `Desktop`/`Fullscreen` if mode-specific controls are ever needed.
-- The returned control self-disposes on `Unloaded`, so Playnite creating/destroying it on theme reloads or view changes is safe.
+- `GsPlugin.GetGameViewControl(GetGameViewControlArgs)` returns a new `GsDashboardHost` when `args.Name == "Dashboard"`; returns `null` for unknown names or unreadable plugin data. Opted-out installs still get the native opted-out panel so a theme slot is never a blank hole. `args.Mode` distinguishes `Desktop`/`Fullscreen` if mode-specific controls are ever needed.
+- The returned host disposes its content on `Unloaded`, so Playnite creating/destroying it on theme reloads or view changes is safe.
+
+### Menus and Search
+- `GetGameMenuItems` adds the game stats entry for one selected game (`GetGameData`, text from `GsGameStats`), and `GetSearchGlobalCommands` offers opening the dashboard and syncing. Entries that send data are left out while `IsTrackingPaused`.
 
 ### Achievement Provider Architecture
 Achievement data comes from two optional addons via an aggregator pattern:
@@ -191,8 +215,10 @@ Achievement data comes from two optional addons via an aggregator pattern:
 ### Settings UI & Localization
 - All user-facing strings are localized via XAML resource dictionaries in `Localization/` and accessed from C# via `GsLocalization.Get()`/`Format()` in `Infrastructure/GsLocalization.cs`.
 - Playnite auto-discovers locale files by naming convention (`Localization/{locale}.xaml`). The `en_US.xaml` is the fallback; locale-specific files override it.
-- Supported locales: `en_US` (English, default), `ru_RU` (Russian), `pt_BR` (Portuguese), `de_DE` (German), `fr_FR` (French), `zh_CN` (Chinese Simplified), `hi_IN` (Hindi).
-- All locale files must have the same set of keys. When adding a new key, add it to **all 7 files**. `LocalizationKeyParityTests` enforces this: it fails with the missing/extra key names per locale, and also rejects duplicate keys within a file.
+- Supported locales: `en_US` (English, default), `ru_RU` (Russian), `pt_BR` (Portuguese), `de_DE` (German), `fr_FR` (French), `zh_CN` (Chinese Simplified), `hi_IN` (Hindi), `es_ES` (Spanish), `it_IT` (Italian), `nl_NL` (Dutch), `pl_PL` (Polish), `tr_TR` (Turkish).
+- The native dashboard uses `Loc.some_name(args)` from `Loc.Texts.cs`; the key is `LOCGsPlugin` plus the name in Pascal case. Adding a text means adding the key to every locale file and one line to `Loc.Texts.cs`. `TranslatedTextTests` checks that every method has a key, that the argument count matches, and that all languages use the same placeholders.
+- `Loc` shows English from the shipped `en_US.xaml` when Playnite has no text for a key. Use `Loc.Culture` for month and day names so that they match the text around them, and `CultureInfo.CurrentCulture` for numbers and short dates.
+- All locale files must have the same set of keys. When adding a new key, add it to **all 12 files**. `LocalizationKeyParityTests` enforces this: it fails with the missing/extra key names per locale, and also rejects duplicate keys within a file.
 - `GsLocalization.Get(key, fallback)` looks up from `Application.Current.Resources`; returns the fallback when no WPF app is running (e.g., in tests). `GsLocalization.Format(key, fallback, args)` wraps `string.Format()` on the resolved template.
 - For format strings with English pluralization (e.g., elapsed time), the code-behind fallback uses inline plural logic so tests see `"5 minutes ago"` while the XAML template is used at runtime for non-English locales (e.g., `"{0} мин. назад"`).
 - Settings view uses localized strings from `Localization/en_US.xaml` resource dictionary, organized into card-based sections.
@@ -202,7 +228,7 @@ Achievement data comes from two optional addons via an aggregator pattern:
 
 ### Test Project
 - **GsPlugin.Tests/**: xUnit test project (SDK-style .csproj, net462)
-- Test classes: `AccountLinkingConcurrencyTests`, `AccountLinkingResponseTests`, `AccountLinkingUxTests`, `AchievementItemTests`, `AssemblyResolveDriftTests`, `CultureInvarianceTests`, `ExpectedLinkingRejectionTests`, `GsAchievementAggregatorTests`, `GsAllowedPluginsTests`, `GsApiClientHttpTests`, `GsApiClientValidationTests`, `GsAssemblyIdentityTests`, `GsAtomicFileRetryTests`, `GsCircuitBreakerTests`, `GsDataManagerTests`, `GsDataRecoveryTests`, `GsDataTests`, `GsFlushAndPairingTests`, `GsMetadataHashTests`, `GsOptBackInTests`, `GsPendingScrobbleStateTests`, `GsPluginSettingsViewModelTests`, `GsScrobblingServiceHashTests`, `GsScrobblingServiceReliabilityTests`, `GsSelfContainedFinishTests`, `GsSyncHashIndexTests`, `GsTelemetryTests`, `GsTimeTests`, `GsV4ChunkedSyncClientTests`, `HashContractTests`, `LinkingResultTests`, `LocalizationKeyParityTests`, `PlayniteAchievementsSqliteTests`, `ScrobbleStartFailureTests`, `SuccessStoryFileReaderTests`, `ValidateTokenTests`. Class names, not file names: `AchievementProviderTests.cs` holds `AchievementItemTests` and `GsAchievementAggregatorTests`, `GsSyncHashIndexTests.cs` holds both `GsSyncHashIndexTests` (migration, fingerprint, clearing) and `GsV4ChunkedSyncClientTests` (the v4 begin/chunk/commit/abort driver and its failure rendering), and `AccountLinkingResponseTests.cs` holds both `AccountLinkingResponseTests` and `ExpectedLinkingRejectionTests`.
+- Test classes: `GsDashboardTests` and its siblings `GsDashboardAccountTests`, `GsDashboardAiTests`, `GsDashboardLibraryTests`, `GsDashboardListsTests`, `GsDashboardShellTests` (native dashboard), `GsHubClientTests`, `GsGameStatsTests`, `TranslatedTextTests`, `AccountLinkingConcurrencyTests`, `AccountLinkingResponseTests`, `AccountLinkingUxTests`, `AchievementItemTests`, `AssemblyResolveDriftTests`, `CultureInvarianceTests`, `ExpectedLinkingRejectionTests`, `GsAchievementAggregatorTests`, `GsAllowedPluginsTests`, `GsApiClientHttpTests`, `GsApiClientValidationTests`, `GsAssemblyIdentityTests`, `GsAtomicFileRetryTests`, `GsCircuitBreakerTests`, `GsDataManagerTests`, `GsDataRecoveryTests`, `GsDataTests`, `GsFlushAndPairingTests`, `GsMetadataHashTests`, `GsOptBackInTests`, `GsPendingScrobbleStateTests`, `GsPluginSettingsViewModelTests`, `GsScrobblingServiceHashTests`, `GsScrobblingServiceReliabilityTests`, `GsSelfContainedFinishTests`, `GsSyncHashIndexTests`, `GsTelemetryTests`, `GsTimeTests`, `GsV4ChunkedSyncClientTests`, `HashContractTests`, `LinkingResultTests`, `LocalizationKeyParityTests`, `PlayniteAchievementsSqliteTests`, `ScrobbleStartFailureTests`, `SuccessStoryFileReaderTests`, `ValidateTokenTests`. Class names, not file names: `AchievementProviderTests.cs` holds `AchievementItemTests` and `GsAchievementAggregatorTests`, `GsSyncHashIndexTests.cs` holds both `GsSyncHashIndexTests` (migration, fingerprint, clearing) and `GsV4ChunkedSyncClientTests` (the v4 begin/chunk/commit/abort driver and its failure rendering), and `AccountLinkingResponseTests.cs` holds both `AccountLinkingResponseTests` and `ExpectedLinkingRejectionTests`.
 - **Parallelization is already disabled** assembly-wide (`[assembly: CollectionBehavior(DisableTestParallelization = true)]` in `AssemblyInfo.cs`), and the classes that mutate the static singletons additionally share the `StaticManagerTests` collection (`DisableParallelization = true`). Tests run sequentially, so a flake is not a race between collections.
 - A flake that lands on a *different, unrelated* test each full run, and passes when that test is run alone, is environmental rather than ordering: the suite's thousands of real disk writes mean any assertion about persisted state can lose a race with an antivirus or indexer scan. That was the cause of exactly this symptom, fixed by widening the `GsAtomicFile` retry budget. Do not chase it by relaxing assertions.
 - To hunt a rare one, drive the real code out of `bin/Release` by reflection in a standalone loop of thousands of iterations. A full-suite loop cannot find a 1-in-1000 event in reasonable time: 15 consecutive full runs stayed green while the underlying defect was still present.

@@ -30,6 +30,7 @@ namespace GsPlugin.Api {
         Task<string> GetDashboardToken();
         Task<DeviceLabelRes> UpdateDeviceLabel(string label);
         Task<PlayniteNotificationsRes> GetNotifications();
+        Task<GameDataRes> GetGameData(string playniteGameId);
         Task<QueueStatusRes> GetQueueStatus(string queueId);
     }
 }
