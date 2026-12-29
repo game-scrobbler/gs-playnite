@@ -41,6 +41,7 @@ namespace GsPlugin.View {
         /// Starts an AI generation. The server answers when it is done, or after 45 seconds with
         /// the time it started; the result then has to be polled for.
         /// </summary>
+        /// <param name="source">The platform the page was loaded for, which the user may have changed since.</param>
         /// <param name="replaces">Makes a new result even if there is one. Otherwise that one is returned.</param>
         /// <param name="isAutomatic">
         /// Started by opening the page, which must not lead to the consent page. The server is told,
@@ -49,6 +50,7 @@ namespace GsPlugin.View {
         private static HubAction Generate(
             IGsHubClient hub,
             HubQuery query,
+            string source,
             string url,
             Func<string, CancellationToken, Task<HubResponse>> poll,
             bool isAgain,
@@ -56,7 +58,7 @@ namespace GsPlugin.View {
             bool isAutomatic) {
             HubAction? generate = null;
             generate = new HubAction(isAgain ? Loc.hub_generate_again() : Loc.hub_generate(), async ct => {
-                var body = AiBody(query.Get("source"), ("forceRefresh", replaces));
+                var body = AiBody(source, ("forceRefresh", replaces));
                 if (isAutomatic) {
                     body["automatic"] = true;
                 }
@@ -95,7 +97,7 @@ namespace GsPlugin.View {
                 }
 
                 return Loc.hub_error_generation_slow();
-            }) { IsPrimary = !isAgain, IsGeneration = true };
+            }) { IsPrimary = !isAgain, IsGeneration = true, Source = source };
             return generate;
         }
 
@@ -131,7 +133,7 @@ namespace GsPlugin.View {
             var made = dossier.Date("generatedAt") ?? dossier.Date("createdAt");
             var wait = NextGeneration(dossier);
             var isNew = HasNothingYet(dossierTask.Result);
-            HubAction Run(bool isAutomatic) => Generate(hub, query, "hub/dossier/generate", (startedAt, token) =>
+            HubAction Run(bool isAutomatic) => Generate(hub, query, source, "hub/dossier/generate", (startedAt, token) =>
                 hub.SendAsync(HttpMethod.Get, Latest(startedAt), null, token), text.Length > 0, !isNew, isAutomatic);
             var generate = Run(false);
 
@@ -209,7 +211,7 @@ namespace GsPlugin.View {
                 .ToList();
             var wait = NextGeneration(roast);
             var isNew = HasNothingYet(response);
-            HubAction Run(bool isAutomatic) => Generate(hub, query, RoastUrl, (startedAt, token) =>
+            HubAction Run(bool isAutomatic) => Generate(hub, query, source, RoastUrl, (startedAt, token) =>
                 hub.SendAsync(HttpMethod.Post, RoastUrl, AiBody(source, ("cacheOnly", true), ("generationStartedAt", startedAt)), token), findings.Count > 0, response.IsSuccess && !isNew, isAutomatic);
             var generate = Run(false);
             var content = new HubContent {
@@ -256,7 +258,7 @@ namespace GsPlugin.View {
                 .ToList();
             var wait = NextGeneration(data);
             var isNew = HasNothingYet(ai);
-            HubAction Run(bool isAutomatic) => Generate(hub, query, AiUrl, (startedAt, token) =>
+            HubAction Run(bool isAutomatic) => Generate(hub, query, source, AiUrl, (startedAt, token) =>
                 hub.SendAsync(HttpMethod.Post, AiUrl, AiBody(source, ("cacheOnly", true), ("generationStartedAt", startedAt)), token), picks.Count > 0, ai.IsSuccess && !isNew, isAutomatic);
             var content = new HubContent {
                 FirstRun = isNew && wait == null ? Run(true) : null,

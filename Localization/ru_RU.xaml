@@ -846,7 +846,7 @@
     <sys:String x:Key="LOCGsPluginHubStoryEnd">Таким был {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStoryEndText">Спасибо за игру. Поделитесь отчётом или посмотрите весь год в цифрах.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStoryFullDays">Это полных дней: {0}.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStoryGuessGame">Угадайте свою самую любимую игру</sys:String>
+    <sys:String x:Key="LOCGsPluginHubStoryGuessGame">Угадайте, в какую игру вы играли больше всего</sys:String>
     <sys:String x:Key="LOCGsPluginHubStoryGuessHours">Угадайте, сколько вы играли</sys:String>
     <sys:String x:Key="LOCGsPluginHubStoryIntro">Ваш игровой отчёт</sys:String>
     <sys:String x:Key="LOCGsPluginHubStoryLaunchers">Платформ, на которых вы играли: {0}</sys:String>
@@ -862,7 +862,7 @@
     <sys:String x:Key="LOCGsPluginHubStoryRight">Верно!</sys:String>
     <sys:String x:Key="LOCGsPluginHubStorySkip">Пропустить</sys:String>
     <sys:String x:Key="LOCGsPluginHubStoryTopGame">Ваша игра года</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStoryTopGames">Ваши самые любимые игры</sys:String>
+    <sys:String x:Key="LOCGsPluginHubStoryTopGames">Игры, в которые вы играли больше всего</sys:String>
     <sys:String x:Key="LOCGsPluginHubStoryWrong">Не совсем: ваш ответ — {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginHubWrappedBusiestMonth">Самый насыщенный месяц</sys:String>
     <sys:String x:Key="LOCGsPluginHubWrappedGrows">Поиграйте ещё немного, и ваша история будет расти с каждой сессией.</sys:String>

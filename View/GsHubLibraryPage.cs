@@ -320,7 +320,7 @@ namespace GsPlugin.View {
                         return DescribeRefusal(response);
                     }
 
-                    query.Picked.Clear();
+                    query.Picked.ExceptWith(ids);
                     return null;
                 }
 
@@ -329,15 +329,17 @@ namespace GsPlugin.View {
                     "hide" => new { isHidden = true },
                     _ => new { completionStatus = what.Text }
                 };
+                var changed = 0;
                 foreach (var some in ids.Chunk(ChangesAtOnce)) {
                     var responses = await Task.WhenAll(some.Select(async id => (id, response: await hub.SendAsync(GsNetPolyfills.Patch, $"/api/games/by-id/{id}/user-state", patch, ct))));
                     foreach (var (id, _) in responses.Where(r => r.response.IsSuccess)) {
                         Mark(id, false);
+                        changed++;
                     }
                 }
 
-                // What failed stays selected, to try again.
-                return query.Picked.Count == 0 ? null : Loc.hub_select_failed(HubFormat.Number(ids.Count - query.Picked.Count), HubFormat.Number(query.Picked.Count));
+                // What failed stays selected, to try again. The selection itself can change meanwhile, so it is not what is counted.
+                return changed == ids.Count ? null : Loc.hub_select_failed(HubFormat.Number(changed), HubFormat.Number(ids.Count - changed));
             })));
             content.Blocks.Add(new HubRows(null, rows.Values.ToList(), Loc.hub_library_empty(), HubLayout.Covers));
         }
@@ -381,7 +383,7 @@ namespace GsPlugin.View {
             double.TryParse(number, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value.ToString("0.##", CultureInfo.CurrentCulture) : string.Empty;
 
         private static void ClearFilters(HubQuery query) {
-            foreach (var key in ExtraFilters.Append("status")) {
+            foreach (var key in ExtraFilters.Concat(["status", "platform"])) {
                 query.Set(key, string.Empty);
             }
 
@@ -462,6 +464,7 @@ namespace GsPlugin.View {
             query.Set(IdleKey, criteria.Num("inactiveDays")?.ToString(CultureInfo.InvariantCulture) ?? string.Empty);
             query.Set(GamesKey, string.Join(",", criteria.Items("gameIds").Select(i => i.ToString()).Where(i => long.TryParse(i, NumberStyles.None, CultureInfo.InvariantCulture, out _))));
             query.Search = criteria.Str("search") ?? string.Empty;
+            query.Offset = 0;
         }
 
         private static string Describe(JsonElement criteria) => Join(

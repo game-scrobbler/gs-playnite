@@ -458,7 +458,7 @@
     <sys:String x:Key="LOCGsPluginHubChatPromptPatterns">आपको मेरी गेमिंग आदतों में क्या पैटर्न दिखते हैं?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptFinishOrNot">क्या मैं गेम पूरे करता हूँ या छोड़ देता हूँ?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptCasual">मेरे डेटा के अनुसार मैं कैज़ुअल गेमर हूँ या हार्डकोर?</sys:String>
-    <sys:String x:Key="LOCGsPluginHubChatPromptRecent">मैंने हाल में सबसे ज़्यादा कौन से गेम खेले हैं?</sys:String>
+    <sys:String x:Key="LOCGsPluginHubChatPromptRecent">मैंने सबसे हाल में कौन से गेम खेले हैं?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptEra">मेरी लाइब्रेरी में किस दौर के गेम सबसे ज़्यादा हैं?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptShouldFinish">मुझे आख़िरकार कौन से गेम पूरे करने चाहिए?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptHiddenGems">मेरी लाइब्रेरी में कौन से छिपे रत्न हैं?</sys:String>

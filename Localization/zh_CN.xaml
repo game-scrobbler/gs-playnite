@@ -458,7 +458,7 @@
     <sys:String x:Key="LOCGsPluginHubChatPromptPatterns">你在我的游戏习惯中看到了哪些规律？</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptFinishOrNot">我是倾向于完成游戏还是放弃游戏？</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptCasual">根据我的数据，我是休闲玩家还是硬核玩家？</sys:String>
-    <sys:String x:Key="LOCGsPluginHubChatPromptRecent">我最近玩得最多的游戏是什么？</sys:String>
+    <sys:String x:Key="LOCGsPluginHubChatPromptRecent">我最近玩过哪些游戏？</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptEra">哪个年代的游戏在我的游戏库中占主导？</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptShouldFinish">我应该最终完成哪些游戏？</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptHiddenGems">我游戏库中有哪些隐藏佳作？</sys:String>

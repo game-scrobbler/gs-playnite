@@ -459,7 +459,7 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptPatterns">Oyun alışkanlıklarımda ne gibi örüntüler görüyorsun?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptFinishOrNot">Oyunları bitirme mi yoksa bırakma mı eğilimim var?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptCasual">Verilerime göre casual mı yoksa hardcore oyuncu muyum?</sys:String>
-    <sys:String x:Key="LOCGsPluginHubChatPromptRecent">Son zamanlarda en çok hangi oyunları oynadım?</sys:String>
+    <sys:String x:Key="LOCGsPluginHubChatPromptRecent">En son hangi oyunları oynadım?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptEra">Kütüphanemde hangi dönem oyunları baskın?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptShouldFinish">Hangi oyunları sonunda bitirmeliyim?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptHiddenGems">Kütüphanemde hangi gizli mücevherler var?</sys:String>

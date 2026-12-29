@@ -52,6 +52,11 @@ namespace GsPlugin.View {
                 return;
             }
 
+            // The button of the page before, while the one for another platform loads.
+            if (action.Source != null && action.Source != query.Get("source")) {
+                return;
+            }
+
             // At the start, so that an empty result or a failure cannot start another one.
             _generated.Add(key);
             _failed.Remove(key);

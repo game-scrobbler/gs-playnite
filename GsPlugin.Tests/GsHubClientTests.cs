@@ -1,6 +1,7 @@
 #nullable enable annotations
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -170,6 +171,55 @@ namespace GsPlugin.Tests {
 
             // Reading does not need the account.
             Assert.Equal(200, (await client.SendAsync(HttpMethod.Get, "hub/stats")).Status);
+        }
+
+        [Fact]
+        public async Task Changes_AreNotSent_AfterAnOptOutDuringTheAccountLookup() {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var hub = new FakeHub {
+                Answer = r => {
+                    if (AsksForAccount(r)) {
+                        GsDataManager.PerformOptOut();
+                    }
+
+                    return Json(Account);
+                }
+            };
+
+            Assert.Equal(0, (await Client(hub).SendAsync(HttpMethod.Put, "hub/tab-activity", new { tab = "home" })).Status);
+            Assert.DoesNotContain(hub.Requests, r => r.request.StartsWith("PUT "));
+        }
+
+        /// <summary>A server that answers and then says nothing more.</summary>
+        private sealed class SilentStream : MemoryStream {
+            private readonly TaskCompletionSource<int> _read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public TaskCompletionSource<bool> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) {
+                Started.TrySetResult(true);
+                return _read.Task;
+            }
+
+            protected override void Dispose(bool disposing) {
+                _read.TrySetException(new ObjectDisposedException(nameof(SilentStream)));
+                base.Dispose(disposing);
+            }
+        }
+
+        [Fact]
+        public async Task Stream_EndsWhenItIsCancelled_AlsoWithoutAnAnswer() {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var silent = new SilentStream();
+            var hub = new FakeHub { Answer = r => AsksForAccount(r) ? Json(Account) : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(silent) } };
+            using var cancel = new CancellationTokenSource();
+            var reading = Task.Run(async () => {
+                await foreach (var _ in Client(hub).StreamAsync("hub/ai-chat/stream", new { }, cancel.Token)) { }
+            });
+            await silent.Started.Task;
+            cancel.Cancel();
+            Assert.Same(reading, await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(30))));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
         }
 
         [Fact]

@@ -133,11 +133,24 @@ namespace GsPlugin.Api {
                 throw new HubRefusedException(response.StatusCode);
             }
 
+            // Reading a line cannot be cancelled on .NET Framework, but closing the response ends it.
+            using var closing = cancellationToken.Register(response.Dispose);
             using var reader = new StreamReader(await response.Content.ReadAsStreamAsync().ConfigureAwait(false), Encoding.UTF8);
-            while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line) {
+            while (await ReadLineAsync(reader, cancellationToken).ConfigureAwait(false) is { } line) {
                 if (line.StartsWith("data:", StringComparison.Ordinal) && Parse(line[5..]) is { ValueKind: JsonValueKind.Object } payload) {
                     yield return payload;
                 }
+            }
+        }
+
+        private static async Task<string?> ReadLineAsync(StreamReader reader, CancellationToken cancellationToken) {
+            try {
+                var line = await reader.ReadLineAsync().ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                return line;
+            }
+            catch (Exception ex) when (cancellationToken.IsCancellationRequested && ex is not OperationCanceledException) {
+                throw new OperationCanceledException(ex.Message, ex, cancellationToken);
             }
         }
 
@@ -181,6 +194,11 @@ namespace GsPlugin.Api {
                     if (body != null || method != HttpMethod.Delete) {
                         request.Content = JsonContent(body ?? new { });
                     }
+                }
+
+                // The user can opt out or change accounts while the session or the account is read.
+                if (CurrentOwner() != session.Owner) {
+                    return null;
                 }
 
                 var response = await _httpClient.SendAsync(request, completion, cancellationToken).ConfigureAwait(false);

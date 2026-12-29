@@ -93,7 +93,7 @@ namespace GsPlugin.View {
 
                         items.Add(new JsonObject { ["gameId"] = number, ["title"] = title.Length > 200 ? title[..200] : title, ["slug"] = slug });
                         return null;
-                    }, done: Loc.hub_queue_added(title));
+                    }, done: Loc.hub_queue_added(title)) with { Reloads = true };
 
         private static HubRows Queue(IGsHubClient hub, HubQuery query, JsonElement queue) {
             var items = queue.Items("items").Where(i => i.Str("gameId") != null).ToList();

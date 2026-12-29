@@ -501,6 +501,13 @@ namespace GsPlugin.Tests {
             await OpenAsync(hub, "roast");
             Assert.Single(Generations(hub));
 
+            // Linking the same account again changes nothing.
+            GsAccountLinkingService.OnLinkingStatusChanged();
+            await DrainAsync();
+            await DrainAsync();
+            Assert.Single(Generations(hub));
+
+            GsDataManager.MutateAndSave(d => d.LinkedUserId = "another");
             GsAccountLinkingService.OnLinkingStatusChanged();
             await DrainAsync();
             await DrainAsync();

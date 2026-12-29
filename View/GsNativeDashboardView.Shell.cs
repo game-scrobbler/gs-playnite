@@ -68,7 +68,9 @@ namespace GsPlugin.View {
 
             _queries.Clear();
             StopGenerations();
-            _generated.Clear();
+            ToggleFind(false);
+            _lists = null;
+            _found.Clear();
             _shown = null;
             _activity = default;
             StartConversation(null);
@@ -163,7 +165,8 @@ namespace GsPlugin.View {
             }
 
             // Not while the user is in the middle of something.
-            if (wasSyncing && !_isSyncing && !Query.IsDetail && !ShowsWeb && !ShowsChat && _busy == null && _pendingAction == null && Query.Picked.Count == 0) {
+            if (wasSyncing && !_isSyncing && !Query.IsDetail && !ShowsWeb && !ShowsChat && _busy == null && _pendingAction == null && Query.Picked.Count == 0
+                && _content?.Blocks.OfType<HubForm>().Any(f => f.Fields.Any(i => i.IsChanged)) != true) {
                 await ShowPageAsync();
             }
         }
@@ -229,6 +232,9 @@ namespace GsPlugin.View {
 
         private void FindBox_TextChanged(object sender, TextChangedEventArgs e) {
             _findDelay.Stop();
+
+            // Its games are for the text before.
+            _find?.Cancel();
             if (FindPanel.Visibility == Visibility.Visible) {
                 ShowFound([]);
                 _findDelay.Start();

@@ -116,6 +116,7 @@ namespace GsPlugin.View {
                 refresh,
                 closest.Count == 0 ? null : new HubAction(Loc.hub_social_suggest(), _ => {
                     query.Set("view", "coop", "friends");
+                    query.Set("shortlist", string.Empty);
                     query.Set("party", string.Join(",", closest.Select(f => f.SteamId)));
                     return Task.FromResult<string?>(null);
                 }) { Hint = Loc.hub_social_suggest_hint(string.Join(", ", closest.Select(f => f.Name))) },

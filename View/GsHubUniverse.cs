@@ -150,7 +150,9 @@ namespace GsPlugin.View {
         private void PlaceInRings(int groupCount) {
             var groups = Nodes.Where(n => n.Group != null).ToList();
             var games = Nodes.Where(n => n.Game != null).GroupBy(n => n.Hue).ToDictionary(g => g.Key, g => g.ToList());
-            var total = Math.Max(1, games.Values.Sum(g => g.Count + 1));
+
+            // Every group takes room, also one whose games are all drawn in another color.
+            var total = Math.Max(1, games.Values.Sum(g => g.Count) + groupCount);
             var angle = -Math.PI / 2;
             for (var i = 0; i < groupCount; i++) {
                 var own = games.GetValueOrDefault(i) ?? [];

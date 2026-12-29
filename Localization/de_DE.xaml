@@ -458,7 +458,7 @@ Möchten Sie zu einem anderen Konto wechseln?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptPatterns">Welche Muster erkennst du in meinen Gaming-Gewohnheiten?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptFinishOrNot">Neige ich dazu, Spiele zu beenden oder abzubrechen?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptCasual">Bin ich laut meinen Daten ein Casual- oder Hardcore-Gamer?</sys:String>
-    <sys:String x:Key="LOCGsPluginHubChatPromptRecent">Welche Spiele habe ich zuletzt am meisten gespielt?</sys:String>
+    <sys:String x:Key="LOCGsPluginHubChatPromptRecent">Welche Spiele habe ich zuletzt gespielt?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptEra">Welche Spieleära dominiert meine Bibliothek?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptShouldFinish">Welche Spiele sollte ich endlich beenden?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptHiddenGems">Welche Geheimtipps schlummern in meiner Bibliothek?</sys:String>

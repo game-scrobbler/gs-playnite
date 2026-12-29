@@ -459,7 +459,7 @@ Czy chcesz przełączyć go na inne konto?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptPatterns">Jakie wzorce widzisz w moich nawykach gamingowych?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptFinishOrNot">Czy zazwyczaj kończę gry, czy je porzucam?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptCasual">Czy jestem casualowym czy hardkorowym graczem według moich danych?</sys:String>
-    <sys:String x:Key="LOCGsPluginHubChatPromptRecent">W jakie gry grałem ostatnio najczęściej?</sys:String>
+    <sys:String x:Key="LOCGsPluginHubChatPromptRecent">W jakie gry grałem ostatnio?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptEra">Jaka era gier dominuje w mojej bibliotece?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptShouldFinish">Jakie gry powinienem w końcu ukończyć?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatPromptHiddenGems">Jakie ukryte klejnoty leżą w mojej bibliotece?</sys:String>
