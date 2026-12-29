@@ -506,7 +506,8 @@ namespace GsPlugin.Tests {
 
                 await OpenFirstAsync("social");
                 await OpenFirstAsync("settings");
-                Assert.All(opened, url => Assert.StartsWith("https://gamescrobbler.com/link?install_id=", url));
+                Assert.False(string.IsNullOrEmpty(GsDataManager.Data.InstallID));
+                Assert.All(opened, url => Assert.Equal("https://gamescrobbler.com/link?install_id=" + Uri.EscapeDataString(GsDataManager.Data.InstallID), url));
                 Assert.Equal(2, opened.Count);
                 Assert.Empty((await SteamAsync()).Actions ?? []);
 
