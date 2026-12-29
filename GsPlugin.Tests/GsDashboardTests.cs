@@ -425,6 +425,22 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
+        public void WebVersion_LeavesTheLinkMessageToTheSite() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var view = NativeView(Hub(), _ => new FakeContent());
+            await view.OnActivatedAsync();
+            Assert.Equal(Visibility.Visible, view.LinkBanner.Visibility);
+
+            view.ToggleWebButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await DrainAsync();
+            Assert.Equal(Visibility.Collapsed, view.LinkBanner.Visibility);
+
+            view.ToggleWebButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await DrainAsync();
+            Assert.Equal(Visibility.Visible, view.LinkBanner.Visibility);
+        });
+
+        [Fact]
         public async Task Home_ShowsTheServersFigures() {
             var content = await LoadAsync(Hub(), "home");
 

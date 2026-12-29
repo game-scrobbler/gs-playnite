@@ -173,7 +173,8 @@ namespace GsPlugin.View {
             }
         }
 
-        private void ShowLinkBanner() => LinkBanner.Visibility = Visible(!_hidesLinkBanner && !GsDataManager.IsAccountLinked);
+        /// <summary>The site has a message of its own, so the web version of a tab shows only that one.</summary>
+        private void ShowLinkBanner() => LinkBanner.Visibility = Visible(!ShowsWeb && !_hidesLinkBanner && !GsDataManager.IsAccountLinked);
 
         private void Link_Click(object sender, RoutedEventArgs e) {
             if (GsHubShell.Browse(string.Empty, $"{GsHubShell.Site}/link?install_id={Uri.EscapeDataString(GsDataManager.Data.InstallID ?? string.Empty)}") is { } link) {

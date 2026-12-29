@@ -91,7 +91,6 @@ namespace GsPlugin.View {
 
         /// <summary>Reloads every time the dashboard is shown.</summary>
         public async Task OnActivatedAsync() {
-            ShowLinkBanner();
             _statusTimer.Start();
             await Task.WhenAll(ShowPageAsync(), RefreshPinsAsync(), RefreshStatusAsync());
             await RecordVisitAsync();
@@ -136,6 +135,8 @@ namespace GsPlugin.View {
                 DataContext = _content = null;
                 Scroller.ScrollToTop();
             }
+
+            ShowLinkBanner();
 
             // The web version is always the tab itself, also over a page opened from it.
             PageTitle.Text = web ? page.Title : query.Title ?? page.Title;
