@@ -153,13 +153,23 @@ namespace GsPlugin.Api {
                 using var request = CreateRequest(session, method, path);
                 var isPlanning = path.StartsWith(PlanningPath, StringComparison.Ordinal);
                 if (isPlanning || path == TabActivityPath || method != HttpMethod.Get) {
-                    // Changes are bound to the account they were made for.
+                    // Changes are bound to the account they were made for, and not sent without one.
                     session.UserId ??= await GetUserIdAsync(session, cancellationToken).ConfigureAwait(false);
                     if (session.UserId != null) {
                         request.Headers.Add("x-gs-expected-user", session.UserId);
                         if (isPlanning) {
                             request.Headers.Add("x-gs-workspace-account", session.UserId);
                         }
+                    }
+                    else if (method != HttpMethod.Get) {
+                        // An expired session has no account either, so a new one gets a try.
+                        if (rejected == null) {
+                            rejected = session;
+                            continue;
+                        }
+
+                        GsLogger.Warn($"Hub request {method} {PathOnly(path)} was not sent: the account is unknown");
+                        return null;
                     }
                 }
 

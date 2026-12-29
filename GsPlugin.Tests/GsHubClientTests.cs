@@ -40,6 +40,10 @@ namespace GsPlugin.Tests {
         private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK) =>
             new(status) { Content = new StringContent(body) };
 
+        private const string Account = "{\"user\":{\"id\":\"u1\"}}";
+
+        private static bool AsksForAccount(HttpRequestMessage request) => request.RequestUri!.AbsolutePath == "/api/auth/get-session";
+
         private static GsHubClient Client(FakeHub hub, string? token = "dash") =>
             new(() => Task.FromResult(token), new HttpClient(hub));
 
@@ -125,11 +129,11 @@ namespace GsPlugin.Tests {
             var expected = new List<string>();
             var hub = new FakeHub {
                 Answer = r => {
-                    if (r.RequestUri!.AbsolutePath == "/api/auth/get-session") {
-                        return Json("{\"user\":{\"id\":\"u1\"}}");
+                    if (AsksForAccount(r)) {
+                        return Json(Account);
                     }
 
-                    expected.Add($"{r.Method} {r.RequestUri.AbsolutePath} {(r.Headers.TryGetValues("x-gs-expected-user", out var id) ? id.Single() : "-")}");
+                    expected.Add($"{r.Method} {r.RequestUri!.AbsolutePath} {(r.Headers.TryGetValues("x-gs-expected-user", out var id) ? id.Single() : "-")}");
                     return Json("{}");
                 }
             };
@@ -148,10 +152,40 @@ namespace GsPlugin.Tests {
             Assert.DoesNotContain(hub.Requests, r => r.request.Contains("evil"));
         }
 
+        [Theory]
+        [InlineData("null", HttpStatusCode.OK)]
+        [InlineData("{}", HttpStatusCode.Unauthorized)]
+        [InlineData("<html>", HttpStatusCode.BadGateway)]
+        public async Task Changes_AreNotSent_WhenTheAccountIsUnknown(string answer, HttpStatusCode status) {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var hub = new FakeHub { Answer = r => AsksForAccount(r) ? Json(answer, status) : Json("{}") };
+            var client = Client(hub);
+
+            Assert.Equal(0, (await client.SendAsync(HttpMethod.Put, "hub/handle", new { handle = "me" })).Status);
+            Assert.Equal(0, (await client.SendAsync(HttpMethod.Delete, "hub/handle")).Status);
+            await Assert.ThrowsAsync<HttpRequestException>(async () => {
+                await foreach (var _ in client.StreamAsync("hub/ai-chat/stream", new { })) { }
+            });
+            Assert.DoesNotContain(hub.Requests, r => r.request.Contains("/api/dashboard/"));
+
+            // Reading does not need the account.
+            Assert.Equal(200, (await client.SendAsync(HttpMethod.Get, "hub/stats")).Status);
+        }
+
+        [Fact]
+        public async Task Changes_GetANewSession_WhenTheOldOneHasNoAccount() {
+            using var temp = TempPluginDir.CreateWithDataManager("install-token");
+            var hub = new FakeHub { Answer = r => AsksForAccount(r) ? Json(r.Headers.GetValues("Cookie").Single().EndsWith("s1") ? "null" : Account) : Json("{\"value\":2}") };
+
+            Assert.Equal(2, (await Client(hub).SendAsync(HttpMethod.Put, "hub/handle", new { handle = "me" })).Body.Num("value"));
+            Assert.Equal(2, hub.Sessions);
+            Assert.Single(hub.Requests, r => r.request.StartsWith("PUT "));
+        }
+
         [Fact]
         public async Task Stream_YieldsEveryEvent() {
             using var temp = TempPluginDir.CreateWithDataManager("install-token");
-            var hub = new FakeHub { Answer = _ => Json(": ping\n\ndata: {\"type\":\"start\"}\n\ndata: {\"type\":\"token\",\"token\":\"Hi\"}\n\ndata: [DONE]\n\n") };
+            var hub = new FakeHub { Answer = r => AsksForAccount(r) ? Json(Account) : Json(": ping\n\ndata: {\"type\":\"start\"}\n\ndata: {\"type\":\"token\",\"token\":\"Hi\"}\n\ndata: [DONE]\n\n") };
             var types = new List<string?>();
             await foreach (var item in Client(hub).StreamAsync("hub/ai-chat/stream", new { message = "x" })) {
                 types.Add(item.Str("type"));
@@ -159,7 +193,7 @@ namespace GsPlugin.Tests {
 
             Assert.Equal(["start", "token"], types);
 
-            hub.Answer = _ => Json("{}", (HttpStatusCode)429);
+            hub.Answer = r => AsksForAccount(r) ? Json(Account) : Json("{}", (HttpStatusCode)429);
             var ex = await Assert.ThrowsAsync<HubRefusedException>(async () => {
                 await foreach (var _ in Client(hub).StreamAsync("hub/ai-chat/stream", new { })) { }
             });
