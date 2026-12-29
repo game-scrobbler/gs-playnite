@@ -218,10 +218,10 @@ Achievement data comes from two optional addons via an aggregator pattern:
 
 ### GameActivity Session Import
 - `GsGameActivityImporter` reads GameActivity's per-game files from `{ExtensionsDataPath}/{pluginGuid}/GameActivity/{gameId}.json` and posts them to `POST /api/playnite/v2/session-import`, 1,000 per request. It runs only from the button in settings, never on its own.
-- Send only the start, the length, the store ids and the source name. The files also hold hardware readings (`ItemsDetails`); those never leave the PC.
+- Send only the start, the length, the game and store ids and the `hand_entered` flag. The files also hold hardware readings (`ItemsDetails`); those never leave the PC.
 - A start without a sub-second part was typed in by the user (`hand_entered`). The server stores it and never shows it, because GameScrobbler counts recorded play only.
-- The server upserts, so a stopped import is finished by running it again. "Remove imported sessions" calls `/v2/session-import/remove`.
-- The server keeps imports apart from recorded sessions (gs-mono ADR-068).
+- Sending a session again adds nothing. A stopped import goes on after the last accepted request, as long as Playnite stays open. "Remove imported sessions" calls `/v2/session-import/remove`.
+- Only one import, removal or data deletion runs at a time. The view model holds that state, because Playnite replaces the settings object on cancel. A deletion stops a running import before its next request and waits for it.
 
 ### Settings UI & Localization
 - All user-facing strings are localized via XAML resource dictionaries in `Localization/` and accessed from C# via `GsLocalization.Get()`/`Format()` in `Infrastructure/GsLocalization.cs`.

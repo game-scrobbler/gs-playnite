@@ -110,6 +110,8 @@
     <sys:String x:Key="LOCGsPluginImportNothing">Нет сеансов для импорта.</sys:String>
     <sys:String x:Key="LOCGsPluginImportStoppedFormat">Импорт остановился. Отправлено сеансов: {0} из {1}. Запустите импорт ещё раз, чтобы отправить остальные. Повторно ничего не добавляется.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Отправлено сеансов: {0} из {1}. Это предел на данный момент. Запустите импорт ещё раз через час, чтобы отправить остальные.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Уже импортированы ранее: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">Пропущены, потому что время или длительность не могут быть верными: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Сеансы, введённые вручную, не показываются: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportSkippedFormat">Пропущено, так как игры больше нет в Playnite или её библиотека не поддерживается: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Файлы, которые не удалось прочитать: {0}.</sys:String>

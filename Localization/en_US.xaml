@@ -110,6 +110,8 @@ Would you like to retry?</sys:String>
     <sys:String x:Key="LOCGsPluginImportNothing">There were no sessions to import.</sys:String>
     <sys:String x:Key="LOCGsPluginImportStoppedFormat">The import stopped. Sessions sent: {0} of {1}. Import again to send the rest. Nothing is added twice.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Sessions sent: {0} of {1}. That is the limit for now. Import again in an hour to send the rest.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Already imported before: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">Left out, because the time or length cannot be right: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Sessions typed in by hand are not shown: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportSkippedFormat">Skipped, because the game is no longer in Playnite or its library is not supported: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Files that could not be read: {0}.</sys:String>

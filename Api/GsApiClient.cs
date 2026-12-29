@@ -738,7 +738,8 @@ namespace GsPlugin.Api {
 
         /// <summary>
         /// Sends sessions another add-on recorded. Sending the same ones again changes nothing
-        /// on the server. Returns null when no token is available or the request failed.
+        /// on the server. Returns null when no token is available or no answer came back, and a
+        /// result with success false when the server refused.
         /// </summary>
         public async Task<SessionImportRes> ImportSessions(SessionImportReq req) {
             if (req == null || string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {

@@ -110,6 +110,8 @@
     <sys:String x:Key="LOCGsPluginImportNothing">没有可导入的时段。</sys:String>
     <sys:String x:Key="LOCGsPluginImportStoppedFormat">导入在发送 {0} / {1} 个时段后停止。请再次导入以发送其余部分,不会重复添加。</sys:String>
     <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">已发送 {0} / {1} 个时段,已达到当前上限。请在一小时后再次导入以发送其余部分。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">之前已导入：{0}。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">因时间或时长不可能正确而略过：{0}。</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">手动输入的时段不会显示:{0}。</sys:String>
     <sys:String x:Key="LOCGsPluginImportSkippedFormat">已跳过,因为游戏已不在 Playnite 中或其游戏库不受支持:{0}。</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">无法读取的文件:{0}。</sys:String>

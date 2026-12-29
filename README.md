@@ -72,7 +72,7 @@ Interactive graph visualizations of your gaming library. Games, genres, platform
 
 Track your gaming sessions over time. See when you were most active, which games dominated specific periods, and how your habits evolve.
 
-If you used the [GameActivity](https://github.com/Lacro59/playnite-gameactivity-plugin) add-on before, you can import the sessions it recorded: **Settings -> Sync Settings -> Import sessions**. Sessions you already have are not added twice, and you can remove the import again.
+If you used the [GameActivity](https://github.com/Lacro59/playnite-gameactivity-plugin) add-on before, you can import the sessions it recorded. Sessions you already have are not added twice, and you can remove the import again.
 
 ### Dossier
 

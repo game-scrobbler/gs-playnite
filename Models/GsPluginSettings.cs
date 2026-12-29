@@ -142,6 +142,7 @@ namespace GsPlugin.Models {
         }
 
         private bool _isImporting = false;
+        [DontSerialize]
         public bool IsImporting {
             get => _isImporting;
             set {
@@ -151,6 +152,7 @@ namespace GsPlugin.Models {
         }
 
         private string _importStatusMessage = "";
+        [DontSerialize]
         public string ImportStatusMessage {
             get => _importStatusMessage;
             set {

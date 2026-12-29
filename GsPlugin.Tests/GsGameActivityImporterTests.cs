@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Runtime.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,12 +35,17 @@ namespace GsPlugin.Tests {
             public List<string> Bodies { get; } = new List<string>();
             public List<string> Urls { get; } = new List<string>();
             public Func<int, HttpStatusCode> Status { get; set; } = call => HttpStatusCode.OK;
+            public TaskCompletionSource<bool> Hold { get; set; }
             public string ResponseBody { get; set; } = "{\"success\":true,\"rejected\":0}";
 
             protected override async Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request, CancellationToken cancellationToken) {
-                Bodies.Add(await request.Content.ReadAsStringAsync());
                 Urls.Add(request.RequestUri.AbsolutePath);
+                Bodies.Add(request.Content == null ? null : await request.Content.ReadAsStringAsync());
+                if (Hold != null) {
+                    await Hold.Task;
+                }
+
                 return new HttpResponseMessage(Status(Bodies.Count)) {
                     Content = new StringContent(ResponseBody)
                 };
@@ -82,6 +88,7 @@ namespace GsPlugin.Tests {
             Assert.DoesNotContain("CPU", body);
             Assert.DoesNotContain("GameActionName", body);
             Assert.DoesNotContain("Portal", body);
+            Assert.DoesNotContain("source_name", body);
         }
 
         [Fact]
@@ -110,7 +117,8 @@ namespace GsPlugin.Tests {
             var untracked = new Game("ROM") { Id = Guid.NewGuid(), PluginId = Guid.NewGuid(), GameId = "rom" };
             WriteFile(_game.Id, Items(Recorded,
                 "{\"DateSession\":\"2021-03-02T18:00:00.5Z\",\"ElapsedSeconds\":0}",
-                "{\"DateSession\":null,\"ElapsedSeconds\":5}"));
+                "{\"DateSession\":null,\"ElapsedSeconds\":5}",
+                "null", "7"));
             WriteFile(untracked.Id, Items(Recorded));
             WriteFile(Guid.NewGuid(), Items(Recorded, Recorded));
             WriteFile(Guid.NewGuid(), "{ not json");
@@ -138,6 +146,51 @@ namespace GsPlugin.Tests {
             Assert.Equal(GsGameActivityImporter.MaxSessionsPerRequest, result.Sent);
             Assert.Equal(total, result.Total);
             Assert.Equal(rateLimited, result.RateLimited);
+        }
+
+        private void WriteTwoRequests() =>
+            WriteFile(_game.Id, Items(Enumerable.Range(0, GsGameActivityImporter.MaxSessionsPerRequest + 1)
+                .Select(i => $"{{\"DateSession\":\"{new DateTime(2021, 1, 1, 0, 0, 0, 5, DateTimeKind.Utc).AddHours(i):o}\",\"ElapsedSeconds\":60}}")
+                .ToArray()));
+
+        [Fact]
+        public async Task ImportAsync_GoesOnWhereItStopped_AndStartsOverAfterThat() {
+            WriteTwoRequests();
+            var importer = CreateImporter();
+            _server.Status = call => call == 2 ? (HttpStatusCode)429 : HttpStatusCode.OK;
+
+            Assert.False((await importer.ImportAsync(new[] { _game })).Complete);
+            Assert.True((await importer.ImportAsync(new[] { _game })).Complete);
+            Assert.Equal(3, _server.Bodies.Count);
+            Assert.Equal(_server.Bodies[1].Split('{').Length, _server.Bodies[2].Split('{').Length);
+
+            await importer.ImportAsync(new[] { _game });
+            Assert.Equal(5, _server.Bodies.Count);
+        }
+
+        [Fact]
+        public async Task ImportAsync_StopsBetweenRequests_WhenTrackingIsPaused() {
+            WriteTwoRequests();
+
+            var result = await CreateImporter().ImportAsync(
+                new[] { _game }, (sent, total) => GsDataManager.PerformOptOut());
+
+            Assert.False(result.Complete);
+            Assert.Single(_server.Bodies);
+        }
+
+        [Fact]
+        public async Task ImportAsync_TellsRefusedAndKnownSessionsFromNewOnes() {
+            WriteFile(_game.Id, Items(Recorded, Recorded, Recorded));
+            _server.ResponseBody = "{\"success\":true,\"imported\":0,\"updated\":1,\"unchanged\":1,\"rejected\":1}";
+
+            var result = await CreateImporter().ImportAsync(new[] { _game });
+
+            Assert.Equal(0, result.SkippedSessions);
+            var text = GsPluginSettingsViewModel.DescribeImport(result);
+            Assert.StartsWith("Sessions sent: 2.", text);
+            Assert.Contains("Already imported before: 2.", text);
+            Assert.Contains("cannot be right: 1.", text);
         }
 
         [Fact]
@@ -176,6 +229,11 @@ namespace GsPlugin.Tests {
             return vm;
         }
 
+        private static void SetPrivateField(GsPluginSettingsViewModel vm, string name, object value) =>
+            typeof(GsPluginSettingsViewModel)
+                .GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(vm, value);
+
         private static List<string> RecordMessages(GsPluginSettings settings) {
             var messages = new List<string>();
             settings.PropertyChanged += (sender, e) => {
@@ -205,15 +263,42 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
-        public async Task ImportButton_DoesNothingWhileAnImportRuns() {
+        public async Task ImportButton_DoesNothingWhileAnImportRuns_EvenAfterSettingsWereCanceled() {
             WriteFile(_game.Id, Items(Recorded));
             var vm = CreateViewModel();
-            vm.Settings.IsImporting = true;
+            _server.Hold = new TaskCompletionSource<bool>();
+            // BeginEdit clones with a serializer only a running Playnite has.
+            SetPrivateField(vm, "_editingClone", new GsPluginSettings());
+            var running = vm.ImportGameActivity(new[] { _game });
 
-            await vm.ImportGameActivity(new[] { _game });
-
-            Assert.Empty(_server.Bodies);
+            vm.CancelEdit();
             Assert.True(vm.Settings.IsImporting);
+            await vm.RemoveGameActivityImport();
+            _server.Hold.SetResult(true);
+            await running;
+
+            Assert.Equal("/api/playnite/v2/session-import", Assert.Single(_server.Urls));
+            Assert.False(vm.Settings.IsImporting);
+        }
+
+        [Fact]
+        public async Task DeleteMyData_StopsARunningImportFirst_AndNoneStartsMeanwhile() {
+            WriteTwoRequests();
+            var vm = CreateViewModel();
+            SetPrivateField(vm, "_apiClient", new GsApiClient(new HttpClient(_server)));
+            _server.Hold = new TaskCompletionSource<bool>();
+            var importing = vm.ImportGameActivity(new[] { _game });
+            Assert.True(SpinWait.SpinUntil(() => _server.Bodies.Count == 1, 5000));
+
+            var deleting = vm.DeleteMyData();
+            await vm.ImportGameActivity(new[] { _game });
+            Assert.Single(_server.Urls);
+            _server.Status = call => call == 1 ? HttpStatusCode.OK : HttpStatusCode.InternalServerError;
+            _server.Hold.SetResult(true);
+            await Task.WhenAll(importing, deleting);
+
+            Assert.Equal(1, _server.Urls.Count(url => url.EndsWith("/session-import")));
+            Assert.DoesNotContain("session-import", _server.Urls.Last());
         }
 
         [Fact]
@@ -259,7 +344,7 @@ namespace GsPlugin.Tests {
 
                 Assert.Null(await client.ImportSessions(new SessionImportReq()));
                 Assert.Null(await client.RemoveImportedSessions(new SessionImportRemoveReq()));
-                Assert.Empty(_server.Bodies);
+                Assert.Empty(_server.Urls);
             }
         }
     }

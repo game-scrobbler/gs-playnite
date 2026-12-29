@@ -111,6 +111,8 @@ Wil je het opnieuw proberen?</sys:String>
     <sys:String x:Key="LOCGsPluginImportNothing">Er waren geen sessies om te importeren.</sys:String>
     <sys:String x:Key="LOCGsPluginImportStoppedFormat">Het importeren is gestopt. Verzonden sessies: {0} van {1}. Importeer opnieuw om de rest te verzenden. Niets wordt dubbel toegevoegd.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Verzonden sessies: {0} van {1}. Dat is voorlopig de limiet. Importeer over een uur opnieuw om de rest te verzenden.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Al eerder geïmporteerd: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">Weggelaten, omdat de tijd of duur niet kan kloppen: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Handmatig ingevoerde sessies worden niet getoond: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportSkippedFormat">Overgeslagen, omdat de game niet meer in Playnite staat of de bibliotheek niet wordt ondersteund: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Bestanden die niet konden worden gelezen: {0}.</sys:String>

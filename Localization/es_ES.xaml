@@ -111,6 +111,8 @@ Inténtalo de nuevo más tarde.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNothing">No había sesiones que importar.</sys:String>
     <sys:String x:Key="LOCGsPluginImportStoppedFormat">La importación se detuvo. Sesiones enviadas: {0} de {1}. Vuelve a importar para enviar el resto. Nada se añade dos veces.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Sesiones enviadas: {0} de {1}. Es el límite por ahora. Vuelve a importar dentro de una hora para enviar el resto.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Ya importadas antes: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">Omitidas porque la hora o la duración no pueden ser correctas: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Las sesiones introducidas a mano no se muestran: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportSkippedFormat">Omitidas porque el juego ya no está en Playnite o su biblioteca no es compatible: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Archivos que no se pudieron leer: {0}.</sys:String>

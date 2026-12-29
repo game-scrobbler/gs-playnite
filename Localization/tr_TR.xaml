@@ -111,6 +111,8 @@ Yeniden denemek ister misin?</sys:String>
     <sys:String x:Key="LOCGsPluginImportNothing">İçe aktarılacak oturum yoktu.</sys:String>
     <sys:String x:Key="LOCGsPluginImportStoppedFormat">İçe aktarma {0}/{1} oturumdan sonra durdu. Kalanını göndermek için yeniden içe aktar. Hiçbir şey iki kez eklenmez.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">{0}/{1} oturum gönderildi, şimdilik sınır bu. Kalanını göndermek için bir saat sonra yeniden içe aktar.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Daha önce içe aktarılmış: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">Zamanı veya süresi doğru olamayacağı için atlananlar: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Elle girilen oturumlar gösterilmez: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportSkippedFormat">Oyun artık Playnite'ta olmadığı veya kütüphanesi desteklenmediği için atlananlar: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Okunamayan dosyalar: {0}.</sys:String>

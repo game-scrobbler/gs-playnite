@@ -209,6 +209,7 @@ namespace GsPlugin.View {
 
                 case nameof(GsPluginSettings.IsDeleting):
                     UpdateDeletingState();
+                    UpdateImportState();
                     break;
 
                 case nameof(GsPluginSettings.IsImporting):
@@ -394,12 +395,13 @@ namespace GsPlugin.View {
         }
 
         /// <summary>
-        /// Import and remove are off while one of them runs and while tracking is paused.
+        /// Import and remove are off while one of them or a data deletion runs, and while tracking is paused.
         /// </summary>
         private void UpdateImportState() {
             if (_viewModel?.Settings == null) return;
 
-            bool canRun = !_viewModel.Settings.IsImporting && !GsDataManager.IsTrackingPaused;
+            bool canRun = !_viewModel.Settings.IsImporting && !_viewModel.Settings.IsDeleting
+                && !GsDataManager.IsTrackingPaused;
             ImportGameActivityButton.IsEnabled = canRun && _viewModel.HasGameActivityData;
             RemoveGameActivityImportButton.IsEnabled = canRun;
         }

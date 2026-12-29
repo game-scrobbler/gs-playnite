@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
+using GsPlugin.Models;
 using Playnite.SDK.Models;
 
 namespace GsPlugin.Services {
@@ -29,6 +30,11 @@ namespace GsPlugin.Services {
 
         private readonly string _dataPath;
         private readonly IGsApiClient _apiClient;
+
+        // Sessions the server took during an import that did not finish, so the next one goes on
+        // from there and does not spend the request limit on them again.
+        private readonly HashSet<string> _accepted = new HashSet<string>();
+        private string _acceptedForToken;
 
         /// <param name="dataPath">Folder with the per-game files, see <see cref="ResolveDataPath"/>.</param>
         /// <param name="apiClient">The API client the sessions are sent with.</param>
@@ -61,15 +67,29 @@ namespace GsPlugin.Services {
         /// </summary>
         /// <param name="games">The Playnite library.</param>
         /// <param name="onProgress">Called with sent and total counts after each request.</param>
+        /// <param name="shouldStop">Asked before each request. Pausing tracking stops it as well.</param>
         public async Task<GameActivityImportResult> ImportAsync(
-            IEnumerable<Game> games, Action<int, int> onProgress = null) {
+            IEnumerable<Game> games, Action<int, int> onProgress = null, Func<bool> shouldStop = null) {
             var library = IndexLibrary(games);
             var result = new GameActivityImportResult();
             var sessions = await Task.Run(() => ReadSessions(library, result));
             result.Total = sessions.Count;
 
+            var token = GsDataManager.DataOrNull?.InstallToken;
+            if (_acceptedForToken != token) {
+                _accepted.Clear();
+                _acceptedForToken = token;
+            }
+
+            sessions.RemoveAll(session => _accepted.Contains(KeyOf(session)));
+            result.Sent = result.Total - sessions.Count;
+
             var batchId = Guid.NewGuid().ToString();
             for (int offset = 0; offset < sessions.Count; offset += MaxSessionsPerRequest) {
+                if (GsDataManager.IsTrackingPaused || shouldStop?.Invoke() == true) {
+                    return result;
+                }
+
                 var chunk = sessions.GetRange(offset, Math.Min(MaxSessionsPerRequest, sessions.Count - offset));
                 var res = await _apiClient.ImportSessions(new SessionImportReq {
                     tool = ToolName,
@@ -83,16 +103,25 @@ namespace GsPlugin.Services {
                 }
 
                 result.Sent += chunk.Count;
-                result.SkippedSessions += res.rejected;
+                result.Rejected += res.rejected;
+                result.AlreadyImported += res.unchanged + res.updated;
+                _accepted.UnionWith(chunk.Select(KeyOf));
                 onProgress?.Invoke(result.Sent, result.Total);
             }
+
+            _accepted.Clear();
 
             return result;
         }
 
         /// <summary>Takes back every session this install imported. Null when the request failed.</summary>
-        public Task<SessionImportRemoveRes> RemoveAsync() =>
-            _apiClient.RemoveImportedSessions(new SessionImportRemoveReq { tool = ToolName });
+        public Task<SessionImportRemoveRes> RemoveAsync() {
+            _accepted.Clear();
+            return _apiClient.RemoveImportedSessions(new SessionImportRemoveReq { tool = ToolName });
+        }
+
+        private static string KeyOf(SessionImportItem session) =>
+            session.library_item_id + "|" + session.started_at + "|" + session.duration_sec;
 
         /// <summary>
         /// Playnite's game id to the store ids the server matches on. Games from a library
@@ -108,8 +137,7 @@ namespace GsPlugin.Services {
                 library[game.Id] = new SessionImportItem {
                     library_item_id = game.Id.ToString(),
                     plugin_id = game.PluginId.ToString(),
-                    external_game_id = game.GameId,
-                    source_name = game.Source?.Name
+                    external_game_id = game.GameId
                 };
             }
 
@@ -145,7 +173,6 @@ namespace GsPlugin.Services {
                             library_item_id = game.library_item_id,
                             plugin_id = game.plugin_id,
                             external_game_id = game.external_game_id,
-                            source_name = game.source_name,
                             started_at = session.start.ToString("o", CultureInfo.InvariantCulture),
                             duration_sec = session.seconds,
                             hand_entered = handEntered
@@ -181,7 +208,8 @@ namespace GsPlugin.Services {
 
                 foreach (var item in items.EnumerateArray()) {
                     // A session without a length is one GameActivity never closed.
-                    if (item.TryGetProperty("DateSession", out var date)
+                    if (item.ValueKind == JsonValueKind.Object
+                        && item.TryGetProperty("DateSession", out var date)
                         && date.ValueKind == JsonValueKind.String
                         && date.TryGetDateTime(out var start)
                         && item.TryGetProperty("ElapsedSeconds", out var elapsed)
@@ -204,7 +232,8 @@ namespace GsPlugin.Services {
 
         /// <summary>
         /// GameActivity lets the user type a session in. Its form gives whole seconds, while a
-        /// recorded start is the clock's value with its fraction. GameScrobbler shows recorded
+        /// recorded start is the clock's value with its fraction, and the file has no other sign of
+        /// it. GameScrobbler shows recorded
         /// play only, so the server keeps these apart.
         /// </summary>
         internal static bool IsHandEntered(DateTime start) => start.Ticks % TimeSpan.TicksPerSecond == 0;
@@ -223,6 +252,12 @@ namespace GsPlugin.Services {
 
         /// <summary>Sessions of games that left Playnite or come from a library that is not tracked.</summary>
         public int SkippedSessions { get; set; }
+
+        /// <summary>Of Sent, already there from an earlier import.</summary>
+        public int AlreadyImported { get; set; }
+
+        /// <summary>Of Sent, refused because the time or length cannot be right.</summary>
+        public int Rejected { get; set; }
 
         public int UnreadableFiles { get; set; }
 

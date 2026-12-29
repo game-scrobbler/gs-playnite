@@ -110,6 +110,8 @@
     <sys:String x:Key="LOCGsPluginImportNothing">आयात करने के लिए कोई सत्र नहीं था।</sys:String>
     <sys:String x:Key="LOCGsPluginImportStoppedFormat">आयात रुक गया। भेजे गए सत्र: {1} में से {0}। बाकी भेजने के लिए फिर से आयात करें। कुछ भी दोबारा नहीं जोड़ा जाता।</sys:String>
     <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">भेजे गए सत्र: {1} में से {0}। यह अभी की सीमा है। बाकी भेजने के लिए एक घंटे बाद फिर से आयात करें।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">पहले से आयातित: {0}।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">छोड़े गए, क्योंकि समय या अवधि सही नहीं हो सकती: {0}।</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">हाथ से दर्ज किए गए सत्र नहीं दिखाए जाते: {0}।</sys:String>
     <sys:String x:Key="LOCGsPluginImportSkippedFormat">छोड़े गए, क्योंकि गेम अब Playnite में नहीं है या उसकी लाइब्रेरी समर्थित नहीं है: {0}।</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">जो फ़ाइलें पढ़ी नहीं जा सकीं: {0}।</sys:String>
