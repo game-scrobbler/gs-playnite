@@ -10,14 +10,27 @@ using GsPlugin.Services;
 using Microsoft.Web.WebView2.Core;
 
 namespace GsPlugin.View {
-    public partial class MySidebarView : UserControl, IDisposable {
+    public partial class MySidebarView : UserControl, IDisposable, IGsDashboardContent {
+        /// <summary>
+        /// Runs before the site's own scripts on every page. An added style sheet, unlike a changed
+        /// element, survives the site rendering itself again.
+        /// </summary>
+        internal const string HideSiteMenuScript = @"(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(':root { --gs-header-height: 0px !important; } .site-header, [class~=""group/hub-sidebar""] { display: none !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+})();";
+
         private readonly IGsApiClient _apiClient;
         private readonly string _userDataFolder;
         private readonly Action _openSettings;
         private readonly GsDashboardNavigationController _navigationController;
+        private readonly bool _hidesSiteMenu;
         private bool _webView2Ready;
         private bool _disposed;
         private bool _optedOutUiShown;
+
+        bool IGsDashboardContent.IsDisposed => _disposed;
 
         /// <param name="userDataFolder">
         /// Private WebView2 profile directory. Without one, WebView2 falls back to a folder derived
@@ -26,12 +39,14 @@ namespace GsPlugin.View {
         /// (including the access_token carried in the URL) would be readable by any other extension.
         /// Passing null keeps the shared default, for callers that cannot supply a path.
         /// </param>
-        public MySidebarView(IGsApiClient apiClient, string userDataFolder = null, Action openSettings = null) {
+        /// <param name="hidesSiteMenu">Hides the site's header and sidebar, for a tab shown next to the native menu.</param>
+        public MySidebarView(IGsApiClient apiClient, string userDataFolder = null, Action openSettings = null, string hubTab = "home", bool hidesSiteMenu = false) {
             InitializeComponent();
             _apiClient = apiClient;
-            _navigationController = new GsDashboardNavigationController(apiClient);
+            _navigationController = new GsDashboardNavigationController(apiClient, hubTab);
             _userDataFolder = userDataFolder;
             _openSettings = openSettings;
+            _hidesSiteMenu = hidesSiteMenu;
 
             this.Loaded += MySidebarView_Loaded;
             this.IsVisibleChanged += MySidebarView_IsVisibleChanged;
@@ -39,6 +54,9 @@ namespace GsPlugin.View {
             GsDataManager.DiagnosticsStateChanged += OnDiagnosticsStateChanged;
             GsAccountLinkingService.LinkingStatusChanged += OnLinkingStatusChanged;
         }
+
+        /// <summary>Loads by itself when it is added to a window.</summary>
+        System.Threading.Tasks.Task IGsDashboardContent.OnActivatedAsync() => System.Threading.Tasks.Task.CompletedTask;
 
         private async void MySidebarView_Loaded(object sender, RoutedEventArgs e) {
             try {
@@ -89,7 +107,7 @@ namespace GsPlugin.View {
 
                 if (MyWebView2?.CoreWebView2 == null) {
                     GsLogger.Error("WebView2 initialization failed: CoreWebView2 is null after initialization");
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. WebView2 runtime may not be installed.");
+                    ShowErrorMessage(Loc.dashboard_webview_missing());
                     return;
                 }
 
@@ -107,6 +125,14 @@ namespace GsPlugin.View {
                 MyWebView2.CoreWebView2.NavigationStarting += CoreWebView2_NavigationStarting;
                 MyWebView2.CoreWebView2.NewWindowRequested += CoreWebView2_NewWindowRequested;
                 MyWebView2.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+
+                if (_hidesSiteMenu) {
+                    await MyWebView2.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(HideSiteMenuScript);
+                    if (CannotLoadHub()) {
+                        ShowOptedOutState();
+                        return;
+                    }
+                }
 
                 _webView2Ready = true;
                 await NavigateToDashboard();

@@ -53,7 +53,16 @@ You can also link Steam, Xbox, PlayStation, Discord, and other accounts to your 
 
 ## Features
 
-All features are accessible inside Playnite through the embedded sidebar dashboard and on the web at [gamescrobbler.com](https://gamescrobbler.com).
+All features are accessible inside Playnite through the sidebar dashboard and on the web at [gamescrobbler.com](https://gamescrobbler.com).
+
+### Choose your dashboard
+
+The plugin has two dashboards with the same tabs and the same data. Pick one in the plugin settings, under **Theme & Dashboard**:
+
+- **Native** (default): drawn by Playnite itself, in your theme's colors and fonts.
+- **Web**: the dashboard from gamescrobbler.com, shown inside Playnite.
+
+You can also open the dashboard and sync your library from the Extensions menu or Playnite's search, and right-click a game to see its GameScrobbler stats.
 
 ### Universe
 
@@ -189,12 +198,12 @@ Playnite renders the dashboard wherever you place the control, and your layout c
 Notes:
 
 - The element resolves only when the Game Scrobbler plugin is installed and enabled. If the user has opted out of data collection, the control shows a native “tracking is off” panel with an Opt Back In action instead of the live dashboard.
-- The same dashboard is used on every surface (sidebar, Extensions menu, and your theme), so users see consistent content wherever it appears.
-- The control disposes itself when unloaded, so theme reloads and view changes are safe.
+- The user's choice of dashboard (native or web) applies on every surface: sidebar, Extensions menu, and your theme. The native one takes its colors and fonts from your theme's standard Playnite resources, such as `TextBrush` and `GlyphBrush`.
+- The control cleans up after itself when unloaded, so theme reloads and view changes are safe.
 
-**Current limitation:** this embeds the *whole* dashboard as a single web view. You can position and size it, but you cannot restyle its internals or place individual pieces (the Dossier board, the AI Roast text, specific stats) separately in your theme's own visual language.
+**Current limitation:** this embeds the *whole* dashboard. You can position and size it, but you cannot place individual pieces (the Dossier board, the AI Roast text, specific stats) separately in your theme's own visual language.
 
-Finer-grained integration is being scoped in [#74](https://github.com/game-scrobbler/gs-playnite/issues/74), either as native WPF widgets that inherit your theme's styles or as bindable data you render yourself. If you build themes, that issue is the place to say which pieces you want and which of the two approaches suits you.
+Finer-grained integration is being scoped in [#74](https://github.com/game-scrobbler/gs-playnite/issues/74), either as separate native WPF widgets that inherit your theme's styles or as bindable data you render yourself. If you build themes, that issue is the place to say which pieces you want and which of the two approaches suits you.
 
 ---
 
@@ -226,6 +235,11 @@ The plugin UI is fully localized. Playnite automatically selects the matching la
 | French | `fr_FR` | |
 | Chinese (Simplified) | `zh_CN` | |
 | Hindi | `hi_IN` | |
+| Spanish | `es_ES` | |
+| Italian | `it_IT` | |
+| Dutch | `nl_NL` | |
+| Polish | `pl_PL` | |
+| Turkish | `tr_TR` | |
 
 Want to add a language or fix a translation? See [`Localization/`](Localization/). Each file is a standalone XAML resource dictionary, and every locale must define the same keys as `en_US.xaml` (a test enforces this).
 
@@ -294,8 +308,8 @@ gs-playnite/
 ├── Services/           # scrobbling, chunked sync, hashes, achievements
 ├── Models/             # settings, persistent data, compact sync indexes
 ├── Infrastructure/     # logging, telemetry, localization, atomic files
-├── View/               # settings screen, sidebar dashboard, opted-out panel
-├── Localization/       # en_US, ru_RU, pt_BR, de_DE, fr_FR, zh_CN, hi_IN
+├── View/               # settings screen, native and web dashboards, opted-out panel
+├── Localization/       # one XAML file per language (12), en_US is the source
 ├── scripts/            # formatting, hook setup, release automation
 ├── hooks/              # pre-commit and commit-msg hooks
 └── GsPlugin.Tests/     # xUnit tests

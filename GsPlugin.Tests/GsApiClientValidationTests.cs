@@ -467,6 +467,9 @@ namespace GsPlugin.Tests {
         public Task<PlayniteNotificationsRes> GetNotifications() =>
             Task.FromResult(new PlayniteNotificationsRes());
 
+        public Task<GameDataRes> GetGameData(string playniteGameId) =>
+            Task.FromResult<GameDataRes>(null);
+
         public Task<QueueStatusRes> GetQueueStatus(string queueId) =>
             Task.FromResult(new QueueStatusRes {
                 success = true,

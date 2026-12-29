@@ -1207,5 +1207,43 @@ namespace GsPlugin.Tests {
                 Assert.Equal(0, handler.CallCount);
             }
         }
+
+        [Fact]
+        public async Task GetGameData_SendsTheInstallTokenAndReadsTheGame() {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                var handler = new MockHttpHandler {
+                    ResponseBody = "{\"success\":true,\"game\":{\"playnite_id\":\"a b\",\"playtime_sec\":90,\"play_count\":2}}"
+                };
+                var client = new GsApiClient(new HttpClient(handler));
+
+                var result = await client.GetGameData("a b");
+
+                Assert.Equal(90, result.game.playtime_sec);
+                Assert.Equal(2, result.game.play_count);
+                Assert.EndsWith("/api/playnite/v2/game-data?playnite_id=a%20b", handler.LastRequest.RequestUri.AbsoluteUri);
+                Assert.Equal("test-token", Assert.Single(handler.LastRequest.Headers.GetValues("x-playnite-token")));
+            }
+        }
+
+        [Theory]
+        [InlineData(HttpStatusCode.InternalServerError, "{}")]
+        [InlineData(HttpStatusCode.OK, "<html>")]
+        public async Task GetGameData_FailureReturnsNull(HttpStatusCode status, string body) {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                var client = new GsApiClient(new HttpClient(new MockHttpHandler { StatusCode = status, ResponseBody = body }));
+
+                Assert.Null(await client.GetGameData("game-1"));
+            }
+        }
+
+        [Fact]
+        public async Task GetGameData_WithoutTokenSendsNothing() {
+            using (TempPluginDir.CreateWithDataManager()) {
+                var handler = new MockHttpHandler();
+
+                Assert.Null(await new GsApiClient(new HttpClient(handler)).GetGameData("game-1"));
+                Assert.Equal(0, handler.CallCount);
+            }
+        }
     }
 }

@@ -133,6 +133,9 @@ namespace GsPlugin.Models {
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string LastSyncedDeviceLabel { get; set; } = null;
         public bool NewDashboardExperience { get; set; } = false;
+
+        /// <summary>Show the native WPF dashboard instead of the web hub. Local only, never sent.</summary>
+        public bool UseNativeDashboard { get; set; } = true;
         public bool SyncAchievements { get; set; } = true;
         public List<string> AllowedPlugins { get; set; } = new List<string>();
         public DateTime? AllowedPluginsLastFetched { get; set; }

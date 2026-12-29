@@ -16,6 +16,7 @@ using GsPlugin.Services;
 using GsPlugin.View;
 using Playnite.SDK;
 using Playnite.SDK.Events;
+using Playnite.SDK.Models;
 using Playnite.SDK.Plugins;
 
 namespace GsPlugin {
@@ -106,6 +107,9 @@ namespace GsPlugin {
         private GsAchievementAggregator _achievementHelper;
         private GsUpdateChecker _updateChecker;
         private GsNotificationService _notificationService;
+
+        /// <summary>One for the whole session, so the user returns to the page they left.</summary>
+        private GsDashboardHost _sidebarDashboard;
         private bool _disposed;
 
         /// <summary>
@@ -497,7 +501,7 @@ namespace GsPlugin {
             }
 
             if (args.Name == "Dashboard") {
-                return CreateDashboardSurface();
+                return new GsDashboardHost(CreateDashboardSurface, keepsContent: false);
             }
 
             return null;
@@ -529,7 +533,7 @@ namespace GsPlugin {
                 Type = (SiderbarItemType)1,
                 Title = "Game Scrobbler",
                 Icon = iconImage,
-                Opened = CreateDashboardSurface,
+                Opened = () => _sidebarDashboard ?? (_sidebarDashboard = new GsDashboardHost(CreateDashboardSurface, keepsContent: true)),
             };
         }
 
@@ -558,50 +562,7 @@ namespace GsPlugin {
             yield return new MainMenuItem {
                 Description = GsLocalization.Get("LOCGsPluginMenuSyncLibrary", "Sync Library Now"),
                 MenuSection = "@Game Scrobbler",
-                Action = async menuArgs => {
-                    try {
-                        var result = await _librarySyncCoordinator.SyncLibraryAsync();
-                        string message;
-                        if (result == SyncLibraryResult.Success) {
-                            message = GsLocalization.Get("LOCGsPluginSyncCompleted", "Library sync completed.");
-                        }
-                        else if (result == SyncLibraryResult.Skipped) {
-                            message = GsLocalization.Get("LOCGsPluginSyncUpToDate", "Library is already up to date.");
-                        }
-                        else if (result == SyncLibraryResult.Pending) {
-                            message = GetPendingLibrarySyncMessage();
-                        }
-                        else if (result == SyncLibraryResult.InFlight) {
-                            message = GsLocalization.Get("LOCGsPluginSyncInFlight", "A library sync is already running.");
-                        }
-                        else if (result == SyncLibraryResult.Cooldown) {
-                            var expiry = GsDataManager.Data.SyncCooldownExpiresAt
-                                ?? GsDataManager.Data.LibraryDiffSyncCooldownExpiresAt;
-                            if (expiry.HasValue) {
-                                var timeLeft = GsTime.FormatRemaining(expiry.Value - DateTime.UtcNow);
-                                message = GsLocalization.Format("LOCGsPluginSyncCooldownFormat",
-                                    $"Library was already synced recently. Try again in {timeLeft}.", timeLeft);
-                            }
-                            else {
-                                message = GsLocalization.Get("LOCGsPluginSyncCooldownGeneric", "Library was already synced recently. Please try again later.");
-                            }
-                        }
-                        else {
-                            message = GsLocalization.Get("LOCGsPluginSyncFailed", "Library sync failed. Check logs for details.");
-                        }
-
-                        if (_librarySyncCoordinator.CanSyncAchievements(result)) {
-                            _ = SyncAchievementsWithDiffAsync().LogFaults("Manual achievement sync failed");
-                        }
-
-                        PlayniteApi.Dialogs.ShowMessage(message, "Game Scrobbler");
-                    }
-                    catch (Exception ex) {
-                        _logger.Error(ex, "Error in Sync Library Now menu action");
-                        GsSentry.CaptureException(ex, "Error in Sync Library Now menu action");
-                        PlayniteApi.Dialogs.ShowMessage(GsLocalization.Get("LOCGsPluginSyncError", "Library sync encountered an error."), "Game Scrobbler");
-                    }
-                }
+                Action = _ => SyncLibraryNow()
             };
 
             yield return new MainMenuItem {
@@ -611,11 +572,118 @@ namespace GsPlugin {
             };
         }
 
-        private Control CreateDashboardSurface() {
-            return GsDashboardSurface.Create(
-                _apiClient,
-                WebViewUserDataFolder,
-                () => PlayniteApi.MainView.OpenPluginSettings(Id));
+        /// <summary>
+        /// Adds the game's stats to its context menu. Only for one game that Game Scrobbler would
+        /// sync: for any other game the server has nothing to show.
+        /// </summary>
+        public override IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs args) {
+            if (_dataUnavailable || GsDataManager.IsTrackingPaused || args.Games?.Count != 1 || !GsAllowedPlugins.IsAllowed(args.Games[0])) {
+                yield break;
+            }
+
+            var game = args.Games[0];
+            yield return new GameMenuItem {
+                Description = Loc.menu_game_stats(),
+                Action = _ => ShowGameStatsAsync(game).LogFaults("Showing game stats failed")
+            };
+        }
+
+        /// <summary>
+        /// Playnite's global search. It matches on the name alone and mixes every extension's
+        /// commands, so each name carries the product name.
+        /// </summary>
+        public override IEnumerable<SearchItem> GetSearchGlobalCommands() {
+            if (_dataUnavailable) yield break;
+            yield return CreateSearchItem(Loc.menu_open_dashboard(), OpenDashboardWindow);
+            if (!GsDataManager.IsTrackingPaused) {
+                yield return CreateSearchItem(Loc.menu_sync_library(), SyncLibraryNow);
+            }
+
+            yield return CreateSearchItem(Loc.menu_open_settings(), OpenSettings);
+        }
+
+        private static SearchItem CreateSearchItem(string name, Action action) =>
+            new SearchItem($"Game Scrobbler: {name}", new SearchItemAction(name, action));
+
+        private async Task ShowGameStatsAsync(Game game) {
+            var response = await _apiClient.GetGameData(game.Id.ToString());
+            PlayniteApi.Dialogs.ShowMessage(GsGameStats.Format(game.Name, response), "Game Scrobbler");
+        }
+
+        private void SyncLibraryNow() => _ = SyncLibraryNowAsync().LogFaults("Manual library sync failed");
+
+        /// <summary>Runs a library sync the user asked for and shows how it ended.</summary>
+        private async Task SyncLibraryNowAsync() {
+            try {
+                var result = await _librarySyncCoordinator.SyncLibraryAsync();
+                string message;
+                if (result == SyncLibraryResult.Success) {
+                    message = GsLocalization.Get("LOCGsPluginSyncCompleted", "Library sync completed.");
+                }
+                else if (result == SyncLibraryResult.Skipped) {
+                    message = GsLocalization.Get("LOCGsPluginSyncUpToDate", "Library is already up to date.");
+                }
+                else if (result == SyncLibraryResult.Pending) {
+                    message = GetPendingLibrarySyncMessage();
+                }
+                else if (result == SyncLibraryResult.InFlight) {
+                    message = GsLocalization.Get("LOCGsPluginSyncInFlight", "A library sync is already running.");
+                }
+                else if (result == SyncLibraryResult.Cooldown) {
+                    var expiry = GsDataManager.Data.SyncCooldownExpiresAt
+                        ?? GsDataManager.Data.LibraryDiffSyncCooldownExpiresAt;
+                    if (expiry.HasValue) {
+                        var timeLeft = GsTime.FormatRemaining(expiry.Value - DateTime.UtcNow);
+                        message = GsLocalization.Format("LOCGsPluginSyncCooldownFormat",
+                            $"Library was already synced recently. Try again in {timeLeft}.", timeLeft);
+                    }
+                    else {
+                        message = GsLocalization.Get("LOCGsPluginSyncCooldownGeneric", "Library was already synced recently. Please try again later.");
+                    }
+                }
+                else {
+                    message = GsLocalization.Get("LOCGsPluginSyncFailed", "Library sync failed. Check logs for details.");
+                }
+
+                if (_librarySyncCoordinator.CanSyncAchievements(result)) {
+                    _ = SyncAchievementsWithDiffAsync().LogFaults("Manual achievement sync failed");
+                }
+
+                PlayniteApi.Dialogs.ShowMessage(message, "Game Scrobbler");
+            }
+            catch (Exception ex) {
+                _logger.Error(ex, "Error in Sync Library Now menu action");
+                GsSentry.CaptureException(ex, "Error in Sync Library Now menu action");
+                PlayniteApi.Dialogs.ShowMessage(GsLocalization.Get("LOCGsPluginSyncError", "Library sync encountered an error."), "Game Scrobbler");
+            }
+        }
+
+        private void OpenSettings() => PlayniteApi.MainView.OpenPluginSettings(Id);
+
+        /// <summary>Builds the dashboard a <see cref="GsDashboardHost"/> asks for.</summary>
+        private FrameworkElement CreateDashboardSurface(GsDashboardKind kind) {
+            switch (kind) {
+                case GsDashboardKind.OptedOut:
+                    return new OptedOutView(_apiClient, OpenSettings);
+                case GsDashboardKind.Native:
+                    return new GsNativeDashboardView(
+                        new GsHubClient(GetDashboardTokenAsync),
+                        tab => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings, tab, hidesSiteMenu: true),
+                        SyncLibraryNow,
+                        OpenSettings,
+                        new GsLocalCovers(() => PlayniteApi.Database.Games, PlayniteApi.Database.GetFullFilePath).Find);
+                default:
+                    return new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings);
+            }
+        }
+
+        /// <summary>
+        /// The dashboard can be opened before startup has registered the install, or after that
+        /// failed, and requesting a dashboard token needs the install token.
+        /// </summary>
+        private async Task<string> GetDashboardTokenAsync() {
+            await EnsureInstallTokenReadyAsync();
+            return await _apiClient.GetDashboardToken();
         }
 
         private void OpenDashboardWindow() {
@@ -627,10 +695,12 @@ namespace GsPlugin {
             window.Title = "Game Scrobbler Dashboard";
             window.Width = 1200;
             window.Height = 800;
-            window.Content = CreateDashboardSurface();
+            var dashboard = new GsDashboardHost(CreateDashboardSurface, keepsContent: false);
+            window.Content = dashboard;
             window.Owner = PlayniteApi.Dialogs.GetCurrentAppWindow();
             window.WindowStartupLocation = System.Windows.WindowStartupLocation.CenterOwner;
             window.ShowDialog();
+            dashboard.Dispose();
         }
 
         /// <summary>
@@ -907,6 +977,14 @@ namespace GsPlugin {
 
             if (!alreadyDisposed) {
                 GsAccountLinkingService.LinkingStatusChanged -= OnLinkingStatusChanged;
+
+                try {
+                    _sidebarDashboard?.Dispatcher.Invoke(_sidebarDashboard.Dispose);
+                    _sidebarDashboard = null;
+                }
+                catch (Exception ex) {
+                    _logger.Error(ex, "Error disposing the dashboard");
+                }
 
                 try {
                     GsPostHog.Shutdown();
