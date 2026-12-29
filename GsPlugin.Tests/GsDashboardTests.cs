@@ -277,7 +277,7 @@ namespace GsPlugin.Tests {
              "platforms":[{"name":"steam","playtime":100},{"name":"gog","playtime":400},{"name":"epic","playtime":0}],
              "playtimeByDate":[{"date":"2020-01-01","playtime":60},{"date":"nonsense","playtime":1}],
              "completionStats":{"completionTiers":{"beaten":2},"topAlmostDone":[{"gameTitle":"Hades","gameId":8,"completionPct":91,"mainStoryHours":20}]},
-             "imageAssets":{"8":{"vertical_poster":{"imageUrl":"https://img.example/8.jpg","source":"x"}}}}
+             "imageAssets":{"8":{"vertical_poster":{"imageUrl":"https://127.0.0.1:1/8.jpg","source":"x"}}}}
             """;
 
         private static FakeHub Hub() => new() {
@@ -296,7 +296,7 @@ namespace GsPlugin.Tests {
                       "achievementsUnlocked":3,"achievementsTotal":10,"platformOwnership":[{"source":"playnite","subSource":"gog"},{"source":"steam","subSource":null}]},
                      {"id":"unmapped:steam:1","gameId":null,"imageGameId":null,"title":"Obscure","totalPlaytime":0,"platformOwnership":[]}],
                      "pagination":{"total":948,"offset":0,"limit":50,"hasMore":true},
-                     "imageAssets":{"8":{"vertical_poster":{"imageUrl":"https://img.example/8.jpg","source":"x"}}}}
+                     "imageAssets":{"8":{"vertical_poster":{"imageUrl":"https://127.0.0.1:1/8.jpg","source":"x"}}}}
                     """,
                 ["hub/lists"] = """{"lists":[{"slug":"backlog","name":"Backlog","isSmart":true,"itemCount":1},{"slug":"wishlist","name":"Wishlist","isSmart":false,"itemCount":2}]}""",
                 ["hub/lists/backlog"] = """{"list":{"isSmart":true,"total":1,"items":[{"gameId":7,"title":"Portal","note":null,"playtimeSec":0}]}}""",

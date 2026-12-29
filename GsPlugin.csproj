@@ -246,6 +246,7 @@
     <Compile Include="View\GsHubWrappedPage.cs" />
     <Compile Include="View\GsDashboardHost.cs" />
     <Compile Include="View\GsLocalCovers.cs" />
+    <Compile Include="View\GsWebCovers.cs" />
     <Compile Include="View\GsPlatformIcons.cs" />
     <Compile Include="View\GsGameStats.cs" />
     <Compile Include="View\GsNativeDashboardView.xaml.cs">
