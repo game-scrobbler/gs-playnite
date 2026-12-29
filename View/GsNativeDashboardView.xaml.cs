@@ -33,6 +33,7 @@ namespace GsPlugin.View {
         private readonly Action _syncLibrary;
         private readonly Action _openSettings;
         private readonly Func<string, string?>? _findCover;
+        private readonly GsWebCovers _webCovers;
         private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
         private readonly Dictionary<string, HubQuery> _queries = [];
         private readonly HashSet<string> _webTabs = [];
@@ -58,6 +59,7 @@ namespace GsPlugin.View {
             _syncLibrary = syncLibrary;
             _openSettings = openSettings;
             _findCover = findCover;
+            _webCovers = new GsWebCovers(hub);
             IsOnScreen = () => IsVisible;
             _searchDelay.Tick += (_, _) => Search();
             StartChat();
@@ -221,6 +223,10 @@ namespace GsPlugin.View {
             }
 
             ShowContent(message);
+            if (content != null) {
+                // Not awaited, because the page is complete without them.
+                Observe(_webCovers.ShowAsync(content.Covers, load.Token));
+            }
         }
 
         /// <summary>Shows what was loaded last. While a result is made there is no button to make one.</summary>
@@ -356,6 +362,7 @@ namespace GsPlugin.View {
             var load = _load;
             try {
                 await row.ToggleAsync(_findCover, load?.Token ?? default);
+                Observe(_webCovers.ShowAsync(row.Children, load?.Token ?? default));
             }
             catch (OperationCanceledException) when (load?.IsCancellationRequested == true) {
             }
