@@ -956,6 +956,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public async Task EverythingThatDeletesOrPublishes_HasAConfirmation() {
+            using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
             hub.Answers["hub/wrapped"] = """{"year":2026,"isPublic":false,"data":{"totalPlaytimeHours":2}}""";
             var share = (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubButtons>().First().Actions;
@@ -1121,6 +1122,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public async Task Platforms_ShowTheirLogo() {
+            using var temp = TempPluginDir.CreateWithDataManager();
             Assert.All(GsPlatformIcons.Ids, id => Assert.False(GsPlatformIcons.Find(id)!.Bounds.IsEmpty, id));
             Assert.Null(GsPlatformIcons.Find("something new"));
             Assert.Same(GsPlatformIcons.Find("itch"), GsPlatformIcons.Find("ItchIO"));

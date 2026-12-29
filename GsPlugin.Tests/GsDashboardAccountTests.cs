@@ -36,6 +36,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public async Task Accounts_ShowWhatNeedsTheUserFirst_AndSyncTheRest() {
+            using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
             hub.Answers["/api/accounts/connected"] = """
                 {"connectedAccounts":[
@@ -60,6 +61,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public async Task SteamAccount_KeepsTheServersDefaults() {
+            using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
             var query = new HubQuery();
             var form = (await RunAsync(hub, query, ActionOf(Rows(await LoadAsync(hub, "settings", query))[0], nameof(Loc.hub_edit)))).Blocks.OfType<HubForm>().Single();
@@ -82,6 +84,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public async Task Profile_SendsOnlyTheSourceThatChanged() {
+            using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
             hub.Answers["/api/accounts/identity-sources"] = """{"identitySources":{"displayNameSource":"steam","avatarSource":"steam"}}""";
             hub.Answers["/api/accounts/identity"] = "{}";
