@@ -42,7 +42,10 @@ namespace GsPlugin.View {
         /// the time it started; the result then has to be polled for.
         /// </summary>
         /// <param name="replaces">Makes a new result even if there is one. Otherwise that one is returned.</param>
-        /// <param name="isAutomatic">Started by opening the page, which must not lead to the consent page.</param>
+        /// <param name="isAutomatic">
+        /// Started by opening the page, which must not lead to the consent page. The server is told,
+        /// and may start nothing and leave it to a click (needsClick). The page then shows its button.
+        /// </param>
         private static HubAction Generate(
             IGsHubClient hub,
             HubQuery query,
@@ -53,7 +56,12 @@ namespace GsPlugin.View {
             bool isAutomatic) {
             HubAction? generate = null;
             generate = new HubAction(isAgain ? Loc.hub_generate_again() : Loc.hub_generate(), async ct => {
-                var response = await hub.SendAsync(HttpMethod.Post, url, AiBody(query.Get("source"), ("forceRefresh", replaces)), ct);
+                var body = AiBody(query.Get("source"), ("forceRefresh", replaces));
+                if (isAutomatic) {
+                    body["automatic"] = true;
+                }
+
+                var response = await hub.SendAsync(HttpMethod.Post, url, body, ct);
                 if (response.Error == ConsentRequired) {
                     // The user did not ask for this, or has opened something else meanwhile.
                     if (isAutomatic || query.Current != query) {
@@ -69,19 +77,19 @@ namespace GsPlugin.View {
                 }
 
                 var startedAt = response.Body.Str("startedAt");
-                if (!response.Body.Flag("generating") || startedAt == null) {
+                if (response.Body.Flag("needsClick") || !response.Body.Flag("generating") || startedAt == null) {
                     return null;
                 }
 
                 var started = response.Body.Date("startedAt");
                 for (var i = 0; i < PollAttempts; i++) {
                     await Task.Delay(PollInterval, ct);
-                    var body = (await poll(startedAt, ct)).Body;
-                    if (body.Flag("generationFailed")) {
+                    var latest = (await poll(startedAt, ct)).Body;
+                    if (latest.Flag("generationFailed")) {
                         return Loc.hub_error_generation_failed();
                     }
 
-                    if (Data(body).Date("generatedAt") >= started) {
+                    if (Data(latest).Date("generatedAt") >= started) {
                         return null;
                     }
                 }
