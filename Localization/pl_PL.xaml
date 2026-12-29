@@ -1095,9 +1095,13 @@ Czy chcesz przełączyć go na inne konto?</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunning">Twoja biblioteka się synchronizuje. Ta strona zaktualizuje się po zakończeniu.</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunningNames">Synchronizowanie: {0}. Ta strona zaktualizuje się po zakończeniu.</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkTitle">Ten komputer nie jest jeszcze połączony z kontem Game Scrobbler</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkText">Zaloguj się lub utwórz konto na stronie internetowej i połącz tam ten komputer. Potem potwierdź to w Playnite.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkOpen">Połącz w przeglądarce</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkText">Połącz ten komputer, aby zachować gry na własnym koncie, łączyć platformy takie jak Steam i Xbox oraz widzieć wszystko na stronie internetowej.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkOpen">Połącz ten komputer</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkLater">Nie teraz</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkWaiting">Zaloguj się lub utwórz konto w przeglądarce i połącz tam ten komputer. Potem potwierdź to w Playnite. Panel zaktualizuje się sam.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkFirst">Najpierw połącz ten komputer ze swoim kontem. Potem możesz łączyć platformy takie jak Steam, Xbox i Discord.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeTitle">Brak czasu gry</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeText">Do tego potrzebne są gry, w które grasz. Zagraj w coś, zsynchronizuj bibliotekę i wróć tutaj.</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotifications">Powiadomienia</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsActive">Odebrane</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsAttention">Wymaga odpowiedzi</sys:String>

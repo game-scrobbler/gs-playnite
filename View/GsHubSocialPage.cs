@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
+using GsPlugin.Models;
 
 namespace GsPlugin.View {
     /// <summary>Friends, what they play, co-op plans and Discord.</summary>
@@ -47,7 +48,9 @@ namespace GsPlugin.View {
 
         /// <summary>For a view that is empty until an account is connected, which happens in the browser.</summary>
         private static HubStart ConnectFirst(string glyph, string title, string text, params HubAction[] others) =>
-            new(glyph, title, text, GsHubShell.Actions([GsHubShell.Browse(Loc.hub_connect(), SettingsPage("accounts")) is { } connect ? connect with { IsPrimary = true } : null, .. others]));
+            GsDataManager.IsAccountLinked
+                ? new(glyph, title, text, GsHubShell.Actions([GsHubShell.Settings(Loc.hub_connect(), "accounts") is { } connect ? connect with { IsPrimary = true } : null, .. others]))
+                : new(glyph, title, Loc.hub_link_first(), [GsHubShell.Link()]);
 
         /// <summary>One page of a list that arrives whole.</summary>
         private static HubContent PageOf<T>(IReadOnlyList<T> all, HubQuery query, out IReadOnlyList<T> page, string? searchLabel = null) {
@@ -263,7 +266,7 @@ namespace GsPlugin.View {
                             a.Str("connectionName") ?? string.Empty,
                             Join(HubFormat.Platform(a.Str("connectionType")), a.Flag("verified") ? Loc.hub_social_verified() : null),
                             isConnected ? Loc.hub_connected() : canConnect ? null : Loc.hub_social_unsupported(),
-                            Actions: canConnect ? GsHubShell.Actions(GsHubShell.Browse(Loc.hub_connect(), SettingsPage())) : null) { Icon = GsPlatformIcons.Find(a.Str("connectionType")) };
+                            Actions: canConnect ? GsHubShell.Actions(GsHubShell.Settings(Loc.hub_connect())) : null) { Icon = GsPlatformIcons.Find(a.Str("connectionType")) };
                     }).ToList(), string.Empty)
                 }
             };
@@ -409,8 +412,5 @@ namespace GsPlugin.View {
                     return Task.FromResult<string?>(null);
                 })) { Mark = new HubMark("\uE716", 4) };
         }
-
-        /// <summary>For what can only be done on the website.</summary>
-        private static string SettingsPage(string section = "") => $"{GsHubShell.Site}/dashboard/hub/settings{(section.Length == 0 ? string.Empty : "/" + section)}";
     }
 }

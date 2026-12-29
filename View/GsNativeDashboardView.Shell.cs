@@ -186,14 +186,18 @@ namespace GsPlugin.View {
             }
         }
 
-        /// <summary>The site has a message of its own, so the web version of a tab shows only that one.</summary>
-        private void ShowLinkBanner() => LinkBanner.Visibility = Visible(!ShowsWeb && !_hidesLinkBanner && !GsDataManager.IsAccountLinked);
-
-        private void Link_Click(object sender, RoutedEventArgs e) {
-            if (GsHubShell.Browse(string.Empty, $"{GsHubShell.Site}/link?install_id={Uri.EscapeDataString(GsDataManager.Data.InstallID ?? string.Empty)}") is { } link) {
-                Request(link);
-            }
+        /// <summary>
+        /// The full message is only on Home. Everywhere else, also after "Not now", a button below
+        /// the tabs is enough. The web version has the site's own message.
+        /// </summary>
+        private void ShowLinkBanner() {
+            var isLinked = GsDataManager.IsAccountLinked;
+            var isFull = !isLinked && !_hidesLinkBanner && !ShowsWeb && !Query.IsDetail && Page.Id == "home";
+            LinkBanner.Visibility = Visible(isFull);
+            LinkButton.Visibility = Visible(!isLinked && !isFull);
         }
+
+        private void Link_Click(object sender, RoutedEventArgs e) => Request(GsHubShell.Link());
 
         private void HideLinkBanner_Click(object sender, RoutedEventArgs e) {
             _hidesLinkBanner = true;

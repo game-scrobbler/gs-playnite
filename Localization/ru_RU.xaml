@@ -1094,9 +1094,13 @@
     <sys:String x:Key="LOCGsPluginHubSyncRunning">Ваша библиотека синхронизируется. Страница обновится после завершения.</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunningNames">Синхронизация: {0}. Страница обновится после завершения.</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkTitle">Этот ПК ещё не привязан к учётной записи Game Scrobbler</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkText">Войдите или создайте учётную запись на сайте и привяжите там этот ПК. Затем подтвердите это в Playnite.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkOpen">Привязать в браузере</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkText">Привяжите этот ПК, чтобы хранить игры в своей учётной записи, подключать платформы вроде Steam и Xbox и видеть всё на сайте.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkOpen">Привязать этот ПК</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkLater">Не сейчас</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkWaiting">Войдите или создайте учётную запись в браузере и привяжите там этот ПК. Затем подтвердите это в Playnite. Панель обновится сама.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkFirst">Сначала привяжите этот ПК к своей учётной записи. После этого можно подключить платформы вроде Steam, Xbox и Discord.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeTitle">Пока нет игрового времени</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeText">Для этого нужны игры, в которые вы играли. Поиграйте, синхронизируйте библиотеку и возвращайтесь.</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotifications">Уведомления</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsActive">Входящие</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsAttention">Нужен ответ</sys:String>

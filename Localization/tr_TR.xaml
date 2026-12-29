@@ -1095,9 +1095,13 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunning">Kütüphanen eşitleniyor. Bitince bu sayfa güncellenir.</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunningNames">{0} eşitleniyor. Bitince bu sayfa güncellenir.</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkTitle">Bu bilgisayar henüz bir Game Scrobbler hesabına bağlı değil</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkText">Web sitesinde oturum aç veya hesap oluştur ve bu bilgisayarı orada bağla. Ardından Playnite'ta onayla.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkOpen">Tarayıcıda bağla</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkText">Oyunlarını kendi hesabında tutmak, Steam ve Xbox gibi platformları bağlamak ve her şeyi web sitesinde görmek için bu bilgisayarı bağla.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkOpen">Bu bilgisayarı bağla</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkLater">Şimdi değil</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkWaiting">Tarayıcıda oturum aç veya hesap oluştur ve bu bilgisayarı orada bağla. Ardından Playnite'ta onayla. Panel kendiliğinden güncellenir.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkFirst">Önce bu bilgisayarı hesabına bağla. Sonra Steam, Xbox ve Discord gibi platformları bağlayabilirsin.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeTitle">Henüz oynama süresi yok</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeText">Bunun için oynadığın oyunlar gerekir. Bir şeyler oyna, kütüphaneni eşitle ve sonra geri gel.</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotifications">Bildirimler</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsActive">Gelen kutusu</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsAttention">Yanıt gerekiyor</sys:String>

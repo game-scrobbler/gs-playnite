@@ -16,6 +16,7 @@ using System.Windows.Threading;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
 using GsPlugin.Models;
+using GsPlugin.Services;
 using GsPlugin.View;
 using Playnite.SDK.Models;
 using Xunit;
@@ -469,6 +470,58 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
+        public void AnUnlinkedPc_IsAskedOnHome_AndRemindedElsewhere() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var view = NativeView(Hub());
+            void AssertShown(bool isBanner, bool isButton) {
+                Assert.Equal(isBanner, view.LinkBanner.Visibility == Visibility.Visible);
+                Assert.Equal(isButton, view.LinkButton.Visibility == Visibility.Visible);
+            }
+
+            await view.OnActivatedAsync();
+            AssertShown(true, false);
+            view.Navigate("library");
+            await DrainAsync();
+            AssertShown(false, true);
+
+            GsDataManager.MutateAndSave(d => d.LinkedUserId = "someone");
+            GsAccountLinkingService.OnLinkingStatusChanged();
+            await DrainAsync();
+            AssertShown(false, false);
+        });
+
+        [Fact]
+        public async Task WhatNeedsTheWebsite_LinksThisPcFirst() {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers["hub/social"] = "{}";
+            hub.Answers["hub/social/friend-games"] = "{}";
+            hub.Answers["/api/accounts/missing-platforms"] = """{"missingPlatforms":[{"id":"steam","name":"Steam","available":true}]}""";
+            var opened = new List<string>();
+            var previous = GsHubShell.OpenUrl;
+            GsHubShell.OpenUrl = opened.Add;
+            try {
+                async Task<HubRow> SteamAsync() => (await LoadAsync(hub, "settings")).Blocks.OfType<HubRows>().SelectMany(r => r.Rows).Single(r => r.Title == "Steam" && r.Value == null);
+                async Task OpenFirstAsync(string page) => await (await LoadAsync(hub, page)).Blocks.OfType<HubStart>().Single().Actions[0].Run(CancellationToken.None);
+
+                await OpenFirstAsync("social");
+                await OpenFirstAsync("settings");
+                Assert.All(opened, url => Assert.StartsWith("https://gamescrobbler.com/link?install_id=", url));
+                Assert.Equal(2, opened.Count);
+                Assert.Empty((await SteamAsync()).Actions ?? []);
+
+                GsDataManager.MutateAndSave(d => d.LinkedUserId = "someone");
+                await OpenFirstAsync("social");
+                Assert.Equal("https://gamescrobbler.com/dashboard/hub/settings/accounts", opened[2]);
+                Assert.Empty((await LoadAsync(hub, "settings")).Blocks.OfType<HubStart>());
+                Assert.Equal(Loc.hub_connect(), Assert.Single((await SteamAsync()).Actions!).Label);
+            }
+            finally {
+                GsHubShell.OpenUrl = previous;
+            }
+        }
+
+        [Fact]
         public void WebVersion_LeavesTheLinkMessageToTheSite() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var view = NativeView(Hub(), _ => new FakeContent());
@@ -865,6 +918,8 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public async Task ANewAccount_IsToldHowToFillEachPage() {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            GsDataManager.MutateAndSave(d => d.LinkedUserId = "someone");
             var hub = new FakeHub { Override = _ => Task.FromResult(new HubResponse(200, JsonDocument.Parse("{}").RootElement)) };
             async Task<HubStart> StartAsync(string page, string view = "") {
                 var query = new HubQuery();

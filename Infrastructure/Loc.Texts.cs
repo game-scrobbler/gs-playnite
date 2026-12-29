@@ -860,6 +860,13 @@ namespace GsPlugin.Infrastructure {
         public static string hub_find_events() => Text("HubFindEvents");
         public static string hub_sync_running() => Text("HubSyncRunning");
         public static string hub_sync_running_names(object names) => Text("HubSyncRunningNames", names);
+        public static string hub_link_title() => Text("HubLinkTitle");
+        public static string hub_link_text() => Text("HubLinkText");
+        public static string hub_link_open() => Text("HubLinkOpen");
+        public static string hub_link_waiting() => Text("HubLinkWaiting");
+        public static string hub_link_first() => Text("HubLinkFirst");
+        public static string hub_no_playtime_title() => Text("HubNoPlaytimeTitle");
+        public static string hub_no_playtime_text() => Text("HubNoPlaytimeText");
         public static string hub_notifications() => Text("HubNotifications");
         public static string hub_notifications_active() => Text("HubNotificationsActive");
         public static string hub_notifications_attention() => Text("HubNotificationsAttention");

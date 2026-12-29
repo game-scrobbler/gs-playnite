@@ -1094,9 +1094,13 @@ Do you want to switch it to a different account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunning">Your library is syncing. This page updates once it is done.</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunningNames">Syncing {0}. This page updates once it is done.</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkTitle">This PC is not linked to a Game Scrobbler account yet</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkText">Sign in, or create an account, on the website and link this PC there. Then confirm it in Playnite.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkOpen">Link in the browser</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkText">Link this PC to keep your games in your own account, connect platforms like Steam and Xbox, and see everything on the website.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkOpen">Link this PC</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkLater">Not now</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkWaiting">Sign in, or create an account, in your browser and link this PC there. Then confirm it in Playnite. The dashboard updates by itself.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkFirst">Link this PC to your account first. After that you can connect platforms like Steam, Xbox and Discord.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeTitle">No playtime yet</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeText">This needs games you have played. Play something, sync your library, then come back.</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotifications">Notifications</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsActive">Inbox</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsAttention">Needs an answer</sys:String>

@@ -1094,9 +1094,13 @@ Deseja trocar para uma conta diferente?</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunning">Sua biblioteca está sincronizando. Esta página é atualizada quando terminar.</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunningNames">Sincronizando {0}. Esta página é atualizada quando terminar.</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkTitle">Este PC ainda não está vinculado a uma conta do Game Scrobbler</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkText">Entre ou crie uma conta no site e vincule este PC por lá. Depois confirme no Playnite.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkOpen">Vincular no navegador</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkText">Vincule este PC para manter seus jogos na sua própria conta, conectar plataformas como Steam e Xbox e ver tudo no site.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkOpen">Vincular este PC</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkLater">Agora não</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkWaiting">Entre ou crie uma conta no navegador e vincule este PC por lá. Depois confirme no Playnite. O painel se atualiza sozinho.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkFirst">Primeiro vincule este PC à sua conta. Depois você pode conectar plataformas como Steam, Xbox e Discord.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeTitle">Ainda sem tempo de jogo</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeText">Isto precisa de jogos que você já jogou. Jogue algo, sincronize sua biblioteca e volte aqui.</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotifications">Notificações</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsActive">Caixa de entrada</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsAttention">Precisa de resposta</sys:String>
