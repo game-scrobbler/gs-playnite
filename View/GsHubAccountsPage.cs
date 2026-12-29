@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
+using GsPlugin.Models;
 using Playnite;
 
 namespace GsPlugin.View {
@@ -71,7 +72,14 @@ namespace GsPlugin.View {
                 .ToList();
 
             var syncable = accounts.Where(a => CanSync(a.account, a.health)).Select(a => AccountUrl(a.account)).ToList();
-            var connect = GsHubShell.Browse(Loc.hub_connect(), SettingsPage("accounts"));
+
+            // One button to link this PC, instead of one on every platform.
+            var isLinked = GsDataManager.IsAccountLinked;
+            var connect = isLinked ? GsHubShell.Settings(Loc.hub_connect(), "accounts") : null;
+            if (!isLinked) {
+                content.Blocks.Add(new HubStart("\uE71B", Loc.hub_link_title(), Loc.hub_link_text(), [GsHubShell.Link()]));
+            }
+
             if (syncable.Count > 0) {
                 content.Blocks.Add(new HubButtons([SyncAll(hub, syncable) with { IsPrimary = true }]));
             }
@@ -86,10 +94,10 @@ namespace GsPlugin.View {
                 .Where(p => p.Flag("available"))
                 .Select(p => new HubRow(p.Str("name") ?? string.Empty, Actions: GsHubShell.Actions(connect)) { Icon = GsPlatformIcons.Find(p.Str("id")) })
                 .ToList(), Loc.hub_account_all_connected()));
-            content.Blocks.Add(new HubText(null, Loc.hub_account_connect_hint()));
+            content.Blocks.Add(new HubText(null, isLinked ? Loc.hub_account_connect_hint() : Loc.hub_link_first()));
             AddRows(content, Loc.hub_account_services(), [
                 new HubRow(Loc.hub_import(), Loc.hub_account_services_hint(), Actions: [Go(query, Loc.hub_open_page(), Loc.hub_import(), LoadImportAsync)]) { Mark = new HubMark("\uE8B5", 0) },
-                new HubRow("Twitch", Loc.hub_account_twitch(), Actions: GsHubShell.Actions(GsHubShell.Browse(Loc.hub_open_website(), SettingsPage("accounts")))) { Mark = new HubMark("\uE714", 6) }
+                new HubRow("Twitch", Loc.hub_account_twitch(), Actions: GsHubShell.Actions(isLinked ? GsHubShell.Settings(Loc.hub_open_website(), "accounts") : null)) { Mark = new HubMark("\uE714", 6) }
             ]);
         }
 
@@ -120,7 +128,7 @@ namespace GsPlugin.View {
                     _ => Loc.hub_connected()
                 },
                 Actions: GsHubShell.Actions(
-                    health == AccountHealth.Reconnect ? GsHubShell.Browse(Loc.hub_account_reconnect(), SettingsPage("accounts")) : null,
+                    health == AccountHealth.Reconnect ? GsHubShell.Settings(Loc.hub_account_reconnect(), "accounts") : null,
                     CanSync(account, health) ? Change(hub, Loc.hub_account_sync(), HttpMethod.Post, $"{AccountUrl(account)}/sync") : null,
                     health == AccountHealth.Retired ? Change(hub, Loc.hub_account_resume(), HttpMethod.Patch, $"{AccountUrl(account)}/settings", new { retired = false }) : null,
                     EditAccount(query, account, name, health))) {

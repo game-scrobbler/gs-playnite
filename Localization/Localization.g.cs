@@ -6990,14 +6990,14 @@ public static partial class Loc
         return GetString("hub_link_title");
     }
     /// <summary>
-    /// Sign in, or create an account, on the website and link this PC there. Then confirm it in Playnite.
+    /// Link this PC to keep your games in your own account, connect platforms like Steam and Xbox, and see everything on the website.
     /// </summary>
     public static string hub_link_text()
     {
         return GetString("hub_link_text");
     }
     /// <summary>
-    /// Link in the browser
+    /// Link this PC
     /// </summary>
     public static string hub_link_open()
     {
@@ -7009,6 +7009,34 @@ public static partial class Loc
     public static string hub_link_later()
     {
         return GetString("hub_link_later");
+    }
+    /// <summary>
+    /// Sign in, or create an account, in your browser and link this PC there. Then confirm it in Playnite. The dashboard updates by itself.
+    /// </summary>
+    public static string hub_link_waiting()
+    {
+        return GetString("hub_link_waiting");
+    }
+    /// <summary>
+    /// Link this PC to your account first. After that you can connect platforms like Steam, Xbox and Discord.
+    /// </summary>
+    public static string hub_link_first()
+    {
+        return GetString("hub_link_first");
+    }
+    /// <summary>
+    /// No playtime yet
+    /// </summary>
+    public static string hub_no_playtime_title()
+    {
+        return GetString("hub_no_playtime_title");
+    }
+    /// <summary>
+    /// This needs games you have played. Play something, sync your library, then come back.
+    /// </summary>
+    public static string hub_no_playtime_text()
+    {
+        return GetString("hub_no_playtime_text");
     }
     /// <summary>
     /// Notifications
@@ -11488,17 +11516,33 @@ public static partial class LocId
     /// </summary>
     public const string hub_link_title = "hub_link_title";
     /// <summary>
-    /// Sign in, or create an account, on the website and link this PC there. Then confirm it in Playnite.
+    /// Link this PC to keep your games in your own account, connect platforms like Steam and Xbox, and see everything on the website.
     /// </summary>
     public const string hub_link_text = "hub_link_text";
     /// <summary>
-    /// Link in the browser
+    /// Link this PC
     /// </summary>
     public const string hub_link_open = "hub_link_open";
     /// <summary>
     /// Not now
     /// </summary>
     public const string hub_link_later = "hub_link_later";
+    /// <summary>
+    /// Sign in, or create an account, in your browser and link this PC there. Then confirm it in Playnite. The dashboard updates by itself.
+    /// </summary>
+    public const string hub_link_waiting = "hub_link_waiting";
+    /// <summary>
+    /// Link this PC to your account first. After that you can connect platforms like Steam, Xbox and Discord.
+    /// </summary>
+    public const string hub_link_first = "hub_link_first";
+    /// <summary>
+    /// No playtime yet
+    /// </summary>
+    public const string hub_no_playtime_title = "hub_no_playtime_title";
+    /// <summary>
+    /// This needs games you have played. Play something, sync your library, then come back.
+    /// </summary>
+    public const string hub_no_playtime_text = "hub_no_playtime_text";
     /// <summary>
     /// Notifications
     /// </summary>

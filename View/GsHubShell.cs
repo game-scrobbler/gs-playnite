@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
+using GsPlugin.Models;
 using Microsoft.Win32;
 using Playnite;
 
@@ -54,6 +55,17 @@ namespace GsPlugin.View {
                     return Task.FromResult<string?>(Loc.open_url_failed_format(ex.Message));
                 }
             }, Done: Loc.hub_opened_browser());
+
+        /// <summary>Opens the page where the user signs in and links this PC. The dashboard reloads when that is done.</summary>
+        public static HubAction Link() =>
+            Browse(Loc.hub_link_open(), $"{Site}/link?install_id={Uri.EscapeDataString(GsDataManager.Data.InstallID ?? string.Empty)}")! with { Done = Loc.hub_link_waiting(), IsPrimary = true };
+
+        /// <summary>
+        /// For what can only be done in the website's account settings. The browser is never signed
+        /// in to a PC that is not linked, so there the only useful step is to link it.
+        /// </summary>
+        public static HubAction? Settings(string label, string section = "") =>
+            GsDataManager.IsAccountLinked ? Browse(label, $"{Site}/dashboard/hub/settings{(section.Length == 0 ? string.Empty : "/" + section)}") : Link() with { IsPrimary = false };
 
         public static HubAction Save(IGsHubClient hub, string label, Func<string> url, string fileName) =>
             Save(label, ct => hub.DownloadAsync(url(), ct), fileName);

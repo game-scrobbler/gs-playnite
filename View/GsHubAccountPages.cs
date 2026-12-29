@@ -84,7 +84,7 @@ namespace GsPlugin.View {
             var sections = sectionsTask.Result;
             if (!sections.Flag("enabled")) {
                 content.Blocks.Add(new HubText(null, Loc.hub_profile_off()));
-                content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Browse(Loc.hub_profile_turn_on(), SettingsPage("profile")))));
+                content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Settings(Loc.hub_profile_turn_on(), "profile"))));
                 AddEmail(content);
                 return;
             }
@@ -97,13 +97,13 @@ namespace GsPlugin.View {
                 ("nowPlaying", Loc.hub_session_active()),
                 ("indexing", Loc.hub_profile_indexing())
             }.Select(s => Switch(hub, s.label, sections.Flag(s.key), SectionsUrl, on => new Dictionary<string, bool> { [s.key] = on })).ToList(), string.Empty));
-            content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Browse(Loc.hub_profile_turn_off(), SettingsPage("profile")))));
+            content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Settings(Loc.hub_profile_turn_off(), "profile"))));
             AddEmail(content);
         }
 
         private static void AddEmail(HubContent content) {
             content.Blocks.Add(new HubText(Loc.hub_account_email(), Loc.hub_account_email_hint()));
-            content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Browse(Loc.hub_open_website(), SettingsPage("email")))));
+            content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Settings(Loc.hub_open_website(), "email"))));
         }
 
         /// <summary>The tabs the user keeps at the top, on every device.</summary>
@@ -165,7 +165,7 @@ namespace GsPlugin.View {
             content.Blocks.Add(ConsentText());
             content.Blocks.Add(ConsentButton(hub, hasConsent));
             content.Blocks.Add(new HubText(Loc.hub_account_apps(), Loc.hub_account_apps_hint()));
-            content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Browse(Loc.hub_open_website(), SettingsPage("authorized-apps")))));
+            content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Settings(Loc.hub_open_website(), "authorized-apps"))));
         }
 
         private static async Task AddDataAsync(HubContent content, IGsHubClient hub, CancellationToken ct) {

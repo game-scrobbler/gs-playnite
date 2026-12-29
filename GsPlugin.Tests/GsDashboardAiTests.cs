@@ -248,6 +248,23 @@ namespace GsPlugin.Tests {
         });
 
         [Theory]
+        [InlineData("dossier")]
+        [InlineData("roast")]
+        [InlineData("recommendations")]
+        public void WithoutPlaytime_AnAiPageExplainsWhatItNeeds(string page) => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            hub.Answers["hub/stats"] = """{"summary":{"totalGames":18,"totalPlaytime":0}}""";
+            var view = await OpenAsync(hub, page);
+
+            Assert.Empty(Generations(hub));
+            Assert.Empty(GenerateButtons(view));
+            Assert.Equal(Visibility.Collapsed, view.MessageText.Visibility);
+            var blocks = Assert.IsType<HubContent>(view.DataContext).Blocks;
+            Assert.Contains(LocId.hub_no_playtime_text, blocks.OfType<HubStart>().Select(s => s.Text).Concat(blocks.OfType<HubText>().Select(t => t.Text)));
+        });
+
+        [Theory]
         [InlineData("dossier", """{"needsClick":true}""")]
         [InlineData("roast", """{"success":true,"data":null,"needsClick":true}""")]
         [InlineData("recommendations", """{"success":true,"data":null,"needsClick":true}""")]
