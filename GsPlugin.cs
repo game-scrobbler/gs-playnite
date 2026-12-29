@@ -484,7 +484,7 @@ namespace GsPlugin {
                 GsDashboardKind.OptedOut => new OptedOutView(_apiClient, OpenSettings),
                 GsDashboardKind.Native => new GsNativeDashboardView(
                     new GsHubClient(GetDashboardTokenAsync),
-                    (tab) => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings, tab),
+                    (tab) => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings, tab, hidesSiteMenu: true),
                     QueueLibrarySync,
                     OpenSettings,
                     new GsLocalCovers(() => PlayniteApi.Library.Games, PlayniteApi.Library.GetFullFilePath).Find),

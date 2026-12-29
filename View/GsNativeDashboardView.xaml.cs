@@ -137,7 +137,8 @@ namespace GsPlugin.View {
                 Scroller.ScrollToTop();
             }
 
-            PageTitle.Text = query.Title ?? page.Title;
+            // The web version is always the tab itself, also over a page opened from it.
+            PageTitle.Text = web ? page.Title : query.Title ?? page.Title;
             SyncStatusText.Text = GsPluginSettingsViewModel.LastSyncStatus;
             BackButton.Visibility = Visible(query.IsDetail && !web);
             _searchDelay.Stop();

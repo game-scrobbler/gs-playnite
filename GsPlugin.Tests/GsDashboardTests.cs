@@ -406,6 +406,25 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
+        public void WebVersion_HasTheTitleOfItsTab_NotOfThePageBelow() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var view = NativeView(Hub(), _ => new FakeContent());
+            await view.OnActivatedAsync();
+            var tab = view.PageTitle.Text;
+            view.Query.Open("Notifications", GsHubPages.LoadNotificationsAsync);
+            await view.ShowPageAsync();
+            Assert.Equal("Notifications", view.PageTitle.Text);
+
+            view.ToggleWebButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await DrainAsync();
+            Assert.Equal(tab, view.PageTitle.Text);
+
+            view.ToggleWebButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await DrainAsync();
+            Assert.Equal("Notifications", view.PageTitle.Text);
+        });
+
+        [Fact]
         public async Task Home_ShowsTheServersFigures() {
             var content = await LoadAsync(Hub(), "home");
 
