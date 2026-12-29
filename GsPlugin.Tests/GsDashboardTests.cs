@@ -487,6 +487,7 @@ namespace GsPlugin.Tests {
             view.ToggleWebButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await DrainAsync();
             Assert.Equal(Visibility.Collapsed, view.LinkBanner.Visibility);
+            Assert.Equal(Visibility.Collapsed, view.LinkButton.Visibility);
 
             view.ToggleWebButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await DrainAsync();

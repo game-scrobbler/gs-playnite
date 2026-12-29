@@ -181,10 +181,10 @@ namespace GsPlugin.View {
         /// the tabs is enough. The web version has the site's own message.
         /// </summary>
         private void ShowLinkBanner() {
-            var isLinked = GsDataManager.IsAccountLinked;
-            var isFull = !isLinked && !_hidesLinkBanner && !ShowsWeb && !Query.IsDetail && Page.Id == "home";
+            var asks = !GsDataManager.IsAccountLinked && !ShowsWeb;
+            var isFull = asks && !_hidesLinkBanner && !Query.IsDetail && Page.Id == "home";
             LinkBanner.Visibility = Visible(isFull);
-            LinkButton.Visibility = Visible(!isLinked && !isFull);
+            LinkButton.Visibility = Visible(asks && !isFull);
         }
 
         private void Link_Click(object sender, RoutedEventArgs e) => Request(GsHubShell.Link());
