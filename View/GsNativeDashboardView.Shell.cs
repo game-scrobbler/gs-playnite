@@ -110,7 +110,9 @@ namespace GsPlugin.View {
         /// <summary>Unseen results, unread notifications and running syncs. Leaves everything as it is when that fails.</summary>
         internal async Task RefreshStatusAsync() {
             _status?.Cancel();
-            var status = _status = new CancellationTokenSource();
+            using var status = new CancellationTokenSource();
+            _status = status;
+            bool isLatest;
             var activityTask = _hub.SendAsync(HttpMethod.Get, GsHubPages.TabActivityUrl, null, status.Token);
             var syncTask = _hub.SendAsync(HttpMethod.Get, GsHubPages.SyncStatusUrl, null, status.Token);
             var unreadTask = _hub.SendAsync(HttpMethod.Get, GsHubPages.UnreadUrl, null, status.Token);
@@ -120,8 +122,15 @@ namespace GsPlugin.View {
             catch (OperationCanceledException) {
                 return;
             }
+            finally {
+                // Nothing may cancel it once it is disposed.
+                isLatest = status == _status;
+                if (isLatest) {
+                    _status = null;
+                }
+            }
 
-            if (status != _status || IsDisposed) {
+            if (!isLatest || IsDisposed) {
                 return;
             }
 
@@ -215,7 +224,7 @@ namespace GsPlugin.View {
             FindBox.Text = string.Empty;
             _lists = GsHubPages.ReadListsAsync(_hub, CancellationToken.None);
             ShowFound([]);
-            _ = Dispatcher.InvokeAsync(FindBox.Focus, DispatcherPriority.Input);
+            _ = Dispatcher.InvokeAsync(FindBox.Focus, DispatcherPriority.Input, CancellationToken.None);
         }
 
         private void FindBox_TextChanged(object sender, TextChangedEventArgs e) {
@@ -241,7 +250,9 @@ namespace GsPlugin.View {
         internal async Task FindGamesAsync() {
             _findDelay.Stop();
             _find?.Cancel();
-            var find = _find = new CancellationTokenSource();
+            using var find = new CancellationTokenSource();
+            _find = find;
+            bool isLatest;
             var games = GsHubPages.FindGamesAsync(_hub, FindBox.Text.Trim(), find.Token);
             try {
                 await Task.WhenAll(games, _lists ?? Task.CompletedTask);
@@ -249,8 +260,14 @@ namespace GsPlugin.View {
             catch (OperationCanceledException) {
                 return;
             }
+            finally {
+                isLatest = find == _find;
+                if (isLatest) {
+                    _find = null;
+                }
+            }
 
-            if (find == _find && !find.IsCancellationRequested) {
+            if (isLatest && !find.IsCancellationRequested) {
                 ShowFound(games.Result);
             }
         }

@@ -41,6 +41,8 @@ namespace GsPlugin.Tests {
         [InlineData("6h remaining", true, "Noch 6 h")]
         [InlineData("6h remaining", false, "")]
         [InlineData("Priority 3", false, "Priorität 3")]
+        [InlineData("Priority high", false, "Priority high")]
+        [InlineData("h remaining", true, "h remaining")]
         [InlineData("Something new", false, "Something new")]
         public void PlayNextReasons_AreTranslated(string reason, bool isPlayed, string expected) {
             using (PlayniteLanguage.Use("de_DE")) {

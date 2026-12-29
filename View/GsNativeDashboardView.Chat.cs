@@ -171,7 +171,8 @@ namespace GsPlugin.View {
                 return;
             }
 
-            var request = _chatRequest = new CancellationTokenSource();
+            using var request = new CancellationTokenSource();
+            _chatRequest = request;
             var answer = new ChatMessage(false, "…");
             _chat.Add(new ChatMessage(true, text));
             _chat.Add(answer);

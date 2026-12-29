@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
@@ -225,15 +224,24 @@ namespace GsPlugin.View {
             };
         }
 
+        /// <summary>The number between these two texts, when there is nothing else.</summary>
+        private static int? NumberIn(string text, string before, string after) =>
+            text.Length > before.Length + after.Length
+            && text.StartsWith(before, StringComparison.Ordinal)
+            && text.EndsWith(after, StringComparison.Ordinal)
+            && int.TryParse(text[before.Length..^after.Length], NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                ? number
+                : null;
+
         /// <summary>The reasons come in English. One without a translation is better than none.</summary>
         internal static string? Reason(string reason, bool isPlayed) {
-            if (Regex.Match(reason, @"^(\d+)h remaining$") is { Success: true } left) {
+            if (NumberIn(reason, string.Empty, "h remaining") is { } hours) {
                 // For a game not played yet, this is the length its badge already shows.
-                return isPlayed ? Loc.hub_reason_remaining(HubFormat.Hours(int.Parse(left.Groups[1].Value, CultureInfo.InvariantCulture))) : null;
+                return isPlayed ? Loc.hub_reason_remaining(HubFormat.Hours(hours)) : null;
             }
 
-            if (Regex.Match(reason, @"^Priority (\d+)$") is { Success: true } priority) {
-                return Loc.hub_reason_priority(priority.Groups[1].Value);
+            if (NumberIn(reason, "Priority ", string.Empty) is { } priority) {
+                return Loc.hub_reason_priority(priority.ToString(CultureInfo.InvariantCulture));
             }
 
             return reason switch {

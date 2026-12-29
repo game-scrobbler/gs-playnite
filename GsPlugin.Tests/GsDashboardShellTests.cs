@@ -70,6 +70,24 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
+        public void FinishedRequests_CanBeFollowedByNewOnesAndByClosing() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var view = NativeView(Hub());
+            await view.OnActivatedAsync();
+            await Task.WhenAll(view.RefreshStatusAsync(), view.RefreshStatusAsync());
+            await view.RefreshStatusAsync();
+
+            view.ToggleFind(true);
+            view.FindBox.Text = "wish";
+            await Task.WhenAll(view.FindGamesAsync(), view.FindGamesAsync());
+            Assert.Contains(view.FindList.Items.Cast<HubFind>(), f => f.Title == "Hades");
+            view.ToggleFind(false);
+            view.ToggleFind(true);
+            view.Dispose();
+            Assert.True(view.IsDisposed);
+        });
+
+        [Fact]
         public void Find_OpensAGameInTheLibrary() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var view = NativeView(Hub());

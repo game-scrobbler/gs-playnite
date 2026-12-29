@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using GsPlugin.Infrastructure;
 using Playnite.SDK.Models;
 
@@ -59,7 +58,12 @@ namespace GsPlugin.View {
         }
 
         /// <summary>Some stores add the year: "Beneath a Steel Sky (1994)".</summary>
-        private static string WithoutYear(string? title) => Regex.Replace(title ?? string.Empty, @"\s*\([0-9]{4}\)\s*$", string.Empty);
+        internal static string WithoutYear(string? title) {
+            var text = (title ?? string.Empty).TrimEnd();
+            return text.Length >= 6 && text[^6] == '(' && text[^1] == ')' && text[^5..^1].All(c => c is >= '0' and <= '9')
+                ? text[..^6].TrimEnd()
+                : text;
+        }
 
         /// <summary>Stores spell titles differently in case, punctuation and trademark signs.</summary>
         private static string Key(string? title) =>

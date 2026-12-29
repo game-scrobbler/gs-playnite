@@ -113,6 +113,17 @@ namespace GsPlugin.View {
 
         private void Build() {
             Children.Clear();
+            try {
+                AddBlocks();
+            }
+            catch (RegexMatchTimeoutException) {
+                // Nothing an AI would normally write. It can still be read without its formatting.
+                Children.Clear();
+                Children.Add(HubBuild.Text(Text ?? string.Empty, 14.5));
+            }
+        }
+
+        private void AddBlocks() {
             var lines = (Text ?? string.Empty).Replace("\r", string.Empty).Split('\n');
             var paragraph = new List<string>();
             var table = new List<string>();
@@ -243,15 +254,18 @@ namespace GsPlugin.View {
             return block;
         }
 
-        private static readonly Regex Heading = new(@"^(#{1,6})\s+(.*)$", RegexOptions.Compiled);
+        /// <summary>Declared before the patterns, because static fields start in this order.</summary>
+        private static readonly TimeSpan _patternTimeout = TimeSpan.FromSeconds(1);
 
-        private static readonly Regex Item = new(@"^([-*+]|\d{1,3}[.)])\s+(.*)$", RegexOptions.Compiled);
+        private static readonly Regex Heading = new(@"^(#{1,6})\s+(.*)$", RegexOptions.Compiled, _patternTimeout);
 
-        private static readonly Regex RuleLine = new(@"^([-*_])\s*(\1\s*){2,}$", RegexOptions.Compiled);
+        private static readonly Regex Item = new(@"^([-*+]|\d{1,3}[.)])\s+(.*)$", RegexOptions.Compiled, _patternTimeout);
 
-        private static readonly Regex Span = new(@"\*\*(.+?)\*\*|(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])|`([^`]+)`", RegexOptions.Compiled);
+        private static readonly Regex RuleLine = new(@"^([-*_])\s*(\1\s*){2,}$", RegexOptions.Compiled, _patternTimeout);
 
-        private static readonly Regex Link = new(@"!?\[([^\]]*)\]\([^)]*\)", RegexOptions.Compiled);
+        private static readonly Regex Span = new(@"\*\*(.+?)\*\*|(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])|`([^`]+)`", RegexOptions.Compiled, _patternTimeout);
+
+        private static readonly Regex Link = new(@"!?\[([^\]]*)\]\([^)]*\)", RegexOptions.Compiled, _patternTimeout);
     }
 
     /// <summary>Shows a <see cref="HubTable"/>.</summary>

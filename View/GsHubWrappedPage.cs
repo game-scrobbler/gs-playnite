@@ -1,6 +1,7 @@
 #nullable enable annotations
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Net.Http;
@@ -187,6 +188,7 @@ namespace GsPlugin.View {
             return rows;
         }
 
+        [SuppressMessage("Security", "S2245:Using pseudorandom number generators (PRNGs) is security-sensitive", Justification = "Only orders the answers of a guessing game, the same way each time.")]
         private static IEnumerable<HubSlide> YearStory(HubQuery query, JsonElement data, string year) {
             var hours = data.Num("totalPlaytimeHours") ?? 0;
             var games = data.Items("topGames").ToList();
@@ -502,9 +504,9 @@ namespace GsPlugin.View {
             var target = new HubField(Loc.hub_goals_target(), "10") { MaxLength = 8 };
             return new HubForm(Loc.hub_goals_new(), [title, metric, target], Plan(hub, Loc.hub_goals_add(), GoalsSection, value => {
                 if (title.Text.Trim().Length == 0
-                    || !double.TryParse(target.Text, NumberStyles.AllowDecimalPoint, CultureInfo.CurrentCulture, out var amount)
+                    || !decimal.TryParse(target.Text, NumberStyles.AllowDecimalPoint, CultureInfo.CurrentCulture, out var amount)
                     || amount is <= 0 or > 10000
-                    || (metric.Text != "hours" && amount != Math.Floor(amount))) {
+                    || (metric.Text != "hours" && amount != decimal.Floor(amount))) {
                     return Loc.hub_goals_invalid();
                 }
 

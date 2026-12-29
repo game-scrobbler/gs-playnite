@@ -1,6 +1,7 @@
 #nullable enable annotations
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -173,6 +174,7 @@ namespace GsPlugin.View {
             Tidy();
         }
 
+        [SuppressMessage("Security", "S2245:Using pseudorandom number generators (PRNGs) is security-sensitive", Justification = "Only places the specks of a drawn cork board, the same way each time.")]
         private static DrawingBrush Cork() {
             var grain = new DrawingGroup();
             grain.Children.Add(new GeometryDrawing(new LinearGradientBrush(

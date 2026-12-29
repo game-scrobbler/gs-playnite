@@ -543,6 +543,23 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
+        public void Markdown_StaysReadable_WhenItsPatternsAreTooSlow() => RunOnSta(() => {
+            var text = new string('[', 200_000);
+            Assert.Equal(text, new HubMarkdownView { Text = text }.Shown);
+            return Task.CompletedTask;
+        });
+
+        [Theory]
+        [InlineData("Beneath a Steel Sky (1994)", "Beneath a Steel Sky")]
+        [InlineData("Beneath a Steel Sky (1994) ", "Beneath a Steel Sky")]
+        [InlineData("Portal (beta)", "Portal (beta)")]
+        [InlineData("Game (19945)", "Game (19945)")]
+        [InlineData("1994", "1994")]
+        [InlineData("", "")]
+        public void Covers_IgnoreTheYearSomeStoresAdd(string title, string expected) =>
+            Assert.Equal(expected, GsLocalCovers.WithoutYear(title));
+
+        [Fact]
         public void Covers_ComeFromPlaynite_BeforeTheWeb() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var file = Path.Combine(temp.Path, "cover.png");

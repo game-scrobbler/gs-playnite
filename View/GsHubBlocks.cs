@@ -501,7 +501,8 @@ namespace GsPlugin.View {
         public static string Days(double? count) => Count(count, Loc.hub_days_one, Loc.hub_days_count);
 
         /// <summary>Languages have different plurals, but all of these have a text of their own for one.</summary>
-        public static string Count(double? count, Func<string> one, Func<object, string> many) => count == 1 ? one() : many(Number(count));
+        public static string Count(double? count, Func<string> one, Func<object, string> many) =>
+            (long)Math.Round(count ?? 0, MidpointRounding.AwayFromZero) == 1 ? one() : many(Number(count));
 
         public static string Percent(double? value) =>
             Loc.hub_percent((value ?? 0).ToString("0.#", CultureInfo.CurrentCulture));

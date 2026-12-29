@@ -271,8 +271,9 @@ namespace GsPlugin.View {
             for (var i = 0; i < Axes.Count; i++) {
                 pen.Shape(new EllipseGeometry(points[i], 4, 4), pen.Accent, 1, new Pen(pen.Surface, 2));
                 var label = At(i, 1.13);
-                var anchor = Math.Abs(label.X - center.X) < 8 ? 0.5 : label.X > center.X ? 0 : 1;
-                pen.Write(Axes[i].Name, new Point(label.X, label.Y - 8), anchor, 12, pen.Text, Math.Max(40, anchor == 0.5 ? 160 : (pen.Size.Width / 2) - (radius * 0.95) - 6));
+                var isCentered = Math.Abs(label.X - center.X) < 8;
+                var anchor = isCentered ? 0.5 : label.X > center.X ? 0 : 1;
+                pen.Write(Axes[i].Name, new Point(label.X, label.Y - 8), anchor, 12, pen.Text, Math.Max(40, isCentered ? 160 : (pen.Size.Width / 2) - (radius * 0.95) - 6));
                 pen.Area(new EllipseGeometry(points[i], 14, 14), $"{Axes[i].Name}: {Axes[i].Text}", Axes[i].Open);
             }
         }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -14,6 +15,7 @@ namespace GsPlugin {
     internal static class GsNetPolyfills {
         public static readonly HttpMethod Patch = new HttpMethod("PATCH");
 
+        [SuppressMessage("Security", "S2245:Using pseudorandom number generators (PRNGs) is security-sensitive", Justification = "Only picks which suggested questions the chat shows.")]
         public static readonly Random Random = new Random();
 
         public static double Clamp(double value, double min, double max) => Math.Max(min, Math.Min(max, value));
