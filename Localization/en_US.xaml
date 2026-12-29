@@ -100,7 +100,7 @@ Would you like to retry?</sys:String>
 
     <!-- ── GameActivity Import ── -->
     <sys:String x:Key="LOCGsPluginImportTitle">Play history from GameActivity</sys:String>
-    <sys:String x:Key="LOCGsPluginImportHint">Adds the sessions the GameActivity add-on recorded before you used Game Scrobbler. Sessions you already have are not added twice.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">Adds the sessions the GameActivity add-on recorded on this PC. Sessions you already have are not added twice.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNotFound">No GameActivity data was found on this PC.</sys:String>
     <sys:String x:Key="LOCGsPluginImportButton">Import sessions</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveButton">Remove imported sessions</sys:String>

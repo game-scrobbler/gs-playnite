@@ -100,7 +100,7 @@
 
     <!-- ── GameActivity Import ── -->
     <sys:String x:Key="LOCGsPluginImportTitle">История игр из GameActivity</sys:String>
-    <sys:String x:Key="LOCGsPluginImportHint">Добавляет сеансы, которые дополнение GameActivity записало до того, как вы начали пользоваться Game Scrobbler. Уже имеющиеся сеансы не добавляются повторно.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">Добавляет сеансы, которые дополнение GameActivity записало на этом компьютере. Уже имеющиеся сеансы не добавляются повторно.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNotFound">Данные GameActivity на этом компьютере не найдены.</sys:String>
     <sys:String x:Key="LOCGsPluginImportButton">Импортировать сеансы</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveButton">Удалить импортированные сеансы</sys:String>

@@ -100,7 +100,7 @@ Möchten Sie es erneut versuchen?</sys:String>
 
     <!-- ── GameActivity Import ── -->
     <sys:String x:Key="LOCGsPluginImportTitle">Spielverlauf aus GameActivity</sys:String>
-    <sys:String x:Key="LOCGsPluginImportHint">Fügt die Sitzungen hinzu, die das Add-on GameActivity aufgezeichnet hat, bevor du Game Scrobbler verwendet hast. Bereits vorhandene Sitzungen werden nicht doppelt hinzugefügt.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">Fügt die Sitzungen hinzu, die das Add-on GameActivity auf diesem PC aufgezeichnet hat. Bereits vorhandene Sitzungen werden nicht doppelt hinzugefügt.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNotFound">Auf diesem PC wurden keine GameActivity-Daten gefunden.</sys:String>
     <sys:String x:Key="LOCGsPluginImportButton">Sitzungen importieren</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveButton">Importierte Sitzungen entfernen</sys:String>

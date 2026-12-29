@@ -35,6 +35,8 @@ namespace GsPlugin.Services {
         // from there and does not spend the request limit on them again.
         private readonly HashSet<string> _accepted = new HashSet<string>();
         private string _acceptedForToken;
+        private int _acceptedRejected;
+        private int _acceptedKnown;
 
         /// <param name="dataPath">Folder with the per-game files, see <see cref="ResolveDataPath"/>.</param>
         /// <param name="apiClient">The API client the sessions are sent with.</param>
@@ -77,12 +79,14 @@ namespace GsPlugin.Services {
 
             var token = GsDataManager.DataOrNull?.InstallToken;
             if (_acceptedForToken != token) {
-                _accepted.Clear();
+                ForgetAccepted();
                 _acceptedForToken = token;
             }
 
             sessions.RemoveAll(session => _accepted.Contains(KeyOf(session)));
             result.Sent = result.Total - sessions.Count;
+            result.Rejected = _acceptedRejected;
+            result.AlreadyImported = _acceptedKnown;
 
             var batchId = Guid.NewGuid().ToString();
             for (int offset = 0; offset < sessions.Count; offset += MaxSessionsPerRequest) {
@@ -106,18 +110,26 @@ namespace GsPlugin.Services {
                 result.Rejected += res.rejected;
                 result.AlreadyImported += res.unchanged + res.updated;
                 _accepted.UnionWith(chunk.Select(KeyOf));
+                _acceptedRejected = result.Rejected;
+                _acceptedKnown = result.AlreadyImported;
                 onProgress?.Invoke(result.Sent, result.Total);
             }
 
-            _accepted.Clear();
+            ForgetAccepted();
 
             return result;
         }
 
         /// <summary>Takes back every session this install imported. Null when the request failed.</summary>
         public Task<SessionImportRemoveRes> RemoveAsync() {
-            _accepted.Clear();
+            ForgetAccepted();
             return _apiClient.RemoveImportedSessions(new SessionImportRemoveReq { tool = ToolName });
+        }
+
+        private void ForgetAccepted() {
+            _accepted.Clear();
+            _acceptedRejected = 0;
+            _acceptedKnown = 0;
         }
 
         private static string KeyOf(SessionImportItem session) =>
@@ -157,7 +169,8 @@ namespace GsPlugin.Services {
                 }
 
                 try {
-                    var recorded = ReadFile(file);
+                    var recorded = ReadFile(file, out var malformed);
+                    result.Malformed += malformed;
                     if (!library.TryGetValue(gameId, out var game)) {
                         result.SkippedSessions += recorded.Count;
                         continue;
@@ -189,7 +202,9 @@ namespace GsPlugin.Services {
             return sessions;
         }
 
-        private static List<(DateTime start, long seconds)> ReadFile(string filePath) {
+        private static List<(DateTime start, long seconds)> ReadFile(string filePath, out int malformed) {
+            malformed = 0;
+
             // Parse(string) only: the byte overloads are missing from older System.Text.Json
             // builds another extension may have loaded (see GsSuccessStoryHelper).
             string json;
@@ -207,12 +222,16 @@ namespace GsPlugin.Services {
                 }
 
                 foreach (var item in items.EnumerateArray()) {
+                    if (item.ValueKind != JsonValueKind.Object
+                        || !item.TryGetProperty("DateSession", out var date)
+                        || date.ValueKind != JsonValueKind.String
+                        || !date.TryGetDateTime(out var start)) {
+                        malformed++;
+                        continue;
+                    }
+
                     // A session without a length is one GameActivity never closed.
-                    if (item.ValueKind == JsonValueKind.Object
-                        && item.TryGetProperty("DateSession", out var date)
-                        && date.ValueKind == JsonValueKind.String
-                        && date.TryGetDateTime(out var start)
-                        && item.TryGetProperty("ElapsedSeconds", out var elapsed)
+                    if (item.TryGetProperty("ElapsedSeconds", out var elapsed)
                         && elapsed.ValueKind == JsonValueKind.Number
                         && elapsed.TryGetInt64(out var seconds)
                         && seconds > 0) {
@@ -233,8 +252,7 @@ namespace GsPlugin.Services {
         /// <summary>
         /// GameActivity lets the user type a session in. Its form gives whole seconds, while a
         /// recorded start is the clock's value with its fraction, and the file has no other sign of
-        /// it. GameScrobbler shows recorded
-        /// play only, so the server keeps these apart.
+        /// it. GameScrobbler shows recorded play only, so the server keeps these apart.
         /// </summary>
         internal static bool IsHandEntered(DateTime start) => start.Ticks % TimeSpan.TicksPerSecond == 0;
     }
@@ -258,6 +276,9 @@ namespace GsPlugin.Services {
 
         /// <summary>Of Sent, refused because the time or length cannot be right.</summary>
         public int Rejected { get; set; }
+
+        /// <summary>Entries without a readable start. Not part of Total.</summary>
+        public int Malformed { get; set; }
 
         public int UnreadableFiles { get; set; }
 

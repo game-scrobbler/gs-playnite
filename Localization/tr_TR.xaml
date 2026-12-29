@@ -101,7 +101,7 @@ Yeniden denemek ister misin?</sys:String>
 
     <!-- ── GameActivity Import ── -->
     <sys:String x:Key="LOCGsPluginImportTitle">GameActivity oyun geçmişi</sys:String>
-    <sys:String x:Key="LOCGsPluginImportHint">GameActivity eklentisinin sen Game Scrobbler kullanmaya başlamadan önce kaydettiği oturumları ekler. Zaten sahip olduğun oturumlar iki kez eklenmez.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">GameActivity eklentisinin bu bilgisayarda kaydettiği oturumları ekler. Zaten sahip olduğun oturumlar iki kez eklenmez.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNotFound">Bu bilgisayarda GameActivity verisi bulunamadı.</sys:String>
     <sys:String x:Key="LOCGsPluginImportButton">Oturumları içe aktar</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveButton">İçe aktarılan oturumları kaldır</sys:String>

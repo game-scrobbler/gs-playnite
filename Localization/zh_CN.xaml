@@ -100,7 +100,7 @@
 
     <!-- ── GameActivity Import ── -->
     <sys:String x:Key="LOCGsPluginImportTitle">来自 GameActivity 的游戏记录</sys:String>
-    <sys:String x:Key="LOCGsPluginImportHint">添加 GameActivity 扩展在您使用 Game Scrobbler 之前记录的游戏时段。已有的时段不会重复添加。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">添加 GameActivity 扩展在此电脑上记录的游戏时段。已有的时段不会重复添加。</sys:String>
     <sys:String x:Key="LOCGsPluginImportNotFound">在此电脑上未找到 GameActivity 数据。</sys:String>
     <sys:String x:Key="LOCGsPluginImportButton">导入游戏时段</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveButton">删除已导入的时段</sys:String>

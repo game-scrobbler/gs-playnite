@@ -212,6 +212,7 @@ namespace GsPlugin.Models {
         public void CancelEdit() {
             Settings = _editingClone;
             Settings.IsImporting = _importRun != null;
+            Settings.IsDeleting = _isDeletionRunning;
             GsLogger.ShowDebugInfoBox($"Edit Cancelled - Reverted to:\nTheme: {Settings.Theme}", "Debug - Edit Cancelled");
         }
 
@@ -585,9 +586,10 @@ namespace GsPlugin.Models {
                     "Already imported before: {0}.", result.AlreadyImported));
             }
 
-            if (result.Rejected > 0) {
+            int leftOut = result.Rejected + result.Malformed;
+            if (leftOut > 0) {
                 parts.Add(GsLocalization.Format("LOCGsPluginImportRejectedFormat",
-                    "Left out, because the time or length cannot be right: {0}.", result.Rejected));
+                    "Left out, because the time or length cannot be right: {0}.", leftOut));
             }
 
             if (result.HandEntered > 0) {
@@ -617,6 +619,10 @@ namespace GsPlugin.Models {
         /// Requests data deletion from the server and transitions the plugin to opted-out state.
         /// </summary>
         public async Task DeleteMyData() {
+            if (_isDeletionRunning) {
+                return;
+            }
+
             // An import that is still sending would put sessions back after the deletion. It stops
             // before its next request, and the deletion waits for that.
             _isDeletionRunning = true;

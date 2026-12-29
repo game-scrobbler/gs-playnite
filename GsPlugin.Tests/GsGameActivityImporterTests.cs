@@ -127,6 +127,8 @@ namespace GsPlugin.Tests {
 
             Assert.Equal(1, result.Sent);
             Assert.Equal(3, result.SkippedSessions);
+            Assert.Equal(3, result.Malformed);
+            Assert.Contains("cannot be right: 3.", GsPluginSettingsViewModel.DescribeImport(result));
             Assert.Equal(1, result.UnreadableFiles);
         }
 
@@ -159,8 +161,13 @@ namespace GsPlugin.Tests {
             var importer = CreateImporter();
             _server.Status = call => call == 2 ? (HttpStatusCode)429 : HttpStatusCode.OK;
 
+            _server.ResponseBody = "{\"success\":true,\"unchanged\":1,\"rejected\":1}";
+
             Assert.False((await importer.ImportAsync(new[] { _game })).Complete);
-            Assert.True((await importer.ImportAsync(new[] { _game })).Complete);
+            var resumed = await importer.ImportAsync(new[] { _game });
+            Assert.True(resumed.Complete);
+            Assert.Equal(2, resumed.Rejected);
+            Assert.Equal(2, resumed.AlreadyImported);
             Assert.Equal(3, _server.Bodies.Count);
             Assert.Equal(_server.Bodies[1].Split('{').Length, _server.Bodies[2].Split('{').Length);
 
@@ -291,6 +298,10 @@ namespace GsPlugin.Tests {
             Assert.True(SpinWait.SpinUntil(() => _server.Bodies.Count == 1, 5000));
 
             var deleting = vm.DeleteMyData();
+            SetPrivateField(vm, "_editingClone", new GsPluginSettings());
+            vm.CancelEdit();
+            Assert.True(vm.Settings.IsDeleting);
+            await vm.DeleteMyData();
             await vm.ImportGameActivity(new[] { _game });
             Assert.Single(_server.Urls);
             _server.Status = call => call == 1 ? HttpStatusCode.OK : HttpStatusCode.InternalServerError;
@@ -298,6 +309,7 @@ namespace GsPlugin.Tests {
             await Task.WhenAll(importing, deleting);
 
             Assert.Equal(1, _server.Urls.Count(url => url.EndsWith("/session-import")));
+            Assert.Equal(2, _server.Urls.Count);
             Assert.DoesNotContain("session-import", _server.Urls.Last());
         }
 

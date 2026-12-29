@@ -100,7 +100,7 @@ Deseja tentar novamente?</sys:String>
 
     <!-- ── GameActivity Import ── -->
     <sys:String x:Key="LOCGsPluginImportTitle">Histórico de jogo do GameActivity</sys:String>
-    <sys:String x:Key="LOCGsPluginImportHint">Adiciona as sessões que o complemento GameActivity registrou antes de você usar o Game Scrobbler. As sessões que você já tem não são adicionadas de novo.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">Adiciona as sessões que o complemento GameActivity registrou neste PC. As sessões que você já tem não são adicionadas de novo.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNotFound">Nenhum dado do GameActivity foi encontrado neste PC.</sys:String>
     <sys:String x:Key="LOCGsPluginImportButton">Importar sessões</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveButton">Remover sessões importadas</sys:String>
