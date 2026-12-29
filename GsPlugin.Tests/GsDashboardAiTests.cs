@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using GsPlugin.Api;
+using GsPlugin.Models;
 using GsPlugin.Services;
 using GsPlugin.View;
 using Playnite;
@@ -329,6 +330,118 @@ namespace GsPlugin.Tests {
             Assert.Single(GenerateButtons(view));
             await view.ShowPageAsync();
             Assert.Single(Generations(hub));
+        });
+
+        /// <summary>Opens Recommendations, whose first result is not ready until the task completes.</summary>
+        private static async Task<(FakeHub hub, GsNativeDashboardView view, TaskCompletionSource<HubResponse> result)> OpenWhileGeneratingAsync() {
+            var hub = NewToAi();
+            var slow = new TaskCompletionSource<HubResponse>();
+            hub.Override = _ => hub.Requests[^1].body.Contains("forceRefresh") ? slow.Task : null;
+            return (hub, await OpenAsync(hub, "recommendations"), slow);
+        }
+
+        [Fact]
+        public void WhileGenerating_OtherActionsWork() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var (hub, view, result) = await OpenWhileGeneratingAsync();
+            var game = Assert.IsType<HubContent>(view.DataContext).Lists.Single(l => l.Title == LocId.hub_play_next_title).Rows[0];
+            await view.RunActionAsync(game.Open!);
+            Assert.True(view.Query.IsDetail);
+            Assert.Equal("Portal", view.PageTitle.Text);
+
+            // Neither the end of the run nor its failure belongs on the game's page.
+            var shown = view.DataContext;
+            var message = view.MessageText.Text;
+            result.SetResult(new HubResponse(503, default));
+            await DrainAsync();
+            Assert.Same(shown, view.DataContext);
+            Assert.Equal(message, view.MessageText.Text);
+
+            Click(view.BackButton);
+            await DrainAsync();
+            Assert.Equal(LocId.native_dashboard_failed, view.MessageText.Text);
+            Assert.Single(GenerateButtons(view));
+            Assert.Single(Generations(hub));
+        });
+
+        [Fact]
+        public void LeavingAPage_KeepsItsGeneration() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var (hub, view, result) = await OpenWhileGeneratingAsync();
+            view.Navigate("library");
+            await DrainAsync();
+            Assert.Empty(view.MessageText.Text);
+            view.Navigate("recommendations");
+            await DrainAsync();
+            view.Query.Set("mood", "short");
+            await view.ShowPageAsync();
+            Assert.Equal(LocId.hub_generating, view.MessageText.Text);
+            Assert.Empty(GenerateButtons(view));
+
+            hub.Answers["hub/ai-recommendations"] = """{"success":true,"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11}]}}""";
+            result.SetResult(await Answer(200, "{}"));
+            await DrainAsync();
+            Assert.Contains(Rows(Assert.IsType<HubContent>(view.DataContext)), r => r.Title == "Dead Cells");
+            Assert.Empty(view.MessageText.Text);
+            Assert.Single(Generations(hub));
+        });
+
+        [Fact]
+        public void TheEndOfAGeneration_WaitsForAChangeTheUserIsMaking() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var (_, view, result) = await OpenWhileGeneratingAsync();
+            var change = new TaskCompletionSource<string?>();
+            var token = CancellationToken.None;
+            var saving = view.RunActionAsync(new HubAction("Save", ct => {
+                token = ct;
+                return change.Task;
+            }));
+            result.SetResult(await Answer(200, "{}"));
+            await DrainAsync();
+            Assert.False(token.IsCancellationRequested);
+
+            change.SetResult(null);
+            await saving;
+            await DrainAsync();
+            Assert.Single(GenerateButtons(view));
+        });
+
+        [Theory]
+        [InlineData("dispose")]
+        [InlineData("account")]
+        [InlineData("install")]
+        [InlineData("pause")]
+        public void AGeneration_StopsWithItsAccountAndDashboard(string end) => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi("""{"generating":true,"startedAt":"2026-03-20T10:00:00Z"}""");
+            int Polls() => hub.Requests.Count(r => r.request.Contains("generationStartedAt"));
+            var interval = GsHubPages.PollInterval;
+            GsHubPages.PollInterval = TimeSpan.FromMilliseconds(10);
+            try {
+                var view = await OpenAsync(hub, "dossier");
+                for (var i = 0; i < 200 && Polls() == 0; i++) {
+                    await Task.Delay(10);
+                }
+
+                Assert.NotEqual(0, Polls());
+
+                // Keeps the next account from starting its own.
+                view.IsOnScreen = () => false;
+                switch (end) {
+                    case "dispose": view.Dispose(); break;
+                    case "account": GsAccountLinkingService.OnLinkingStatusChanged(); break;
+                    case "install": GsDataManager.RotateInstallId(); break;
+                    default: GsDataManager.PerformOptOut(); break;
+                }
+
+                await DrainAsync();
+                var polls = Polls();
+                await Task.Delay(150);
+                Assert.Equal(polls, Polls());
+            }
+            finally {
+                GsHubPages.PollInterval = interval;
+            }
         });
 
         [Fact]

@@ -304,7 +304,7 @@ namespace GsPlugin.Tests {
         }
 
         private static GsNativeDashboardView NativeView(FakeHub hub, Func<string, FrameworkElement>? web = null) =>
-            new(hub, web ?? (_ => new FakeContent()), () => { }, () => { });
+            new(hub, web ?? (_ => new FakeContent()), () => { }, () => { }) { IsOnScreen = () => true };
 
         /// <summary>Lays the view out, so that a broken template fails here rather than in Playnite.</summary>
         private static async Task RenderAsync(FrameworkElement view) {

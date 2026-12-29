@@ -47,10 +47,12 @@ namespace GsPlugin.View {
             _findDelay.Tick += (_, _) => Observe(FindGamesAsync());
             PreviewKeyDown += Shell_PreviewKeyDown;
             GsAccountLinkingService.LinkingStatusChanged += Account_Changed;
+            GsDataManager.DiagnosticsStateChanged += Data_Changed;
         }
 
         private void StopShell() {
             GsAccountLinkingService.LinkingStatusChanged -= Account_Changed;
+            GsDataManager.DiagnosticsStateChanged -= Data_Changed;
             _statusTimer.Stop();
             _findDelay.Stop();
             _status?.Cancel();
@@ -64,6 +66,7 @@ namespace GsPlugin.View {
             }
 
             _queries.Clear();
+            StopGenerations();
             _generated.Clear();
             _shown = null;
             _activity = default;
@@ -150,7 +153,7 @@ namespace GsPlugin.View {
             }
 
             // Not while the user is in the middle of something.
-            if (wasSyncing && !_isSyncing && !Query.IsDetail && !ShowsWeb && !ShowsChat && !_busy && _pendingAction == null && Query.Picked.Count == 0) {
+            if (wasSyncing && !_isSyncing && !Query.IsDetail && !ShowsWeb && !ShowsChat && _busy == null && _pendingAction == null && Query.Picked.Count == 0) {
                 await ShowPageAsync();
             }
         }

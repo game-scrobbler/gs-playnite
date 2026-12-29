@@ -54,7 +54,8 @@ namespace GsPlugin.View {
             generate = new HubAction(isAgain ? Loc.hub_generate_again() : Loc.hub_generate(), async ct => {
                 var response = await hub.SendAsync(HttpMethod.Post, url, AiBody(query.Get("source"), ("forceRefresh", replaces)), ct);
                 if (response.Error == ConsentRequired) {
-                    if (isAutomatic) {
+                    // The user did not ask for this, or has opened something else meanwhile.
+                    if (isAutomatic || query.Current != query) {
                         return null;
                     }
 

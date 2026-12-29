@@ -36,13 +36,13 @@ namespace GsPlugin.View {
         private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
         private readonly Dictionary<string, HubQuery> _queries = [];
         private readonly HashSet<string> _webTabs = [];
-
-        /// <summary>What was generated since the dashboard was opened, also without success. None of it starts by itself again.</summary>
-        private readonly HashSet<GenerationKey> _generated = [];
         private CancellationTokenSource? _load;
         private HubQuery? _shown;
         private HubAction? _pendingAction;
-        private bool _busy;
+        private HubContent? _content;
+
+        /// <summary>Set while an action runs, and completed when it ends.</summary>
+        private TaskCompletionSource? _busy;
 
         /// <param name="hub">Reads and changes the hub's data.</param>
         /// <param name="createWebTab">Creates the web version of the tab with this id.</param>
@@ -68,16 +68,6 @@ namespace GsPlugin.View {
                 Observe(RecordVisitAsync());
             };
         }
-
-        private sealed record GenerationKey(string? InstallId, int Generation, string? LinkedUserId, string PageId, string Source, string Locale);
-
-        private static GenerationKey KeyOf(string pageId, HubQuery query) {
-            var data = GsDataManager.DataOrNull;
-            return new(data?.InstallID, data?.IdentityGeneration ?? 0, data?.LinkedUserId, pageId, query.Get("source"), GsHubPages.Locale());
-        }
-
-        /// <summary>Whether the user can see the dashboard. Replaced in tests, which have no window.</summary>
-        internal Func<bool> IsOnScreen { get; set; }
 
         public bool IsDisposed { get; private set; }
 
@@ -112,6 +102,7 @@ namespace GsPlugin.View {
             _searchDelay.Stop();
             _load?.Cancel();
             _chatRequest?.Cancel();
+            StopGenerations();
             CloseWebTab();
             StopShell();
         }
@@ -142,7 +133,7 @@ namespace GsPlugin.View {
             if (_shown != query) {
                 // Never leave another page's content under this page's title.
                 _shown = query;
-                DataContext = null;
+                DataContext = _content = null;
                 Scroller.ScrollToTop();
             }
 
@@ -179,7 +170,7 @@ namespace GsPlugin.View {
 
             // What is on screen stays, dimmed, so a refresh or another filter does not make the page jump.
             Scroller.Opacity = DataContext == null ? 1 : 0.6;
-            ShowMessage(DataContext == null ? Loc.native_dashboard_loading() : null);
+            ShowMessage(DataContext == null ? Loc.native_dashboard_loading() : IsGenerating(key) ? Loc.hub_generating() : null);
             string? message = null;
             HubContent? content = null;
             try {
@@ -213,29 +204,31 @@ namespace GsPlugin.View {
                 SearchPanel.Visibility = Visible(hasSearch && !content.HidesSearch);
                 SearchLabel.Text = content.SearchLabel ?? Loc.hub_search_hint();
                 ShowPager(content);
-
-                // Compared with the key from before the page was read, in case the account changed meanwhile.
-                if (content.FirstRun is { } firstRun && !_busy && !IsDisposed && IsOnScreen()
-                    && key == KeyOf(page.Id, query) && !_generated.Contains(key)) {
-                    // Not awaited, because it takes minutes and Playnite waits for the page.
-                    Observe(StartFirstRunAsync(content, firstRun));
-                    return;
+                _content = content;
+                if (content.FirstRun is { } firstRun && MayStart(key)) {
+                    // Not awaited, because Playnite waits for the page.
+                    Observe(GenerateAsync(firstRun));
+                    if (load != _load) {
+                        return;
+                    }
                 }
-
-                DataContext = content;
             }
 
-            ShowMessage(message);
+            if (key != null && _failed.Remove(key, out var failure)) {
+                message = failure;
+            }
+
+            ShowContent(message);
         }
 
-        /// <summary>Generates a page's first result, without showing the button for it unless that fails.</summary>
-        private async Task StartFirstRunAsync(HubContent content, HubAction firstRun) {
-            var waiting = content.WhileGenerating();
-            DataContext = waiting;
-            await RunActionAsync(firstRun);
-            if (DataContext == waiting) {
-                DataContext = content;
+        /// <summary>Shows what was loaded last. While a result is made there is no button to make one.</summary>
+        private void ShowContent(string? message) {
+            var isGenerating = IsGenerating(KeyOf(Page.Id, Query));
+            if (_content != null) {
+                DataContext = isGenerating ? _content.WhileGenerating() : _content;
             }
+
+            ShowMessage(message ?? (isGenerating ? Loc.hub_generating() : null));
         }
 
         private void ShowPager(HubContent content) {
@@ -419,21 +412,21 @@ namespace GsPlugin.View {
             Observe(ShowPageAsync());
         }
 
-        /// <summary>One at a time, so a second click cannot repeat a change or a paid generation.</summary>
+        /// <summary>One at a time, so a second click cannot repeat a change. A generation does not count, because it takes minutes.</summary>
         internal async Task RunActionAsync(HubAction action) {
-            if (_busy || _load is not { } load) {
+            if (action.IsGeneration) {
+                await GenerateAsync(action);
                 return;
             }
 
-            _busy = true;
-            if (action.IsGeneration) {
-                // At the start, so that an empty result or a failure cannot start another one.
-                _generated.Add(KeyOf(Page.Id, Query));
+            if (_busy != null || _load is not { } load) {
+                return;
             }
 
+            var busy = _busy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             string? error;
             try {
-                ShowMessage(action.IsGeneration ? Loc.hub_generating() : Loc.native_dashboard_loading());
+                ShowMessage(Loc.native_dashboard_loading());
                 error = await action.Run(load.Token);
             }
             catch (OperationCanceledException) when (load.IsCancellationRequested) {
@@ -445,7 +438,8 @@ namespace GsPlugin.View {
                 GsSentry.CaptureException(ex, "A native dashboard action failed");
             }
             finally {
-                _busy = false;
+                _busy = null;
+                busy.SetResult();
             }
 
             if (load != _load) {
