@@ -1095,9 +1095,13 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginHubSyncRunning">Tu biblioteca se está sincronizando. Esta página se actualizará cuando termine.</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunningNames">Sincronizando {0}. Esta página se actualizará cuando termine.</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkTitle">Este PC aún no está vinculado a una cuenta de Game Scrobbler</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkText">Inicia sesión o crea una cuenta en el sitio web y vincula este PC allí. Después confírmalo en Playnite.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkOpen">Vincular en el navegador</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkText">Vincula este PC para guardar tus juegos en tu propia cuenta, conectar plataformas como Steam y Xbox y verlo todo en el sitio web.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkOpen">Vincular este PC</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkLater">Ahora no</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkWaiting">Inicia sesión o crea una cuenta en el navegador y vincula este PC allí. Después confírmalo en Playnite. El panel se actualiza solo.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkFirst">Primero vincula este PC a tu cuenta. Después podrás conectar plataformas como Steam, Xbox y Discord.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeTitle">Aún no hay tiempo de juego</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeText">Para esto hacen falta juegos que hayas jugado. Juega a algo, sincroniza tu biblioteca y vuelve.</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotifications">Notificaciones</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsActive">Bandeja de entrada</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsAttention">Requiere respuesta</sys:String>

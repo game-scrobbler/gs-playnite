@@ -832,6 +832,13 @@
                     <TextBlock Style="{StaticResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center" Text="{DynamicResource LOCGsPluginHubSearch}" Visibility="{Binding Visibility, ElementName=Brand}"/>
                 </StackPanel>
             </Button>
+            <Button x:Name="LinkButton" DockPanel.Dock="Bottom" Style="{StaticResource ActionButton}" Margin="0,10,0,0" Padding="12,6" HorizontalContentAlignment="Left" Click="Link_Click" Visibility="Collapsed"
+                    ToolTip="{DynamicResource LOCGsPluginHubLinkTitle}" AutomationProperties.Name="{DynamicResource LOCGsPluginHubLinkOpen}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource GlyphBrush}" VerticalAlignment="Center" Text="&#xE71B;"/>
+                    <TextBlock Style="{StaticResource Body}" FontSize="13" Margin="12,0,0,0" VerticalAlignment="Center" Text="{DynamicResource LOCGsPluginHubLinkOpen}" Visibility="{Binding Visibility, ElementName=Brand}"/>
+                </StackPanel>
+            </Button>
             <ListBox x:Name="Navigation" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type view:HubPage}">

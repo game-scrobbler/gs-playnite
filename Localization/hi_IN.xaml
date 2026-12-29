@@ -1094,9 +1094,13 @@
     <sys:String x:Key="LOCGsPluginHubSyncRunning">आपकी लाइब्रेरी सिंक हो रही है। पूरा होने पर यह पेज अपडेट हो जाएगा।</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunningNames">{0} सिंक हो रहा है। पूरा होने पर यह पेज अपडेट हो जाएगा।</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkTitle">यह PC अभी किसी Game Scrobbler खाते से लिंक नहीं है</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkText">वेबसाइट पर साइन इन करें या खाता बनाएँ और वहाँ इस PC को लिंक करें। फिर Playnite में इसकी पुष्टि करें।</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkOpen">ब्राउज़र में लिंक करें</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkText">अपने गेम अपने खाते में रखने, Steam और Xbox जैसे प्लैटफ़ॉर्म कनेक्ट करने और सब कुछ वेबसाइट पर देखने के लिए इस PC को लिंक करें।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkOpen">इस PC को लिंक करें</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkLater">अभी नहीं</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkWaiting">ब्राउज़र में साइन इन करें या खाता बनाएँ और वहाँ इस PC को लिंक करें। फिर Playnite में इसकी पुष्टि करें। डैशबोर्ड अपने आप अपडेट हो जाएगा।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkFirst">पहले इस PC को अपने खाते से लिंक करें। उसके बाद आप Steam, Xbox और Discord जैसे प्लैटफ़ॉर्म कनेक्ट कर सकते हैं।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeTitle">अभी कोई खेलने का समय नहीं</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeText">इसके लिए आपके खेले हुए गेम चाहिए। कुछ खेलें, अपनी लाइब्रेरी सिंक करें, फिर वापस आएँ।</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotifications">सूचनाएँ</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsActive">इनबॉक्स</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsAttention">जवाब चाहिए</sys:String>

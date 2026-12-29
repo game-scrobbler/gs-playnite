@@ -14,10 +14,12 @@ namespace GsPlugin.View {
         /// <summary>
         /// Runs before the site's own scripts on every page. An added style sheet, unlike a changed
         /// element, survives the site rendering itself again.
+        /// The account settings keep their menu, moved up to where the header was and without the way back to Home.
         /// </summary>
         internal const string HideSiteMenuScript = @"(() => {
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(':root { --gs-header-height: 0px !important; } .site-header, [class~=""group/hub-sidebar""] { display: none !important; }');
+    sheet.replaceSync(':root { --gs-header-height: 0px !important; } .site-header, [class~=""group/hub-sidebar""] { display: none !important; } ' +
+        '[data-settings-sidebar] { top: 0 !important; height: 100vh !important; } [data-settings-sidebar] [class~=""group/back""] { display: none !important; }');
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 })();";
 

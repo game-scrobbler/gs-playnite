@@ -1095,9 +1095,13 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunning">Je bibliotheek wordt gesynchroniseerd. Deze pagina wordt bijgewerkt zodra dat klaar is.</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunningNames">{0} wordt gesynchroniseerd. Deze pagina wordt bijgewerkt zodra dat klaar is.</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkTitle">Deze pc is nog niet aan een Game Scrobbler-account gekoppeld</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkText">Meld je aan of maak een account op de website en koppel deze pc daar. Bevestig het daarna in Playnite.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkOpen">Koppelen in de browser</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkText">Koppel deze pc om je games in je eigen account te bewaren, platforms zoals Steam en Xbox te verbinden en alles op de website te zien.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkOpen">Deze pc koppelen</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkLater">Niet nu</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkWaiting">Meld je aan of maak een account in je browser en koppel deze pc daar. Bevestig het daarna in Playnite. Het dashboard werkt zichzelf bij.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkFirst">Koppel deze pc eerst aan je account. Daarna kun je platforms zoals Steam, Xbox en Discord verbinden.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeTitle">Nog geen speeltijd</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeText">Hiervoor zijn games nodig die je hebt gespeeld. Speel iets, synchroniseer je bibliotheek en kom dan terug.</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotifications">Meldingen</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsActive">Postvak IN</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsAttention">Antwoord nodig</sys:String>

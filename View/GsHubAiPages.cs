@@ -110,12 +110,21 @@ namespace GsPlugin.View {
             && response.Body.At("success").ValueKind != JsonValueKind.False
             && (response.Body.ValueKind == JsonValueKind.Null || response.Body.At("data").ValueKind == JsonValueKind.Null);
 
+        /// <summary>
+        /// Whether there is playtime to generate from. The server refuses without it, so the page
+        /// explains that instead of offering a button that fails. True when it is not known.
+        /// </summary>
+        private static async Task<bool> HasPlaytimeAsync(IGsHubClient hub, string source, CancellationToken ct) =>
+            (await TryGetAsync(hub, Url("hub/stats", ("period", "all_time"), ("source", source)), ct)).Num("summary.totalPlaytime") is not 0;
+
         /// <summary>The time a new result can be made, or null when that is now.</summary>
         private static string? NextGeneration(JsonElement result) =>
             result.Date("nextRefreshAt") is { } next && next > DateTimeOffset.Now ? Loc.hub_generate_next(HubFormat.DateAndTime(next)) : null;
 
         private static HubStart StartGeneration(string glyph, string title, string text, HubAction generate, string? wait) =>
             new(glyph, title, wait == null ? text : $"{text}\n{wait}", wait == null ? [generate] : []);
+
+        private static HubStart NoPlaytime(string glyph) => new(glyph, Loc.hub_no_playtime_title(), Loc.hub_no_playtime_text(), []);
 
         private static string? Made(DateTimeOffset? time) => time == null ? null : Loc.hub_generated(HubFormat.DateAndTime(time));
 
@@ -133,6 +142,10 @@ namespace GsPlugin.View {
             var made = dossier.Date("generatedAt") ?? dossier.Date("createdAt");
             var wait = NextGeneration(dossier);
             var isNew = HasNothingYet(dossierTask.Result);
+            if (isNew && !await HasPlaytimeAsync(hub, source, ct)) {
+                return new HubContent { Filters = { filterTask.Result }, Blocks = { NoPlaytime("\uE8A5") } };
+            }
+
             HubAction Run(bool isAutomatic) => Generate(hub, query, source, "hub/dossier/generate", (startedAt, token) =>
                 hub.SendAsync(HttpMethod.Get, Latest(startedAt), null, token), text.Length > 0, !isNew, isAutomatic);
             var generate = Run(false);
@@ -211,6 +224,10 @@ namespace GsPlugin.View {
                 .ToList();
             var wait = NextGeneration(roast);
             var isNew = HasNothingYet(response);
+            if ((isNew || needsConsent) && !await HasPlaytimeAsync(hub, source, ct)) {
+                return new HubContent { Filters = { filterTask.Result }, Blocks = { NoPlaytime("\uE945") } };
+            }
+
             HubAction Run(bool isAutomatic) => Generate(hub, query, source, RoastUrl, (startedAt, token) =>
                 hub.SendAsync(HttpMethod.Post, RoastUrl, AiBody(source, ("cacheOnly", true), ("generationStartedAt", startedAt)), token), findings.Count > 0, response.IsSuccess && !isNew, isAutomatic);
             var generate = Run(false);
@@ -258,17 +275,18 @@ namespace GsPlugin.View {
                 .ToList();
             var wait = NextGeneration(data);
             var isNew = HasNothingYet(ai);
+            var hasPlaytime = !(isNew || ai.Error == ConsentRequired) || await HasPlaytimeAsync(hub, source, ct);
             HubAction Run(bool isAutomatic) => Generate(hub, query, source, AiUrl, (startedAt, token) =>
                 hub.SendAsync(HttpMethod.Post, AiUrl, AiBody(source, ("cacheOnly", true), ("generationStartedAt", startedAt)), token), picks.Count > 0, ai.IsSuccess && !isNew, isAutomatic);
             var content = new HubContent {
-                FirstRun = isNew && wait == null ? Run(true) : null,
+                FirstRun = isNew && wait == null && hasPlaytime ? Run(true) : null,
                 Filters = { filterTask.Result, MoodFilter(query), TimeFilter(query) },
                 Blocks = {
-                    new HubText(Loc.hub_ai_picks_title(), data.Str("profile_summary") is { Length: > 0 } summary
+                    new HubText(Loc.hub_ai_picks_title(), !hasPlaytime ? Loc.hub_no_playtime_text() : data.Str("profile_summary") is { Length: > 0 } summary
                         ? HubFormat.PlainText(summary)
                         : ai.IsSuccess ? Loc.hub_picks_about() : DescribeFailure(ai)),
                     new HubButtons(GsHubShell.Actions(
-                        wait == null ? Run(false) : null,
+                        wait == null && hasPlaytime ? Run(false) : null,
                         ratings.Count > 0 ? Go(query, Loc.hub_ratings(), Loc.hub_ratings(), LoadRatingsAsync) : null)),
                     new HubRows(null, visible.Select(r => AiPickRow(hub, query, data, r, ratings)).ToList(), string.Empty, HubLayout.Cards)
                 }

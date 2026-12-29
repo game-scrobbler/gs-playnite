@@ -1094,9 +1094,13 @@
     <sys:String x:Key="LOCGsPluginHubSyncRunning">你的游戏库正在同步。完成后此页面会更新。</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunningNames">正在同步 {0}。完成后此页面会更新。</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkTitle">此电脑尚未关联 Game Scrobbler 账户</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkText">在网站上登录或创建账户，并在那里关联此电脑，然后在 Playnite 中确认。</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkOpen">在浏览器中关联</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkText">关联此电脑，即可将游戏保存在你自己的账户中，连接 Steam 和 Xbox 等平台，并在网站上查看全部内容。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkOpen">关联此电脑</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkLater">以后再说</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkWaiting">在浏览器中登录或创建账户，并在那里关联此电脑，然后在 Playnite 中确认。仪表板会自动更新。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkFirst">请先将此电脑关联到你的账户，之后即可连接 Steam、Xbox 和 Discord 等平台。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeTitle">还没有游戏时长</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeText">此功能需要你玩过的游戏。玩一会儿游戏，同步游戏库，然后再回来。</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotifications">通知</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsActive">收件箱</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsAttention">需要答复</sys:String>

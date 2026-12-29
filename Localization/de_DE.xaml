@@ -1094,9 +1094,13 @@ Möchten Sie zu einem anderen Konto wechseln?</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunning">Deine Bibliothek wird synchronisiert. Diese Seite aktualisiert sich, sobald es fertig ist.</sys:String>
     <sys:String x:Key="LOCGsPluginHubSyncRunningNames">{0} wird synchronisiert. Diese Seite aktualisiert sich, sobald es fertig ist.</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkTitle">Dieser PC ist noch nicht mit einem Game Scrobbler Konto verknüpft</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkText">Melde dich auf der Website an oder erstelle ein Konto und verknüpfe diesen PC dort. Bestätige es dann in Playnite.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubLinkOpen">Im Browser verknüpfen</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkText">Verknüpfe diesen PC, um deine Spiele in deinem eigenen Konto zu behalten, Plattformen wie Steam und Xbox zu verbinden und alles auf der Website zu sehen.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkOpen">Diesen PC verknüpfen</sys:String>
     <sys:String x:Key="LOCGsPluginHubLinkLater">Nicht jetzt</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkWaiting">Melde dich im Browser an oder erstelle ein Konto und verknüpfe diesen PC dort. Bestätige es dann in Playnite. Das Dashboard aktualisiert sich von selbst.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLinkFirst">Verknüpfe zuerst diesen PC mit deinem Konto. Danach kannst du Plattformen wie Steam, Xbox und Discord verbinden.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeTitle">Noch keine Spielzeit</sys:String>
+    <sys:String x:Key="LOCGsPluginHubNoPlaytimeText">Dafür braucht es Spiele, die du gespielt hast. Spiele etwas, synchronisiere deine Bibliothek und komm dann wieder.</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotifications">Benachrichtigungen</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsActive">Posteingang</sys:String>
     <sys:String x:Key="LOCGsPluginHubNotificationsAttention">Antwort nötig</sys:String>
