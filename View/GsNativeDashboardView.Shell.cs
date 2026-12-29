@@ -188,13 +188,13 @@ namespace GsPlugin.View {
 
         /// <summary>
         /// The full message is only on Home. Everywhere else, also after "Not now", a button below
-        /// the tabs is enough. The web version has the site's own message.
+        /// the tabs is enough. The web version has neither, because the site has its own message.
         /// </summary>
         private void ShowLinkBanner() {
-            var isLinked = GsDataManager.IsAccountLinked;
-            var isFull = !isLinked && !_hidesLinkBanner && !ShowsWeb && !Query.IsDetail && Page.Id == "home";
+            var asks = !GsDataManager.IsAccountLinked && !ShowsWeb;
+            var isFull = asks && !_hidesLinkBanner && !Query.IsDetail && Page.Id == "home";
             LinkBanner.Visibility = Visible(isFull);
-            LinkButton.Visibility = Visible(!isLinked && !isFull);
+            LinkButton.Visibility = Visible(asks && !isFull);
         }
 
         private void Link_Click(object sender, RoutedEventArgs e) => Request(GsHubShell.Link());
