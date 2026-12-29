@@ -64,6 +64,7 @@ namespace GsPlugin.View {
             }
 
             _queries.Clear();
+            _generated.Clear();
             _shown = null;
             _activity = default;
             StartConversation(null);

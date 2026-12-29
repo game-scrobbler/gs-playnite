@@ -670,18 +670,6 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
-        public void OpeningAnAiPage_NeverStartsAGeneration() => RunOnSta(async () => {
-            using var temp = TempPluginDir.CreateWithDataManager();
-            var hub = Hub();
-            foreach (var page in new[] { "dossier", "roast", "recommendations" }) {
-                await LoadAsync(hub, page);
-            }
-
-            Assert.DoesNotContain(hub.Requests, r => r.request.Contains("generate"));
-            Assert.All(hub.Requests.Where(r => r.request.StartsWith("POST")), r => Assert.Contains("\"cacheOnly\":true", r.body));
-        });
-
-        [Fact]
         public void Chat_ShowsTheAnswerAndKeepsTheConversation() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             const string Id = "6f9619ff-8b86-4d01-b42d-00cf4fc964ff";

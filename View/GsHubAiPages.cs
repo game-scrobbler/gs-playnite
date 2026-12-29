@@ -11,7 +11,10 @@ using GsPlugin.Api;
 using Playnite;
 
 namespace GsPlugin.View {
-    /// <summary>The AI pages. Opening one only reads what was generated before.</summary>
+    /// <summary>
+    /// The AI pages. Opening one shows what was generated before. Only when there is nothing yet
+    /// does it offer a <see cref="HubContent.FirstRun"/>, like the web hub.
+    /// </summary>
     internal static partial class GsHubPages {
         private const string FeedbackSection = "recommendation-feedback";
         private const int MaxFeedback = 200;
@@ -37,16 +40,24 @@ namespace GsPlugin.View {
         /// Starts an AI generation. The server answers when it is done, or after 45 seconds with
         /// the time it started; the result then has to be polled for.
         /// </summary>
+        /// <param name="replaces">Makes a new result even if there is one. Otherwise that one is returned.</param>
+        /// <param name="isAutomatic">Started by opening the page, which must not lead to the consent page.</param>
         private static HubAction Generate(
             IGsHubClient hub,
             HubQuery query,
             string url,
             Func<string, CancellationToken, Task<HubResponse>> poll,
-            bool isAgain) {
+            bool isAgain,
+            bool replaces,
+            bool isAutomatic) {
             HubAction? generate = null;
             generate = new HubAction(isAgain ? Loc.hub_generate_again() : Loc.hub_generate(), async ct => {
-                var response = await hub.SendAsync(HttpMethod.Post, url, AiBody(query.Get("source"), ("forceRefresh", true)), ct);
+                var response = await hub.SendAsync(HttpMethod.Post, url, AiBody(query.Get("source"), ("forceRefresh", replaces)), ct);
                 if (response.Error == ConsentRequired) {
+                    if (isAutomatic) {
+                        return null;
+                    }
+
                     query.Open(Loc.hub_consent_title(), (consentHub, consent, token) => LoadConsentAsync(consentHub, consent, generate, token));
                     return null;
                 }
@@ -78,6 +89,15 @@ namespace GsPlugin.View {
             return generate;
         }
 
+        /// <summary>
+        /// Whether the answer says that nothing was generated yet. A failed or unreadable answer
+        /// does not say that.
+        /// </summary>
+        private static bool HasNothingYet(HubResponse response) =>
+            response.IsSuccess
+            && response.Body.At("success").ValueKind != JsonValueKind.False
+            && (response.Body.ValueKind == JsonValueKind.Null || response.Body.At("data").ValueKind == JsonValueKind.Null);
+
         /// <summary>The time a new result can be made, or null when that is now.</summary>
         private static string? NextGeneration(JsonElement result) =>
             result.Date("nextRefreshAt") is { } next && next > DateTimeOffset.Now ? Loc.hub_generate_next(HubFormat.DateAndTime(next)) : null;
@@ -91,19 +111,25 @@ namespace GsPlugin.View {
             var source = query.Get("source");
             var view = query.Get("view", "board");
             string Latest(string? startedAt) => Url("hub/dossier/latest", ("locale", Locale()), ("source", source), ("generationStartedAt", startedAt));
-            var dossierTask = GetAsync(hub, Latest(null), ct);
+            var dossierTask = hub.SendAsync(HttpMethod.Get, Latest(null), null, ct);
             var profileTask = TryGetAsync(hub, "/api/auth/get-session", ct);
             var filterTask = SourceFilterAsync(hub, query, "source", ct);
             await Task.WhenAll(dossierTask, profileTask, filterTask);
 
-            var dossier = Data(dossierTask.Result);
+            var dossier = Data(Require(dossierTask.Result));
             var text = (dossier.Str("dossier") ?? string.Empty).Replace("\\n", "\n").Trim();
             var made = dossier.Date("generatedAt") ?? dossier.Date("createdAt");
             var wait = NextGeneration(dossier);
-            var generate = Generate(hub, query, "hub/dossier/generate", (startedAt, token) =>
-                hub.SendAsync(HttpMethod.Get, Latest(startedAt), null, token), text.Length > 0);
+            var isNew = HasNothingYet(dossierTask.Result);
+            HubAction Run(bool isAutomatic) => Generate(hub, query, "hub/dossier/generate", (startedAt, token) =>
+                hub.SendAsync(HttpMethod.Get, Latest(startedAt), null, token), text.Length > 0, !isNew, isAutomatic);
+            var generate = Run(false);
+
+            // Unlike the other two, this page can be read without consent.
+            var startsItself = isNew && wait == null && (await TryGetAsync(hub, GsHubClient.AiConsentPath, ct)).Flag("hasConsent");
             var content = new HubContent {
-                Filters = { filterTask.Result }
+                Filters = { filterTask.Result },
+                FirstRun = startsItself ? Run(true) : null
             };
             if (text.Length == 0) {
                 content.Blocks.Add(StartGeneration("\uE8A5", Loc.hub_dossier_start(), Loc.hub_dossier_about(), generate, wait));
@@ -172,10 +198,13 @@ namespace GsPlugin.View {
                 .Where(f => f.text.Length > 0)
                 .ToList();
             var wait = NextGeneration(roast);
-            var generate = Generate(hub, query, RoastUrl, (startedAt, token) =>
-                hub.SendAsync(HttpMethod.Post, RoastUrl, AiBody(source, ("cacheOnly", true), ("generationStartedAt", startedAt)), token), findings.Count > 0);
+            var isNew = HasNothingYet(response);
+            HubAction Run(bool isAutomatic) => Generate(hub, query, RoastUrl, (startedAt, token) =>
+                hub.SendAsync(HttpMethod.Post, RoastUrl, AiBody(source, ("cacheOnly", true), ("generationStartedAt", startedAt)), token), findings.Count > 0, response.IsSuccess && !isNew, isAutomatic);
+            var generate = Run(false);
             var content = new HubContent {
-                Filters = { filterTask.Result }
+                Filters = { filterTask.Result },
+                FirstRun = isNew && wait == null ? Run(true) : null
             };
             if (findings.Count == 0) {
                 content.Blocks.Add(StartGeneration("\uE945", Loc.hub_roast_start(), needsConsent ? Loc.hub_error_ai_consent() : Loc.hub_roast_about(), generate, wait));
@@ -216,15 +245,18 @@ namespace GsPlugin.View {
                 .OrderByDescending(p => ratings.ContainsKey(p.Str("igdb_id") ?? string.Empty))
                 .ToList();
             var wait = NextGeneration(data);
+            var isNew = HasNothingYet(ai);
+            HubAction Run(bool isAutomatic) => Generate(hub, query, AiUrl, (startedAt, token) =>
+                hub.SendAsync(HttpMethod.Post, AiUrl, AiBody(source, ("cacheOnly", true), ("generationStartedAt", startedAt)), token), picks.Count > 0, ai.IsSuccess && !isNew, isAutomatic);
             var content = new HubContent {
+                FirstRun = isNew && wait == null ? Run(true) : null,
                 Filters = { filterTask.Result, MoodFilter(query), TimeFilter(query) },
                 Blocks = {
                     new HubText(Loc.hub_ai_picks_title(), data.Str("profile_summary") is { Length: > 0 } summary
                         ? HubFormat.PlainText(summary)
                         : ai.IsSuccess ? Loc.hub_picks_about() : DescribeFailure(ai)),
                     new HubButtons(GsHubShell.Actions(
-                        wait == null ? Generate(hub, query, AiUrl, (startedAt, token) =>
-                            hub.SendAsync(HttpMethod.Post, AiUrl, AiBody(source, ("cacheOnly", true), ("generationStartedAt", startedAt)), token), picks.Count > 0) : null,
+                        wait == null ? Run(false) : null,
                         ratings.Count > 0 ? Go(query, Loc.hub_ratings(), Loc.hub_ratings(), LoadRatingsAsync) : null)),
                     new HubRows(null, visible.Select(r => AiPickRow(hub, query, data, r, ratings)).ToList(), string.Empty, HubLayout.Cards)
                 }

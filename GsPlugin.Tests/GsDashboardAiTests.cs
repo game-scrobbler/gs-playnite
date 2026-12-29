@@ -5,6 +5,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using GsPlugin.Api;
+using GsPlugin.Services;
 using GsPlugin.View;
 using Playnite;
 using Xunit;
@@ -180,5 +182,197 @@ namespace GsPlugin.Tests {
             Assert.Equal("snooze", saved[3].GetProperty("action").GetString());
             Assert.EndsWith("Z", saved[3].GetProperty("until").GetString());
         }
+
+        private const string NothingYet = """{"success":true,"data":null}""";
+
+        /// <summary>An account that agreed to AI and has no result yet.</summary>
+        private static FakeHub NewToAi(string generated = "{}") {
+            var hub = Hub();
+            hub.Answers["hub/dossier/latest"] = "null";
+            hub.Answers["hub/dossier/generate"] = generated;
+            hub.Answers["hub/ai-roast-v2"] = NothingYet;
+            hub.Answers["hub/ai-recommendations"] = NothingYet;
+            hub.Answers["/api/consent/ai"] = """{"hasConsent":true}""";
+            return hub;
+        }
+
+        private static List<string> Generations(FakeHub hub) =>
+            hub.Requests.Where(r => r.body.Contains("forceRefresh")).Select(r => r.body).ToList();
+
+        private static async Task<GsNativeDashboardView> OpenAsync(FakeHub hub, string page, bool isOnScreen = true) {
+            var view = NativeView(hub);
+            view.IsOnScreen = () => isOnScreen;
+            view.Navigate(page);
+            await DrainAsync();
+            return view;
+        }
+
+        private static List<HubAction> GenerateButtons(GsNativeDashboardView view) {
+            var blocks = Assert.IsType<HubContent>(view.DataContext).Blocks;
+            return blocks.OfType<HubStart>().SelectMany(b => b.Actions).Concat(blocks.OfType<HubButtons>().SelectMany(b => b.Actions)).Where(a => a.IsGeneration).ToList();
+        }
+
+        private static Task<HubResponse> Answer(int status, string json) =>
+            Task.FromResult(new HubResponse(status, JsonDocument.Parse(json).RootElement));
+
+        [Theory]
+        [InlineData("dossier")]
+        [InlineData("roast")]
+        [InlineData("recommendations")]
+        public void AnAiPageWithoutAResult_StartsOneOnce(string page) => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            var view = await OpenAsync(hub, page);
+            Assert.Contains("\"forceRefresh\":false", Assert.Single(Generations(hub)));
+
+            // It ended without a result. Neither a refresh, another filter nor coming back starts another one.
+            await view.ShowPageAsync();
+            view.Query.Set("mood", "short");
+            await view.ShowPageAsync();
+            view.Navigate("library");
+            await DrainAsync();
+            view.Navigate(page);
+            await DrainAsync();
+            await view.OnActivatedAsync();
+            Assert.Single(Generations(hub));
+
+            // A click always may, and another platform has its own result.
+            await view.RunActionAsync(Assert.Single(GenerateButtons(view)));
+            Assert.Equal(2, Generations(hub).Count);
+            view.Query.Set("source", "steam");
+            await view.ShowPageAsync();
+            await DrainAsync();
+            Assert.Equal(3, Generations(hub).Count);
+            Assert.Contains("steam", Generations(hub)[2]);
+        });
+
+        [Theory]
+        [InlineData("dossier", "hub/dossier/latest", """{"dossier":"# Old","generatedAt":"2020-01-01T00:00:00Z"}""")]
+        [InlineData("roast", "hub/ai-roast-v2", """{"success":true,"data":{"generatedAt":"2020-01-01T00:00:00Z","findings":[{"finding":"Old"}]}}""")]
+        [InlineData("recommendations", "hub/ai-recommendations", """{"success":true,"data":{"generatedAt":"2020-01-01T00:00:00Z","recommendations":[{"title":"Old","igdb_id":11}]}}""")]
+        public void AnAiPageWithAResult_StartsNothing(string page, string path, string stored) => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            hub.Answers[path] = stored;
+
+            // Hiding every pick is not the same as having none.
+            hub.Answers["hub/workspace"] = """{"revision":1,"value":{"version":1,"entries":[{"igdbId":11,"title":"Old","action":"not_for_me","until":null}]}}""";
+            var view = await OpenAsync(hub, page);
+            Assert.Empty(Generations(hub));
+
+            await view.RunActionAsync(Assert.Single(GenerateButtons(view)));
+            Assert.Contains("\"forceRefresh\":true", Assert.Single(Generations(hub)));
+        });
+
+        [Theory]
+        [InlineData("dossier", 503, "{}")]
+        [InlineData("roast", 503, "{}")]
+        [InlineData("recommendations", 503, "{}")]
+        [InlineData("dossier", 200, "{}")]
+        [InlineData("roast", 200, """{"success":false,"data":null}""")]
+        [InlineData("recommendations", 200, """{"success":false,"data":null}""")]
+        public void AnAiPageThatCouldNotBeRead_StartsNothing(string page, int status, string answer) => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            hub.Override = path => path.StartsWith("hub/dossier") || path.StartsWith("hub/ai-") ? Answer(status, answer) : null;
+            await OpenAsync(hub, page);
+            Assert.Empty(Generations(hub));
+        });
+
+        [Theory]
+        [InlineData("dossier")]
+        [InlineData("roast")]
+        [InlineData("recommendations")]
+        public void WithoutConsent_AnAiPageStartsNothing(string page) => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            hub.Answers["/api/consent/ai"] = """{"hasConsent":false}""";
+            hub.Override = path => path.StartsWith("hub/ai-") ? Answer(403, """{"error":"ai_consent_required"}""") : null;
+            var view = await OpenAsync(hub, page);
+
+            Assert.Empty(Generations(hub));
+            Assert.False(view.Query.IsDetail);
+            Assert.Single(GenerateButtons(view));
+        });
+
+        [Fact]
+        public void ConsentWithdrawnElsewhere_DoesNotOpenTheTermsByItself() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            hub.Override = path => path == "hub/dossier/generate" ? Answer(403, """{"error":"ai_consent_required"}""") : null;
+            var view = await OpenAsync(hub, "dossier");
+            Assert.Single(Generations(hub));
+            Assert.False(view.Query.IsDetail);
+
+            await view.RunActionAsync(Assert.Single(GenerateButtons(view)));
+            Assert.True(view.Query.IsDetail);
+        });
+
+        [Theory]
+        [InlineData("dossier")]
+        [InlineData("recommendations")]
+        public void WhileTheFirstResultIsMade_ThereIsNoButton_UntilItFails(string page) => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            var slow = new TaskCompletionSource<HubResponse>();
+            hub.Override = _ => hub.Requests[^1].body.Contains("forceRefresh") ? slow.Task : null;
+            var view = await OpenAsync(hub, page);
+            Assert.Equal(LocId.hub_generating, view.MessageText.Text);
+            Assert.Empty(GenerateButtons(view));
+
+            // The rest of the page can be used meanwhile.
+            Assert.Equal(page == "recommendations", Assert.IsType<HubContent>(view.DataContext).Lists.Any(l => l.Title == LocId.hub_play_next_title));
+
+            slow.SetResult(new HubResponse(503, default));
+            await DrainAsync();
+            Assert.Equal(LocId.native_dashboard_failed, view.MessageText.Text);
+            Assert.Single(GenerateButtons(view));
+            await view.ShowPageAsync();
+            Assert.Single(Generations(hub));
+        });
+
+        [Fact]
+        public void AnAiPageThatIsNotOnScreen_StartsNothing() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            var slow = new TaskCompletionSource<HubResponse>();
+            hub.Override = path => path.StartsWith("hub/dossier/latest") ? slow.Task : null;
+            var view = await OpenAsync(hub, "dossier");
+            view.Navigate("library");
+            slow.SetResult(await Answer(200, "null"));
+            await DrainAsync();
+            Assert.Empty(Generations(hub));
+
+            // Playnite shows something else. It starts once the user is back.
+            hub.Override = null;
+            view = await OpenAsync(hub, "dossier", isOnScreen: false);
+            Assert.Empty(Generations(hub));
+            Assert.Single(GenerateButtons(view));
+            view.IsOnScreen = () => true;
+            await view.OnActivatedAsync();
+            await DrainAsync();
+            Assert.Single(Generations(hub));
+        });
+
+        [Fact]
+        public void AnotherAccount_GetsItsOwnFirstResult() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            await OpenAsync(hub, "roast");
+            Assert.Single(Generations(hub));
+
+            GsAccountLinkingService.OnLinkingStatusChanged();
+            await DrainAsync();
+            await DrainAsync();
+            Assert.Equal(2, Generations(hub).Count);
+        });
+
+        [Fact]
+        public void Chat_NeverStartsByItself() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            await OpenAsync(hub, "chat");
+            Assert.DoesNotContain(hub.Requests, r => r.request.StartsWith("STREAM", StringComparison.Ordinal) || r.body.Contains("forceRefresh"));
+        });
     }
 }

@@ -33,6 +33,25 @@ namespace GsPlugin.View {
         /// <summary>What the search looks for, when it is not a game's name.</summary>
         public string? SearchLabel { get; init; }
 
+        /// <summary>
+        /// The generation to start by itself, because the page has no result yet. Whoever shows
+        /// the page decides whether it still may.
+        /// </summary>
+        public HubAction? FirstRun { get; init; }
+
+        /// <summary>The same page while a generation runs, without the buttons that start one.</summary>
+        public HubContent WhileGenerating() {
+            static List<HubAction> Others(IEnumerable<HubAction> actions) => actions.Where(a => !a.IsGeneration).ToList();
+            var content = new HubContent();
+            content.Filters.AddRange(Filters);
+            content.Blocks.AddRange(Blocks.Select(b => b switch {
+                HubStart start => start with { Actions = Others(start.Actions) },
+                HubButtons buttons => new HubButtons(Others(buttons.Actions)),
+                _ => b
+            }));
+            return content.WithoutEmptyBlocks();
+        }
+
         /// <summary>Every list on the page, also those beside others.</summary>
         public IEnumerable<HubRows> Lists => Blocks.Concat(Blocks.OfType<HubPanels>().SelectMany(p => p.Items)).OfType<HubRows>();
 

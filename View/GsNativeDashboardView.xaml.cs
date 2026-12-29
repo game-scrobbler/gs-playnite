@@ -36,6 +36,9 @@ namespace GsPlugin.View {
         private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
         private readonly Dictionary<string, HubQuery> _queries = [];
         private readonly HashSet<string> _webTabs = [];
+
+        /// <summary>What was generated since the dashboard was opened, also without success. None of it starts by itself again.</summary>
+        private readonly HashSet<GenerationKey> _generated = [];
         private CancellationTokenSource? _load;
         private HubQuery? _shown;
         private HubAction? _pendingAction;
@@ -55,6 +58,7 @@ namespace GsPlugin.View {
             _syncLibrary = syncLibrary;
             _openSettings = openSettings;
             _findCover = findCover;
+            IsOnScreen = () => IsVisible;
             _searchDelay.Tick += (_, _) => Search();
             StartChat();
             StartShell();
@@ -64,6 +68,16 @@ namespace GsPlugin.View {
                 Observe(RecordVisitAsync());
             };
         }
+
+        private sealed record GenerationKey(string? InstallId, int Generation, string? LinkedUserId, string PageId, string Source, string Locale);
+
+        private static GenerationKey KeyOf(string pageId, HubQuery query) {
+            var data = GsDataManager.DataOrNull;
+            return new(data?.InstallID, data?.IdentityGeneration ?? 0, data?.LinkedUserId, pageId, query.Get("source"), GsHubPages.Locale());
+        }
+
+        /// <summary>Whether the user can see the dashboard. Replaced in tests, which have no window.</summary>
+        internal Func<bool> IsOnScreen { get; set; }
 
         public bool IsDisposed { get; private set; }
 
@@ -118,6 +132,7 @@ namespace GsPlugin.View {
             var query = Query;
             var web = ShowsWeb;
             var chat = ShowsChat;
+            var key = KeyOf(page.Id, query);
 
             var hasSearch = !web && !chat && (query.IsDetail ? query.HasSearch : page.HasSearch);
             if (_shown != query || !hasSearch) {
@@ -197,11 +212,30 @@ namespace GsPlugin.View {
 
                 SearchPanel.Visibility = Visible(hasSearch && !content.HidesSearch);
                 SearchLabel.Text = content.SearchLabel ?? Loc.hub_search_hint();
-                DataContext = content;
                 ShowPager(content);
+
+                // Compared with the key from before the page was read, in case the account changed meanwhile.
+                if (content.FirstRun is { } firstRun && !_busy && !IsDisposed && IsOnScreen()
+                    && key == KeyOf(page.Id, query) && !_generated.Contains(key)) {
+                    // Not awaited, because it takes minutes and Playnite waits for the page.
+                    Observe(StartFirstRunAsync(content, firstRun));
+                    return;
+                }
+
+                DataContext = content;
             }
 
             ShowMessage(message);
+        }
+
+        /// <summary>Generates a page's first result, without showing the button for it unless that fails.</summary>
+        private async Task StartFirstRunAsync(HubContent content, HubAction firstRun) {
+            var waiting = content.WhileGenerating();
+            DataContext = waiting;
+            await RunActionAsync(firstRun);
+            if (DataContext == waiting) {
+                DataContext = content;
+            }
         }
 
         private void ShowPager(HubContent content) {
@@ -392,6 +426,11 @@ namespace GsPlugin.View {
             }
 
             _busy = true;
+            if (action.IsGeneration) {
+                // At the start, so that an empty result or a failure cannot start another one.
+                _generated.Add(KeyOf(Page.Id, Query));
+            }
+
             string? error;
             try {
                 ShowMessage(action.IsGeneration ? Loc.hub_generating() : Loc.native_dashboard_loading());
