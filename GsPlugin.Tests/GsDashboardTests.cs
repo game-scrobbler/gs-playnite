@@ -200,6 +200,11 @@ namespace GsPlugin.Tests {
             public List<string> Events { get; } = [];
 
             public Task<HubResponse> SendAsync(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default) {
+                // Like the real client, which sends nothing once it is cancelled.
+                if (cancellationToken.IsCancellationRequested) {
+                    return Task.FromCanceled<HubResponse>(cancellationToken);
+                }
+
                 Requests.Add(($"{method} {path}", body == null ? string.Empty : JsonSerializer.Serialize(body)));
                 return Override?.Invoke(path) ?? Task.FromResult(Answers.TryGetValue(path.Split('?')[0], out var json)
                     ? new HubResponse(200, JsonDocument.Parse(json).RootElement)
@@ -487,10 +492,19 @@ namespace GsPlugin.Tests {
             view.ToggleWebButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await DrainAsync();
             Assert.Equal(Visibility.Collapsed, view.LinkBanner.Visibility);
+            Assert.Equal(Visibility.Collapsed, view.LinkButton.Visibility);
 
             view.ToggleWebButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await DrainAsync();
             Assert.Equal(Visibility.Visible, view.LinkBanner.Visibility);
+
+            // Another tab starts with the button instead.
+            view.Navigate("library");
+            await DrainAsync();
+            Assert.Equal(Visibility.Visible, view.LinkButton.Visibility);
+            view.ToggleWebButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await DrainAsync();
+            Assert.Equal(Visibility.Collapsed, view.LinkButton.Visibility);
         });
 
         [Fact]
