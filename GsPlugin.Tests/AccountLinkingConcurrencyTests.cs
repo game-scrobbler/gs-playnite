@@ -177,7 +177,7 @@ namespace GsPlugin.Tests {
                 var result = await CreateService(handler).LinkAccountAsync("valid-token", LinkingContext.ManualSettings);
 
                 Assert.False(result.Success);
-                Assert.Contains("disabled", result.ErrorMessage);
+                Assert.Equal("link_opted_out", result.ErrorMessage);
                 Assert.Equal(0, handler.CallCount);
             }
         }

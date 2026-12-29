@@ -1,20 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Playnite;
 using Xunit;
 
 namespace GsPlugin.Tests {
     /// <summary>
-    /// Guards key parity across the Fluent localization files. Playnite falls back to en_US
-    /// whenever a key is missing from the active locale, so a key added to one file only would
-    /// ship silently as untranslated English.
-    ///
-    /// Playnite 11 ships only en_US.ftl today; the other locales were not carried over from the
-    /// Playnite 10 XAML dictionaries yet. Until they are, the parity check degenerates to
-    /// "en_US.ftl parses and declares keys", which still catches an emptied or corrupted file,
-    /// and starts comparing automatically the moment a second .ftl lands.
+    /// Guards key parity across the Fluent localization files. Playnite loads only the file of
+    /// its own language, so a key that is missing from one file shows English text there.
     /// </summary>
     public class LocalizationKeyParityTests {
         private const string BaseLocaleFileName = "en_US.ftl";
@@ -83,6 +79,67 @@ namespace GsPlugin.Tests {
                 "Duplicate message ids found. A Fluent file must not declare the same id twice."
                     + Environment.NewLine + string.Join(Environment.NewLine, problems));
         }
+
+        [Fact]
+        public void EveryLanguageOfTheWebAndOfPlaynite10_HasAFile() {
+            var files = LocaleFiles(FindLocalizationFolder()).Select(f => Path.GetFileNameWithoutExtension(f));
+
+            Assert.Equal(
+                new[] { "de_DE", "en_US", "es_ES", "fr_FR", "hi_IN", "it_IT", "nl_NL", "pl_PL", "pt_BR", "ru_RU", "tr_TR", "zh_CN" },
+                files.OrderBy(f => f, StringComparer.Ordinal));
+        }
+
+        [Fact]
+        public void EveryLocale_KeepsTheParametersOfEnUs() {
+            var folder = FindLocalizationFolder();
+            var english = Messages(Path.Combine(folder, BaseLocaleFileName));
+
+            var problems = LocaleFiles(folder).SelectMany(file => Messages(file)
+                .Where(m => Parameters(m.Value) != Parameters(english[m.Key]) || m.Value.Length == 0)
+                .Select(m => $"{Path.GetFileName(file)}: {m.Key} = {m.Value}"));
+
+            Assert.Empty(problems);
+        }
+
+        [Fact]
+        public void EveryLocale_NamesItsLanguage() {
+            foreach (var file in LocaleFiles(FindLocalizationFolder())) {
+                var culture = CultureInfo.GetCultureInfo(Messages(file)["language_code"]);
+                Assert.Equal(Path.GetFileName(file).Substring(0, 2), culture.TwoLetterISOLanguageName);
+            }
+        }
+
+        [Fact]
+        public void ParseMessages_ReadsEveryMessage() {
+            foreach (var file in LocaleFiles(FindLocalizationFolder())) {
+                Assert.Equal(ReadKeyList(file), Messages(file).Keys);
+            }
+
+            var messages = Loc.ParseMessages("# note\r\none = 1\r\ntwo =\r\n    a { $x }\r\n\r\n    b\r\n\r\n# note\r\nthree = 3\r\n");
+            Assert.Equal("1", messages["one"]);
+            Assert.Equal("a { $x }\n\nb", messages["two"]);
+            Assert.Equal("3", messages["three"]);
+        }
+
+        [Theory]
+        [InlineData("", false)]
+        [InlineData("<!never_synced!>", false)]
+        [InlineData("Language not loaded.", false)]
+        [InlineData("Nie synchronisiert", true)]
+        public void IsTranslated_RecognizesTheMarkersOfPlaynite(string text, bool expected) {
+            Assert.Equal(expected, Loc.IsTranslated(text, "never_synced"));
+        }
+
+        [Fact]
+        public void EnglishText_FillsParameters() {
+            Assert.Equal("Last synced: 5 games · just now", Loc.EnglishText("last_synced_format", ("count", 5), ("time", "just now")));
+            Assert.Equal("no_such_key", Loc.EnglishText("no_such_key"));
+        }
+
+        private static Dictionary<string, string> Messages(string path) => Loc.ParseMessages(File.ReadAllText(path));
+
+        private static string Parameters(string text) =>
+            string.Join(" ", Regex.Matches(text, @"\{[^}]*\}").Select(m => m.Value).Distinct().OrderBy(v => v, StringComparer.Ordinal));
 
         /// <summary>
         /// Every locale file in the folder, en_US included. Discovered rather than hard coded so

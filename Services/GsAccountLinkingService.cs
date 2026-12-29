@@ -131,14 +131,14 @@ namespace GsPlugin.Services {
             // Block linking while opted out or waiting for a Playnite restart after opt-in.
             if (GsDataManager.IsTrackingPaused) {
                 var message = GsDataManager.IsOptedOut
-                    ? "Plugin is disabled. Opt back in to link your account."
+                    ? Loc.link_opted_out()
                     : Loc.opted_out_restart_title();
                 return LinkingResult.CreateError(message, context);
             }
 
             // Validate token
             if (!ValidateToken(token)) {
-                return LinkingResult.CreateError("Please enter a valid token", context);
+                return LinkingResult.CreateError(Loc.please_enter_token(), context);
             }
 
             var expectedInstallId = GsDataManager.Data.InstallID;
@@ -178,9 +178,8 @@ namespace GsPlugin.Services {
                 }
 
                 if (response == null) {
-                    string errorMessage = "Network error — could not reach the server. Please check your connection and try again.";
-                    GsLogger.Error($"{context} linking failed: {errorMessage}");
-                    return LinkingResult.CreateError(errorMessage, context, isNetworkError: true);
+                    GsLogger.Error($"{context} linking failed: could not reach the server");
+                    return LinkingResult.CreateError(Loc.network_error(), context, isNetworkError: true);
                 }
 
                 if (response.success) {

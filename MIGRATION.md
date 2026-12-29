@@ -18,7 +18,7 @@ When P11 reaches GA and P10 is deprecated, `playnite11` becomes `main`.
 | `nuget.config` | Points to `nuget.playnite.link` for Playnite.SDK alpha packages |
 | `Directory.Build.props` | Shared build settings, disables WinRT source generator |
 | `global.json` | SDK version pinned to 10.0 |
-| `Localization/Localization.cs` | `Loc` / `LocalizedString` wrappers for the Fluent API (Fluent migration not yet complete — XAML files still used) |
+| `Localization/Localization.cs` | `Loc` / `LocalizedString` wrappers for the Fluent API, with English for languages the plugin has no file for |
 | `.github/workflows/build.yml` | Uses `dotnet build/test`, `.pext2` packaging, targets `playnite11` branch |
 
 **Deleted:** `extension.yaml`, `packages.config`, `app.config`, `App.xaml`, `Properties/AssemblyInfo.cs`
@@ -217,8 +217,6 @@ identical on both lines, so they merge without changes.
   `GsPlugin.csproj` (`<Version>`, between the `x-release-please` markers) and `extension.toml`.
   `.release-please-manifest.json` tracks main's version (2.9.2) while the branch says 3.0.0.
   Point `extra-files` at the two P11 files and settle the version before the first P11 release.
-- **Locales.** Only `en_US.ftl` exists. main's other six locales (`ru_RU`, `pt_BR`, `de_DE`,
-  `fr_FR`, `zh_CN`, `hi_IN`) need converting from XAML to `.ftl`.
 - **Settings card headers** still bind `{DynamicResource LOCGsPlugin…SectionTitle}`, which
   resolves to nothing on Playnite 11. The visible titles come from the inner `LocalizedString`
   text blocks, so this is dead markup rather than a visible bug, but it should go.
@@ -244,5 +242,5 @@ identical on both lines, so they merge without changes.
 | UI thread dispatch | `UIDispatcher.Invoke(...)` |
 | Settings | `PluginSettingsHandler` returned from `GetSettingsHandlerAsync` |
 | Sidebar view | `AppViewItemDescriptor` + `AppViewItem` (sidebar icon auto-generated) |
-| Manual view switch | `PlayniteApi.MainView.SwitchToViewAsync("gs.dashboard")` |
+| Manual view switch | `PlayniteApi.MainView.SwitchToViewAsync("gs-dashboard")` |
 | WebView (login flows) | `PlayniteApi.WebView.CreateView(...)` / `CreateOffscreenView(...)` |

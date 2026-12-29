@@ -12,6 +12,7 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
         <local:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
+        <local:ThemeNameConverter x:Key="ThemeNameConverter"/>
 
         <!-- Brand accent color — intentionally fixed, not theme-driven -->
         <SolidColorBrush x:Key="AccentBrush" Color="#5B9CF6"/>
@@ -218,13 +219,8 @@
                  SECTION 1 — INSTALLATION ID
             ───────────────────────────────────────── -->
             <HeaderedContentControl Style="{StaticResource CardSectionStyle}"
-                                    Header="{DynamicResource LOCGsPluginInstallIdSectionTitle}">
+                                    Header="{loc:LocalizedString install_id_section_title}">
                 <StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Rectangle Style="{StaticResource AccentBarStyle}"/>
-                        <TextBlock Text="{loc:LocalizedString install_id_section_title}" Style="{StaticResource SectionTitleStyle}"/>
-                    </StackPanel>
 
                     <TextBlock Style="{StaticResource MutedTextStyle}"
                                Margin="0,0,0,8"
@@ -260,13 +256,27 @@
                  SECTION 2 — THEME & DASHBOARD
             ───────────────────────────────────────── -->
             <HeaderedContentControl Style="{StaticResource CardSectionStyle}"
-                                    Header="{DynamicResource LOCGsPluginThemeSectionTitle}">
+                                    Header="{loc:LocalizedString theme_section_title}">
                 <StackPanel>
 
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Rectangle Style="{StaticResource AccentBarStyle}"/>
-                        <TextBlock Text="{loc:LocalizedString theme_section_title}" Style="{StaticResource SectionTitleStyle}"/>
-                    </StackPanel>
+                    <TextBlock Style="{StaticResource MutedTextStyle}"
+                               Margin="0,0,0,8"
+                               Text="{loc:LocalizedString dashboard_interface_description}"/>
+
+                    <RadioButton GroupName="GsDashboardInterface"
+                                 Foreground="{DynamicResource TextBrush}"
+                                 FontSize="12"
+                                 Margin="0,0,0,6"
+                                 IsChecked="{Binding Settings.UseNativeDashboard, Mode=TwoWay}">
+                        <TextBlock TextWrapping="Wrap" Text="{loc:LocalizedString dashboard_interface_native}"/>
+                    </RadioButton>
+                    <RadioButton GroupName="GsDashboardInterface"
+                                 Foreground="{DynamicResource TextBrush}"
+                                 FontSize="12"
+                                 Margin="0,0,0,14"
+                                 IsChecked="{Binding Settings.UseWebDashboard, Mode=TwoWay}">
+                        <TextBlock TextWrapping="Wrap" Text="{loc:LocalizedString dashboard_interface_web}"/>
+                    </RadioButton>
 
                     <TextBlock Style="{StaticResource MutedTextStyle}"
                                Margin="0,0,0,8"
@@ -283,7 +293,13 @@
                               FontSize="12"
                               Margin="0,0,0,12"
                               ItemsSource="{Binding AvailableThemes}"
-                              SelectedItem="{Binding Settings.Theme, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                              SelectedItem="{Binding Settings.Theme, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource ThemeNameConverter}}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
 
                     <CheckBox Style="{StaticResource CheckBoxStyle}"
                               Content="{loc:LocalizedString new_dashboard_experience_label}"
@@ -298,13 +314,8 @@
                  SECTION 3 — ACCOUNT LINKING
             ───────────────────────────────────────── -->
             <HeaderedContentControl Style="{StaticResource CardSectionStyle}"
-                                    Header="{DynamicResource LOCGsPluginAccountLinkingSectionTitle}">
+                                    Header="{loc:LocalizedString account_linking_section_title}">
                 <StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Rectangle Style="{StaticResource AccentBarStyle}"/>
-                        <TextBlock Text="{loc:LocalizedString account_linking_section_title}" Style="{StaticResource SectionTitleStyle}"/>
-                    </StackPanel>
 
                     <!-- Hint with hyperlink -->
                     <TextBlock FontSize="12"
@@ -425,13 +436,8 @@
                  SECTION 4 — SYNC SETTINGS
             ───────────────────────────────────────── -->
             <HeaderedContentControl Style="{StaticResource CardSectionStyle}"
-                                    Header="{DynamicResource LOCGsPluginSyncSettingsSectionTitle}">
+                                    Header="{loc:LocalizedString sync_settings_section_title}">
                 <StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Rectangle Style="{StaticResource AccentBarStyle}"/>
-                        <TextBlock Text="{loc:LocalizedString sync_settings_section_title}" Style="{StaticResource SectionTitleStyle}"/>
-                    </StackPanel>
 
                     <!-- Library sync status -->
                     <Border Style="{StaticResource InsetBoxStyle}"
@@ -490,13 +496,8 @@
                  SECTION 5 — NOTIFICATIONS
             ───────────────────────────────────────── -->
             <HeaderedContentControl Style="{StaticResource CardSectionStyle}"
-                                    Header="{DynamicResource LOCGsPluginNotificationsSectionTitle}">
+                                    Header="{loc:LocalizedString notifications_section_title}">
                 <StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Rectangle Style="{StaticResource AccentBarStyle}"/>
-                        <TextBlock Text="{loc:LocalizedString notifications_section_title}" Style="{StaticResource SectionTitleStyle}"/>
-                    </StackPanel>
 
                     <CheckBox Style="{StaticResource CheckBoxStyle}"
                               Content="{loc:LocalizedString show_update_notifications_label}"
@@ -515,13 +516,8 @@
                  SECTION 6 — PRIVACY CONTROLS
             ───────────────────────────────────────── -->
             <HeaderedContentControl Style="{StaticResource CardSectionStyle}"
-                                    Header="{DynamicResource LOCGsPluginPrivacySectionTitle}">
+                                    Header="{loc:LocalizedString privacy_section_title}">
                 <StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Rectangle Style="{StaticResource AccentBarStyle}"/>
-                        <TextBlock Text="{loc:LocalizedString privacy_section_title}" Style="{StaticResource SectionTitleStyle}"/>
-                    </StackPanel>
 
                     <CheckBox Style="{StaticResource CheckBoxStyle}"
                               Content="{loc:LocalizedString disable_sentry_label}"
@@ -565,16 +561,8 @@
                  SECTION 7 — DANGER ZONE
             ───────────────────────────────────────── -->
             <HeaderedContentControl Style="{StaticResource DangerCardSectionStyle}"
-                                    Header="{DynamicResource LOCGsPluginDangerZoneSectionTitle}">
+                                    Header="{loc:LocalizedString danger_zone_section_title}">
                 <StackPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Rectangle Style="{StaticResource AccentBarStyle}"
-                                   Fill="#E53E3E"/>
-                        <TextBlock Text="{loc:LocalizedString danger_zone_section_title}"
-                                   Style="{StaticResource SectionTitleStyle}"
-                                   Foreground="#E53E3E"/>
-                    </StackPanel>
 
                     <TextBlock Foreground="#FFA500"
                                FontSize="11"

@@ -12,10 +12,24 @@ using Microsoft.Web.WebView2.Wpf;
 using Playnite;
 
 namespace GsPlugin.View {
-    public partial class MySidebarView : UserControl, IDisposable {
+    public partial class MySidebarView : UserControl, IDisposable, IGsDashboardContent {
+        /// <summary>
+        /// Runs before the site's own scripts on every page. An added style sheet, unlike a changed
+        /// element, survives the site rendering itself again.
+        /// The account settings keep their menu, moved up to where the header was and without the way back to Home.
+        /// </summary>
+        internal const string HideSiteMenuScript = @"(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(':root { --gs-header-height: 0px !important; } .site-header, [class~=""group/hub-sidebar""] { display: none !important; } ' +
+        '[data-settings-sidebar] { top: 0 !important; height: 100vh !important; } [data-settings-sidebar] [class~=""group/back""] { display: none !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+})();";
+
         private readonly IGsApiClient _apiClient;
         private readonly string _userDataFolder;
         private readonly Action? _openSettings;
+        private readonly string _hubPath;
+        private readonly bool _hidesSiteMenu;
         private bool _webView2Ready;
         private DateTime _lastNavigatedAtUtc = DateTime.MinValue;
         private bool _disposed;
@@ -23,6 +37,8 @@ namespace GsPlugin.View {
 
         // Created programmatically to avoid a XAML compile-time reference to Microsoft.Web.WebView2.Wpf.
         private WebView2 _browser;
+
+        bool IGsDashboardContent.IsDisposed => _disposed;
 
         /// <param name="apiClient">Client used to fetch the short-lived dashboard token.</param>
         /// <param name="userDataFolder">
@@ -34,11 +50,15 @@ namespace GsPlugin.View {
         /// the shared profile once already, with the private-profile path defined but never passed.
         /// </param>
         /// <param name="openSettings">Opens plugin settings from the opted-out panel; null hides that button.</param>
-        public MySidebarView(IGsApiClient apiClient, string userDataFolder, Action? openSettings = null) {
+        /// <param name="hubTab">Id of the hub tab to open.</param>
+        /// <param name="hidesSiteMenu">Hides the site's header and sidebar, for a tab shown next to the native menu.</param>
+        public MySidebarView(IGsApiClient apiClient, string userDataFolder, Action? openSettings = null, string hubTab = "home", bool hidesSiteMenu = false) {
             InitializeComponent();
             _apiClient = apiClient;
             _userDataFolder = userDataFolder;
             _openSettings = openSettings;
+            _hidesSiteMenu = hidesSiteMenu;
+            _hubPath = hubTab == "home" ? string.Empty : "/" + Uri.EscapeDataString(hubTab);
 
             _browser = new WebView2();
             BrowserHost.Children.Add(_browser);
@@ -117,18 +137,18 @@ namespace GsPlugin.View {
                     }
 
                     if (!string.IsNullOrEmpty(dashboardToken)) {
-                        url = $"https://gamescrobbler.com/dashboard/hub?access_token={Uri.EscapeDataString(dashboardToken)}&theme={theme}";
+                        url = $"https://gamescrobbler.com/dashboard/hub{_hubPath}?access_token={Uri.EscapeDataString(dashboardToken)}&theme={theme}";
                         GsLogger.Info("Dashboard URL built with access_token (install UUID not in URL)");
                     }
                     else {
                         GsLogger.Error("GetDashboardToken failed for a registered install; aborting dashboard navigation");
-                        ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                        ShowErrorMessage(Loc.dashboard_load_failed());
                         return;
                     }
                 }
                 else {
                     GsLogger.Error("NavigateToDashboard called without install token; aborting");
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                    ShowErrorMessage(Loc.dashboard_load_failed());
                     return;
                 }
 
@@ -138,7 +158,7 @@ namespace GsPlugin.View {
 
                 var core = _browser.CoreWebView2;
                 if (core == null) {
-                    ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                    ShowErrorMessage(Loc.dashboard_load_failed());
                     return;
                 }
 
@@ -162,7 +182,7 @@ namespace GsPlugin.View {
 
                 GsLogger.Error("Failed to navigate to dashboard", ex);
                 GsSentry.CaptureException(ex, "Failed to navigate to dashboard");
-                ShowErrorMessage("Failed to load Game Scrobbler dashboard. Please try again later.");
+                ShowErrorMessage(Loc.dashboard_load_failed());
             }
         }
 
@@ -217,7 +237,7 @@ namespace GsPlugin.View {
 
             if (_browser.CoreWebView2 == null) {
                 GsLogger.Error("WebView2 initialization failed: CoreWebView2 is null after initialization");
-                ShowErrorMessage("Failed to load Game Scrobbler dashboard. WebView2 runtime may not be installed.");
+                ShowErrorMessage(Loc.dashboard_webview_missing());
                 return false;
             }
 
@@ -230,6 +250,14 @@ namespace GsPlugin.View {
             settings.IsPasswordAutosaveEnabled = false;
 #endif
             settings.IsStatusBarEnabled = false;
+
+            if (_hidesSiteMenu) {
+                await _browser.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(HideSiteMenuScript);
+                if (CannotLoadHub()) {
+                    ShowOptedOutState();
+                    return false;
+                }
+            }
 
             _webView2Ready = true;
             return true;

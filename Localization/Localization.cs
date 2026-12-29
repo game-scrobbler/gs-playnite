@@ -1,4 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows.Markup;
 using GsPlugin;
 
@@ -29,12 +33,7 @@ public class LocalizedString : MarkupExtension {
 
     public override object ProvideValue(IServiceProvider serviceProvider) {
         if (string.IsNullOrEmpty(_key)) return string.Empty;
-        try {
-            return Loc.Api?.GetLocalizedString(_key) ?? _key;
-        }
-        catch {
-            return _key;
-        }
+        return Loc.GetString(_key);
     }
 }
 
@@ -47,9 +46,73 @@ public class LocalizedString : MarkupExtension {
 public static partial class Loc {
     public static IPlayniteApi Api = null!;
 
-    public static string GetString(string stringId) =>
-        Api?.GetLocalizedString(stringId) ?? stringId;
+    private static readonly Lazy<Dictionary<string, string>> English = new(LoadEnglish);
 
-    public static string GetString(string stringId, params (string name, object value)[] args) =>
-        Api?.GetLocalizedString(stringId, args) ?? stringId;
+    public static string GetString(string stringId) => GetString(stringId, []);
+
+    public static string GetString(string stringId, params (string name, object value)[] args) {
+        if (Api is null) {
+            return stringId;
+        }
+
+        string? text = null;
+        try {
+            text = args.Length == 0 ? Api.GetLocalizedString(stringId) : Api.GetLocalizedString(stringId, args);
+        }
+        catch (Exception) {
+            // The English text below is better than no text.
+        }
+
+        return IsTranslated(text, stringId) ? text! : EnglishText(stringId, args);
+    }
+
+    /// <summary>The language the texts are shown in, such as "de" or "pt-BR".</summary>
+    public static string Language => Api is null ? "en" : language_code();
+
+    /// <summary>The culture for month and day names, so that they match the language of the text around them.</summary>
+    public static CultureInfo Culture {
+        get {
+            var language = CultureInfo.GetCultureInfo(Language);
+            var current = CultureInfo.CurrentCulture;
+            return current.TwoLetterISOLanguageName == language.TwoLetterISOLanguageName ? current : language;
+        }
+    }
+
+    /// <summary>
+    /// Playnite loads only the file of its own language and has no fallback: without that file
+    /// or message it returns a marker instead of a text.
+    /// </summary>
+    internal static bool IsTranslated(string? text, string stringId) =>
+        !string.IsNullOrEmpty(text) && text != $"<!{stringId}!>" && text != "Language not loaded.";
+
+    internal static string EnglishText(string stringId, params (string name, object value)[] args) {
+        if (!English.Value.TryGetValue(stringId, out var text)) {
+            return stringId;
+        }
+
+        return Regex.Replace(text, @"\{\s*\$(\w+)\s*\}", m => {
+            var index = Array.FindIndex(args, a => a.name == m.Groups[1].Value);
+            return index < 0 ? m.Value : Convert.ToString(args[index].value, CultureInfo.CurrentCulture) ?? string.Empty;
+        });
+    }
+
+    private static Dictionary<string, string> LoadEnglish() {
+        try {
+            var folder = Path.GetDirectoryName(typeof(Loc).Assembly.Location) ?? string.Empty;
+            return ParseMessages(File.ReadAllText(Path.Combine(folder, "Localization", "en_US.ftl")));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            return [];
+        }
+    }
+
+    /// <summary>Reads the subset of Fluent the plugin's files use: plain messages, optionally over several indented lines.</summary>
+    internal static Dictionary<string, string> ParseMessages(string file) {
+        var messages = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (Match m in Regex.Matches(file.Replace("\r\n", "\n"), @"^([A-Za-z][\w-]*) *= *(.*(?:\n(?: +.*| *(?=\n+ )))*)", RegexOptions.Multiline)) {
+            messages[m.Groups[1].Value] = Regex.Replace(m.Groups[2].Value, @"\n +", "\n").Trim();
+        }
+
+        return messages;
+    }
 }

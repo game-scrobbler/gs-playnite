@@ -3,6 +3,7 @@ name = "Game Scrobbler"
 author = "GameScrobbler"
 version = "3.0.0"
 module = "GsPlugin.dll"
+icon = "icon.png"
 source_link = "https://github.com/game-scrobbler/gs-playnite"
 
 #help_link = "https://gamescrobbler.com/help"

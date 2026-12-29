@@ -49,6 +49,12 @@ namespace GsPlugin {
 
         /// <summary>App view ID of the dashboard; also the target of "Open Dashboard".</summary>
         private const string DashboardViewId = "gs-dashboard";
+
+        /// <summary>Key of this plugin's data in a theme's GameData and GameDataExists objects.</summary>
+        internal const string ThemeDataId = "GameScrobbler";
+
+        /// <summary>Null when the plugin data could not be read, so no native item is offered.</summary>
+        private GsNativeUi? _nativeUi;
         private GsApiClient _apiClient;
         private GsAccountLinkingService _linkingService;
         private GsUriHandler _uriHandler;
@@ -82,7 +88,11 @@ namespace GsPlugin {
         private readonly SemaphoreSlim _installTokenGate = new SemaphoreSlim(1, 1);
 
         // No-arg constructor required by P11.
-        public GsPlugin() { }
+        public GsPlugin() {
+            // The name themes bind to (GameData.GameScrobbler). Playnite never asks a plugin
+            // without one for GetPluginGameDataPresenter.
+            XamlId = ThemeDataId;
+        }
 
         public override async Task InitializeAsync(InitializeArgs args) {
             PlayniteApi = args.Api;
@@ -155,6 +165,13 @@ namespace GsPlugin {
 
             // Initialize server notification service
             _notificationService = new GsNotificationService(args.Api, _apiClient, GsPluginPlugin.Id);
+
+            _nativeUi = new GsNativeUi(
+                () => PlayniteApi.MainView.SwitchToViewAsync(DashboardViewId),
+                QueueLibrarySync,
+                () => PlayniteApi.MainView.OpenPluginSettingsAsync(GsPluginPlugin.Id),
+                async (gameId) => await _apiClient.GetGameData(gameId),
+                (message) => PlayniteApi.Dialogs.ShowMessageAsync(message, "Game Scrobbler"));
 
             // Run startup sequence asynchronously (non-blocking)
             _ = RunStartupAsync();
@@ -391,7 +408,7 @@ namespace GsPlugin {
         public override AppViewItem? GetAppViewItem(GetAppViewItemsArgs args) {
             if (_dataUnavailable) return null;
             if (args.ViewId == DashboardViewId) {
-                return new GsDashboardView(CreateDashboardSurface());
+                return new GsDashboardView(CreateDashboardSurface);
             }
 
             return null;
@@ -426,88 +443,62 @@ namespace GsPlugin {
             return new GsPluginSettingsHandler(_settings);
         }
 
-        public override ICollection<MenuItemDescriptor>? GetAppMenuItemDescriptors(GetAppMenuItemDescriptorsArgs args) {
-            // Nothing here works without readable plugin data.
-            if (_dataUnavailable) return null;
-            var items = new List<MenuItemDescriptor> {
-                new MenuItemDescriptor("gs-dashboard", Loc.menu_open_dashboard(), "Game Scrobbler")
-            };
-            if (GsDataManager.IsTrackingPaused) {
-                items.Add(new MenuItemDescriptor("gs-settings", Loc.menu_open_settings(), "Game Scrobbler"));
-                return items;
-            }
+        public override ICollection<MenuItemDescriptor>? GetAppMenuItemDescriptors(GetAppMenuItemDescriptorsArgs args)
+            => _nativeUi == null ? null : GsNativeUi.GetAppMenuItemDescriptors();
 
-            items.Add(new MenuItemDescriptor("gs-sync", Loc.menu_sync_library(), "Game Scrobbler"));
-            items.Add(new MenuItemDescriptor("gs-settings", Loc.menu_open_settings(), "Game Scrobbler"));
-            return items;
-        }
+        public override ICollection<MenuItemImpl>? GetAppMenuItems(GetAppMenuItemsArgs args)
+            => _nativeUi?.GetAppMenuItems(args.ItemId);
 
-        public override ICollection<MenuItemImpl>? GetAppMenuItems(GetAppMenuItemsArgs args) {
-            if (args.ItemId == "gs-dashboard") {
-                return [new MenuItemImpl(
-                    Loc.menu_open_dashboard(),
-                    async (_) => await PlayniteApi.MainView.SwitchToViewAsync(DashboardViewId))];
-            }
+        public override ICollection<MenuItemDescriptor> GetGameMenuItemDescriptors(GetGameMenuItemDescriptorsArgs args)
+            => _nativeUi == null ? [] : GsNativeUi.GetGameMenuItemDescriptors();
 
-            if (args.ItemId == "gs-sync") {
-                return [new MenuItemImpl(
-                    Loc.menu_sync_library(),
-                    async (_) => {
-                        try {
-                            var result = await SyncLibraryWithDiffAsync();
-                            string message;
-                            if (result == SyncLibraryResult.Success) {
-                                message = Loc.sync_completed();
-                            }
-                            else if (result == SyncLibraryResult.Skipped) {
-                                message = Loc.sync_up_to_date();
-                            }
-                            else if (result == SyncLibraryResult.Cooldown) {
-                                var expiry = GsDataManager.Data.SyncCooldownExpiresAt
-                                    ?? GsDataManager.Data.LibraryDiffSyncCooldownExpiresAt;
-                                if (expiry.HasValue) {
-                                    var timeLeft = GsTime.FormatRemaining(expiry.Value - DateTime.UtcNow);
-                                    message = Loc.sync_cooldown_format(timeLeft);
-                                }
-                                else {
-                                    message = Loc.sync_cooldown_generic();
-                                }
-                            }
-                            else {
-                                message = Loc.sync_failed();
-                            }
+        public override ICollection<MenuItemImpl>? GetGameMenuItems(GetGameMenuItemsArgs args)
+            => _nativeUi?.GetGameMenuItems(args.ItemId, args.Games);
 
-                            await PlayniteApi.Dialogs.ShowMessageAsync(message, "Game Scrobbler");
-                        }
-                        catch (Exception ex) {
-                            _logger.Error(ex, "Error in Sync Library Now menu action");
-                            GsSentry.CaptureException(ex, "Error in Sync Library Now menu action");
-                            await PlayniteApi.Dialogs.ShowMessageAsync(
-                                Loc.sync_error(), "Game Scrobbler");
-                        }
-                    })];
-            }
+        public override ICollection<SidebarItemDescriptor>? GetSidebarItemDescriptors(GetSidebarItemDescriptorsArgs args)
+            => _nativeUi == null ? null : GsNativeUi.GetSidebarItemDescriptors();
 
-            if (args.ItemId == "gs-settings") {
-                return [new MenuItemImpl(
-                    Loc.menu_open_settings(),
-                    async (_) => await PlayniteApi.MainView.OpenPluginSettingsAsync(GsPluginPlugin.Id))];
-            }
+        public override ICollection<SidebarItem>? GetSidebarItems(GetSidebarItemsArgs args)
+            => _nativeUi?.GetSidebarItems(args.Id, UIIcon.FromFontIcon("f11b", Fonts.NerdFont));
 
-            return null;
+        public override ICollection<SearchItem>? GetGlobalSearchItems(GetGlobalSearchItemsArgs args)
+            => _nativeUi?.GetSearchItems();
+
+        /// <summary>Queues a sync the user asked for as a Playnite background operation.</summary>
+        private void QueueLibrarySync() {
+            PlayniteApi.AddBackgroundOperation(new GsLibrarySyncOperation(
+                SyncLibraryWithDiffAsync,
+                (message) => PlayniteApi.Notifications.Add(new NotificationMessage(
+                    "gs-manual-sync", $"Game Scrobbler: {message}", NotificationSeverity.Info))));
         }
 
         /// <summary>
-        /// The dashboard as an app view. Playnite 11 has no extension sidebar or custom theme
-        /// element, so this one view replaces main's sidebar item, theme control and Extensions
-        /// window, and "Open Dashboard" switches to it instead of opening a dialog.
+        /// Builds the content of the dashboard app view, which <see cref="GsDashboardView"/> asks
+        /// for again whenever a different dashboard has to be shown.
         /// </summary>
-        private System.Windows.Controls.Control CreateDashboardSurface() {
-            return GsDashboardSurface.Create(
-                _apiClient,
-                WebViewUserDataFolder,
-                () => _ = PlayniteApi.MainView.OpenPluginSettingsAsync(GsPluginPlugin.Id)
-                    .LogFaults("Opening settings from the dashboard failed"));
+        private System.Windows.Controls.Control CreateDashboardSurface(GsDashboardKind kind) {
+            void OpenSettings() => _ = PlayniteApi.MainView.OpenPluginSettingsAsync(GsPluginPlugin.Id)
+                .LogFaults("Opening settings from the dashboard failed");
+
+            return kind switch {
+                GsDashboardKind.OptedOut => new OptedOutView(_apiClient, OpenSettings),
+                GsDashboardKind.Native => new GsNativeDashboardView(
+                    new GsHubClient(GetDashboardTokenAsync),
+                    (tab) => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings, tab, hidesSiteMenu: true),
+                    QueueLibrarySync,
+                    OpenSettings,
+                    new GsLocalCovers(() => PlayniteApi.Library.Games, PlayniteApi.Library.GetFullFilePath).Find),
+                _ => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings)
+            };
+        }
+
+        /// <summary>
+        /// The dashboard can be opened before startup has registered the install, or after that
+        /// failed, and requesting a dashboard token needs the install token.
+        /// </summary>
+        private async Task<string?> GetDashboardTokenAsync() {
+            await EnsureInstallTokenReadyAsync();
+            return await _apiClient.GetDashboardToken();
         }
 
         /// <summary>

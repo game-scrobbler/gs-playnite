@@ -174,6 +174,13 @@ Auth via `x-profile-token` header or `profile_token` parameter.
 
 ---
 
+## Choosing a Dashboard
+
+Playnite 11 can show either of two dashboards. Pick one under **Settings → Theme & Dashboard**; an open dashboard switches as soon as you save.
+
+- **Native dashboard** (default): the same tabs drawn with Playnite's own controls, including game pages, lists, the universe map, chat history, sharing and account settings. All data comes from the Game Scrobbler server, so it needs an internet connection; game covers come from your Playnite library when it has them. Signing in to a gaming platform and turning your public page on open the website, and **Web version** shows the web page for any tab.
+- **Web dashboard**: the full Game Scrobbler hub. Needs an internet connection.
+
 ## Theme Integration
 
 Playnite 11 has no custom theme elements, so the embeddable `GameScrobbler_Dashboard` control from the Playnite 10 plugin does not exist in this build. The dashboard is a Playnite 11 app view instead: it appears in the sidebar and opens from **Game Scrobbler → Open Dashboard**. If the user has opted out of data collection, it shows a native "tracking is off" panel with an Opt Back In action instead of the live dashboard.
@@ -181,11 +188,14 @@ Playnite 11 has no custom theme elements, so the embeddable `GameScrobbler_Dashb
 Themes get per-game data rather than the dashboard. For each game Game Scrobbler would sync, the plugin provides a `GsGameDataPresenter` that Playnite exposes on the game presenter, so a theme can render it in its own visual language:
 
 ```xml
-<TextBlock Visibility="{Binding GameDataExists.GsGameDataPresenter}"
-           Text="{Binding GameData.GsGameDataPresenter.Impl.PlaytimeHours}" />
+<!-- In the theme's resources -->
+<BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+<TextBlock Visibility="{Binding GameDataExists.GameScrobbler, Converter={StaticResource BoolToVisibility}}"
+           Text="{Binding GameData.GameScrobbler.PlaytimeHours}" />
 ```
 
-Bindable properties on `Impl`: `HasData`, `IsLoading`, `PlaytimeSeconds`, `PlaytimeHours`, `PlayCount`, `CompletionStatus`, `AchievementsUnlocked`, `AchievementsTotal` and `HasAchievements`. Data loads when the game is shown in the details view, not when the presenter is created, so scrolling a large library does not fetch every game. No presenter is provided while tracking is off, or for games Game Scrobbler does not sync.
+Bindable properties on `GameData.GameScrobbler`: `HasData`, `IsLoading`, `PlaytimeSeconds`, `PlaytimeHours`, `PlayCount`, `CompletionStatus`, `AchievementsUnlocked`, `AchievementsTotal` and `HasAchievements`. Data loads when the game is shown in the details view, not when the presenter is created, so scrolling a large library does not fetch every game. No presenter is provided while tracking is off, or for games Game Scrobbler does not sync.
 
 Finer-grained integration is being scoped in [#74](https://github.com/game-scrobbler/gs-playnite/issues/74). If you build themes, that issue is the place to say which pieces you want.
 
@@ -210,7 +220,7 @@ You can disable achievement sync in `Settings -> Experimental Features -> Sync a
 
 ## Localization
 
-The plugin UI is fully localized. Playnite automatically selects the matching language file based on your system locale.
+The plugin UI is fully localized. Playnite automatically selects the matching language file based on the language set in Playnite. Other languages show English.
 
 | Language | Locale | Contributors |
 | --- | --- | --- |
@@ -221,8 +231,13 @@ The plugin UI is fully localized. Playnite automatically selects the matching la
 | French | `fr_FR` | — |
 | Chinese (Simplified) | `zh_CN` | — |
 | Hindi | `hi_IN` | — |
+| Spanish | `es_ES` | — |
+| Italian | `it_IT` | — |
+| Dutch | `nl_NL` | — |
+| Polish | `pl_PL` | — |
+| Turkish | `tr_TR` | — |
 
-Want to add a language or fix a translation? See [`Localization/`](Localization/) — each file is a standalone XAML resource dictionary with 117 string keys.
+Want to add a language or fix a translation? See [`Localization/`](Localization/) — each file is a [Fluent](https://projectfluent.org/) `.ftl` file with the same keys as `en_US.ftl`.
 
 ---
 
@@ -273,7 +288,7 @@ gs-playnite/
 ├── Models/             — settings, persistent data, compact sync indexes
 ├── Infrastructure/     — logging, telemetry, localization, atomic files
 ├── View/
-├── Localization/       — en_US, ru_RU, pt_BR, de_DE, fr_FR, zh_CN, hi_IN
+├── Localization/       — one .ftl file per language
 └── GsPlugin.Tests/
 ```
 

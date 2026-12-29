@@ -10,12 +10,12 @@ namespace GsPlugin.View {
     /// Exposes this install's Game Scrobbler data for a single game so a theme can
     /// render it in its own visual language.
     ///
-    /// Playnite wraps this in a PluginGameDataPresenterWrapper and exposes it on the
-    /// game presenter's dynamic GameData/GameDataExists objects, so a theme binds
-    /// roughly as:
+    /// Playnite exposes this on the game presenter's dynamic GameData/GameDataExists objects
+    /// under the plugin's XamlId (<see cref="GsPlugin.ThemeDataId"/>), not the class name, and
+    /// returns the presenter itself, so a theme binds as:
     ///
-    ///   Text="{Binding GameData.GsGameDataPresenter.Impl.PlaytimeHours}"
-    ///   Visibility="{Binding GameDataExists.GsGameDataPresenter}"
+    ///   Text="{Binding GameData.GameScrobbler.PlaytimeHours}"
+    ///   Visibility="{Binding GameDataExists.GameScrobbler, Converter={StaticResource BoolToVisibility}}"
     ///
     /// Data is fetched lazily on LoadedInDetailsView rather than in the constructor:
     /// Playnite may construct a presenter per game while scrolling, and issuing an
