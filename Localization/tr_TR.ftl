@@ -65,6 +65,7 @@ show_important_notifications_label = GameScrobbler'dan gelen önemli bildirimler
 privacy_section_title = Gizlilik ayarları
 disable_sentry_label = Hata bildirimini kapat (Sentry)
 disable_posthog_label = Analizleri kapat (PostHog)
+sync_achievements_label = Başarımları eşitle
 disable_scrobbling_label = Oyun etkinliği takibini kapat (scrobbling)
 scrobbling_disabled_warning = Oturum verilerine dayanan özelliklerden yararlanamayacaksın
 
@@ -112,6 +113,7 @@ show_important_notifications_tooltip = Önemli güncellemeler ve duyurular hakk�
 # ── Privacy Tooltips ──
 disable_sentry_tooltip = Eklentiyi geliştirmek için çökme raporu ve tanılama verisi gönderilmesini engeller
 disable_posthog_tooltip = Eklentiyi geliştirmek için kullanım analizi gönderilmesini engeller
+sync_achievements_tooltip = Playnite'in oyunların için içe aktardığı başarımları gönderir. Oturumlar ve oynama süresi her durumda eşitlenir.
 disable_scrobbling_tooltip = Oyun etkinliğinin kaydedilmesini engeller
 opt_back_in_tooltip = Eklentiyi yeniden aç ve eşitlemeyi sürdür
 
@@ -1117,7 +1119,7 @@ hub_social_friend_one = 1 arkadaşın oynuyor
 last_synced_one = Son eşitleme: 1 oyun · { $time }
 hub_search_name = Ada göre ara
 hub_achievements_start = Henüz başarım yok
-hub_achievements_start_hint = Başarımlar SuccessStory veya Playnite Achievements eklentisinden ya da Steam gibi bağlı bir hesaptan gelir.
+hub_achievements_start_hint = Playnite'in içe aktardığı başarımlardan veya Steam gibi bağlı bir hesaptan gelirler.
 hub_reason_playing = Şu anda oynuyorsun
 hub_reason_unfinished = Başlandı ama bitmedi
 hub_reason_priority = Öncelik: { $priority }

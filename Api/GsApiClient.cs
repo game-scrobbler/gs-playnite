@@ -644,11 +644,7 @@ namespace GsPlugin.Api {
                 sentry_disabled = data?.Flags?.Contains("no-sentry") ?? false,
                 posthog_disabled = data?.Flags?.Contains("no-posthog") ?? false,
                 new_dashboard = data?.NewDashboardExperience ?? false,
-
-                // Achievement sync is not wired up on Playnite 11 (no P11-compatible
-                // SuccessStory / Playnite Achievements addon yet), so this is always false.
-                // The field stays in the payload to keep the dashboard context shape stable.
-                sync_achievements = false,
+                sync_achievements = data?.SyncAchievements ?? true,
             };
 
             var tokenRes = await SendAndParseAsync<DashboardTokenRes>(

@@ -294,6 +294,13 @@ public static partial class Loc
         return GetString("disable_posthog_label");
     }
     /// <summary>
+    /// Sync achievements
+    /// </summary>
+    public static string sync_achievements_label()
+    {
+        return GetString("sync_achievements_label");
+    }
+    /// <summary>
     /// Disable game activity tracking (Scrobbling)
     /// </summary>
     public static string disable_scrobbling_label()
@@ -523,6 +530,13 @@ public static partial class Loc
     public static string disable_posthog_tooltip()
     {
         return GetString("disable_posthog_tooltip");
+    }
+    /// <summary>
+    /// Sends the achievements Playnite has imported for your games. Your sessions and playtime sync either way.
+    /// </summary>
+    public static string sync_achievements_tooltip()
+    {
+        return GetString("sync_achievements_tooltip");
     }
     /// <summary>
     /// Prevents scrobbling of your game playing activity
@@ -7305,7 +7319,7 @@ public static partial class Loc
         return GetString("hub_achievements_start");
     }
     /// <summary>
-    /// They come from the SuccessStory or Playnite Achievements add-on, or from a connected account such as Steam.
+    /// They come from the achievements Playnite has imported, or from a connected account such as Steam.
     /// </summary>
     public static string hub_achievements_start_hint()
     {
@@ -7685,6 +7699,10 @@ public static partial class LocId
     /// </summary>
     public const string disable_posthog_label = "disable_posthog_label";
     /// <summary>
+    /// Sync achievements
+    /// </summary>
+    public const string sync_achievements_label = "sync_achievements_label";
+    /// <summary>
     /// Disable game activity tracking (Scrobbling)
     /// </summary>
     public const string disable_scrobbling_label = "disable_scrobbling_label";
@@ -7816,6 +7834,10 @@ public static partial class LocId
     /// Prevents sending anonymous usage analytics to help improve the plugin
     /// </summary>
     public const string disable_posthog_tooltip = "disable_posthog_tooltip";
+    /// <summary>
+    /// Sends the achievements Playnite has imported for your games. Your sessions and playtime sync either way.
+    /// </summary>
+    public const string sync_achievements_tooltip = "sync_achievements_tooltip";
     /// <summary>
     /// Prevents scrobbling of your game playing activity
     /// </summary>
@@ -11696,7 +11718,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_achievements_start = "hub_achievements_start";
     /// <summary>
-    /// They come from the SuccessStory or Playnite Achievements add-on, or from a connected account such as Steam.
+    /// They come from the achievements Playnite has imported, or from a connected account such as Steam.
     /// </summary>
     public const string hub_achievements_start_hint = "hub_achievements_start_hint";
     /// <summary>

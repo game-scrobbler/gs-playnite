@@ -64,6 +64,7 @@ show_important_notifications_label = GameScrobbler से महत्वपू�
 privacy_section_title = गोपनीयता नियंत्रण
 disable_sentry_label = त्रुटि रिपोर्टिंग अक्षम करें (Sentry)
 disable_posthog_label = एनालिटिक्स अक्षम करें (PostHog)
+sync_achievements_label = अचीवमेंट सिंक करें
 disable_scrobbling_label = गेम एक्टिविटी ट्रैकिंग अक्षम करें (Scrobbling)
 scrobbling_disabled_warning = सत्र डेटा पर निर्भर सुविधाएँ उपलब्ध नहीं होंगी
 
@@ -111,6 +112,7 @@ show_important_notifications_tooltip = महत्वपूर्ण अपड�
 # ── Privacy Tooltips ──
 disable_sentry_tooltip = क्रैश रिपोर्ट और डायग्नोस्टिक डेटा भेजने से रोकता है
 disable_posthog_tooltip = उपयोग एनालिटिक्स भेजने से रोकता है
+sync_achievements_tooltip = Playnite ने आपके गेम के लिए जो अचीवमेंट इम्पोर्ट किए हैं, उन्हें भेजता है। सेशन और खेलने का समय हर हाल में सिंक होते हैं।
 disable_scrobbling_tooltip = आपकी गेम एक्टिविटी की ट्रैकिंग रोकता है
 opt_back_in_tooltip = प्लगइन फिर से सक्षम करें और सिंक फिर से शुरू करें
 
@@ -1116,7 +1118,7 @@ hub_social_friend_one = 1 दोस्त इसे खेलता है
 last_synced_one = अंतिम सिंक: 1 गेम · { $time }
 hub_search_name = नाम से खोजें
 hub_achievements_start = अभी कोई उपलब्धि नहीं
-hub_achievements_start_hint = ये SuccessStory या Playnite Achievements ऐड-ऑन से, या Steam जैसे कनेक्ट किए गए खाते से आती हैं।
+hub_achievements_start_hint = ये Playnite द्वारा इम्पोर्ट किए गए अचीवमेंट से या Steam जैसे कनेक्ट किए गए खाते से आते हैं।
 hub_reason_playing = अभी खेल रहे हैं
 hub_reason_unfinished = शुरू किया, पर पूरा नहीं
 hub_reason_priority = प्राथमिकता { $priority }

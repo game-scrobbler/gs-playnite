@@ -37,6 +37,7 @@ GsPlugin.cs              — Entry point (namespace: GsPlugin); extends Plugin (
 │
 ├── Services/            — namespace: GsPlugin.Services
 │   ├── GsScrobblingService.cs       — Game session tracking and library sync
+│   ├── GsAchievementReader.cs — Reads the achievements Playnite 11 stores in its library
 │   ├── GsAllowedPlugins.cs          — Library-source allowlist (ids + source aliases)
 │   ├── GsAccountLinkingService.cs   — Account linking operations
 │   ├── GsNotificationService.cs      — Server notification fetch and display
@@ -169,7 +170,7 @@ GsPlugin (entry point, IDisposable)
 - Pending scrobble flush is fire-and-forget so library sync starts immediately; the periodic timer catches remaining items.
 - First-run detection: when `LastSyncAt` is null and `InstallToken` is empty, progress notifications guide the user through initial setup.
 - `startup_completed` PostHog event captures elapsed time and sync result for startup performance tracking.
-- Achievement sync (`SyncAchievementsWithDiffAsync`) has been removed from the startup flow; it will be re-added once SuccessStory and Playnite Achievements release P11-compatible versions.
+- The startup sync covers the library and then achievements, see **Achievements**.
 
 ### Allowed Library Sources
 - `GsAllowedPlugins.IsAllowed(Game)` is the single predicate for deciding whether a Playnite game can sync, scrobble, contribute achievement counts, or get a theme presenter. Never test `AllowedPluginIds` directly.
@@ -206,25 +207,16 @@ GsPlugin (entry point, IDisposable)
 - `SidebarItemPopup` caches its menu by default; `CacheMenuItems = false` keeps "Sync" from outliving an opt-out.
 - "Sync Library Now" queues a `GsLibrarySyncOperation` (`BackgroundOperation`). `StartAsync` must return once the work has started, Playnite does no error handling for the work, and `StopAsync` waits for the upload because it cannot be recalled. Automatic syncs do not use it.
 
-### Achievements (removed on this branch)
-SuccessStory and Playnite Achievements have not shipped P11-compatible versions, so there is no
-way to read achievement data on Playnite 11. The provider implementations, the aggregator and the
-`IAchievementProvider` interface are all deleted here; do not reintroduce them speculatively.
+### Achievements
+Playnite 11 stores achievements itself (`Library.GameAchievements`), filled by whichever library plugin supports them. No addon is involved, so the Playnite 10 provider classes and aggregator have no counterpart here.
 
-What deliberately stays, so re-wiring is a small change rather than a re-port:
-- `IGsApiClient`/`GsApiClient` keep every achievement endpoint (`SyncAchievementsFull`/`Diff` and the
-  v4 `SyncAchievementsFullBegin`/`Chunk`/`Commit`/`Abort` pair).
-- `GsSyncHashIndex` keeps its achievement half (`ReplaceAchievementIndex`, `ApplyAchievementDiff`,
-  `HasAchievementsBaseline`), including the legacy-snapshot migration, and `GsData.LastAchievementHash`
-  is still cleared with the rest of the identity-bound state.
-- `GsHashUtils.ComputeAchievementHash` and the achievement fingerprint recipes are untouched.
-- `GameSyncDto.achievement_count_unlocked` / `_total` are still sent, always null. They are part of
-  the library hash recipe, so dropping them would change every library digest; leaving them
-  null serializes as empty and keeps the digest identical to what the server recomputes.
-
-`GsScrobblingService` has no `SyncAchievementsFullAsync`/`SyncAchievementsDiffAsync`, and the startup
-flow and settings UI have no achievement step or toggle. The dashboard-token context still carries
-`sync_achievements`, hard-coded false, to keep that payload shape stable.
+- `GsAchievementReader.ReadAll()` is the only reader. Playnite does not cache this collection: one enumeration loads all of it from SQLite, so read it once per sync and never per game. `null` means the read failed and must never be treated as "no achievements", which would delete them on the server.
+- Unlocked means `UnlockDate` has a value (Playnite's own UI uses the same rule). `Rarity` is a percentage and 0 means unknown, sent as null. Entries sharing a name within a game are merged, because the server identifies achievements by name.
+- `GsScrobblingService.SyncAchievementsAsync` picks the full or the diff upload. `GsPlugin.SyncLibraryAndAchievementsAsync` is its only caller, and every trigger goes through it: library first, then achievements, one run at a time. The server drops achievements of games it does not have, so nothing may send them before the library upload is processed. A library job that outlasts the poll is checked again first; until it is done the result is `Deferred`.
+- A run that is `Deferred`, or asked for while another is running, sets `_syncOwed`, and the five-minute timer repeats it.
+- Playnite imports achievements in an operation that starts *after* `OnLibraryUpdateFinishedAsync`, and again after a game exits. `OnGameAchievementCollectionChange` therefore schedules a sync once changes have stopped for 30 seconds. Do not rely on the library callback for new unlocks.
+- The library payload carries the unlocked and total counts, which are part of the library hash. They are null for games without achievements, when the setting is off and when the read failed.
+- The `SyncAchievements` setting (default on) turns all of this off and is passed on in the dashboard-token context.
 
 ### Settings UI & Localization
 - All user-facing strings use Project Fluent (`.ftl`) localization via `Loc.*()` typed methods generated into `Localization/Localization.g.cs`.
@@ -244,12 +236,12 @@ flow and settings UI have no achievement step or toggle. The dashboard-token con
 
 ### Test Project
 - **GsPlugin.Tests/** — xUnit test project (SDK-style .csproj, `net10.0-windows` — must match the main project's TFM because it references it)
-- Test classes: `AccountLinkingConcurrencyTests`, `AccountLinkingResponseTests`, `CultureInvarianceTests`, `ExpectedLinkingRejectionTests`, `GsAllowedPluginsTests`, `GsApiClientHttpTests`, `GsApiClientValidationTests`, `GsAtomicFileRetryTests`, `GsCircuitBreakerTests`, `GsDataManagerTests`, `GsDataRecoveryTests`, `GsDashboardTests`, `GsDataTests`, `GsFlushAndPairingTests`, `GsGameDataPresenterTests`, `GsHubClientTests`, `GsMetadataHashTests`, `GsNativeUiTests`, `GsOptBackInTests`, `GsPendingScrobbleStateTests`, `GsPluginSettingsViewModelTests`, `GsScrobblingServiceHashTests`, `GsScrobblingServiceReliabilityTests`, `GsSelfContainedFinishTests`, `GsSyncHashIndexTests`, `GsTelemetryTests`, `GsTimeTests`, `GsV4ChunkedSyncClientTests`, `HashContractTests`, `LinkingResultTests`, `LocalizationKeyParityTests`, `TranslatedTextTests`, `ScrobbleStartFailureTests`, `ValidateTokenTests`. Class names, not file names: `GsSyncHashIndexTests.cs` holds both `GsSyncHashIndexTests` (migration, fingerprint, clearing) and `GsV4ChunkedSyncClientTests` (the v4 begin/chunk/commit/abort driver and its failure rendering), and `AccountLinkingResponseTests.cs` holds both `AccountLinkingResponseTests` and `ExpectedLinkingRejectionTests`. main's achievement-provider and assembly-resolve test classes do not exist here.
+- Test classes: `AccountLinkingConcurrencyTests`, `AccountLinkingResponseTests`, `CultureInvarianceTests`, `ExpectedLinkingRejectionTests`, `GsAchievementSyncTests`, `GsAllowedPluginsTests`, `GsApiClientHttpTests`, `GsApiClientValidationTests`, `GsAtomicFileRetryTests`, `GsCircuitBreakerTests`, `GsDataManagerTests`, `GsDataRecoveryTests`, `GsDashboardTests`, `GsDataTests`, `GsFlushAndPairingTests`, `GsGameDataPresenterTests`, `GsHubClientTests`, `GsMetadataHashTests`, `GsNativeUiTests`, `GsOptBackInTests`, `GsPendingScrobbleStateTests`, `GsPluginSettingsViewModelTests`, `GsScrobblingServiceHashTests`, `GsScrobblingServiceReliabilityTests`, `GsSelfContainedFinishTests`, `GsSyncHashIndexTests`, `GsTelemetryTests`, `GsTimeTests`, `GsV4ChunkedSyncClientTests`, `HashContractTests`, `LinkingResultTests`, `LocalizationKeyParityTests`, `TranslatedTextTests`, `ScrobbleStartFailureTests`, `ValidateTokenTests`. Class names, not file names: `GsSyncHashIndexTests.cs` holds both `GsSyncHashIndexTests` (migration, fingerprint, clearing) and `GsV4ChunkedSyncClientTests` (the v4 begin/chunk/commit/abort driver and its failure rendering), and `AccountLinkingResponseTests.cs` holds both `AccountLinkingResponseTests` and `ExpectedLinkingRejectionTests`. main's achievement-provider and assembly-resolve test classes do not exist here.
 - **Parallelization is already disabled** assembly-wide (`[assembly: CollectionBehavior(DisableTestParallelization = true)]` in `GsPlugin.Tests/AssemblyInfo.cs`), and the classes that mutate the static singletons additionally share the `StaticManagerTests` collection (`DisableParallelization = true`). Tests run sequentially, so a flake is not a race between collections.
 - A flake that lands on a *different, unrelated* test each full run, and passes when that test is run alone, is environmental rather than ordering: the suite's thousands of real disk writes mean any assertion about persisted state can lose a race with an antivirus or indexer scan. That was the cause of exactly this symptom on main, fixed by widening the `GsAtomicFile` retry budget. Do not chase it by relaxing assertions.
 - `Loc.*()` returns the Fluent message id when `Loc.Api` is null, which it always is in tests. A test of a method that returns localized text asserts the `LocId.*` it maps to (see `GsOptBackInTests.MessageFor_MapsEachOutcome`), not English.
 - `TempPluginDir` is the shared temp-directory fixture (`Create`, `CreateWithDataManager`, `CreateWithHashIndex`, `CreateWithDataManagerAndHashIndex`). Use it instead of hand-rolling `Path.GetTempPath()` setup so directories are always cleaned up. The factory variants exist because `GsDataManager` and `GsSyncHashIndex` are static singletons and several tests deliberately depend on ambient identity generation rather than re-initializing.
-- Achievement provider tests (`AchievementProviderTests`, `SuccessStoryFileReaderTests`, `PlayniteAchievementsSqliteTests`) and `GsAssemblyIdentityTests` do not exist on this branch: achievement sync and the AssemblyResolve shim are both removed for P11.
+- Achievement provider tests (`AchievementProviderTests`, `SuccessStoryFileReaderTests`, `PlayniteAchievementsSqliteTests`) and `GsAssemblyIdentityTests` do not exist on this branch: Playnite 11 has its own achievement storage (`GsAchievementSyncTests` covers it) and needs no AssemblyResolve shim.
 - `GsDataManagerTests` and `GsDataTests` include coverage for install-token persistence, `IdentityGeneration`, `RotateInstallId()`, `SetInstallTokenIfActive()`, `InstallIdForBody`, opt-out token clearing, and `RecordShownNotifications()`/`GetShownNotificationIds()` thread-safe notification state.
 - `InternalsVisibleTo` is declared via `<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">` in an `<ItemGroup>` in `GsPlugin.csproj` — **not** via `<PropertyGroup>` (which does not work for SDK-style projects).
 

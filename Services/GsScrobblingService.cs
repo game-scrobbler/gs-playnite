@@ -22,6 +22,7 @@ namespace GsPlugin.Services {
         private readonly IGsApiClient _apiClient;
         private readonly GsIntegrationAccountReader _integrationAccountReader;
         private readonly ILibraryApi _libraryApi;
+        private readonly GsAchievementReader? _achievementReader;
 
         /// <summary>
         /// Per-game mutual exclusion plus the count of handlers currently holding it. The count
@@ -56,13 +57,16 @@ namespace GsPlugin.Services {
         /// </summary>
         /// <param name="apiClient">The API client for communicating with the GameScrobbler service.</param>
         /// <param name="integrationAccountReader">Reader for extracting integration account identities from library plugin configs.</param>
-        /// <param name="libraryApi">Playnite library API for resolving game metadata IDs to names.</param>
         /// <param name="libraryApi">
         /// Playnite's library collections, used to resolve the name behind a Game's *Id fields.
         /// Only the game-mapping paths need it, so tests that drive already-built DTOs through
         /// the upload paths may pass null rather than standing up the whole interface.
         /// </param>
-        public GsScrobblingService(IGsApiClient apiClient, GsIntegrationAccountReader? integrationAccountReader, ILibraryApi? libraryApi) {
+        /// <param name="achievementReader">Reads Playnite's stored achievements; null sends none.</param>
+        public GsScrobblingService(
+            IGsApiClient apiClient, GsIntegrationAccountReader? integrationAccountReader, ILibraryApi? libraryApi,
+            GsAchievementReader? achievementReader = null) {
+            _achievementReader = achievementReader;
             _apiClient = apiClient ?? throw new ArgumentNullException(nameof(apiClient));
             _integrationAccountReader = integrationAccountReader;
             _libraryApi = libraryApi!;
@@ -458,7 +462,7 @@ namespace GsPlugin.Services {
         /// <summary>
         /// Maps a Playnite Game to the API DTO. Shared by all sync paths.
         /// </summary>
-        private GameSyncDto MapGameToDto(Game g) {
+        private GameSyncDto MapGameToDto(Game g, List<AchievementItemDto>? achievements) {
             return new GameSyncDto {
                 game_id = g.LibraryGameId,
                 plugin_id = g.LibraryId,
@@ -473,18 +477,14 @@ namespace GsPlugin.Services {
                     ? _libraryApi.CompletionStatuses.Get(g.CompletionStatusId)?.Name
                     : null,
 
-                // Achievement counts stay null on P11: no P11-compatible achievement addon
-                // exists yet, so nothing reads them. They remain part of the hashed payload
-                // (as empty) so the digest keeps the shape the contract requires.
-                achievement_count_unlocked = null,
-                achievement_count_total = null,
+                // Null, not 0, for a game without achievements or when they were not read.
+                achievement_count_unlocked = achievements?.Count(a => a.is_unlocked),
+                achievement_count_total = achievements?.Count,
                 user_score = g.UserScore,
                 date_added = g.AddedDate?.UtcDateTime,
                 is_favorite = g.Favorite,
                 is_hidden = g.Hidden,
-                source_name = g.SourceId != null
-                    ? _libraryApi.Sources.Get(g.SourceId)?.Name
-                    : null,
+                source_name = ResolveSourceName(g),
                 modified = g.ModifiedDate?.UtcDateTime
             };
         }
@@ -880,6 +880,7 @@ namespace GsPlugin.Services {
         /// <param name="persistIndex">Writes the per-item hash index; returns false if the save failed.</param>
         /// <param name="persistHashes">Writes the global hash and sync bookkeeping into <see cref="GsData"/>.</param>
         /// <param name="queuedDetail">Optional detail appended to the "queued successfully" log line.</param>
+        /// <param name="isLibrary">Whether achievements have to wait for this job, see <see cref="SyncAchievementsAsync"/>.</param>
         private async Task<SyncLibraryResult> CommitSyncBaselineAsync(
             string label,
             string queueId,
@@ -887,12 +888,20 @@ namespace GsPlugin.Services {
             int expectedGeneration,
             Func<bool> persistIndex,
             Action<GsData> persistHashes,
-            string queuedDetail = null) {
+            string queuedDetail = null,
+            bool isLibrary = false) {
             // == false, not != true. Only a status the server actually disowned (failed/partial)
             // blocks the baseline; an unconfirmed-but-admitted job keeps it, because refusing to
             // advance on a slow job is a permanent full re-upload every launch.
-            if (await TryConfirmQueueCompletionAsync(label, queueId) == false) {
+            var completed = await TryConfirmQueueCompletionAsync(label, queueId);
+            if (completed == false) {
                 return SyncLibraryResult.Error;
+            }
+
+            if (isLibrary) {
+                _unconfirmedLibraryJob = completed == null
+                    ? (queueId, DateTime.UtcNow, expectedGeneration)
+                    : null;
             }
 
             _logger.Info(string.IsNullOrEmpty(queuedDetail)
@@ -968,7 +977,7 @@ namespace GsPlugin.Services {
                 }
 
                 if (response.status == "skipped" && response.reason != null && response.reason.StartsWith("cooldown_")) {
-                    HandleCooldownResponse(response);
+                    HandleCooldownResponse(response, (d, expiresAt) => d.SyncCooldownExpiresAt = expiresAt);
                     return SyncLibraryResult.Cooldown;
                 }
 
@@ -985,7 +994,7 @@ namespace GsPlugin.Services {
                             d.LastIntegrationAccountsHash = accountsHash;
                             d.SyncCooldownExpiresAt = null;
                         },
-                        queuedDetail: $"{libCount} games");
+                        queuedDetail: $"{libCount} games", isLibrary: true);
                 }
 
                 _logger.Error($"Unexpected response from full library sync: status={response.status}");
@@ -999,28 +1008,34 @@ namespace GsPlugin.Services {
         }
 
         /// <summary>
+        /// Snapshots the live Playnite collection to avoid "Collection was modified" if Playnite
+        /// updates its database concurrently (e.g. metadata download or library import).
+        /// </summary>
+        private static List<Game> SnapshotGames(IEnumerable<Game> games) {
+            try {
+                return games.ToList();
+            }
+            catch (InvalidOperationException ex) {
+                _logger.Warn(ex, "Database collection modified during snapshot — retrying once");
+                return games.ToList();
+            }
+        }
+
+        /// <summary>
         /// Builds the filtered DTO list from Playnite games on a background thread.
         /// Shared by full and diff sync paths.
         /// </summary>
         private async Task<(List<GameSyncDto> library, string libraryHash, int totalCount, int filteredCount)>
             BuildLibraryDtosAsync(IEnumerable<Game> playniteDatabaseGames) {
-            // Snapshot the live Playnite collection to avoid "Collection was modified" if Playnite
-            // updates its database concurrently (e.g. metadata download or library import).
-            List<Game> allGames;
-            try {
-                allGames = playniteDatabaseGames.ToList();
-            }
-            catch (InvalidOperationException ex) {
-                _logger.Warn(ex, "Database collection modified during snapshot — retrying once");
-                allGames = playniteDatabaseGames.ToList();
-            }
+            var allGames = SnapshotGames(playniteDatabaseGames);
 
             var (library, libraryHash, filteredCount) = await Task.Run(() => {
                 var filtered = allGames
                     .Where(GsAllowedPlugins.IsAllowed)
                     .ToList();
 
-                var dtos = filtered.Select(g => MapGameToDto(g)).ToList();
+                var achievements = GsDataManager.Data.SyncAchievements ? _achievementReader?.ReadAll() : null;
+                var dtos = filtered.Select(g => MapGameToDto(g, achievements?.GetValueOrDefault(g.Id))).ToList();
 
                 return (dtos, GsHashUtils.ComputeLibraryHash(dtos), allGames.Count - filtered.Count);
             });
@@ -1140,7 +1155,7 @@ namespace GsPlugin.Services {
                 }
 
                 if (response.status == "skipped" && response.reason != null && response.reason.StartsWith("cooldown_")) {
-                    HandleCooldownResponse(response, isDiffSync: true);
+                    HandleCooldownResponse(response, (d, expiresAt) => d.LibraryDiffSyncCooldownExpiresAt = expiresAt);
                     return SyncLibraryResult.Cooldown;
                 }
 
@@ -1160,7 +1175,7 @@ namespace GsPlugin.Services {
                             d.LastLibraryHash = libraryHash;
                             d.LastIntegrationAccountsHash = accountsHash;
                             d.LibraryDiffSyncCooldownExpiresAt = null;
-                        });
+                        }, isLibrary: true);
                 }
 
                 _logger.Error($"Unexpected response from library diff sync: status={response.status}");
@@ -1173,14 +1188,203 @@ namespace GsPlugin.Services {
             }
         }
 
-        // SyncAchievementsFullAsync removed — will be re-added after SuccessStory/PlayniteAchievements v11 releases.
+        /// <summary>
+        /// Reads the achievements of the synced games, in the shape both upload paths send. Games
+        /// without achievements are left out. Null when the data could not be read.
+        /// </summary>
+        private async Task<List<GameAchievementsDto>?> BuildAchievementDtosAsync(List<Game> games) {
+            return await Task.Run(() => {
+                var achievements = _achievementReader?.ReadAll();
+                if (achievements == null) return null;
 
-        // SyncAchievementsDiffAsync removed — will be re-added after SuccessStory/PlayniteAchievements v11 releases.
+                return games
+                    .Where(g => achievements.ContainsKey(g.Id))
+                    .Select(g => MapAchievementsToDto(g, achievements[g.Id]))
+                    .ToList();
+            });
+        }
+
+        private GameAchievementsDto MapAchievementsToDto(Game g, List<AchievementItemDto> achievements) =>
+            new GameAchievementsDto {
+                playnite_id = g.Id,
+                game_id = g.LibraryGameId,
+                plugin_id = g.LibraryId,
+                source_name = ResolveSourceName(g),
+                achievements = achievements
+            };
 
         /// <summary>
-        /// Parses cooldown info from an AsyncQueuedResponse and persists it to the appropriate field.
+        /// Sends the achievements of all synced games: only the changed games when the server has
+        /// a baseline, everything otherwise.
         /// </summary>
-        private static void HandleCooldownResponse(AsyncQueuedResponse response, bool isDiffSync = false) {
+        /// <remarks>
+        /// Call it after a library sync that did not fail, and do not let another one start until
+        /// it returns. The server drops achievements of games it does not have yet, so they must
+        /// not overtake the library upload that adds those games.
+        /// </remarks>
+        public async Task<SyncLibraryResult> SyncAchievementsAsync(IEnumerable<Game> playniteDatabaseGames) {
+            try {
+                if (GsDataManager.IsTrackingPaused || !GsDataManager.Data.SyncAchievements) {
+                    return SyncLibraryResult.Skipped;
+                }
+
+                var installId = GsDataManager.Data.InstallID;
+                var generation = GsDataManager.Data.IdentityGeneration;
+
+                if (GsDataManager.Data.AchievementSyncCooldownExpiresAt > DateTime.UtcNow) {
+                    _logger.Info("Achievement sync skipped: cooldown active until "
+                        + $"{GsDataManager.Data.AchievementSyncCooldownExpiresAt:O}");
+                    return SyncLibraryResult.Cooldown;
+                }
+
+                if (!await IsLibraryJobSettledAsync(installId, generation)) return SyncLibraryResult.Deferred;
+
+                var allowed = SnapshotGames(playniteDatabaseGames).Where(GsAllowedPlugins.IsAllowed).ToList();
+                var games = await BuildAchievementDtosAsync(allowed);
+
+                // Nothing is sent, because leaving out games would delete their achievements.
+                if (games == null) return SyncLibraryResult.Deferred;
+                if (!IsCurrentIdentity(installId, generation)) return SyncLibraryResult.Error;
+
+                var achievementHash = GsHashUtils.ComputeAchievementHash(games);
+                if (!GsSyncHashIndex.HasAchievementsBaseline) {
+                    return await SendAllAchievementsAsync(games, achievementHash, installId, generation);
+                }
+
+                return await SendChangedAchievementsAsync(allowed, games, achievementHash, installId, generation);
+            }
+            catch (Exception ex) {
+                _logger.Error(ex, "Error in SyncAchievementsAsync");
+                GsSentry.CaptureException(ex, "SyncAchievementsAsync: unexpected exception");
+                return SyncLibraryResult.Error;
+            }
+        }
+
+        private async Task<SyncLibraryResult> SendAllAchievementsAsync(
+            List<GameAchievementsDto> games, string achievementHash, string installId, int generation) {
+            // Nothing to upload for an install that never synced any. With an earlier baseline the
+            // empty list has to go to the server instead, which still holds the old achievements.
+            if (games.Count == 0 && string.IsNullOrEmpty(GsDataManager.Data.LastAchievementHash)) {
+                _logger.Info("No games with achievements found; saving an empty baseline.");
+                var baselineSaved = false;
+                var committed = GsDataManager.TryMutateIfActiveIdentity(installId, generation, d => {
+                    baselineSaved = GsSyncHashIndex.ReplaceAchievementIndex(new Dictionary<string, string>());
+                    if (baselineSaved) d.LastAchievementHash = achievementHash;
+                });
+                return committed && baselineSaved ? SyncLibraryResult.Skipped : SyncLibraryResult.Error;
+            }
+
+            if (GsDataManager.IsTrackingPaused) return SyncLibraryResult.Skipped;
+            _logger.Info($"Sending all achievements of {games.Count} games (v4 chunked).");
+            var response = await UploadAchievementsFullChunkedAsync(games, achievementHash);
+
+            return await FinishAchievementUploadAsync(
+                "Full achievements sync", response, achievementHash, installId, generation,
+                () => GsSyncHashIndex.ReplaceAchievementIndex(BuildAchievementFingerprints(games)));
+        }
+
+        private async Task<SyncLibraryResult> SendChangedAchievementsAsync(
+            List<Game> allowed, List<GameAchievementsDto> games, string achievementHash,
+            string installId, int generation) {
+            var known = GsSyncHashIndex.GetAchievementFingerprints();
+            var current = BuildAchievementFingerprints(games);
+            var changed = games
+                .Where(g => !known.TryGetValue(g.playnite_id, out var previous) || previous != current[g.playnite_id])
+                .ToList();
+            var changedFingerprints = changed.ToDictionary(g => g.playnite_id, g => current[g.playnite_id]);
+            var cleared = known.Keys.Where(id => !current.ContainsKey(id)).ToList();
+
+            if (changed.Count == 0 && cleared.Count == 0) {
+                _logger.Info("Achievements are unchanged since the last sync.");
+                return SyncLibraryResult.Skipped;
+            }
+
+            _logger.Info($"Achievement diff: {changed.Count} changed, {cleared.Count} cleared games.");
+            var allowedById = allowed.ToDictionary(g => g.Id);
+            changed.AddRange(cleared.Select(id => allowedById.TryGetValue(id, out var game)
+                ? MapAchievementsToDto(game, new List<AchievementItemDto>())
+                : new GameAchievementsDto { playnite_id = id, achievements = new List<AchievementItemDto>() }));
+
+            if (GsDataManager.IsTrackingPaused) return SyncLibraryResult.Skipped;
+            var response = await _apiClient.SyncAchievementsDiff(new AchievementsDiffSyncReq {
+                user_id = GsDataManager.InstallIdForBody,
+                changed = changed,
+                base_snapshot_hash = GsDataManager.Data.LastAchievementHash ?? "",
+                result_snapshot_hash = achievementHash
+            });
+
+            if (response?.status == "force-full-sync" && IsCurrentIdentity(installId, generation)) {
+                _logger.Info($"Server requested full achievement sync (reason: {response.reason}).");
+
+                // The hash stays: it records that the server holds achievements, so that an empty
+                // list is sent rather than only saved here.
+                GsSyncHashIndex.ClearAchievementIndex();
+                return await SendAllAchievementsAsync(games, achievementHash, installId, generation);
+            }
+
+            return await FinishAchievementUploadAsync(
+                "Achievement diff sync", response, achievementHash, installId, generation,
+                () => GsSyncHashIndex.ApplyAchievementDiff(changedFingerprints, cleared));
+        }
+
+        private async Task<SyncLibraryResult> FinishAchievementUploadAsync(
+            string label, AsyncQueuedResponse? response, string achievementHash,
+            string installId, int generation, Func<bool> persistIndex) {
+            if (!IsCurrentIdentity(installId, generation)) return SyncLibraryResult.Error;
+            if (response?.status == "skipped" && response.reason?.StartsWith("cooldown_") == true) {
+                HandleCooldownResponse(response, (d, expiresAt) => d.AchievementSyncCooldownExpiresAt = expiresAt);
+                return SyncLibraryResult.Cooldown;
+            }
+
+            if (response == null || !response.success || response.status != "queued") {
+                _logger.Error($"{label} was not accepted: status={response?.status ?? "(no response)"}");
+                return SyncLibraryResult.Error;
+            }
+
+            return await CommitSyncBaselineAsync(label, response.queueId, installId, generation, persistIndex, d => {
+                d.LastAchievementHash = achievementHash;
+                d.AchievementSyncCooldownExpiresAt = null;
+            });
+        }
+
+        /// <summary>
+        /// How long a library job can stay unconfirmed before achievements stop waiting for it.
+        /// </summary>
+        internal TimeSpan LibraryJobWaitLimit { get; set; } = TimeSpan.FromHours(1);
+
+        /// <summary>
+        /// The library job this process sent that the server has not reported as finished, or null.
+        /// Kept in memory only: by the next launch the job is long done.
+        /// </summary>
+        private (string queueId, DateTime sentAt, int generation)? _unconfirmedLibraryJob;
+
+        /// <summary>
+        /// Whether the server has finished the last library upload. A job that turns out to have
+        /// failed discards the baseline saved for it, so the next library sync sends everything.
+        /// </summary>
+        private async Task<bool> IsLibraryJobSettledAsync(string installId, int generation) {
+            if (_unconfirmedLibraryJob is not { } job || job.generation != generation) return true;
+
+            var completed = await TryConfirmQueueCompletionAsync("Library job", job.queueId);
+            if (completed == null && DateTime.UtcNow - job.sentAt < LibraryJobWaitLimit) {
+                _logger.Info("Achievement sync deferred: the library upload is still being processed.");
+                return false;
+            }
+
+            _unconfirmedLibraryJob = null;
+            if (completed != false) return true;
+
+            GsDataManager.TryMutateIfActiveIdentity(installId, generation, d => {
+                GsSyncHashIndex.ClearLibraryIndex();
+                d.LastLibraryHash = null;
+            });
+            return false;
+        }
+
+        /// <summary>
+        /// Parses cooldown info from an AsyncQueuedResponse and persists it with <paramref name="store"/>.
+        /// </summary>
+        private static void HandleCooldownResponse(AsyncQueuedResponse response, Action<GsData, DateTime> store) {
             DateTime? expiresAt = null;
             if (!string.IsNullOrEmpty(response.cooldownExpiresAt)
                 && DateTime.TryParse(response.cooldownExpiresAt, CultureInfo.InvariantCulture,
@@ -1190,12 +1394,7 @@ namespace GsPlugin.Services {
 
             _logger.Info($"Sync skipped by server cooldown. Expires: {expiresAt?.ToString("O") ?? "unknown"}");
             if (expiresAt.HasValue) {
-                GsDataManager.MutateAndSave(d => {
-                    if (isDiffSync)
-                        d.LibraryDiffSyncCooldownExpiresAt = expiresAt.Value;
-                    else
-                        d.SyncCooldownExpiresAt = expiresAt.Value;
-                });
+                GsDataManager.MutateAndSave(d => store(d, expiresAt.Value));
             }
         }
 

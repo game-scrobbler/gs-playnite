@@ -146,6 +146,7 @@ namespace GsPlugin.Models {
                 d.UpdateFlags(savedSettings.DisableSentry, savedSettings.DisableScrobbling, savedSettings.DisablePostHog);
                 d.NewDashboardExperience = savedSettings.NewDashboardExperience;
                 d.UseNativeDashboard = savedSettings.UseNativeDashboard;
+                d.SyncAchievements = savedSettings.SyncAchievements;
                 d.ShowUpdateNotifications = savedSettings.ShowUpdateNotifications;
                 d.ShowImportantNotifications = savedSettings.ShowImportantNotifications;
             });
@@ -220,6 +221,7 @@ namespace GsPlugin.Models {
                 d.UpdateFlags(s.DisableSentry, s.DisableScrobbling, s.DisablePostHog);
                 d.NewDashboardExperience = s.NewDashboardExperience;
                 d.UseNativeDashboard = s.UseNativeDashboard;
+                d.SyncAchievements = s.SyncAchievements;
                 d.ShowUpdateNotifications = s.ShowUpdateNotifications;
                 d.ShowImportantNotifications = s.ShowImportantNotifications;
             });
