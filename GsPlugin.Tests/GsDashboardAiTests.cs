@@ -248,6 +248,32 @@ namespace GsPlugin.Tests {
         });
 
         [Theory]
+        [InlineData("dossier", """{"needsClick":true}""")]
+        [InlineData("roast", """{"success":true,"data":null,"needsClick":true}""")]
+        [InlineData("recommendations", """{"success":true,"data":null,"needsClick":true}""")]
+        public void WhenTheServerWantsAClick_ThePageShowsItsButton(string page, string answer) => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = NewToAi();
+            hub.Override = _ => hub.Requests[^1].body.Contains("forceRefresh") ? Answer(200, answer) : null;
+            var view = await OpenAsync(hub, page);
+            Assert.Contains("\"automatic\":true", Assert.Single(Generations(hub)));
+            Assert.Single(GenerateButtons(view));
+            Assert.Equal(Visibility.Collapsed, view.MessageText.Visibility);
+
+            // It does not ask again on the next visit.
+            view.Navigate("library");
+            await DrainAsync();
+            view.Navigate(page);
+            await DrainAsync();
+            Assert.Single(Generations(hub));
+
+            // Only the button's own run is one the user asked for.
+            await view.RunActionAsync(Assert.Single(GenerateButtons(view)));
+            Assert.Equal(2, Generations(hub).Count);
+            Assert.DoesNotContain("automatic", Generations(hub)[1]);
+        });
+
+        [Theory]
         [InlineData("dossier", "hub/dossier/latest", """{"dossier":"# Old","generatedAt":"2020-01-01T00:00:00Z"}""")]
         [InlineData("roast", "hub/ai-roast-v2", """{"success":true,"data":{"generatedAt":"2020-01-01T00:00:00Z","findings":[{"finding":"Old"}]}}""")]
         [InlineData("recommendations", "hub/ai-recommendations", """{"success":true,"data":{"generatedAt":"2020-01-01T00:00:00Z","recommendations":[{"title":"Old","igdb_id":11}]}}""")]
