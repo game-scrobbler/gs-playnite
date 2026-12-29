@@ -99,6 +99,27 @@ Vuoi riprovare?</sys:String>
     <sys:String x:Key="LOCGsPluginPendingScrobblesFormat">{0} scrobble in coda, nuovo tentativo automatico</sys:String>
     <sys:String x:Key="LOCGsPluginDroppedScrobblesFormat">{0} scrobble persi per errori del server</sys:String>
 
+    <!-- ── GameActivity Import ── -->
+    <sys:String x:Key="LOCGsPluginImportTitle">Cronologia di gioco da GameActivity</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">Aggiunge le sessioni registrate dal componente aggiuntivo GameActivity prima che usassi Game Scrobbler. Le sessioni che hai già non vengono aggiunte due volte.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNotFound">Nessun dato di GameActivity trovato su questo PC.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportButton">Importa sessioni</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveButton">Rimuovi le sessioni importate</sys:String>
+    <sys:String x:Key="LOCGsPluginImportInProgress">Importazione in corso...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportProgressFormat">{0} sessioni su {1} inviate...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportDoneFormat">{0} sessioni inviate. Quelle che non avevi ancora appariranno presto nella tua dashboard.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNothing">Non c'erano sessioni da importare.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportStoppedFormat">L'importazione si è fermata dopo {0} sessioni su {1}. Importa di nuovo per inviare le altre. Nulla viene aggiunto due volte.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Inviate {0} sessioni su {1}, il limite per ora. Importa di nuovo tra un'ora per inviare le altre.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Le sessioni inserite a mano non vengono mostrate: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Saltate, perché il gioco non è più in Playnite o la sua libreria non è supportata: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportUnreadableFormat">File che non è stato possibile leggere: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNoToken">Impossibile raggiungere GameScrobbler. Controlla la connessione a Internet e riprova.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Rimuovere tutte le sessioni importate da GameActivity? Le sessioni registrate da Game Scrobbler restano. Puoi importarle di nuovo in seguito.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoving">Rimozione in corso...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemovedFormat">{0} sessioni importate rimosse.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveFailed">Non è stato possibile rimuovere le sessioni importate. Riprova più tardi.</sys:String>
+
     <!-- ── Sync Status ── -->
     <sys:String x:Key="LOCGsPluginNeverSynced">Mai sincronizzato</sys:String>
     <sys:String x:Key="LOCGsPluginLastSyncedFormat">Ultima sincronizzazione: {0} giochi · {1}</sys:String>
