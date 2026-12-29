@@ -668,7 +668,7 @@ namespace GsPlugin {
                 case GsDashboardKind.Native:
                     return new GsNativeDashboardView(
                         new GsHubClient(GetDashboardTokenAsync),
-                        tab => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings, tab),
+                        tab => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings, tab, hidesSiteMenu: true),
                         SyncLibraryNow,
                         OpenSettings,
                         new GsLocalCovers(() => PlayniteApi.Database.Games, PlayniteApi.Database.GetFullFilePath).Find);
