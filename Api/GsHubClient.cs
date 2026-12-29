@@ -287,7 +287,7 @@ namespace GsPlugin.Api {
             }
         }
 
-        private static bool IsTransportFailure(Exception ex) =>
+        internal static bool IsTransportFailure(Exception ex) =>
             ex is HttpRequestException or IOException or OperationCanceledException;
 
         /// <summary>Queries can hold what the user searched for, which does not belong in a log.</summary>

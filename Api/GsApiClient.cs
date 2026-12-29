@@ -792,7 +792,7 @@ namespace GsPlugin.Api {
             try {
                 using (var request = new HttpRequestMessage(HttpMethod.Get, url)) {
                     request.Headers.Add("x-playnite-token", installToken);
-                    HttpResponseMessage response = await _httpClient.SendAsync(request).ConfigureAwait(false);
+                    using var response = await _httpClient.SendAsync(request).ConfigureAwait(false);
                     string responseBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 
                     if (!response.IsSuccessStatusCode) {
@@ -803,7 +803,7 @@ namespace GsPlugin.Api {
                     return JsonSerializer.Deserialize<GameDataRes>(responseBody, _jsonOptions);
                 }
             }
-            catch (Exception ex) {
+            catch (Exception ex) when (ex is JsonException || GsHubClient.IsTransportFailure(ex)) {
                 _logger.Warn(ex, "GetGameData HTTP error");
                 return null;
             }
