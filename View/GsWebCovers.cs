@@ -29,15 +29,19 @@ namespace GsPlugin.View {
                 if (_found.TryGetValue(game.Key, out var known)) {
                     Show(game, known);
                 }
-                else if (missing.Count < MaxGames) {
+                else {
                     missing.Add(game);
                 }
             }
 
-            if (missing.Count == 0) {
-                return;
+            for (var start = 0; start < missing.Count; start += MaxGames) {
+                if (!await AskAsync(missing.Skip(start).Take(MaxGames).ToList(), cancellationToken)) {
+                    return;
+                }
             }
+        }
 
+        private async Task<bool> AskAsync(List<IGrouping<string, HubRow>> missing, CancellationToken cancellationToken) {
             HubResponse response;
             try {
                 // "stream" answers at once with the covers the server already has.
@@ -48,11 +52,11 @@ namespace GsPlugin.View {
                 }, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-                return;
+                return false;
             }
 
             if (!response.IsSuccess) {
-                return;
+                return false;
             }
 
             foreach (var result in response.Body.Items("results")) {
@@ -64,6 +68,8 @@ namespace GsPlugin.View {
                     Show(game, url);
                 }
             }
+
+            return true;
         }
 
         private static void Show(IEnumerable<HubRow> rows, string url) {

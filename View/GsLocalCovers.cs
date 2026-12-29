@@ -24,7 +24,8 @@ namespace GsPlugin.View {
                 _readAt = DateTime.UtcNow;
             }
 
-            return _covers.GetValueOrDefault(Key(title)) ?? _covers.GetValueOrDefault(Key(WithoutYear(title)));
+            // Playnite can still name a file that is gone, and then the server's cover is needed.
+            return (_covers.GetValueOrDefault(Key(title)) ?? _covers.GetValueOrDefault(Key(WithoutYear(title)))) is { } file && File.Exists(file) ? file : null;
         }
 
         private Dictionary<string, string> Read() {

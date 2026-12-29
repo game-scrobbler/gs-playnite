@@ -43,12 +43,14 @@ namespace GsPlugin.Tests {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = HubWithCovers();
             hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["hub/dossier/latest"] = """{"dossier":"# Report","generatedAt":"2026-03-20T10:00:00Z","boardData":{"notes":[{"id":"a","type":"game-poster","gameTitle":"Hades","gameId":8}],"connections":[]}}""";
+            hub.Answers["hub/ai-recommendations"] = """{"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11,"game_db_id":"55","steam_app_id":588650}]}}""";
             var view = NativeView(hub);
             await view.OnActivatedAsync();
             var games = 0;
             foreach (var (page, key, value) in new[] {
                 ("home", "", ""), ("universe", "", ""), ("timeline", "", ""), ("timeline", "layout", "covers"), ("wrapped", "", ""), ("wrapped", "view", "report"),
-                ("recommendations", "", ""), ("library", "", ""), ("lists", "list", "backlog"), ("lists", "list", "wishlist"), ("achievements", "view", "by_game"),
+                ("dossier", "", ""), ("roast", "view", "slides"), ("recommendations", "", ""), ("library", "", ""), ("lists", "list", "backlog"), ("lists", "list", "wishlist"), ("achievements", "view", "by_game"),
                 ("stats", "view", "tables"), ("stats", "view", "sessions"), ("social", "", ""), ("social", "view", "games")
             }) {
                 view.Navigate(page);
@@ -56,7 +58,7 @@ namespace GsPlugin.Tests {
                 await view.ShowPageAsync();
                 await RenderAsync(view);
                 var rows = Assert.IsType<HubContent>(view.DataContext).Covers.Where(r => r.IsGame).ToList();
-                Assert.All(rows, r => Assert.True(r.LocalCover != null || r.HasImage || r.FoundCover != null, $"{page} {value}: {r.Title} has no cover"));
+                Assert.All(rows, r => Assert.True((r.HasImage && !r.IsImageGuess) || r.FoundCover != null, $"{page} {value}: {r.Title} has no cover"));
                 games += rows.Count;
             }
 
@@ -131,6 +133,40 @@ namespace GsPlugin.Tests {
             hub.Override = _ => Task.FromCanceled<HubResponse>(cancelled.Token);
             await covers.ShowAsync([row], cancelled.Token);
             Assert.Null(row.FoundCover);
+        }
+
+        [Fact]
+        public async Task WebCovers_AskForEveryGame_InPartsTheServerTakes() {
+            var hub = HubWithCovers();
+            var rows = Enumerable.Range(1, 1001).Select(i => GameRow($"Game {i}", i)).ToList();
+
+            await new GsWebCovers(hub).ShowAsync(rows, CancellationToken.None);
+
+            Assert.Equal([1000, 1], CoverRequests(hub).Select(r => JsonDocument.Parse(r).RootElement.Items("games").Count()));
+            Assert.All(rows, r => Assert.NotNull(r.FoundCover));
+        }
+
+        [Fact]
+        public void ExpandedGames_GetACover_AndAreAskedForOnce() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var view = NativeView(hub);
+            var row = new HubRow("2 games added") { Expand = _ => Task.FromResult<IReadOnlyList<HubRow>>([GameRow("Hades", 8), GameRow("Portal", 7)]) };
+
+            // The server has no cover, so the games still need one each time.
+            for (var i = 0; i < 4; i++) {
+                await view.ExpandAsync(row);
+                await DrainAsync();
+            }
+
+            Assert.All(row.Children, r => Assert.True(r.NeedsCover));
+            Assert.Single(CoverRequests(hub));
+        });
+
+        [Fact]
+        public void ALocalCoverThatIsGone_IsNotUsed() {
+            var covers = new GsLocalCovers(() => [new Playnite.SDK.Models.Game { Name = "Hades", CoverImage = "gone.png" }], path => System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString(), path));
+            Assert.Null(covers.Find("Hades"));
         }
 
         [Fact]

@@ -361,8 +361,11 @@ namespace GsPlugin.View {
         internal async Task ExpandAsync(HubRow row) {
             var load = _load;
             try {
+                var isNew = row.Children.Count == 0;
                 await row.ToggleAsync(_findCover, load?.Token ?? default);
-                Observe(_webCovers.ShowAsync(row.Children, load?.Token ?? default));
+                if (isNew) {
+                    Observe(_webCovers.ShowAsync(row.Children, load?.Token ?? default));
+                }
             }
             catch (OperationCanceledException) when (load?.IsCancellationRequested == true) {
             }
