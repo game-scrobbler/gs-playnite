@@ -106,18 +106,18 @@ Wil je het opnieuw proberen?</sys:String>
     <sys:String x:Key="LOCGsPluginImportButton">Sessies importeren</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveButton">Geïmporteerde sessies verwijderen</sys:String>
     <sys:String x:Key="LOCGsPluginImportInProgress">Importeren...</sys:String>
-    <sys:String x:Key="LOCGsPluginImportProgressFormat">{0} van {1} sessies verzonden...</sys:String>
-    <sys:String x:Key="LOCGsPluginImportDoneFormat">{0} sessies verzonden. De sessies die je nog niet had, verschijnen binnenkort op je dashboard.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportProgressFormat">Verzonden sessies: {0} van {1}...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportDoneFormat">Verzonden sessies: {0}. De sessies die je nog niet had, verschijnen binnenkort op je dashboard.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNothing">Er waren geen sessies om te importeren.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportStoppedFormat">Het importeren is gestopt na {0} van {1} sessies. Importeer opnieuw om de rest te verzenden. Niets wordt dubbel toegevoegd.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">{0} van {1} sessies verzonden, dat is voorlopig de limiet. Importeer over een uur opnieuw om de rest te verzenden.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportStoppedFormat">Het importeren is gestopt. Verzonden sessies: {0} van {1}. Importeer opnieuw om de rest te verzenden. Niets wordt dubbel toegevoegd.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Verzonden sessies: {0} van {1}. Dat is voorlopig de limiet. Importeer over een uur opnieuw om de rest te verzenden.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Handmatig ingevoerde sessies worden niet getoond: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportSkippedFormat">Overgeslagen, omdat de game niet meer in Playnite staat of de bibliotheek niet wordt ondersteund: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Bestanden die niet konden worden gelezen: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">GameScrobbler is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Alle sessies verwijderen die je uit GameActivity hebt geïmporteerd? Sessies die Game Scrobbler heeft opgenomen, blijven staan. Je kunt later opnieuw importeren.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoving">Verwijderen...</sys:String>
-    <sys:String x:Key="LOCGsPluginImportRemovedFormat">{0} geïmporteerde sessies verwijderd.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemovedFormat">Verwijderde geïmporteerde sessies: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveFailed">De geïmporteerde sessies konden niet worden verwijderd. Probeer het later opnieuw.</sys:String>
 
     <!-- ── Sync Status ── -->

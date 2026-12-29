@@ -505,7 +505,7 @@ namespace GsPlugin.Models {
             var result = await GameActivityImporter.ImportAsync(
                 games,
                 (sent, total) => settings.ImportStatusMessage = GsLocalization.Format(
-                    "LOCGsPluginImportProgressFormat", "Sent {0} of {1} sessions...", sent, total));
+                    "LOCGsPluginImportProgressFormat", "Sessions sent: {0} of {1}...", sent, total));
             settings.ImportStatusMessage = DescribeImport(result);
         });
 
@@ -514,7 +514,7 @@ namespace GsPlugin.Models {
             settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportRemoving", "Removing...");
             var res = await GameActivityImporter.RemoveAsync();
             settings.ImportStatusMessage = res != null && res.success
-                ? GsLocalization.Format("LOCGsPluginImportRemovedFormat", "Removed {0} imported sessions.", res.removed)
+                ? GsLocalization.Format("LOCGsPluginImportRemovedFormat", "Imported sessions removed: {0}.", res.removed)
                 : GsLocalization.Get("LOCGsPluginImportRemoveFailed",
                     "The imported sessions could not be removed. Please try again later.");
         });
@@ -556,10 +556,10 @@ namespace GsPlugin.Models {
             if (!result.Complete) {
                 parts.Add(result.RateLimited
                     ? GsLocalization.Format("LOCGsPluginImportRateLimitedFormat",
-                        "Sent {0} of {1} sessions, which is the limit for now. Import again in an hour to send the rest.",
+                        "Sessions sent: {0} of {1}. That is the limit for now. Import again in an hour to send the rest.",
                         result.Sent, result.Total)
                     : GsLocalization.Format("LOCGsPluginImportStoppedFormat",
-                        "The import stopped after {0} of {1} sessions. Import again to send the rest. Nothing is added twice.",
+                        "The import stopped. Sessions sent: {0} of {1}. Import again to send the rest. Nothing is added twice.",
                         result.Sent, result.Total));
             }
             else if (result.Total == 0) {
@@ -567,7 +567,7 @@ namespace GsPlugin.Models {
             }
             else {
                 parts.Add(GsLocalization.Format("LOCGsPluginImportDoneFormat",
-                    "Sent {0} sessions. The ones you did not have yet will appear on your dashboard soon.",
+                    "Sessions sent: {0}. The ones you did not have yet will appear on your dashboard soon.",
                     result.Sent));
             }
 

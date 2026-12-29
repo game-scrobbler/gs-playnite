@@ -162,7 +162,7 @@ namespace GsPlugin.Tests {
                 UnreadableFiles = 3
             });
 
-            Assert.StartsWith("The import stopped after 4 of 10 sessions.", text);
+            Assert.StartsWith("The import stopped. Sessions sent: 4 of 10.", text);
             Assert.Contains("typed in by hand are not shown: 1.", text);
             Assert.Contains("not supported: 2.", text);
             Assert.Contains("could not be read: 3.", text);
@@ -198,8 +198,8 @@ namespace GsPlugin.Tests {
 
             Assert.Equal(new[] {
                 "Importing...",
-                "Sent 1 of 1 sessions...",
-                "Sent 1 sessions. The ones you did not have yet will appear on your dashboard soon."
+                "Sessions sent: 1 of 1...",
+                "Sessions sent: 1. The ones you did not have yet will appear on your dashboard soon."
             }, messages);
             Assert.False(vm.Settings.IsImporting);
         }
@@ -238,7 +238,7 @@ namespace GsPlugin.Tests {
         }
 
         [Theory]
-        [InlineData(HttpStatusCode.OK, "Removed 7 imported sessions.")]
+        [InlineData(HttpStatusCode.OK, "Imported sessions removed: 7.")]
         [InlineData(HttpStatusCode.InternalServerError, "The imported sessions could not be removed. Please try again later.")]
         public async Task RemoveButton_NamesTheToolAndReportsTheResult(HttpStatusCode status, string message) {
             _server.ResponseBody = "{\"success\":true,\"removed\":7}";
