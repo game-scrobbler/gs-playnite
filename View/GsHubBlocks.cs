@@ -189,6 +189,9 @@ namespace GsPlugin.View {
         /// <summary>Says more than a short label.</summary>
         public string? Hint { get; init; }
 
+        /// <summary>The game whose page this opens.</summary>
+        public long? GameId { get; init; }
+
         /// <summary>Changes which tabs are kept at the top.</summary>
         public bool ChangesTabs { get; init; }
 
@@ -294,6 +297,22 @@ namespace GsPlugin.View {
         /// <summary>The game whose cover to show, when it is not the title.</summary>
         public string? CoverTitle { get; init; }
         public string Game => CoverTitle ?? Title;
+
+        /// <summary>The server's cover, for a game that has none in Playnite or in the page's own data.</summary>
+        public string? FoundCover { get; private set; }
+        public bool NeedsCover => IsGame && LocalCover == null && (!HasImage || IsImageGuess) && FoundCover == null && Game.Length > 0;
+
+        /// <summary>There may be nothing at <see cref="ImageUrl"/>.</summary>
+        public bool IsImageGuess { get; init; }
+
+        /// <summary>Call on the UI thread.</summary>
+        internal void ShowFoundCover(string url) {
+            FoundCover = url;
+            if (_isRequested) {
+                _image = Download();
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+            }
+        }
 
         /// <summary>Reads what the row shows below itself once the user expands it.</summary>
         public Func<CancellationToken, Task<IReadOnlyList<HubRow>>>? Expand { get; init; }
@@ -426,20 +445,33 @@ namespace GsPlugin.View {
         }
 
         private BitmapImage? Download() {
-            if (!HasImage) {
+            var own = HasImage ? ImageUrl : null;
+            if (FoundCover == null) {
+                return Download(own, null);
+            }
+
+            // A found cover that cannot be shown must not cost the row the image it had.
+            return Download(FoundCover, () => {
+                _image = Download(own, null);
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+            }) ?? Download(own, null);
+        }
+
+        private BitmapImage? Download(string? url, Action? onFailed) {
+            if (url == null) {
                 return null;
             }
 
             try {
                 var image = new BitmapImage();
                 image.BeginInit();
-                image.UriSource = new Uri(ImageUrl!);
+                image.UriSource = new Uri(url);
                 image.DecodePixelWidth = IsGame ? CoverWidth : ThumbnailWidth;
                 image.EndInit();
 
                 // Without a handler a failed download is raised on the dispatcher.
-                image.DownloadFailed += (_, _) => { };
-                image.DecodeFailed += (_, _) => { };
+                image.DownloadFailed += (_, _) => onFailed?.Invoke();
+                image.DecodeFailed += (_, _) => onFailed?.Invoke();
                 return image;
             }
             catch (Exception ex) {

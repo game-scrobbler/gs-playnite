@@ -152,9 +152,9 @@ namespace GsPlugin.View {
 
         /// <summary>Opens a game's page, or null for a game without one.</summary>
         private static HubAction? OpenGame(HubQuery query, string? id, string? title) =>
-            !long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out _) || string.IsNullOrEmpty(title)
+            !long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var gameId) || string.IsNullOrEmpty(title)
                 ? null
-                : Go(query, title, title, (hub, detail, ct) => LoadGameAsync(hub, detail, id, ct));
+                : Go(query, title, title, (hub, detail, ct) => LoadGameAsync(hub, detail, id, ct)) with { GameId = gameId };
 
         /// <summary>Some answers are wrapped in "data".</summary>
         internal static JsonElement Data(JsonElement body) =>

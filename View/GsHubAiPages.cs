@@ -308,6 +308,7 @@ namespace GsPlugin.View {
             var igdbId = pick.Str("igdb_id") ?? string.Empty;
             var gameId = pick.Str("game_db_id");
             var isLiked = ratings.ContainsKey(igdbId);
+            var cover = Cover(data, gameId);
             var related = pick.Items("related_games").Select(g => g.Str("title")).Where(t => !string.IsNullOrEmpty(t)).Take(3).ToList();
             return new HubRow(
                 title,
@@ -316,7 +317,7 @@ namespace GsPlugin.View {
                     related.Count > 0 ? Loc.hub_picks_related(string.Join(", ", related)) : null
                 }.Where(t => !string.IsNullOrEmpty(t))),
                 null,
-                Cover(data, gameId) ?? (pick.Num("steam_app_id") is > 0 and var app ? $"https://cdn.akamai.steamstatic.com/steam/apps/{app:0}/library_600x900.jpg" : null),
+                cover ?? (pick.Num("steam_app_id") is > 0 and var app ? $"https://cdn.akamai.steamstatic.com/steam/apps/{app:0}/library_600x900.jpg" : null),
                 GsHubShell.Actions(
                     long.TryParse(gameId, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
                         ? Change(hub, Loc.hub_action_wishlist(), HttpMethod.Post, "hub/lists/wishlist/items", new { gameIds = new[] { id } })
@@ -326,7 +327,8 @@ namespace GsPlugin.View {
                     StoreLink(pick)),
                 OpenGame(query, gameId, title),
                 IsGame: true) {
-                Badges = Badges(pick, isLiked).ToList()
+                Badges = Badges(pick, isLiked).ToList(),
+                IsImageGuess = cover == null
             };
         }
 
