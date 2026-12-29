@@ -425,6 +425,7 @@ namespace GsPlugin.View {
                 return;
             }
 
+            var shown = _shown;
             var busy = _busy = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             string? error;
             try {
@@ -453,6 +454,13 @@ namespace GsPlugin.View {
             }
 
             if (error != null || action.Done != null) {
+                if (error == null && action.Reloads) {
+                    await ShowPageAsync();
+                    if (_shown != shown || MessageText.Visibility == Visibility.Visible) {
+                        return;
+                    }
+                }
+
                 ShowMessage(error ?? action.Done);
                 return;
             }

@@ -102,7 +102,9 @@ namespace GsPlugin.View {
         private void NewChat_Click(object sender, RoutedEventArgs e) {
             Query.Set(GsHubPages.ChatConversation, string.Empty);
             StartConversation(null);
-            ShowMessage(null);
+
+            // Also ends the loading of a saved conversation, which would replace this one.
+            Observe(ShowPageAsync());
         }
 
         private void ChatHistory_Click(object sender, RoutedEventArgs e) {
@@ -197,6 +199,11 @@ namespace GsPlugin.View {
                 }
 
                 await foreach (var item in _hub.StreamAsync("hub/ai-chat/stream", body, request.Token)) {
+                    // Another conversation is on screen.
+                    if (_chatRequest != request) {
+                        return;
+                    }
+
                     switch (item.Str("type")) {
                         case "start":
                             _conversationId = item.Str("conversationId") ?? _conversationId;
@@ -217,8 +224,12 @@ namespace GsPlugin.View {
                             break;
                     }
                 }
+
+                if (_chatRequest != request) {
+                    return;
+                }
             }
-            catch (OperationCanceledException) when (request.IsCancellationRequested) {
+            catch (Exception) when (_chatRequest != request || request.IsCancellationRequested) {
                 return;
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Forbidden) {

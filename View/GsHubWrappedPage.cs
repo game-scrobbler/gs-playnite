@@ -48,8 +48,8 @@ namespace GsPlugin.View {
             }
 
             if (view == "story") {
-                // An introduction, an end and nothing between them is no story.
-                content.Blocks.Add(slides.Count > 3 ? new HubStory(Loc.hub_wrapped_title(year), slides) : new HubStart("\uE787", Loc.hub_wrapped_so_far(year), Loc.hub_wrapped_grows(), []));
+                // Without a game a year has only its total between introduction and end, which is no story. A quick one always has a game.
+                content.Blocks.Add(slides.Count > (isQuick ? 2 : 3) ? new HubStory(Loc.hub_wrapped_title(year), slides) : new HubStart("\uE787", Loc.hub_wrapped_so_far(year), Loc.hub_wrapped_grows(), []));
                 return content;
             }
 

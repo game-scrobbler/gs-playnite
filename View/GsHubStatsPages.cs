@@ -330,11 +330,11 @@ namespace GsPlugin.View {
         };
 
         private static string? SessionLength(string? key) => key switch {
-            "lt30m" => "< 30 min",
-            "m30to1h" => "30 min - 1 h",
-            "h1to2" => "1 - 2 h",
-            "h2to4" => "2 - 4 h",
-            "h4plus" => "> 4 h",
+            "lt30m" => Loc.hub_bucket_under(HubFormat.Duration(1800)),
+            "m30to1h" => Loc.hub_bucket_range(HubFormat.Duration(1800), HubFormat.Hours(1)),
+            "h1to2" => Loc.hub_bucket_range(HubFormat.Hours(1), HubFormat.Hours(2)),
+            "h2to4" => Loc.hub_bucket_range(HubFormat.Hours(2), HubFormat.Hours(4)),
+            "h4plus" => Loc.hub_bucket_over(HubFormat.Hours(4)),
             _ => null
         };
 

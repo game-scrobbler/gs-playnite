@@ -20,7 +20,7 @@ namespace GsPlugin.View {
         internal static async Task<HubContent> LoadGameAsync(IGsHubClient hub, HubQuery query, string id, CancellationToken ct) {
             var stateUrl = $"/api/games/by-id/{id}/user-state";
             var libraryTask = GetAsync(hub, Url("library", ("gameIds", id), ("includeHidden", "true")), ct);
-            var stateTask = TryGetAsync(hub, stateUrl, ct);
+            var stateTask = hub.SendAsync(HttpMethod.Get, stateUrl, null, ct);
             var detailTask = TryGetAsync(hub, $"/api/games/by-id/{id}/detail", ct);
             var relatedTask = TryGetAsync(hub, $"/api/games/by-id/{id}/related", ct);
             var addOnsTask = TryGetAsync(hub, $"/api/games/by-id/{id}/dlc", ct);
@@ -35,7 +35,10 @@ namespace GsPlugin.View {
             var body = libraryTask.Result;
             var game = body.Items("games").FirstOrDefault();
             var detail = detailTask.Result.At("game").ValueKind == JsonValueKind.Object ? detailTask.Result.At("game") : detailTask.Result;
-            var state = stateTask.Result;
+            var state = stateTask.Result.IsSuccess ? stateTask.Result.Body : default;
+
+            // A failed answer does not say that the game is not in the library.
+            var knowsState = stateTask.Result.IsSuccess || stateTask.Result.Status == 404;
             var title = query.Title ?? string.Empty;
             var slug = game.Str("slug") ?? detail.Str("slug");
             var content = new HubContent();
@@ -45,7 +48,7 @@ namespace GsPlugin.View {
             content.Blocks.Add(new HubRows(null, [new HubRow(
                 title,
                 Join(Names(game, detail, "developers"), detail.Date("releaseDate") is { } release ? HubFormat.Date(release) : null),
-                Join(Status(state.Str("completionStatus")), inLibrary ? null : Loc.hub_game_not_owned()),
+                Join(Status(state.Str("completionStatus")), inLibrary || !knowsState ? null : Loc.hub_game_not_owned()),
                 Cover(body, game.Str("imageGameId") ?? id),
                 GsHubShell.Actions(
                     inLibrary ? Change(hub, isFavorite ? Loc.hub_action_unfavorite() : Loc.hub_action_favorite(), HttpMethod.Patch, $"hub/library/{id}/favorite", new { isFavorite = !isFavorite }) : null,
@@ -55,6 +58,10 @@ namespace GsPlugin.View {
                 IsGame: true) {
                 Badges = game.ValueKind == JsonValueKind.Object ? CoverBadges(game).ToList() : []
             }], string.Empty, HubLayout.Hero));
+            if (!knowsState) {
+                content.Blocks.Add(new HubText(null, DescribeFailure(stateTask.Result)));
+            }
+
             content.Blocks.Add(new HubTiles(GameTiles(game, state).ToList()));
             content.Blocks.Add(new HubTiles(RatingTiles(detail).ToList()) { Title = Loc.hub_game_ratings() });
             if (inLibrary) {

@@ -16,6 +16,7 @@ namespace GsPlugin.View {
         private const string AddedEvent = "game_added";
         private const string FirstPlayedEvent = "first_played";
         private const int MonthEvents = 1000;
+        private const int MaxMonthEvents = 20 * MonthEvents;
         private const int MonthChoices = 36;
 
         private static async Task<HubContent> LoadTimelineAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
@@ -25,17 +26,26 @@ namespace GsPlugin.View {
             var month = DateOnly.TryParseExact(query.Get("month"), "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var chosen)
                 ? chosen
                 : isCalendar ? thisMonth : (DateOnly?)null;
-            var bodyTask = GetAsync(hub, Url("hub/timeline",
+            Task<JsonElement> Read(int offset) => GetAsync(hub, Url("hub/timeline",
                 ("eventTypes", query.Get("type")),
                 ("source", query.Get("source")),
                 ("search", query.Search),
                 ("from", Instant(month)),
                 ("to", Instant(month?.AddMonths(1))),
                 ("limit", Text(isCalendar ? MonthEvents : PageSize)),
-                ("offset", Text(isCalendar ? 0 : query.Offset))), ct);
+                ("offset", Text(offset))), ct);
+            var bodyTask = Read(isCalendar ? 0 : query.Offset);
             var sourceTask = SourceFilterAsync(hub, query, "source", ct);
             await Task.WhenAll(bodyTask, sourceTask);
             var body = bodyTask.Result;
+            var events = body.Items("events").ToList();
+            if (isCalendar) {
+                // A calendar has no pages, so a busy month is read to its end.
+                var total = body.Num("pagination.total") ?? 0;
+                for (var offset = MonthEvents; offset < total && offset < MaxMonthEvents; offset += MonthEvents) {
+                    events.AddRange((await Read(offset)).Items("events"));
+                }
+            }
 
             var content = isCalendar ? new HubContent() : Paged(body, query);
             var months = Enumerable.Range(0, MonthChoices).Select(i => thisMonth.AddMonths(-i)).ToList();
@@ -63,7 +73,7 @@ namespace GsPlugin.View {
                 ])
             ]);
 
-            var days = body.Items("events")
+            var days = events
                 .Where(e => e.Date("timestamp") != null)
                 .GroupBy(e => DateOnly.FromDateTime(e.Date("timestamp")!.Value.LocalDateTime))
                 .OrderByDescending(g => g.Key)

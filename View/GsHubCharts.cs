@@ -348,8 +348,12 @@ namespace GsPlugin.View {
 
         private static double Step(double width) => Math.Max(2, Math.Min(24, (width - Left) / Weeks));
 
+        /// <summary>A rectangle cannot have a negative size, which the gap would leave in a narrow window.</summary>
+        internal static double CellSide(double step) => Math.Max(1, step - 3);
+
         public override void Draw(HubPlotPen pen) {
             var step = Step(pen.Size.Width);
+            var side = CellSide(step);
             var firstDay = CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
             var thisWeek = Last.AddDays(-(((int)Last.DayOfWeek - (int)firstDay + 7) % 7));
             var start = thisWeek.AddDays(-7 * (Weeks - 1));
@@ -365,7 +369,7 @@ namespace GsPlugin.View {
             var labelEnd = 0.0;
             for (var day = start; day <= Last; day = day.AddDays(1)) {
                 var index = day.DayNumber - start.DayNumber;
-                var box = new Rect(Left + ((index / 7) * step), Top + ((index % 7) * step), step - 3, step - 3);
+                var box = new Rect(Left + ((index / 7) * step), Top + ((index % 7) * step), side, side);
                 var (value, text) = Days.GetValueOrDefault(day);
                 pen.Box(box, value > 0 ? pen.Accent : pen.Border, 2, value > 0 ? 0.3 + (0.7 * Math.Min(1, value / full)) : 0.22);
                 pen.Area(box, $"{day.ToString("D", Loc.Culture)}: {text ?? Loc.native_dashboard_no_activity()}");

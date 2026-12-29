@@ -172,6 +172,11 @@ namespace GsPlugin.Api {
                     }
                 }
 
+                // The user can opt out or change accounts while the session or the account is read.
+                if (CurrentOwner() != session.Owner) {
+                    return null;
+                }
+
                 var response = await _httpClient.SendAsync(request, completion, cancellationToken).ConfigureAwait(false);
 
                 // An opt-out or account change while waiting makes this answer someone else's.

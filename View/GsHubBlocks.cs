@@ -180,6 +180,12 @@ namespace GsPlugin.View {
         /// <summary>Takes minutes, which the user is told meanwhile.</summary>
         public bool IsGeneration { get; init; }
 
+        /// <summary>The platform a generation is for.</summary>
+        public string? Source { get; init; }
+
+        /// <summary>Reloads the page also when <see cref="Done"/> is shown.</summary>
+        public bool Reloads { get; init; }
+
         /// <summary>Says more than a short label.</summary>
         public string? Hint { get; init; }
 
@@ -194,8 +200,13 @@ namespace GsPlugin.View {
 
     /// <summary>An input. <see cref="Text"/> follows what the user enters.</summary>
     internal sealed class HubField(string label, string text = "") {
+        private readonly string _original = text;
+
         public string Label { get; } = label;
         public string Text { get; set; } = text;
+
+        /// <summary>Whether the user entered something, which a reload would lose.</summary>
+        public bool IsChanged => Text != _original;
         public int MaxLength { get; init; } = 200;
         public bool IsMultiline { get; init; }
         public bool IsSecret { get; init; }
