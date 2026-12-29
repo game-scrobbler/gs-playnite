@@ -189,6 +189,9 @@ dotnet_analyzer_diagnostic.category-StyleCop.CSharp.DocumentationRules.severity 
 # Off: DTO property names are the snake_case/camelCase JSON wire contract.
 dotnet_diagnostic.SA1300.severity = none
 
+# Off: tuple elements are camelCase throughout, like locals.
+dotnet_diagnostic.SA1316.severity = none
+
 # Off: Api/Dtos.cs deliberately holds every DTO at namespace level.
 dotnet_diagnostic.SA1402.severity = none
 
