@@ -1,6 +1,7 @@
 #nullable enable annotations
 using System;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -92,6 +93,79 @@ namespace GsPlugin.Tests {
             await view.RefreshStatusAsync();
             Assert.True(view.Navigation.Items.Cast<HubPage>().Single(p => p.Id == "lists").HasNews);
             Assert.DoesNotContain(hub.Requests, r => r.request.StartsWith("PUT"));
+        });
+
+        [Fact]
+        public void AnOwnListChange_StaysNoNews_WhenRecordingItFailsOrTakesLong() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            string Activity(string seen, string current) =>
+                """{"seen":{"lists":{"featureVersion":1,"content":{"lists":"SEEN"}}},"current":{"lists":"NOW"}}""".Replace("SEEN", seen).Replace("NOW", current);
+            hub.Answers["hub/tab-activity"] = Activity("2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z");
+            hub.Answers["hub/lists/wishlist/items"] = "{}";
+            hub.Answers["/api/games/search"] = """{"suggestions":[{"id":"9","title":"Celeste"}]}""";
+            var view = NativeView(hub);
+            HubContent Shown() => Assert.IsType<HubContent>(view.DataContext);
+            bool HasNews() => view.Navigation.Items.Cast<HubPage>().Single(p => p.Id == "lists").HasNews;
+            int Visits() => hub.Requests.Count(r => r.request == "PUT hub/tab-activity");
+            await view.OnActivatedAsync();
+            view.Navigate("lists");
+            await DrainAsync();
+            await view.RunActionAsync(Rows(Shown()).Single(r => r.Title == "Wishlist").Open!);
+            await view.RunActionAsync(Shown().Blocks.OfType<HubButtons>().Single().Actions[0]);
+            view.Query.Search = "cel";
+            await view.ShowPageAsync();
+            var add = Rows(Shown()).Single().Actions![0];
+            await add.Run(CancellationToken.None);
+            view.Navigate("home");
+            await DrainAsync();
+
+            // The first PUT fails, and the second one is still running when the next game is added.
+            var visit = new TaskCompletionSource<HubResponse>();
+            hub.Requests.Clear();
+            hub.Override = path => path != "hub/tab-activity" || hub.Requests[^1].request.StartsWith("GET") ? null
+                : Visits() == 1 ? Task.FromResult(new HubResponse(500, default)) : visit.Task;
+            hub.Answers["hub/tab-activity"] = Activity("2026-01-01T00:00:00Z", "2026-01-03T00:00:00Z");
+            await view.RefreshStatusAsync();
+            Assert.Equal((1, false), (Visits(), HasNews()));
+            await view.RefreshStatusAsync();
+            Assert.Equal((2, false), (Visits(), HasNews()));
+            await add.Run(CancellationToken.None);
+            visit.SetResult(new HubResponse(200, JsonDocument.Parse(Activity("2026-01-03T00:00:00Z", "2026-01-03T00:00:00Z")).RootElement));
+            await DrainAsync();
+
+            hub.Override = null;
+            hub.Answers["hub/tab-activity"] = Activity("2026-01-03T00:00:00Z", "2026-01-04T00:00:00Z");
+            await view.RefreshStatusAsync();
+            await DrainAsync();
+            Assert.Equal((3, false), (Visits(), HasNews()));
+
+            // All of it is recorded now, so the next news is from elsewhere.
+            hub.Answers["hub/tab-activity"] = Activity("2026-01-04T00:00:00Z", "2026-01-05T00:00:00Z");
+            await view.RefreshStatusAsync();
+            Assert.Equal((3, true), (Visits(), HasNews()));
+        });
+
+        [Fact]
+        public void ALateAnswer_DoesNotReplaceNewerChatData() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var view = NativeView(hub);
+            await DrainAsync();
+            var late = new TaskCompletionSource<HubResponse>();
+            hub.Override = path => path.StartsWith("hub/stats") ? late.Task : null;
+            await view.LoadChatStartAsync();
+            hub.Override = null;
+            hub.Answers["hub/stats"] = """{"summary":{"totalPlaytime":0,"totalAchievementsUnlocked":0}}""";
+            await view.LoadChatStartAsync();
+            await DrainAsync();
+            view.MorePromptsButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            var fitting = GsHubPages.ChatPrompts(new GsHubPages.ChatData(false, false)).SelectMany(p => p).ToList();
+            Assert.Equal(fitting, view.ChatPrompts.Items.Cast<string>());
+
+            late.SetResult(new HubResponse(500, default));
+            await DrainAsync();
+            Assert.Equal(fitting, view.ChatPrompts.Items.Cast<string>());
         });
 
         [Theory]

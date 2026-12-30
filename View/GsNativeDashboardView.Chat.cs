@@ -57,6 +57,9 @@ namespace GsPlugin.View {
         private string? _conversationId;
         private GsHubPages.ChatData _chatData = new();
 
+        /// <summary>Goes up with every reading of the chat data and with the account, so that a late answer is dropped.</summary>
+        private int _chatDataVersion;
+
         private void StartChat() {
             ChatList.ItemsSource = _chat;
             ChatPrompts.ItemsSource = GsHubPages.PickChatPrompts(_chatData);
@@ -84,7 +87,13 @@ namespace GsPlugin.View {
 
         /// <summary>Replaces the suggested questions that the user's data cannot answer.</summary>
         private async Task FitPromptsAsync() {
-            _chatData = await GsHubPages.ChatDataAsync(_hub);
+            var version = ++_chatDataVersion;
+            var data = await GsHubPages.ChatDataAsync(_hub);
+            if (version != _chatDataVersion) {
+                return;
+            }
+
+            _chatData = data;
             var shown = ChatPrompts.Items.Cast<string>().ToList();
             var fitting = MorePromptsButton.Visibility == Visibility.Visible ? GsHubPages.FitChatPrompts(shown, _chatData) : AllPrompts();
             if (!fitting.SequenceEqual(shown)) {
