@@ -49,14 +49,14 @@ BeforeAll {
     }
 
     function Invoke-PrePushHook {
-        param($Repo, $Sha, $RemoteRef = 'refs/heads/feat/x', $Url = $script:TeamUrl, $BuildExit = 0)
+        param($Repo, $Sha, $RemoteRef = 'refs/heads/feat/x', $Url = $script:TeamUrl, $BuildExit = 0, $RemoteName = 'origin')
         if (-not $Sha) { $Sha = git -C $Repo rev-parse HEAD }
         $env:FAKE_BUILD_EXIT = $BuildExit
         $env:PATH = "$Repo\tools;$script:SavedPath"
         Push-Location $Repo
         try {
-            "refs/heads/x $Sha $RemoteRef $script:Zero" | & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:HookPath origin $Url *> $null
-            return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Built = Test-Path "$Repo/tools/built.txt" }
+            $output = "refs/heads/x $Sha $RemoteRef $script:Zero" | & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:HookPath $RemoteName $Url *>&1 | Out-String
+            return [pscustomobject]@{ ExitCode = $LASTEXITCODE; Built = Test-Path "$Repo/tools/built.txt"; Output = $output }
         }
         finally {
             Pop-Location
@@ -143,6 +143,31 @@ Describe 'pre-push hook' -Skip:($env:OS -ne 'Windows_NT') {
         Add-RepoCommit $repo 'View/Page.cs'
         git -C $repo update-ref refs/remotes/origin/feat/y HEAD
         (Invoke-PrePushHook $repo).Built | Should -BeFalse
+    }
+
+    It 'builds when a source moved to the tests' {
+        Add-RepoCommit $repo 'View/Page.cs'
+        git -C $repo update-ref refs/remotes/origin/main HEAD
+        New-Item -ItemType Directory -Path "$repo/GsPlugin.Tests" | Out-Null
+        git -C $repo mv View/Page.cs GsPlugin.Tests/Page.cs
+        git -C $repo commit -q -m 'move'
+        (Invoke-PrePushHook $repo).Built | Should -BeTrue
+    }
+
+    It 'looks only at new commits when the remote is <Name>' -ForEach @(
+        @{ Name = 'https://github.com/game-scrobbler/gs-playnite.git' }
+        @{ Name = 'unfetched' }
+    ) {
+        Add-RepoCommit $repo 'README.md'
+        (Invoke-PrePushHook $repo -RemoteName $Name).Built | Should -BeFalse
+        Add-RepoCommit $repo 'View/Page.cs'
+        (Invoke-PrePushHook $repo -RemoteName $Name).Built | Should -BeTrue
+    }
+
+    It 'names an uncommitted source with a space in its path' {
+        Add-RepoCommit $repo 'View/Page.cs'
+        Set-Content -Path "$repo/View/New Page.cs" -Value 'x' -Encoding ascii
+        (Invoke-PrePushHook $repo).Output | Should -Match '- View/New Page\.cs'
     }
 
     It 'does not build a deleted branch, a tag or a commit that is not checked out' {

@@ -40,13 +40,17 @@ if ($isTeamRepository -and @($pushes | Where-Object { $_.RemoteRef -ceq 'refs/he
 # Only what goes into the plugin: not the tests, scripts or docs.
 $pluginSource = '^(?!GsPlugin\.Tests/|scripts/|hooks/|\.github/)(.+\.(cs|xaml|csproj|props|targets|resx|config|ftl)|global\.json|\.editorconfig|extension\.(yaml|toml)|icon\.png|favicon\.ico)$'
 $head = git rev-parse HEAD
+# Git passes the URL as the name when no remote is configured for it. Without
+# branches known for the remote, leave out what any other remote has.
+$known = if (git for-each-ref --count=1 "refs/remotes/$RemoteName/") { "--remotes=$RemoteName" } else { '--remotes' }
 $needsBuild = $false
 foreach ($push in $pushes) {
     # Deleting a branch sends an all-zero sha. Tags point at commits already checked.
     if ($push.LocalSha -match '^0+$' -or $push.RemoteRef -notlike 'refs/heads/*') { continue }
 
     # -m --first-parent lists what a merge brought in, which can break the build too.
-    $files = @(git -c core.quotePath=false log -m --first-parent --name-only --format= $push.LocalSha --not "--remotes=$RemoteName")
+    # --no-renames also lists the old path of a file that moved out of the plugin.
+    $files = @(git -c core.quotePath=false log -m --first-parent --no-renames --name-only --format= $push.LocalSha --not $known)
     if ($LASTEXITCODE -ne 0) {
         Write-Host "ERROR: could not list the commits of $($push.RemoteRef)." -ForegroundColor Red
         exit 1
@@ -65,7 +69,8 @@ if (-not $needsBuild) {
     exit 0
 }
 
-$dirty = @(git -c core.quotePath=false status --porcelain --untracked-files=all | ForEach-Object { $_.Substring(3) } | Where-Object { $_ -match $pluginSource })
+# git status puts quotes around a path with spaces.
+$dirty = @(git -c core.quotePath=false status --porcelain --no-renames --untracked-files=all | ForEach-Object { $_.Substring(3).Trim('"') } | Where-Object { $_ -match $pluginSource })
 if ($dirty.Count -gt 0) {
     Write-Host 'WARNING: the build includes these uncommitted files, so it may differ from what is pushed:' -ForegroundColor Yellow
     $dirty | ForEach-Object { Write-Host "  - $_" -ForegroundColor Gray }
