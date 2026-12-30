@@ -632,7 +632,7 @@ namespace GsPlugin.View {
             value.MinWidth = 48;
             void Move(double by) {
                 var next = GsNetPolyfills.Clamp(Shown() + by, min, max);
-                if (next == Shown()) {
+                if (Math.Abs(next - Shown()) < step / 1000) {
                     return;
                 }
 
