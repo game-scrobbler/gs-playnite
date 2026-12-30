@@ -16,31 +16,49 @@ namespace GsPlugin.View {
 
         /// <summary>The cover files by title. Two entries can have the same title, for example from two stores.</summary>
         private Dictionary<string, List<string>> _covers = [];
+
+        /// <summary>The title and cover file of each entry, by Playnite ID.</summary>
+        private Dictionary<string, (string title, string file)> _entries = [];
         private DateTime _readAt;
 
-        /// <summary>The cover file of the game with this title, or null.</summary>
-        public string? Find(string title) {
+        /// <summary>The cover file of the game, or null.</summary>
+        /// <param name="title">Used when no entry in <paramref name="ids"/> has a cover.</param>
+        /// <param name="ids">The Playnite IDs of the game, when they are known. They go first, because titles differ between stores.</param>
+        public string? Find(string title, IReadOnlyList<string>? ids = null) {
             if (DateTime.UtcNow - _readAt > MaxAge) {
-                _covers = Read();
+                (_covers, _entries) = Read();
                 _readAt = DateTime.UtcNow;
             }
 
             // Playnite can still name a file that is gone, and then the server's cover is needed.
+            var own = (ids ?? []).Where(_entries.ContainsKey).Select(id => _entries[id]).Where(e => File.Exists(e.file)).ToList();
+            if (own.Count > 0) {
+                // Editions of one game can have different covers.
+                var same = own.FindIndex(e => Key(e.title) == Key(title));
+                return own[Math.Max(same, 0)].file;
+            }
+
             return (_covers.GetValueOrDefault(Key(title)) ?? _covers.GetValueOrDefault(Key(WithoutYear(title))))?.FirstOrDefault(File.Exists);
         }
 
-        private Dictionary<string, List<string>> Read() {
+        private (Dictionary<string, List<string>> covers, Dictionary<string, (string title, string file)> entries) Read() {
+            var entries = new Dictionary<string, (string title, string file)>(StringComparer.OrdinalIgnoreCase);
             var covers = new Dictionary<string, List<string>>();
             var withoutYear = new Dictionary<string, List<string>>();
             try {
                 foreach (var game in getGames() ?? []) {
                     var path = game.CoverImage;
-                    if (string.IsNullOrEmpty(path) || path.StartsWith("http", StringComparison.OrdinalIgnoreCase) || Key(game.Name) is not { Length: > 0 } key) {
+                    if (string.IsNullOrEmpty(path) || path.StartsWith("http", StringComparison.OrdinalIgnoreCase)) {
                         continue;
                     }
 
                     var file = Path.IsPathRooted(path) ? path : getFullPath(path);
-                    if (!string.IsNullOrEmpty(file)) {
+                    if (string.IsNullOrEmpty(file)) {
+                        continue;
+                    }
+
+                    entries[game.Id.ToString()] = (game.Name, file);
+                    if (Key(game.Name) is { Length: > 0 } key) {
                         Add(covers, key, file);
                         Add(withoutYear, Key(WithoutYear(game.Name)), file);
                     }
@@ -56,7 +74,7 @@ namespace GsPlugin.View {
                 GsLogger.Warn($"Could not read the local covers: {ex.Message}");
             }
 
-            return covers;
+            return (covers, entries);
         }
 
         private static void Add(Dictionary<string, List<string>> covers, string key, string file) {

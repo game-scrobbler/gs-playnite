@@ -305,10 +305,24 @@ namespace GsPlugin.View {
         /// <summary>There may be nothing at <see cref="ImageUrl"/>.</summary>
         public bool IsImageGuess { get; init; }
 
+        /// <summary>Call on the UI thread. The row can already show another cover.</summary>
+        internal void ShowLocalCover(string? path) {
+            if (path == LocalCover) {
+                return;
+            }
+
+            LocalCover = path;
+            if (_isRequested && path != null) {
+                _ = LoadLocalAsync(path).LogFaults("Showing a local cover failed");
+            }
+        }
+
         /// <summary>Call on the UI thread.</summary>
         internal void ShowFoundCover(string url) {
             FoundCover = url;
-            if (_isRequested) {
+
+            // The local cover can have been found while the server was asked.
+            if (_isRequested && LocalCover == null) {
                 _image = Download();
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
             }
@@ -347,7 +361,7 @@ namespace GsPlugin.View {
         public int ValueHue { get; init; } = -1;
         public bool HasValueHue => ValueHue >= 0;
 
-        internal async Task ToggleAsync(Func<string, string?>? findCover, CancellationToken cancellationToken) {
+        internal async Task ToggleAsync(Func<HubRow, string?>? findCover, CancellationToken cancellationToken) {
             if (IsExpanded || Expand == null) {
                 IsExpanded = false;
                 return;
@@ -357,7 +371,7 @@ namespace GsPlugin.View {
                 var rows = await Expand(cancellationToken);
                 if (Children.Count == 0) {
                     foreach (var row in new HubRows(null, rows, string.Empty).Rows) {
-                        row.LocalCover = row.IsGame ? findCover?.Invoke(row.Game) : null;
+                        row.LocalCover = findCover?.Invoke(row);
                         Children.Add(row);
                     }
                 }
@@ -448,7 +462,12 @@ namespace GsPlugin.View {
             Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 
         private async Task LoadLocalAsync(string path) {
-            _image = await Task.Run(() => Decode(path)) ?? Download();
+            var image = await Task.Run(() => Decode(path));
+            if (path != LocalCover) {
+                return;
+            }
+
+            _image = image ?? Download();
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
         }
 
@@ -478,10 +497,15 @@ namespace GsPlugin.View {
             }
 
             // A found cover that cannot be shown must not cost the row the image it had.
-            return Download(FoundCover, () => {
-                _image = Download(own, null);
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
-            }) ?? Download(own, null);
+            BitmapImage? found = null;
+            found = Download(FoundCover, () => {
+                // A local cover can have taken its place since.
+                if (_image == found) {
+                    _image = Download(own, null);
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+                }
+            });
+            return found ?? Download(own, null);
         }
 
         private BitmapImage? Download(string? url, Action? onFailed) {
