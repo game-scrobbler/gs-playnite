@@ -267,5 +267,124 @@ namespace GsPlugin.Tests {
             Assert.NotNull(row.Image);
             return Task.CompletedTask;
         });
+
+        private const string Original = "11111111-1111-1111-1111-111111111111";
+        private const string Remake = "22222222-2222-2222-2222-222222222222";
+        private const string OtherSpelling = "33333333-3333-3333-3333-333333333333";
+        private const string NoFile = "44444444-4444-4444-4444-444444444444";
+
+        private static GsLocalCovers CoversIn(string folder) {
+            // The remake's is upright, to tell the images apart.
+            foreach (var (name, height) in new[] { ("original.png", 1), ("remake.png", 2), ("other.png", 1) }) {
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(
+                    1, height, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, new byte[4 * height], 4)));
+                using var stream = System.IO.File.Create(System.IO.Path.Combine(folder, name));
+                encoder.Save(stream);
+            }
+
+            return new GsLocalCovers(() => [
+                new Playnite.SDK.Models.Game { Id = Guid.Parse(Original), Name = "Hades", CoverImage = "original.png" },
+                new Playnite.SDK.Models.Game { Id = Guid.Parse(Remake), Name = "Hades (2020)", CoverImage = "remake.png" },
+                new Playnite.SDK.Models.Game { Id = Guid.Parse(OtherSpelling), Name = "Hadès: Édition", CoverImage = "other.png" },
+                new Playnite.SDK.Models.Game { Id = Guid.Parse(NoFile), Name = "Celeste", CoverImage = "gone.png" }
+            ], path => System.IO.Path.Combine(folder, path));
+        }
+
+        /// <summary>Waits until the row shows an image like this. It can change more than once on the way.</summary>
+        private static async Task ShowsAsync(HubRow row, Func<System.Windows.Media.Imaging.BitmapImage?, bool> isRight) {
+            var shown = new TaskCompletionSource<bool>();
+            void Check() {
+                if (isRight(row.Image as System.Windows.Media.Imaging.BitmapImage)) {
+                    shown.TrySetResult(true);
+                }
+            }
+
+            row.PropertyChanged += (_, _) => Check();
+            Check();
+            Assert.Same(shown.Task, await Task.WhenAny(shown.Task, Task.Delay(TimeSpan.FromSeconds(20))));
+        }
+
+        private static bool IsLocal(System.Windows.Media.Imaging.BitmapImage? image) => image is { UriSource: null };
+
+        [Theory]
+        [InlineData("Hades", "original.png")]
+        [InlineData("Hades", "remake.png", Remake)]
+        [InlineData("Unknown", "other.png", OtherSpelling)]
+        [InlineData("Unknown", "remake.png", Remake, Original)]
+        [InlineData("Hades", "original.png", Remake, Original)]
+        [InlineData("Hades", "remake.png", OtherSpelling, Remake)]
+        [InlineData("Unknown", "remake.png", NoFile, Remake)]
+        [InlineData("Hades", "original.png", NoFile)]
+        [InlineData("Hades", "original.png", "not in the library")]
+        [InlineData("Unknown", null, NoFile)]
+        public void LocalCovers_GoByPlayniteId_ThenByTitle(string title, string? expected, params string[] ids) => RunOnSta(() => {
+            using var temp = TempPluginDir.Create();
+            var found = CoversIn(temp.Path).Find(title, ids);
+            Assert.Equal(expected, found == null ? null : System.IO.Path.GetFileName(found));
+            return Task.CompletedTask;
+        });
+
+        [Fact]
+        public void LocalCovers_AreCorrected_OnceTheIdsAreKnown() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var answer = new TaskCompletionSource<GameIdsRes?>();
+            var asked = 0;
+            var games = new GsLocalGames(new FakePlaynite(), () => {
+                asked++;
+                return answer.Task;
+            });
+            var view = new GsNativeDashboardView(HubWithCovers(), _ => new FakeContent(), () => { }, () => { }, CoversIn(temp.Path).Find, games) { IsOnScreen = () => true };
+            view.Navigate("library");
+            await view.OnActivatedAsync();
+            HubRow Hades() => Rows(Assert.IsType<HubContent>(view.DataContext)).First(r => r.Title == "Hades");
+
+            // The page does not wait for the IDs.
+            var row = Hades();
+            Assert.Equal("original.png", System.IO.Path.GetFileName(row.LocalCover));
+            await ShowsAsync(row, i => IsLocal(i) && i!.PixelHeight == i.PixelWidth);
+
+            answer.SetResult(Ids((Remake, 8, 8)));
+            await ShowsAsync(row, i => IsLocal(i) && i!.PixelHeight > i.PixelWidth);
+            Assert.Same(row, Hades());
+            Assert.Equal("remake.png", System.IO.Path.GetFileName(row.LocalCover));
+
+            // The next page has them from the start, without another request.
+            await view.ShowPageAsync();
+            Assert.Equal("remake.png", System.IO.Path.GetFileName(Hades().LocalCover));
+            Assert.Equal(1, asked);
+        });
+
+        [Fact]
+        public void ALocalCoverThatArrivesLater_ReplacesTheOneFromTheServer_AndStays() => RunOnSta(async () => {
+            using var temp = TempPluginDir.Create();
+            var file = CoversIn(temp.Path).Find("Hades")!;
+            var row = GameRow("Hades", 8);
+            Assert.Null(row.Image);
+            row.ShowFoundCover("https://127.0.0.1:1/8.webp");
+
+            row.ShowLocalCover(file);
+            await ShowsAsync(row, IsLocal);
+            var local = row.Image;
+
+            row.ShowFoundCover("https://127.0.0.1:1/late.webp");
+            Assert.Same(local, row.Image);
+
+            // Without the file, the row shows what it would have shown before.
+            row.ShowLocalCover(null);
+            Assert.False(IsLocal(row.Image as System.Windows.Media.Imaging.BitmapImage));
+        });
+
+        [Fact]
+        public void LocalCovers_AreCorrected_WhenTheIdsAreThereAtOnce() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var games = new GsLocalGames(new FakePlaynite(), () => Task.FromResult<GameIdsRes?>(Ids((Remake, 8, 8))));
+            var view = new GsNativeDashboardView(HubWithCovers(), _ => new FakeContent(), () => { }, () => { }, CoversIn(temp.Path).Find, games) { IsOnScreen = () => true };
+            view.Navigate("library");
+            await view.OnActivatedAsync();
+
+            var row = Rows(Assert.IsType<HubContent>(view.DataContext)).First(r => r.Title == "Hades");
+            Assert.Equal("remake.png", System.IO.Path.GetFileName(row.LocalCover));
+        });
     }
 }

@@ -276,6 +276,17 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginHubFilterLayout">Diseño</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">Carátulas</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">Ver juego</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">Jugar</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">Jugar ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">Instalar</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">Instalar ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">Mostrar en Playnite</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">Seleccionado en tu biblioteca de Playnite.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">Un filtro de Playnite oculta este juego.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">Se ha pedido a Playnite que inicie {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">Se ha pedido a Playnite que instale {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">Este juego ya está en ejecución, o se está instalando o desinstalando.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">Este juego ha cambiado en Playnite. Actualiza la página e inténtalo de nuevo.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">Rareza</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">Periodo</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">Estado de ánimo</sys:String>

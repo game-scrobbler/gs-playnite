@@ -341,7 +341,7 @@ namespace GsPlugin.Tests {
                 });
 
                 Assert.Equal(0, calls);
-                Assert.Equal(1, proxy.Messages.Count);
+                Assert.Single(proxy.Messages);
                 Assert.Equal("user-123", GsDataManager.Data.LinkedUserId);
             }
         }

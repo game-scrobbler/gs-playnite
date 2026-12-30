@@ -30,6 +30,15 @@ namespace GsPlugin.Services {
 
         protected override bool HasLocalData => File.Exists(_dbPath);
 
+        protected override string ReadDataStamp() {
+            // New rows can stay in the write-ahead log for a long time. An empty log is ignored,
+            // because opening the database for reading can create one.
+            var log = new FileInfo(_dbPath + "-wal");
+            return DescribeFile(new FileInfo(_dbPath)) + (log.Exists && log.Length > 0 ? "|" + DescribeFile(log) : "");
+        }
+
+        private static string DescribeFile(FileInfo file) => $"{file.Length}:{file.LastWriteTimeUtc.Ticks}";
+
         public override (int unlocked, int total)? GetCounts(Guid gameId) {
             return SafeReadValue<(int unlocked, int total)>("Count lookup", gameId, () => {
                 if (!File.Exists(_dbPath)) return null;
