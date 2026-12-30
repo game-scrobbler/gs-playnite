@@ -62,6 +62,8 @@ The plugin has two dashboards with the same tabs and the same data. Pick one in 
 - **Native** (default): drawn by Playnite itself, in your theme's colors and fonts.
 - **Web**: the dashboard from gamescrobbler.com, shown inside Playnite.
 
+From the native dashboard you can also play or install a game, or show it in your Playnite library: use the buttons on a game's page, or the menu on its cover.
+
 You can also open the dashboard and sync your library from the Extensions menu or Playnite's search, and right-click a game to see its GameScrobbler stats.
 
 ### Universe
