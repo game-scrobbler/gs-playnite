@@ -409,6 +409,7 @@ namespace GsPlugin.Tests {
             public Task<RegisterInstallTokenRes> RegisterInstallToken(string installId) => throw new NotSupportedException();
             public Task<string> GetDashboardToken() => throw new NotSupportedException();
             public Task<PlayniteNotificationsRes> GetNotifications() => throw new NotSupportedException();
+            public Task<GameIdsRes> GetGameIds() => Task.FromResult<GameIdsRes>(null);
             public Task<GameDataRes> GetGameData(string playniteGameId) => throw new NotSupportedException();
         }
     }

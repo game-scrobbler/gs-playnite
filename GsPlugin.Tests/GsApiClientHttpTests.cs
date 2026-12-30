@@ -988,5 +988,27 @@ namespace GsPlugin.Tests {
                 Assert.True(handler.LastRequest.Headers.Contains("x-playnite-token"));
             }
         }
+
+        [Fact]
+        public async Task GetGameIds_SendsTheInstallTokenAndReadsTheIds() {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                var handler = new MockHttpHandler {
+                    ResponseBody = "{\"success\":true,\"games\":[{\"playnite_id\":\"a\",\"game_id\":11,\"canonical_game_id\":10}]}"
+                };
+
+                var game = Assert.Single((await new GsApiClient(new HttpClient(handler)).GetGameIds()).games);
+
+                Assert.Equal(("a", 11L, 10L), (game.playnite_id, game.game_id, game.canonical_game_id));
+                Assert.EndsWith("/api/playnite/v2/game-ids", handler.LastRequest.RequestUri.AbsoluteUri);
+                Assert.Equal("test-token", Assert.Single(handler.LastRequest.Headers.GetValues("x-playnite-token")));
+            }
+        }
+
+        [Fact]
+        public async Task GetGameIds_OnAServerWithoutIt_ReturnsNull() {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                Assert.Null(await new GsApiClient(new HttpClient(new MockHttpHandler { StatusCode = HttpStatusCode.NotFound, ResponseBody = "{}" })).GetGameIds());
+            }
+        }
     }
 }

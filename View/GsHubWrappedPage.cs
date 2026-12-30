@@ -381,7 +381,8 @@ namespace GsPlugin.View {
             content.Blocks.Add(new HubRows(Loc.hub_wrapped_months(), Months(data).Where(m => m.hours > 0).Select(m => {
                 var played = games.GetValueOrDefault(m.month) ?? [];
                 return new HubRow(Month(m.month), string.Join("\n", played.Take(5)), HubFormat.Hours(m.hours), IsGame: true) {
-                    CoverTitle = played.FirstOrDefault(),
+                    // Empty, so that no cover is looked up for the name of the month.
+                    CoverTitle = played.FirstOrDefault() ?? string.Empty,
                     Caption = Join(HubFormat.Hours(m.hours), played.FirstOrDefault())
                 };
             }).ToList(), string.Empty, HubLayout.Covers));

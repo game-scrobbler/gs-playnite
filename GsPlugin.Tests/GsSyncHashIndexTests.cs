@@ -533,6 +533,7 @@ namespace GsPlugin.Tests {
             public Task<string> GetDashboardToken() => Task.FromResult("tok");
             public Task<PlayniteNotificationsRes> GetNotifications() =>
                 Task.FromResult(new PlayniteNotificationsRes());
+            public Task<GameIdsRes> GetGameIds() => Task.FromResult<GameIdsRes>(null);
             public Task<GameDataRes> GetGameData(string playniteGameId) => Task.FromResult<GameDataRes>(null);
             public Task<QueueStatusRes> GetQueueStatus(string queueId) =>
                 Task.FromResult(new QueueStatusRes {

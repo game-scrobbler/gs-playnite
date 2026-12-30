@@ -534,7 +534,8 @@ namespace GsPlugin {
                     (tab) => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings, tab, hidesSiteMenu: true),
                     QueueLibrarySync,
                     OpenSettings,
-                    new GsLocalCovers(() => PlayniteApi.Library.Games, PlayniteApi.Library.GetFullFilePath).Find),
+                    new GsLocalCovers(() => PlayniteApi.Library.Games, PlayniteApi.Library.GetFullFilePath).Find,
+                    new GsLocalGames(new GsPlaynite(PlayniteApi), GetGameIdsAsync)),
                 _ => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings)
             };
         }
@@ -546,6 +547,11 @@ namespace GsPlugin {
         private async Task<string?> GetDashboardTokenAsync() {
             await EnsureInstallTokenReadyAsync();
             return await _apiClient.GetDashboardToken();
+        }
+
+        private async Task<GameIdsRes?> GetGameIdsAsync() {
+            await EnsureInstallTokenReadyAsync();
+            return await _apiClient.GetGameIds();
         }
 
         /// <summary>

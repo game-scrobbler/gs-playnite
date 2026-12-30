@@ -17,6 +17,7 @@ namespace GsPlugin.Tests {
             public GameDataRes Response;
             public System.Exception ThrowOnCall;
 
+            public Task<GameIdsRes> GetGameIds() => Task.FromResult<GameIdsRes>(null);
             public Task<GameDataRes> GetGameData(string playniteGameId) {
                 GetGameDataCalls++;
                 LastRequestedId = playniteGameId;

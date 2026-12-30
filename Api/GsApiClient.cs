@@ -702,34 +702,39 @@ namespace GsPlugin.Api {
         /// breaker: it feeds a passive theme surface, so a failure here must not
         /// affect scrobbling or sync.
         /// </summary>
-        public async Task<GameDataRes> GetGameData(string playniteGameId) {
-            if (string.IsNullOrEmpty(playniteGameId)) {
-                return null;
-            }
+        public async Task<GameDataRes> GetGameData(string playniteGameId) =>
+            string.IsNullOrEmpty(playniteGameId)
+                ? null
+                : await GetForInstallAsync<GameDataRes>($"game-data?playnite_id={Uri.EscapeDataString(playniteGameId)}", nameof(GetGameData));
 
+        /// <summary>
+        /// Fetches which local games are which games of the server. Null on any failure. It only
+        /// adds buttons to the dashboard, so it bypasses the circuit breaker as well.
+        /// </summary>
+        public async Task<GameIdsRes> GetGameIds() => await GetForInstallAsync<GameIdsRes>("game-ids", nameof(GetGameIds));
+
+        private async Task<T> GetForInstallAsync<T>(string path, string name) where T : class {
             var installToken = GsDataManager.DataOrNull?.InstallToken;
             if (string.IsNullOrEmpty(installToken)) {
                 return null;
             }
 
-            string url = $"{_apiBaseUrl}/api/playnite/v2/game-data?playnite_id={Uri.EscapeDataString(playniteGameId)}";
-
             try {
-                using (var request = new HttpRequestMessage(HttpMethod.Get, url)) {
+                using (var request = new HttpRequestMessage(HttpMethod.Get, $"{_apiBaseUrl}/api/playnite/v2/{path}")) {
                     request.Headers.Add("x-playnite-token", installToken);
-                    HttpResponseMessage response = await _httpClient.SendAsync(request).ConfigureAwait(false);
+                    using var response = await _httpClient.SendAsync(request).ConfigureAwait(false);
                     string responseBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 
                     if (!response.IsSuccessStatusCode) {
-                        _logger.Warn($"GetGameData returned {(int)response.StatusCode}");
+                        _logger.Warn($"{name} returned {(int)response.StatusCode}");
                         return null;
                     }
 
-                    return JsonSerializer.Deserialize<GameDataRes>(responseBody, _jsonOptions);
+                    return JsonSerializer.Deserialize<T>(responseBody, _jsonOptions);
                 }
             }
             catch (Exception ex) {
-                _logger.Warn(ex, "GetGameData HTTP error");
+                _logger.Warn(ex, $"{name} HTTP error");
                 return null;
             }
         }
