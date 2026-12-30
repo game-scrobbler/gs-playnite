@@ -24,6 +24,19 @@ export const WORKFLOW_GATES = [
   { workflow: 'sonarcloud.yml', checks: ['analyze'], paths: null },
 ];
 
+// The branches this may merge into, each with the checks its PRs need. The
+// playnite11 workflows live on that branch, out of reach of the policy test:
+// there only build.yml runs for its PRs. Change this when that changes.
+export const TARGETS = new Map([
+  ['main', WORKFLOW_GATES],
+  [
+    'playnite11',
+    [{ workflow: 'build.yml', checks: ['build'], paths: null }],
+  ],
+]);
+const WRONG_TARGET =
+  'PR must target ' + REPOSITORY + ':' + [...TARGETS.keys()].join(' or :');
+
 export class MergeGuardError extends Error {}
 
 // The checks the changed paths require. Every gate pattern is validated first,
@@ -618,14 +631,21 @@ export async function snapshot(api, number) {
     !SHA.test(pull.base?.sha ?? '')
   )
     throw new MergeGuardError('Malformed pull request identity');
+  const target = pull.base.ref;
+  if (!TARGETS.has(target)) throw new MergeGuardError(WRONG_TARGET);
   // Query the branch itself instead of trusting the PR's cached base identity.
   // A mismatch is a refusal, never permission to merge against a stale base.
-  const [main] = pages(await api(root + '/branches/main'), 'main branch');
-  if (main?.name !== 'main' || !SHA.test(main.commit?.sha ?? ''))
-    throw new MergeGuardError('Malformed main branch identity');
-  const base = main.commit.sha;
+  const [branch] = pages(
+    await api(root + '/branches/' + target),
+    target + ' branch'
+  );
+  if (branch?.name !== target || !SHA.test(branch.commit?.sha ?? ''))
+    throw new MergeGuardError('Malformed ' + target + ' branch identity');
+  const base = branch.commit.sha;
   if (pull.base.sha !== base)
-    throw new MergeGuardError('PR base differs from the current main commit');
+    throw new MergeGuardError(
+      'PR base differs from the current ' + target + ' commit'
+    );
   const commit = root + '/commits/' + pull.head.sha;
   const [
     filesResponse,
@@ -658,7 +678,9 @@ export async function snapshot(api, number) {
     throw new MergeGuardError('Commit status response has a different head');
   const comparisons = pages(compareResponse, 'branch comparison');
   if (!comparisonIncludesBase(comparisons[0], base))
-    throw new MergeGuardError('PR head must include the current main commit');
+    throw new MergeGuardError(
+      'PR head must include the current ' + target + ' commit'
+    );
   return {
     pull,
     files,
@@ -700,8 +722,9 @@ export function assertReady(state, expectedHead) {
     );
   if (pull.head.sha !== expectedHead)
     reasons.push('PR head differs from the reviewed SHA');
-  if (pull.base.ref !== 'main' || pull.base.repo?.full_name !== REPOSITORY)
-    reasons.push('PR must target ' + REPOSITORY + ':main');
+  const target = pull.base.ref;
+  if (!TARGETS.has(target) || pull.base.repo?.full_name !== REPOSITORY)
+    reasons.push(WRONG_TARGET);
   // GitHub reports `unstable` for a failing commit status, so the exempt
   // blocked Vercel preview never lets a PR reach `clean`. Accept `unstable`
   // only when that status is present; the loops below still refuse every
@@ -719,7 +742,7 @@ export function assertReady(state, expectedHead) {
       ? [file.filename, file.previous_filename]
       : [file.filename]
   );
-  const required = requiredWorkflowChecks(paths);
+  const required = requiredWorkflowChecks(paths, TARGETS.get(target));
   for (const name of required) {
     const trusted = checks.filter(
       check => check.name === name && check.app?.slug === 'github-actions'
@@ -761,7 +784,7 @@ export function assertReady(state, expectedHead) {
     }
   if (reasons.length)
     throw new MergeGuardError('Merge refused:\n- ' + reasons.join('\n- '));
-  return { head: pull.head.sha, base: pull.base.sha, required };
+  return { head: pull.head.sha, base: pull.base.sha, target, required };
 }
 
 // After a merge request failed, read the PR to learn whether GitHub merged
@@ -801,12 +824,13 @@ export async function runGuard({
   // Re-read the full evidence immediately before mutation. Never silently
   // substitute another head/base after CI was checked.
   const final = assertReady(await snapshot(api, number), expectedHead);
-  if (first.base !== final.base)
+  const { target } = final;
+  if (first.base !== final.base || first.target !== target)
     throw new MergeGuardError('Base changed during the merge preflight');
   // The merge API pins only the head (`sha`); it has no base parameter, and
   // GitHub merges into whatever base the PR has when it processes the
-  // request. Right before the request, read the PR and main once more: a
-  // retarget, a head push or a move of main after the final snapshot
+  // request. Right before the request, read the PR and its target once
+  // more: a retarget, a head push or a move of the target after the final snapshot
   // refuses. The window while GitHub processes the request remains; only
   // branch protection that requires up-to-date branches closes it. The merge
   // commit is checked afterwards and a mismatch is reported loudly.
@@ -814,7 +838,7 @@ export async function runGuard({
   const [current] = pages(await api(root + '/pulls/' + number), 'pull request');
   if (
     current?.head?.sha !== expectedHead ||
-    current.base?.ref !== 'main' ||
+    current.base?.ref !== target ||
     current.base.repo?.full_name !== REPOSITORY ||
     current.state !== 'open' ||
     current.draft !== false ||
@@ -824,9 +848,14 @@ export async function runGuard({
     throw new MergeGuardError(
       'PR head, base or state changed after the final merge preflight'
     );
-  const [main] = pages(await api(root + '/branches/main'), 'main branch');
-  if (main?.name !== 'main' || main.commit?.sha !== final.base)
-    throw new MergeGuardError('main moved after the final merge preflight');
+  const [branch] = pages(
+    await api(root + '/branches/' + target),
+    target + ' branch'
+  );
+  if (branch?.name !== target || branch.commit?.sha !== final.base)
+    throw new MergeGuardError(
+      target + ' moved after the final merge preflight'
+    );
   let result;
   try {
     result = await api(root + '/pulls/' + number + '/merge', {
@@ -845,9 +874,14 @@ export async function runGuard({
     result.sha +
     ' must have parents ' +
     final.base +
-    ' (checked main) and ' +
+    ' (checked ' +
+    target +
+    ') and ' +
     expectedHead +
-    ' (reviewed head). Inspect main now and revert the merge if it landed elsewhere or on a newer main';
+    ' (reviewed head). Inspect ' +
+    target +
+    ' now and revert the merge if it landed elsewhere or on a newer ' +
+    target;
   let landed;
   try {
     [landed] = pages(
@@ -872,26 +906,29 @@ export async function runGuard({
       unverified + ' (found parents ' + (parents.join(', ') || 'none') + ')'
     );
   // The same parents also fit a merge into another branch at the same commit
-  // after a retarget, so the merge commit must be on main too: main equals
-  // it or descends from it.
-  let onMain;
+  // after a retarget, so the merge commit must be on the target too: the
+  // target equals it or descends from it.
+  let onTarget;
   try {
-    [onMain] = pages(
-      await api(root + '/compare/' + result.sha + '...main'),
+    [onTarget] = pages(
+      await api(root + '/compare/' + result.sha + '...' + target),
       'merge destination'
     );
   } catch {
     throw new MergeGuardError(
-      unverified + ' (could not confirm that main contains the merge commit)'
+      unverified +
+        ' (could not confirm that ' +
+        target +
+        ' contains the merge commit)'
     );
   }
   if (
-    onMain?.base_commit?.sha !== result.sha ||
-    !['identical', 'ahead'].includes(onMain.status) ||
-    onMain.behind_by !== 0
+    onTarget?.base_commit?.sha !== result.sha ||
+    !['identical', 'ahead'].includes(onTarget.status) ||
+    onTarget.behind_by !== 0
   )
     throw new MergeGuardError(
-      unverified + ' (main does not contain the merge commit)'
+      unverified + ' (' + target + ' does not contain the merge commit)'
     );
   return { ready: true, merged: true, sha: result.sha, ...final };
 }

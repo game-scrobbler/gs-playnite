@@ -106,17 +106,20 @@ checkout of `main`, never from a contributor's branch, which can carry its own c
 
     node scripts/merge-pr.mjs --pr <number> --expected-head <full-sha> --merge
 
-It refuses a draft, a PR whose head is not the reviewed SHA or does not contain the
-current `main`, a scheduled auto-merge, a missing `WORKFLOW_GATES` check (`build`,
-`Analyze (csharp)`, `Analyze (actions)`, `analyze`), any failing or pending check
+It merges into `main` and, for the Playnite 11 plugin, `playnite11` (`TARGETS` in the
+script), and refuses any other target. It refuses a draft, a PR whose head is not the
+reviewed SHA or does not contain the current target branch, a scheduled auto-merge, a
+missing required check (on `main` the `WORKFLOW_GATES`: `build`, `Analyze (csharp)`,
+`Analyze (actions)`, `analyze`; on `playnite11` only `build`, because the other
+workflows do not run there), any failing or pending check
 or status on the reviewed head (the one exception is a failing `Vercel` status whose
 description is exactly `Deployment was blocked`, a preview blocked by Vercel's seat
 policy, which it ignores), any unresolved review thread, bots included, and an
 outstanding change request from a writer. Where GraphQL is unreachable it reads
 review threads over REST instead. It merges with a merge commit, the method this
 repo uses. Every `gh api` call it makes is pinned to `github.com`. The script is the
-team's shared version, unchanged except for `REPOSITORY`, `WORKFLOW_GATES` and a few
-comments.
+team's shared version, unchanged except for `REPOSITORY`, `WORKFLOW_GATES`,
+`TARGETS` with the code that uses it, and a few comments.
 
 Never bypass a failing, pending or missing CI gate, or an unresolved review thread.
 Do not use raw merge tools (`gh pr merge`, the merge API, a GitHub MCP merge tool),
@@ -128,7 +131,9 @@ repository is public, and a hook registered here would run the script of whichev
 contributor's branch could run code in a maintainer's session. Keep `WORKFLOW_GATES` in
 `scripts/merge-pr.mjs` in sync with the PR workflows; its test reads every
 `.yml`/`.yaml` workflow with a `pull_request` or `pull_request_target` trigger, in any
-`on:` form, and fails when a workflow or job changes or a PR trigger gains a path filter.
+`on:` form, and fails when a workflow or job changes or a PR trigger gains a path filter. That test cannot
+see the workflows of `playnite11`: when a PR check is added or renamed there, change its
+entry in `TARGETS` by hand.
 
 ## Commits and hooks
 
