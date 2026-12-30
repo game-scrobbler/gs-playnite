@@ -32,7 +32,7 @@ namespace GsPlugin.Tests {
         /// <summary>No test may download an image: a name lookup can take long.</summary>
         static GsDashboardTests() => GsWebImages.Open = NoWeb;
 
-        private static System.IO.Stream NoWeb(string url) => throw new System.Net.WebException("No web in tests");
+        private static System.IO.Stream NoWeb(string url, CancellationToken cancellationToken) => throw new System.Net.WebException("No web in tests");
 
         /// <summary>An image of this many pixels each way.</summary>
         private static System.IO.Stream Png(int size) {
@@ -47,7 +47,7 @@ namespace GsPlugin.Tests {
 
         /// <summary>Runs with this in place of the web.</summary>
         private static void WithWeb(Func<string, System.IO.Stream> open, Func<Task> body) {
-            GsWebImages.Open = open;
+            GsWebImages.Open = (url, _) => open(url);
             try {
                 RunOnSta(body);
             }
@@ -294,12 +294,12 @@ namespace GsPlugin.Tests {
                 Assert.Same(shown, row.Image);
                 await Until(() => opened.Count(u => u == found) == 2);
                 await Task.Delay(50);
-                Assert.NotNull(row.Image);
+                Assert.Same(shown, row.Image);
             });
         }
 
         [Fact]
-        public void AFoundCover_ReplacesTheLetterThatIsAlreadyShown() => WithWeb(_ => Png(4), async () => {
+        public void AFoundCover_ReplacesTheLetterThatIsAlreadyShown() => WithWeb(url => url == "https://img.example/8.webp" ? Png(4) : NoWeb(url, default), async () => {
             var row = GameRow("Hades", 8);
             Assert.Null(row.Image);
             var changes = new List<string?>();
@@ -366,7 +366,7 @@ namespace GsPlugin.Tests {
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void TheBoard_ShowsItsOwnersPhoto_OnceItIsThere(bool isThere) => WithWeb(url => isThere ? Png(4) : NoWeb(url), async () => {
+        public void TheBoard_ShowsItsOwnersPhoto_OnceItIsThere(bool isThere) => WithWeb(url => isThere ? Png(4) : NoWeb(url, default), async () => {
             var view = new HubBoardView { Data = new HubBoard([], [], "Ana", "https://img.example/ana.jpg", null) };
             view.Measure(new System.Windows.Size(1200, 800));
             view.Arrange(new System.Windows.Rect(0, 0, 1200, 800));
@@ -380,11 +380,96 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
+        public void TheRowsOwnImage_IsShown_WhileAFoundCoverIsStillLoading() {
+            const string own = "https://img.example/own.jpg";
+            using var release = new ManualResetEventSlim();
+            using var releaseFound = new ManualResetEventSlim();
+            WithWeb(url => {
+                (url == own ? release : releaseFound).Wait(TimeSpan.FromSeconds(20));
+                return Png(4);
+            }, async () => {
+                var row = GameRow("Hades", 8, own) with { IsImageGuess = true };
+                Assert.Null(row.Image);
+                row.ShowFoundCover("https://img.example/found.webp");
+                release.Set();
+                await Until(() => row.Image != null);
+
+                var first = row.Image;
+                releaseFound.Set();
+                await Until(() => row.Image != first);
+            });
+        }
+
+        [Fact]
+        public void LeavingAPage_StopsItsDownloads() {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var stopped = 0;
+            GsWebImages.Open = (_, token) => {
+                token.WaitHandle.WaitOne(TimeSpan.FromSeconds(20));
+                Interlocked.Increment(ref stopped);
+                throw new OperationCanceledException(token);
+            };
+            try {
+                RunOnSta(async () => {
+                    var view = NativeView(HubWithCovers());
+                    view.Navigate("library");
+                    await view.ShowPageAsync();
+                    var rows = Assert.IsType<HubContent>(view.DataContext).Covers.ToList();
+                    Assert.NotEmpty(rows);
+
+                    // A refresh leaves the page on screen until the new content is there.
+                    Assert.All(rows, r => Assert.False(r.Shown.IsCancellationRequested));
+                    var one = GsWebImages.LoadAsync("https://img.example/a.jpg", 80, rows[0].Shown);
+                    await Task.Delay(50);
+                    Assert.False(one.IsCompleted);
+
+                    view.Navigate("achievements");
+
+                    Assert.All(rows, r => Assert.True(r.Shown.IsCancellationRequested));
+                    Assert.Null(await one);
+                    Assert.True(stopped > 0);
+
+                    // A row that was still waiting for its turn is not downloaded at all.
+                    var before = stopped;
+                    Assert.Null(await GsWebImages.LoadAsync("https://img.example/b.jpg", 80, rows[0].Shown));
+                    Assert.Equal(before, stopped);
+                    view.Dispose();
+                });
+            }
+            finally {
+                GsWebImages.Open = NoWeb;
+            }
+        }
+
+        [Fact]
+        public void AnImageThatIsTooLarge_IsNotRead() {
+            Assert.Equal(5, GsWebImages.ReadAll(new System.IO.MemoryStream(new byte[5])).Length);
+            Assert.Throws<System.IO.InvalidDataException>(() => GsWebImages.ReadAll(new System.IO.MemoryStream(new byte[GsWebImages.MaxBytes + 1])));
+        }
+
+        [Fact]
+        public async Task AServerThatNeverAnswers_CanBeStopped() {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            GsWebImages.Open = GsWebImages.OpenWeb;
+            try {
+                using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+                var load = GsWebImages.LoadAsync($"https://127.0.0.1:{((System.Net.IPEndPoint)listener.LocalEndpoint).Port}/a.jpg", 80, stop.Token);
+                Assert.Same(load, await Task.WhenAny(load, Task.Delay(TimeSpan.FromSeconds(15))));
+                Assert.Null(await load);
+            }
+            finally {
+                GsWebImages.Open = NoWeb;
+                listener.Stop();
+            }
+        }
+
+        [Fact]
         public async Task AnAddressThatIsRefused_GivesNoImage() {
             GsWebImages.Open = GsWebImages.OpenWeb;
             try {
-                Assert.Null(await GsWebImages.LoadAsync("https://127.0.0.1:1/refused.webp", 80));
-                Assert.Null(await GsWebImages.LoadAsync("not an address", 80));
+                Assert.Null(await GsWebImages.LoadAsync("https://127.0.0.1:1/refused.webp", 80, default));
+                Assert.Null(await GsWebImages.LoadAsync("not an address", 80, default));
             }
             finally {
                 GsWebImages.Open = NoWeb;

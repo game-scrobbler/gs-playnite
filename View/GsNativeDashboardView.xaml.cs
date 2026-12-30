@@ -38,6 +38,9 @@ namespace GsPlugin.View {
         private readonly Dictionary<string, HubQuery> _queries = [];
         private readonly HashSet<string> _webTabs = [];
         private CancellationTokenSource? _load;
+
+        /// <summary>Lives as long as the content on screen, which stays while a refresh runs or after it failed.</summary>
+        private CancellationTokenSource? _shownContent;
         private HubQuery? _shown;
         private HubAction? _pendingAction;
         private HubContent? _content;
@@ -102,6 +105,7 @@ namespace GsPlugin.View {
             IsDisposed = true;
             _searchDelay.Stop();
             _load?.Cancel();
+            _shownContent?.Cancel();
             _chatRequest?.Cancel();
             StopGenerations();
             CloseWebTab();
@@ -134,6 +138,7 @@ namespace GsPlugin.View {
             if (_shown != query) {
                 // Never leave another page's content under this page's title.
                 _shown = query;
+                _shownContent?.Cancel();
                 DataContext = _content = null;
                 Scroller.ScrollToTop();
             }
@@ -201,8 +206,11 @@ namespace GsPlugin.View {
 
             // After a failed refresh the previous content stays, below the message.
             if (content != null) {
-                foreach (var row in content.Covers.Where(r => r.IsGame)) {
-                    row.LocalCover = _findCover?.Invoke(row.Game);
+                _shownContent?.Cancel();
+                _shownContent = new CancellationTokenSource();
+                foreach (var row in content.Covers) {
+                    row.Shown = _shownContent.Token;
+                    row.LocalCover = row.IsGame ? _findCover?.Invoke(row.Game) : null;
                 }
 
                 SearchPanel.Visibility = Visible(hasSearch && !content.HidesSearch);

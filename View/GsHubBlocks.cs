@@ -295,6 +295,9 @@ namespace GsPlugin.View {
         /// <summary>The cover file Playnite already has. Preferred over <see cref="ImageUrl"/>.</summary>
         public string? LocalCover { get; set; }
 
+        /// <summary>Cancelled once the row is no longer on screen, so that its image does not hold up those that are.</summary>
+        public CancellationToken Shown { get; set; }
+
         /// <summary>The game whose cover to show, when it is not the title.</summary>
         public string? CoverTitle { get; init; }
         public string Game => CoverTitle ?? Title;
@@ -358,6 +361,7 @@ namespace GsPlugin.View {
                 if (Children.Count == 0) {
                     foreach (var row in new HubRows(null, rows, string.Empty).Rows) {
                         row.LocalCover = row.IsGame ? findCover?.Invoke(row.Game) : null;
+                        row.Shown = Shown;
                         Children.Add(row);
                     }
                 }
@@ -419,18 +423,22 @@ namespace GsPlugin.View {
         private async Task LoadAsync() {
             var load = ++_loads;
             var image = LocalCover is { } file ? await Task.Run(() => Decode(file)) : null;
-            foreach (var url in new[] { FoundCover, HasImage ? ImageUrl : null }) {
-                if (image == null && url != null && load == _loads) {
-                    image = await GsWebImages.LoadAsync(url, IsGame ? CoverWidth : ThumbnailWidth);
-                }
+            if (image == null && FoundCover is { } found) {
+                image = await DownloadAsync(found);
             }
 
-            // A cover that was found in the meantime has its own load.
-            if (image != null && load == _loads) {
+            if (image == null && _image == null && HasImage && load == _loads) {
+                image = await DownloadAsync(ImageUrl!);
+            }
+
+            // A cover that was found in the meantime has its own load, but may not be there yet, or fail.
+            if (image != null && (load == _loads || _image == null)) {
                 _image = image;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
             }
         }
+
+        private Task<BitmapImage?> DownloadAsync(string url) => GsWebImages.LoadAsync(url, IsGame ? CoverWidth : ThumbnailWidth, Shown);
 
         private static BitmapImage? Decode(string path) {
             try {
