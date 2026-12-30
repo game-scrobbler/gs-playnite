@@ -1257,6 +1257,83 @@ public static partial class Loc
         return GetString("hub_open_game");
     }
     /// <summary>
+    /// Play
+    /// </summary>
+    public static string hub_local_play()
+    {
+        return GetString("hub_local_play");
+    }
+    /// <summary>
+    /// Play ({$store})
+    /// </summary>
+    public static string hub_local_play_from(object store)
+    {
+        return GetString("hub_local_play_from", ("store", store));
+    }
+    /// <summary>
+    /// Install
+    /// </summary>
+    public static string hub_local_install()
+    {
+        return GetString("hub_local_install");
+    }
+    /// <summary>
+    /// Install ({$store})
+    /// </summary>
+    public static string hub_local_install_from(object store)
+    {
+        return GetString("hub_local_install_from", ("store", store));
+    }
+    /// <summary>
+    /// Show in Playnite
+    /// </summary>
+    public static string hub_local_show()
+    {
+        return GetString("hub_local_show");
+    }
+    /// <summary>
+    /// Selected in your Playnite library.
+    /// </summary>
+    public static string hub_local_shown()
+    {
+        return GetString("hub_local_shown");
+    }
+    /// <summary>
+    /// A filter in Playnite hides this game.
+    /// </summary>
+    public static string hub_local_hidden()
+    {
+        return GetString("hub_local_hidden");
+    }
+    /// <summary>
+    /// Asked Playnite to start {$game}.
+    /// </summary>
+    public static string hub_local_starting(object game)
+    {
+        return GetString("hub_local_starting", ("game", game));
+    }
+    /// <summary>
+    /// Asked Playnite to install {$game}.
+    /// </summary>
+    public static string hub_local_installing(object game)
+    {
+        return GetString("hub_local_installing", ("game", game));
+    }
+    /// <summary>
+    /// This game is already running, or being installed or removed.
+    /// </summary>
+    public static string hub_local_busy()
+    {
+        return GetString("hub_local_busy");
+    }
+    /// <summary>
+    /// This game has changed in Playnite. Refresh the page and try again.
+    /// </summary>
+    public static string hub_local_changed()
+    {
+        return GetString("hub_local_changed");
+    }
+    /// <summary>
     /// Rarity
     /// </summary>
     public static string hub_filter_rarity()
@@ -8239,6 +8316,50 @@ public static partial class LocId
     /// View game
     /// </summary>
     public const string hub_open_game = "hub_open_game";
+    /// <summary>
+    /// Play
+    /// </summary>
+    public const string hub_local_play = "hub_local_play";
+    /// <summary>
+    /// Play ({$store})
+    /// </summary>
+    public const string hub_local_play_from = "hub_local_play_from";
+    /// <summary>
+    /// Install
+    /// </summary>
+    public const string hub_local_install = "hub_local_install";
+    /// <summary>
+    /// Install ({$store})
+    /// </summary>
+    public const string hub_local_install_from = "hub_local_install_from";
+    /// <summary>
+    /// Show in Playnite
+    /// </summary>
+    public const string hub_local_show = "hub_local_show";
+    /// <summary>
+    /// Selected in your Playnite library.
+    /// </summary>
+    public const string hub_local_shown = "hub_local_shown";
+    /// <summary>
+    /// A filter in Playnite hides this game.
+    /// </summary>
+    public const string hub_local_hidden = "hub_local_hidden";
+    /// <summary>
+    /// Asked Playnite to start {$game}.
+    /// </summary>
+    public const string hub_local_starting = "hub_local_starting";
+    /// <summary>
+    /// Asked Playnite to install {$game}.
+    /// </summary>
+    public const string hub_local_installing = "hub_local_installing";
+    /// <summary>
+    /// This game is already running, or being installed or removed.
+    /// </summary>
+    public const string hub_local_busy = "hub_local_busy";
+    /// <summary>
+    /// This game has changed in Playnite. Refresh the page and try again.
+    /// </summary>
+    public const string hub_local_changed = "hub_local_changed";
     /// <summary>
     /// Rarity
     /// </summary>
