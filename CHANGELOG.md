@@ -5,11 +5,14 @@
 
 ### Highlights
 
-* Brand-new native dashboard built right into Playnite (sidebar, Extensions window, Desktop and Fullscreen), with a choice of native or web view and more languages.
-* Your Wrapped story and year-in-review got a full visual makeover with fanned covers, top-five rankings, charts, and smooth animations.
-* Play, Install, and Show in Playnite buttons now work straight from your dashboard, and covers show up correctly for far more games.
-* Your achievements now sync within a minute of unlocking, even if SuccessStory or Playnite Achievements writes them after you close a game.
-* Fixed Playnite freezing while loading cover art and stopped a stale Install button from starting a second install of the same game.
+* New native dashboard for Playnite 10 that matches your theme. It replaces the web view by default.
+* Prefer the old one? Switch to the web version anytime in settings.
+* Play, install or find your games straight from the dashboard.
+* Redesigned Wrapped story and year report.
+* New achievements from SuccessStory and Playnite Achievements now sync shortly after they are saved.
+* Open your game stats from a game's menu or Playnite's search.
+* Added Spanish, Italian, Dutch, Polish and Turkish, plus clearer guidance when your PC isn't linked to your account yet.
+* Fixed notification links that did not open.
 
 
 ### Features
