@@ -25,7 +25,11 @@ namespace GsPlugin.Tests {
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
                 var cookie = request.Headers.TryGetValues("Cookie", out var values) ? string.Join("; ", values) : string.Empty;
                 var body = request.Content == null ? string.Empty : await request.Content.ReadAsStringAsync();
-                Requests.Add(($"{request.Method} {request.RequestUri}", cookie, body));
+                // Requests arrive at the same time, and a list takes one at a time.
+                lock (Requests) {
+                    Requests.Add(($"{request.Method} {request.RequestUri}", cookie, body));
+                }
+
                 if (request.RequestUri!.AbsolutePath == "/api/playnite/resolve-token") {
                     var session = Json("{\"ok\":true}");
                     session.Headers.TryAddWithoutValidation("Set-Cookie",

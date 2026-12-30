@@ -52,6 +52,27 @@ namespace GsPlugin.View {
             return content.WithoutEmptyBlocks();
         }
 
+        /// <summary>Leaves out the page's own offers to link this PC, because there is always one around the page.</summary>
+        public HubContent WithoutLinks() {
+            static List<HubAction> Others(IEnumerable<HubAction> actions) => actions.Where(a => a.Label != Loc.hub_link_open()).ToList();
+            static object Strip(object block) => block switch {
+                HubStart start => start with { Actions = Others(start.Actions) },
+                HubButtons buttons => new HubButtons(Others(buttons.Actions)),
+                HubPanels panels => new HubPanels(panels.Items.Select(Strip).ToList()),
+
+                // Other lists stay the same object, because a page can hold on to its rows.
+                HubRows rows when rows.Rows.Any(r => r.Actions?.Any(a => a.Label == Loc.hub_link_open()) == true) =>
+                    new HubRows(rows.Title, rows.Rows.Select(r => r with { Actions = Others(r.Actions ?? []) }).ToList(), rows.EmptyText, rows.Layout),
+                _ => block
+            };
+            for (var i = 0; i < Blocks.Count; i++) {
+                Blocks[i] = Strip(Blocks[i]);
+            }
+
+            Blocks.RemoveAll(b => b is HubButtons { Actions.Count: 0 });
+            return this;
+        }
+
         /// <summary>Every list on the page, also those beside others.</summary>
         public IEnumerable<HubRows> Lists => Blocks.Concat(Blocks.OfType<HubPanels>().SelectMany(p => p.Items)).OfType<HubRows>();
 
@@ -236,6 +257,8 @@ namespace GsPlugin.View {
     internal sealed record HubForm(string? Title, IReadOnlyList<HubField> Fields, HubAction Submit);
 
     internal sealed record HubTile(string Label, string Value, string? Note = null) {
+        public HubMark? Mark { get; init; }
+
         /// <summary>In full, because a narrow tile cuts it off.</summary>
         public string Tooltip => string.IsNullOrEmpty(Note) ? $"{Label}: {Value}" : $"{Label}: {Value}, {Note}";
     }
@@ -249,6 +272,9 @@ namespace GsPlugin.View {
         // Laid out as a proportion because a fixed width gets clipped in a narrow window, which
         // makes different values look the same.
         public GridLength Filled => new(Share, GridUnitType.Star);
+
+        /// <summary>Keeps a small value visible. Nothing is drawn for 0.</summary>
+        public double MinFilled => Share > 0 ? 6 : 0;
         public GridLength Rest => new(1 - Share, GridUnitType.Star);
     }
 
@@ -286,6 +312,7 @@ namespace GsPlugin.View {
 
         private ImageSource? _image;
         private bool _isRequested;
+        private int _loads;
         private bool _isSelected;
         private bool _isExpanded;
 
@@ -293,6 +320,9 @@ namespace GsPlugin.View {
 
         /// <summary>The cover file Playnite already has. Preferred over <see cref="ImageUrl"/>.</summary>
         public string? LocalCover { get; set; }
+
+        /// <summary>Cancelled once the row is no longer on screen, so that its image does not hold up those that are.</summary>
+        public CancellationToken Shown { get; set; }
 
         /// <summary>The game whose cover to show, when it is not the title.</summary>
         public string? CoverTitle { get; init; }
@@ -305,12 +335,32 @@ namespace GsPlugin.View {
         /// <summary>There may be nothing at <see cref="ImageUrl"/>.</summary>
         public bool IsImageGuess { get; init; }
 
+        /// <summary>Call on the UI thread. The row can already show another cover.</summary>
+        internal void ShowLocalCover(string? path) {
+            if (path == LocalCover) {
+                return;
+            }
+
+            // Not kept until the new one is there, because it can be another game's.
+            var isWrong = LocalCover != null && _image != null;
+            LocalCover = path;
+            if (isWrong) {
+                _image = null;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+            }
+
+            if (_isRequested) {
+                _ = LoadAsync().LogFaults("Showing a local cover failed");
+            }
+        }
+
         /// <summary>Call on the UI thread.</summary>
         internal void ShowFoundCover(string url) {
             FoundCover = url;
-            if (_isRequested) {
-                _image = Download();
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+
+            // The local cover can have been found while the server was asked.
+            if (_isRequested && LocalCover == null) {
+                _ = LoadAsync().LogFaults("Showing a found cover failed");
             }
         }
 
@@ -347,7 +397,7 @@ namespace GsPlugin.View {
         public int ValueHue { get; init; } = -1;
         public bool HasValueHue => ValueHue >= 0;
 
-        internal async Task ToggleAsync(Func<string, string?>? findCover, CancellationToken cancellationToken) {
+        internal async Task ToggleAsync(Func<HubRow, string?>? findCover, CancellationToken cancellationToken) {
             if (IsExpanded || Expand == null) {
                 IsExpanded = false;
                 return;
@@ -357,7 +407,8 @@ namespace GsPlugin.View {
                 var rows = await Expand(cancellationToken);
                 if (Children.Count == 0) {
                     foreach (var row in new HubRows(null, rows, string.Empty).Rows) {
-                        row.LocalCover = row.IsGame ? findCover?.Invoke(row.Game) : null;
+                        row.LocalCover = findCover?.Invoke(row);
+                        row.Shown = Shown;
                         Children.Add(row);
                     }
                 }
@@ -366,17 +417,12 @@ namespace GsPlugin.View {
             IsExpanded = true;
         }
 
-        /// <summary>Loaded when the row is bound, which is on the UI thread. A local file follows a moment later.</summary>
+        /// <summary>Null until it is loaded, which starts when the row is bound.</summary>
         public ImageSource? Image {
             get {
                 if (!_isRequested) {
                     _isRequested = true;
-                    if (LocalCover != null) {
-                        _ = LoadLocalAsync(LocalCover).LogFaults("Showing a local cover failed");
-                    }
-                    else {
-                        _image = Download();
-                    }
+                    _ = LoadAsync().LogFaults("Showing a dashboard image failed");
                 }
 
                 return _image;
@@ -398,12 +444,37 @@ namespace GsPlugin.View {
         /// <summary>Shown under a cover instead of <see cref="Value"/>.</summary>
         public string? Caption { get; init; }
         public string? CoverCaption => Caption ?? Value;
-        public bool HasActions => Actions is { Count: > 0 };
+
+        /// <summary>The game this is about, when nothing here opens its page.</summary>
+        public long? GameId { get; init; }
+
+        /// <summary>The game to look for in Playnite. Null for a row that only mentions one.</summary>
+        public long? LocalGameId => IsGame ? GameId ?? Open?.GameId ?? Actions?.Select(a => a.GameId).FirstOrDefault(i => i != null) : null;
+
+        /// <summary>What the user can do with the game in Playnite.</summary>
+        public IReadOnlyList<HubAction> LocalActions { get; private set; } = [];
+
+        /// <summary>Call on the UI thread. The row can already be on screen.</summary>
+        internal void ShowLocalActions(IReadOnlyList<HubAction> actions) {
+            if (actions.Count == 0 && LocalActions.Count == 0) {
+                return;
+            }
+
+            LocalActions = actions;
+            foreach (var name in new[] { nameof(HasActions), nameof(HasMenu), nameof(LowerActions), nameof(HeroActions) }) {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            }
+        }
+
+        public IReadOnlyList<HubAction> AllActions => [.. LocalActions, .. Actions ?? []];
+        public bool HasActions => AllActions.Count > 0;
 
         /// <summary>Beside the text, or below it where they would leave no room for it.</summary>
-        public IReadOnlyList<HubAction>? SideActions => IsCard || HasMenu ? null : Actions;
-        public bool HasMenu => !IsCard && Actions?.Count > MaxSideActions;
-        public IReadOnlyList<HubAction>? LowerActions => IsCard ? Actions : null;
+        public IReadOnlyList<HubAction>? SideActions => IsCard || Actions?.Count > MaxSideActions ? null : Actions;
+
+        /// <summary>A list has a row for every session or achievement, so what Playnite can do stays in the menu.</summary>
+        public bool HasMenu => !IsCard && (LocalActions.Count > 0 || Actions?.Count > MaxSideActions);
+        public IReadOnlyList<HubAction>? LowerActions => IsCard ? AllActions : null;
         public bool IsCard { get; internal set; }
 
         /// <summary>More about the game, for the tooltip.</summary>
@@ -415,67 +486,48 @@ namespace GsPlugin.View {
         public string CoverTooltip => string.Join("\n", new[] { Title, About, Detail, Value }.Where(t => !string.IsNullOrEmpty(t)));
 
         /// <summary>A banner has no link of its own, so opening it becomes a button.</summary>
-        public IEnumerable<HubAction> HeroActions => Open == null ? Actions ?? [] : (Actions ?? []).Prepend(Open with { Label = Loc.hub_open_game(), IsPrimary = true });
+        public IEnumerable<HubAction> HeroActions => Open == null
+            ? AllActions
+            : [.. LocalActions, Open with { Label = Loc.hub_open_game(), IsPrimary = !LocalActions.Any(a => a.IsPrimary) }, .. Actions ?? []];
 
         internal static bool IsWebImage(string? url) =>
             Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 
-        private async Task LoadLocalAsync(string path) {
-            _image = await Task.Run(() => Decode(path)) ?? Download();
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+        /// <summary>Shows the first image that can be loaded. Until then, and if there is none, the row keeps what it shows.</summary>
+        private async Task LoadAsync() {
+            var load = ++_loads;
+            BitmapImage? image = null;
+            if (LocalCover is { } file) {
+                image = await Task.Run(() => Decode(file), CancellationToken.None);
+                if (file != LocalCover) {
+                    return;
+                }
+            }
+
+            if (image == null && FoundCover is { } found) {
+                image = await DownloadAsync(found);
+            }
+
+            if (image == null && _image == null && HasImage && load == _loads) {
+                image = await DownloadAsync(ImageUrl!);
+            }
+
+            // A cover that was found in the meantime has its own load, but may not be there yet, or fail.
+            if (image != null && (load == _loads || _image == null)) {
+                _image = image;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+            }
         }
 
-        /// <summary>Off the UI thread, because a page can have 50 large covers.</summary>
+        private Task<BitmapImage?> DownloadAsync(string url) => GsWebImages.LoadAsync(url, IsGame ? CoverWidth : ThumbnailWidth, Shown);
+
         private static BitmapImage? Decode(string path) {
             try {
                 using var file = File.OpenRead(path);
-                var image = new BitmapImage();
-                image.BeginInit();
-                image.CacheOption = BitmapCacheOption.OnLoad;
-                image.DecodePixelWidth = CoverWidth;
-                image.StreamSource = file;
-                image.EndInit();
-                image.Freeze();
-                return image;
+                return GsWebImages.Decode(file, CoverWidth);
             }
             catch (Exception ex) {
                 GsLogger.Warn($"Could not read a local cover: {ex.Message}");
-                return null;
-            }
-        }
-
-        private BitmapImage? Download() {
-            var own = HasImage ? ImageUrl : null;
-            if (FoundCover == null) {
-                return Download(own, null);
-            }
-
-            // A found cover that cannot be shown must not cost the row the image it had.
-            return Download(FoundCover, () => {
-                _image = Download(own, null);
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
-            }) ?? Download(own, null);
-        }
-
-        private BitmapImage? Download(string? url, Action? onFailed) {
-            if (url == null) {
-                return null;
-            }
-
-            try {
-                var image = new BitmapImage();
-                image.BeginInit();
-                image.UriSource = new Uri(url);
-                image.DecodePixelWidth = IsGame ? CoverWidth : ThumbnailWidth;
-                image.EndInit();
-
-                // Without a handler a failed download is raised on the dispatcher.
-                image.DownloadFailed += (_, _) => onFailed?.Invoke();
-                image.DecodeFailed += (_, _) => onFailed?.Invoke();
-                return image;
-            }
-            catch (Exception ex) {
-                GsLogger.Warn($"Could not load a dashboard image: {ex.Message}");
                 return null;
             }
         }

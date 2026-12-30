@@ -731,7 +731,7 @@ namespace GsPlugin.Tests {
             Assert.StartsWith("★ · GOG, Steam", rows[0].Detail);
             Assert.Null(rows[1].Actions);
 
-            Assert.Equal(nameof(Loc.hub_error_change_failed), await rows[0].Actions![0].Run(CancellationToken.None));
+            Assert.Equal(nameof(Loc.hub_error_change_gone), await rows[0].Actions![0].Run(CancellationToken.None));
             Assert.Equal(("PATCH hub/library/8/favorite", "{\"isFavorite\":false}"), hub.Requests[^1]);
             await rows[0].Actions![1].Run(CancellationToken.None);
             Assert.Equal(("PATCH hub/library/8/hidden", "{\"isHidden\":true}"), hub.Requests[^1]);
@@ -1140,10 +1140,10 @@ namespace GsPlugin.Tests {
 
             var blocks = (await LoadAsync(hub, "home")).Blocks;
             Assert.Collection(blocks,
-                b => Assert.IsType<HubText>(b),
+                b => Assert.Equal(nameof(Loc.hub_home_no_playtime), Assert.IsType<HubText>(b).Text),
                 b => Assert.IsType<HubTiles>(b),
                 b => Assert.IsType<HubButtons>(b),
-                b => Assert.Equal(nameof(Loc.hub_home_no_playtime), Assert.IsType<HubText>(b).Text));
+                b => Assert.Equal(nameof(Loc.native_dashboard_scope), Assert.IsType<HubText>(b).Text));
         }
 
         [Fact]

@@ -1350,6 +1350,7 @@ namespace GsPlugin.Tests {
             public Task<AsyncQueuedResponse> SyncAchievementsFullCommit(AchievementsV4CommitReq req) =>
                 Task.FromResult(AchievementResponse ?? Queued());
             public Task SyncAchievementsFullAbort(string syncId) => Task.CompletedTask;
+            public Task<GameIdsRes> GetGameIds() => Task.FromResult<GameIdsRes>(null);
             public Task<GameDataRes> GetGameData(string playniteGameId) => Task.FromResult<GameDataRes>(null);
 
             public Task<QueueStatusRes> GetQueueStatus(string queueId) {

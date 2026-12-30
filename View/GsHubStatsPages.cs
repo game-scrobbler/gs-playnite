@@ -20,6 +20,22 @@ namespace GsPlugin.View {
         private static string Measure(HubQuery query, JsonElement stats) =>
             query.Get("measure", stats.Num("summary.totalPlaytime") > 0 ? ByPlaytime : ByGames);
 
+        /// <summary>
+        /// Says that the breakdowns leave out some games of the total. A game on two platforms is
+        /// in their sum twice, so the difference is the least that is missing.
+        /// </summary>
+        private static HubText? Unidentified(HubQuery query, JsonElement stats) {
+            // The total is always for all time, the breakdowns are for the selected period.
+            if (query.Get("period", "all_time") != "all_time" || query.Get("source").Length > 0 || stats.At("platforms").ValueKind != JsonValueKind.Array) {
+                return null;
+            }
+
+            var counts = stats.Items("platforms").Select(p => p.Num("gameCount")).ToList();
+            return !counts.Contains(null) && stats.Num("summary.totalGames") - counts.Sum() is > 0 and var missing
+                ? new HubText(null, Loc.hub_games_unidentified(HubFormat.Number(missing)))
+                : null;
+        }
+
         private static HubFilter MeasureFilter(string measure) => new("measure", Loc.hub_filter_measure(), measure, [
             new(ByPlaytime, Loc.hub_sort_playtime()),
             new(ByGames, Loc.native_dashboard_games())
@@ -159,6 +175,10 @@ namespace GsPlugin.View {
 
             var stats = await GetAsync(hub, Url("hub/stats", ("period", period), ("source", source)), ct);
             var measure = Measure(query, stats);
+            if (Unidentified(query, stats) is { } note) {
+                content.Blocks.Add(note);
+            }
+
             if (view == "tables") {
                 AddTables(content, query, stats);
                 return content.WithoutEmptyBlocks();
@@ -167,8 +187,7 @@ namespace GsPlugin.View {
             var today = DateTime.UtcNow.Date;
             content.Filters.Add(MeasureFilter(measure));
             content.Blocks.AddRange([
-                SummaryTiles(stats),
-                new HubTiles(StatsDetails(stats.At("summary")).ToList()),
+                new HubTiles([.. SummaryTiles(stats), .. StatsDetails(stats.At("summary"))]),
                 period switch { "7d" => DailyChart(stats, today, 7), "30d" => DailyChart(stats, today, 30), _ => Heatmap(stats, today) },
                 new HubPanels([
                     Genres(stats, measure),
@@ -295,9 +314,9 @@ namespace GsPlugin.View {
             return content;
         }
 
-        private static HubTiles SummaryTiles(JsonElement stats) {
+        private static HubTile[] SummaryTiles(JsonElement stats) {
             var summary = stats.At("summary");
-            return new HubTiles([
+            return [
                 new(Loc.native_dashboard_total_playtime(), HubFormat.Duration(summary.Num("totalPlaytime"))),
                 new(Loc.native_dashboard_games(), HubFormat.Number(summary.Num("totalGames"))),
                 new(Loc.native_dashboard_games_played(), HubFormat.Number(summary.Num("totalPlayCount"))),
@@ -305,7 +324,7 @@ namespace GsPlugin.View {
                 new(Loc.native_dashboard_streak(), HubFormat.Number(summary.Num("currentStreak"))),
                 new(Loc.native_dashboard_achievements(), HubFormat.Number(summary.Num("totalAchievementsUnlocked")),
                     summary.Num("totalAchievements") is > 0 and var total && summary.At("achievementTotalKnown").ValueKind != JsonValueKind.False ? Loc.hub_tile_of(HubFormat.Number(total)) : null)
-            ]);
+            ];
         }
 
         private static HubBars Buckets(string title, JsonElement body, string path, string value) {

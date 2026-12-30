@@ -62,6 +62,8 @@ The plugin has two dashboards with the same tabs and the same data. Pick one in 
 - **Native** (default): drawn by Playnite itself, in your theme's colors and fonts.
 - **Web**: the dashboard from gamescrobbler.com, shown inside Playnite.
 
+From the native dashboard you can also play or install a game, or show it in your Playnite library: use the buttons on a game's page, or the menu on its cover.
+
 You can also open the dashboard and sync your library from the Extensions menu or Playnite's search, and right-click a game to see its GameScrobbler stats.
 
 ### Universe
@@ -220,6 +222,8 @@ Supported providers:
 
 The plugin checks providers in priority order and uses the first one that returns data. If neither addon is installed, achievement fields are sent as unknown, not zero.
 
+Achievements sync together with your library, and again a minute or two after an addon has updated them, for example when you close a game.
+
 You can disable achievement sync in the plugin settings, under `Sync Settings -> Sync achievement data`.
 
 ---
@@ -313,7 +317,7 @@ gs-playnite/
 ├── View/               # settings screen, native and web dashboards, opted-out panel
 ├── Localization/       # one XAML file per language (12), en_US is the source
 ├── scripts/            # formatting, hook setup, release automation
-├── hooks/              # pre-commit and commit-msg hooks
+├── hooks/              # pre-commit, commit-msg and pre-push hooks
 └── GsPlugin.Tests/     # xUnit tests
 ```
 
@@ -343,7 +347,7 @@ Release Please automatically updates version files, generates changelogs, and pu
 powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1
 ```
 
-4. All commits must follow [Conventional Commits](https://www.conventionalcommits.org/), with a header of at most 72 characters and no em or en dashes (enforced by the `commit-msg` hook). The `pre-commit` hook checks that staged C# files are formatted.
+4. All commits must follow [Conventional Commits](https://www.conventionalcommits.org/), with a header of at most 72 characters and no em or en dashes (enforced by the `commit-msg` hook). The `pre-commit` hook checks that staged C# files are formatted, and the `pre-push` hook builds the plugin when its sources changed.
 5. Give your pull request a plain-English title, without a `fix:`-style prefix. Pull requests land as merge commits, and a prefixed title would add a duplicate entry to the changelog.
 6. Fill in the pull request template, including `Fixes #<issue>`. Team members and AI agents follow the working agreement in [AGENTS.md](AGENTS.md): issues, labels, status comments and the guarded merge.
 

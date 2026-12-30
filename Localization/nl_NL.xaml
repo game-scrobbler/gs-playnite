@@ -299,6 +299,17 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterLayout">Indeling</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">Covers</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">Game bekijken</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">Spelen</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">Spelen ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">Installeren</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">Installeren ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">Tonen in Playnite</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">Geselecteerd in je Playnite-bibliotheek.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">Een filter in Playnite verbergt deze game.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">Playnite is gevraagd {0} te starten.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">Playnite is gevraagd {0} te installeren.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">Deze game draait al, of wordt geïnstalleerd of verwijderd.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">Deze game is gewijzigd in Playnite. Vernieuw de pagina en probeer het opnieuw.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">Zeldzaamheid</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">Periode</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">Stemming</sys:String>
@@ -456,7 +467,7 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Groeperen op</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Genres</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Bibliotheken</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Gameplatforms</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Uitgebracht voor</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Deze groepen bestaan uit de games die je hebt gespeeld. Genres en Bibliotheken tonen ook de games die je nog niet hebt gespeeld.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Games naar speeltijd</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Backlog</sys:String>
@@ -1179,4 +1190,11 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginThemeDark">Donker</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Licht</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Systeem</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">Een van je games kon niet worden herkend en wordt hier daarom niet getoond.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">{0} van je games konden niet worden herkend en worden hier daarom niet getoond.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Dit kon niet worden opgeslagen, omdat het niet is gevonden. Misschien is het ondertussen verwijderd. Kies Vernieuwen om de huidige stand te zien.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">De game kon niet aan deze lijst worden toegevoegd. Als de lijst nog bestaat, koppel deze pc dan eerst aan je account.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">Niet-herkende games: minstens {0}. In de meeste grafieken en tabellen ontbreken ze.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Prestaties uit Playnite worden niet verstuurd, omdat "{0}" uitstaat in de instellingen van de plug-in. Zet het aan om ze hier te zien. Een gekoppeld account, zoals Steam, werkt ook.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Laatst gesynchroniseerd: 1 game · {0}</sys:String>
 </ResourceDictionary>

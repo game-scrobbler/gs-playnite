@@ -33,6 +33,7 @@ namespace GsPlugin.Api {
         Task<SessionImportRemoveRes> RemoveImportedSessions(SessionImportRemoveReq req);
         Task<PlayniteNotificationsRes> GetNotifications();
         Task<GameDataRes> GetGameData(string playniteGameId);
+        Task<GameIdsRes> GetGameIds();
         Task<QueueStatusRes> GetQueueStatus(string queueId);
     }
 }

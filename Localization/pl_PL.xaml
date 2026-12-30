@@ -299,6 +299,17 @@ Czy chcesz przełączyć go na inne konto?</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterLayout">Układ</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">Okładki</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">Zobacz grę</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">Graj</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">Graj ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">Zainstaluj</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">Zainstaluj ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">Pokaż w Playnite</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">Zaznaczono w bibliotece Playnite.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">Filtr w Playnite ukrywa tę grę.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">Poproszono Playnite o uruchomienie: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">Poproszono Playnite o instalację: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">Ta gra jest już uruchomiona albo trwa jej instalacja lub usuwanie.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">Ta gra zmieniła się w Playnite. Odśwież stronę i spróbuj ponownie.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">Rzadkość</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">Okres</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">Nastrój</sys:String>
@@ -456,7 +467,7 @@ Czy chcesz przełączyć go na inne konto?</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Grupuj według</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Gatunki</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Biblioteki</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Platformy</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Wydane na</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Te grupy tworzą gry, w które już grano. Gatunki i Biblioteki pokazują też gry, w które jeszcze nie grano.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Gry według czasu gry</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Zaległości</sys:String>
@@ -1179,4 +1190,11 @@ Czy chcesz przełączyć go na inne konto?</sys:String>
     <sys:String x:Key="LOCGsPluginThemeDark">Ciemny</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Jasny</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Systemowy</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">Nie udało się rozpoznać jednej z twoich gier, dlatego nie ma jej tutaj.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">Liczba nierozpoznanych gier: {0}. Dlatego nie ma ich tutaj.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Nie udało się zapisać, ponieważ nie znaleziono tego elementu. Być może został w międzyczasie usunięty. Wybierz Odśwież, aby zobaczyć aktualny stan.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">Nie udało się dodać gry do tej listy. Jeśli lista nadal istnieje, najpierw połącz ten komputer ze swoim kontem.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">Nierozpoznane gry: co najmniej {0}. Większość wykresów i tabel ich nie uwzględnia.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Osiągnięcia z Playnite nie są wysyłane, ponieważ opcja „{0}” jest wyłączona w ustawieniach wtyczki. Włącz ją, aby zobaczyć je tutaj. Działa też połączone konto, na przykład Steam.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Ostatnia synchronizacja: 1 gra · {0}</sys:String>
 </ResourceDictionary>

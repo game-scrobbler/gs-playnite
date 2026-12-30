@@ -247,7 +247,7 @@ namespace GsPlugin.View {
                 new("slides", Loc.hub_roast_slides())
             ]) { IsTabs = true });
             content.Blocks.Add(view == "slides"
-                ? new HubStory(Loc.hub_tab_roast(), findings.Select((f, i) => new HubSlide(Loc.hub_roast_number(HubFormat.Number(i + 1)), f.text) { Pictures = f.games }).ToList())
+                ? new HubStory(Loc.hub_tab_roast(), findings.Select((f, i) => new HubSlide(Loc.hub_roast_number(HubFormat.Number(i + 1)), f.text) { Pictures = f.games, Hue = i }).ToList())
                 : new HubRows(null, findings.Select((f, i) => new HubRow(
                     f.text,
                     ImageUrl: f.games.Count > 0 ? f.games[0].ImageUrl : null,

@@ -298,6 +298,17 @@
     <sys:String x:Key="LOCGsPluginHubFilterLayout">लेआउट</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">कवर</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">गेम देखें</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">खेलें</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">खेलें ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">इंस्टॉल करें</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">इंस्टॉल करें ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">Playnite में दिखाएँ</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">आपकी Playnite लाइब्रेरी में चुना गया।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">Playnite का एक फ़िल्टर इस गेम को छिपा रहा है।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">Playnite से {0} शुरू करने को कहा गया।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">Playnite से {0} इंस्टॉल करने को कहा गया।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">यह गेम पहले से चल रहा है, या इंस्टॉल हो रहा है या हटाया जा रहा है।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">Playnite में यह गेम बदल गया है। पेज रीफ़्रेश करें और फिर से कोशिश करें।</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">दुर्लभता</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">अवधि</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">मूड</sys:String>
@@ -455,7 +466,7 @@
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">इसके अनुसार समूह</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">शैलियाँ</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">लाइब्रेरी</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">गेम प्लेटफ़ॉर्म</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">इन पर रिलीज़</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">ये समूह आपके खेले गए गेम से बने हैं। शैलियाँ और लाइब्रेरी वे गेम भी दिखाते हैं जो आपने अभी नहीं खेले हैं।</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">खेलने के समय के अनुसार गेम</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">बैकलॉग</sys:String>
@@ -1178,4 +1189,11 @@
     <sys:String x:Key="LOCGsPluginThemeDark">गहरा</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">हल्का</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">सिस्टम</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">आपके एक गेम की पहचान नहीं हो सकी, इसलिए वह यहाँ नहीं दिखाया गया है।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">आपके {0} गेम की पहचान नहीं हो सकी, इसलिए वे यहाँ नहीं दिखाए गए हैं।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">इसे सहेजा नहीं जा सका, क्योंकि यह नहीं मिला। हो सकता है इसे इस बीच हटा दिया गया हो। मौजूदा स्थिति देखने के लिए रीफ़्रेश चुनें।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">गेम इस सूची में नहीं जोड़ा जा सका। अगर सूची अब भी मौजूद है, तो पहले इस PC को अपने खाते से लिंक करें।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">कम से कम {0} गेम पहचाने नहीं जा सके, इसलिए ज़्यादातर चार्ट और तालिकाओं में वे शामिल नहीं हैं।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Playnite के अचीवमेंट नहीं भेजे जाते, क्योंकि प्लगइन सेटिंग में "{0}" बंद है। उन्हें यहाँ देखने के लिए इसे चालू करें। Steam जैसा कनेक्ट किया गया खाता भी काम करता है।</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">अंतिम सिंक: 1 गेम · {0}</sys:String>
 </ResourceDictionary>

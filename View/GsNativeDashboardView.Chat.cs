@@ -55,10 +55,14 @@ namespace GsPlugin.View {
         private readonly ObservableCollection<ChatMessage> _chat = [];
         private CancellationTokenSource? _chatRequest;
         private string? _conversationId;
+        private GsHubPages.ChatData _chatData = new();
+
+        /// <summary>Goes up with every reading of the chat data and with the account, so that a late answer is dropped.</summary>
+        private int _chatDataVersion;
 
         private void StartChat() {
             ChatList.ItemsSource = _chat;
-            ChatPrompts.ItemsSource = GsHubPages.PickChatPrompts();
+            ChatPrompts.ItemsSource = GsHubPages.PickChatPrompts(_chatData);
             ChatScope.ItemsSource = new[] { GsHubPages.AllGames };
             ChatScope.SelectedIndex = 0;
         }
@@ -69,6 +73,8 @@ namespace GsPlugin.View {
                 return;
             }
 
+            // Not awaited, because the questions are already there.
+            Observe(FitPromptsAsync());
             var recentTask = GsHubPages.RecentConversationsAsync(_hub, Query);
             var sourcesTask = ChatScope.Items.Count > 1 ? null : GsHubPages.ChatSourcesAsync(_hub);
             ChatRecent.ItemsSource = await recentTask;
@@ -78,6 +84,24 @@ namespace GsPlugin.View {
                 ChatScope.SelectedIndex = 0;
             }
         }
+
+        /// <summary>Replaces the suggested questions that the user's data cannot answer.</summary>
+        private async Task FitPromptsAsync() {
+            var version = ++_chatDataVersion;
+            var data = await GsHubPages.ChatDataAsync(_hub);
+            if (version != _chatDataVersion) {
+                return;
+            }
+
+            _chatData = data;
+            var shown = ChatPrompts.Items.Cast<string>().ToList();
+            var fitting = MorePromptsButton.Visibility == Visibility.Visible ? GsHubPages.FitChatPrompts(shown, _chatData) : AllPrompts();
+            if (!fitting.SequenceEqual(shown)) {
+                ChatPrompts.ItemsSource = fitting;
+            }
+        }
+
+        private IReadOnlyList<string> AllPrompts() => GsHubPages.ChatPrompts(_chatData).SelectMany(p => p).ToList();
 
         /// <summary>Puts the question back, so the user can change it before asking again.</summary>
         private void Reuse_Click(object sender, RoutedEventArgs e) {
@@ -117,7 +141,7 @@ namespace GsPlugin.View {
             _chatRequest = null;
             _conversationId = id;
             _chat.Clear();
-            ChatPrompts.ItemsSource = GsHubPages.PickChatPrompts();
+            ChatPrompts.ItemsSource = GsHubPages.PickChatPrompts(_chatData);
             MorePromptsButton.Visibility = Visibility.Visible;
         }
 
@@ -125,7 +149,7 @@ namespace GsPlugin.View {
             Observe(SendChatAsync((string)((FrameworkElement)sender).DataContext));
 
         private void MorePrompts_Click(object sender, RoutedEventArgs e) {
-            ChatPrompts.ItemsSource = GsHubPages.ChatPrompts().SelectMany(p => p).ToList();
+            ChatPrompts.ItemsSource = AllPrompts();
             MorePromptsButton.Visibility = Visibility.Collapsed;
         }
 

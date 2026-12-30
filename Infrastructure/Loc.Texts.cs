@@ -56,6 +56,17 @@ namespace GsPlugin.Infrastructure {
         public static string hub_filter_layout() => Text("HubFilterLayout");
         public static string hub_layout_covers() => Text("HubLayoutCovers");
         public static string hub_open_game() => Text("HubOpenGame");
+        public static string hub_local_play() => Text("HubLocalPlay");
+        public static string hub_local_play_from(object store) => Text("HubLocalPlayFrom", store);
+        public static string hub_local_install() => Text("HubLocalInstall");
+        public static string hub_local_install_from(object store) => Text("HubLocalInstallFrom", store);
+        public static string hub_local_show() => Text("HubLocalShow");
+        public static string hub_local_shown() => Text("HubLocalShown");
+        public static string hub_local_hidden() => Text("HubLocalHidden");
+        public static string hub_local_starting(object game) => Text("HubLocalStarting", game);
+        public static string hub_local_installing(object game) => Text("HubLocalInstalling", game);
+        public static string hub_local_busy() => Text("HubLocalBusy");
+        public static string hub_local_changed() => Text("HubLocalChanged");
         public static string hub_filter_rarity() => Text("HubFilterRarity");
         public static string hub_filter_period() => Text("HubFilterPeriod");
         public static string hub_filter_mood() => Text("HubFilterMood");
@@ -916,5 +927,15 @@ namespace GsPlugin.Infrastructure {
         public static string theme_dark() => Text("ThemeDark");
         public static string theme_light() => Text("ThemeLight");
         public static string theme_system() => Text("ThemeSystem");
+        public static string hub_universe_unmatched_one() => Text("HubUniverseUnmatchedOne");
+        public static string hub_universe_unmatched_count(object count) => Text("HubUniverseUnmatchedCount", count);
+        public static string hub_error_change_gone() => Text("HubErrorChangeGone");
+        public static string hub_lists_link_first() => Text("HubListsLinkFirst");
+        public static string hub_games_unidentified(object count) => Text("HubGamesUnidentified", count);
+        public static string hub_achievements_start_off(object setting) => Text("HubAchievementsStartOff", setting);
+        public static string last_synced_one(object time) => Text("LastSyncedOne", time);
+        public static string sync_achievements_label() => Text("SyncAchievementsLabel");
+        public static string never_synced() => Text("NeverSynced");
+        public static string last_synced_format(object count, object time) => Text("LastSyncedFormat", count, time);
     }
 }

@@ -57,6 +57,7 @@ namespace GsPlugin.View {
                     QueueGame(hub, id, title, slug, queueTask.Result.Items("items").Any(i => i.Str("gameId") == id)),
                     slug is { Length: > 0 } ? GsHubShell.Browse(Loc.hub_game_public_page(), $"{GsHubShell.Site}/games/{Uri.EscapeDataString(slug)}") : null),
                 IsGame: true) {
+                GameId = long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var gameId) ? gameId : null,
                 Badges = game.ValueKind == JsonValueKind.Object ? CoverBadges(game).ToList() : []
             }], string.Empty, HubLayout.Hero));
             if (!knowsState) {
