@@ -32,7 +32,7 @@ namespace GsPlugin.View {
         private readonly Func<string, FrameworkElement> _createWebTab;
         private readonly Action _syncLibrary;
         private readonly Action _openSettings;
-        private readonly Func<string, string?>? _findCover;
+        private readonly Func<string, IReadOnlyList<string>?, string?>? _findCover;
         private readonly GsLocalGames? _localGames;
         private readonly GsWebCovers _webCovers;
         private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
@@ -50,9 +50,9 @@ namespace GsPlugin.View {
         /// <param name="createWebTab">Creates the web version of the tab with this id.</param>
         /// <param name="syncLibrary">Starts a library sync.</param>
         /// <param name="openSettings">Opens the plugin settings.</param>
-        /// <param name="findCover">Finds the cover file of a game by its title.</param>
-        /// <param name="localGames">Plays, installs and shows games in Playnite.</param>
-        public GsNativeDashboardView(IGsHubClient hub, Func<string, FrameworkElement> createWebTab, Action syncLibrary, Action openSettings, Func<string, string?>? findCover = null, GsLocalGames? localGames = null) {
+        /// <param name="findCover">Finds the cover file of a game by its title and, when they are known, its Playnite IDs.</param>
+        /// <param name="localGames">Plays, installs and shows games in Playnite, and knows their Playnite IDs.</param>
+        public GsNativeDashboardView(IGsHubClient hub, Func<string, FrameworkElement> createWebTab, Action syncLibrary, Action openSettings, Func<string, IReadOnlyList<string>?, string?>? findCover = null, GsLocalGames? localGames = null) {
             InitializeComponent();
             SizeChanged += View_SizeChanged;
             AddHandler(HubRequestArgs.Event, new RoutedEventHandler((_, e) => Request(((HubRequestArgs)e).Action)));
@@ -205,11 +205,11 @@ namespace GsPlugin.View {
             // After a failed refresh the previous content stays, below the message.
             if (content != null) {
                 foreach (var row in content.Covers.Where(r => r.IsGame)) {
-                    row.LocalCover = _findCover?.Invoke(row.Game);
+                    row.LocalCover = FindCover(row);
                 }
 
                 // Not awaited, because the page is complete without them.
-                Observe(ShowLocalActionsAsync(content.Covers));
+                Observe(ShowLocalGamesAsync(content.Covers));
 
                 SearchPanel.Visibility = Visible(hasSearch && !content.HidesSearch);
                 SearchLabel.Text = content.SearchLabel ?? Loc.hub_search_hint();
@@ -235,14 +235,22 @@ namespace GsPlugin.View {
             }
         }
 
-        /// <summary>Adds what the user can do with each game in Playnite, once it is known.</summary>
-        private async Task ShowLocalActionsAsync(IEnumerable<HubRow> rows) {
+        /// <summary>By Playnite ID once the server's answer is there, and by title until then.</summary>
+        private string? FindCover(HubRow row) => row.IsGame && row.Game.Length > 0
+            ? _findCover?.Invoke(row.Game, row.LocalGameId is { } id ? _localGames?.IdsOf(id) : null)
+            : null;
+
+        /// <summary>Adds what the user can do with each game in Playnite and corrects its cover, once its entries are known.</summary>
+        private async Task ShowLocalGamesAsync(IEnumerable<HubRow> rows) {
             if (_localGames is not { } localGames) {
                 return;
             }
 
             var games = rows.Where(r => r.LocalGameId != null).ToList();
-            void Show() => games.ForEach(r => r.ShowLocalActions(localGames.ActionsFor(r.LocalGameId!.Value)));
+            void Show() => games.ForEach(r => {
+                r.ShowLocalActions(localGames.ActionsFor(r.LocalGameId!.Value));
+                r.ShowLocalCover(FindCover(r));
+            });
             if (games.Count == 0) {
                 return;
             }
@@ -389,10 +397,10 @@ namespace GsPlugin.View {
             var load = _load;
             try {
                 var isNew = row.Children.Count == 0;
-                await row.ToggleAsync(_findCover, load?.Token ?? default);
+                await row.ToggleAsync(FindCover, load?.Token ?? default);
                 if (isNew) {
                     Observe(_webCovers.ShowAsync(row.Children, load?.Token ?? default));
-                    Observe(ShowLocalActionsAsync(row.Children));
+                    Observe(ShowLocalGamesAsync(row.Children));
                 }
             }
             catch (OperationCanceledException) when (load?.IsCancellationRequested == true) {
