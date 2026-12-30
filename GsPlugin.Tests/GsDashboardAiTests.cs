@@ -49,10 +49,28 @@ namespace GsPlugin.Tests {
             var content = await LoadAsync(hub, "wrapped", Query("view", "report"));
 
             Assert.DoesNotContain(content.Blocks.OfType<HubTiles>().Single().Tiles, t => t.Label == nameof(Loc.hub_wrapped_new_games));
-            var months = content.Blocks.OfType<HubRows>().Single(r => r.Title == nameof(Loc.hub_wrapped_months)).Rows;
-            Assert.Equal(2, months.Count);
-            Assert.Equal("Hades", months[1].Game);
+            var months = content.Blocks.OfType<HubBanner>().Single(b => b.Slide.Scene == HubScene.Columns).Slide.Cards;
+
+            // From the first to the last month played, also the one without play time in between.
+            Assert.Equal(["January", "February", "March"], months.Select(m => m.About));
+            Assert.Equal([40d / 60, 0, 1], months.Select(m => m.Progress!.Value));
+            Assert.Equal(["", "", "Hades"], months.Select(m => m.Game));
+            Assert.Contains(content.Blocks.OfType<HubBanner>(), b => b.Slide.Scene == HubScene.Persona);
             Assert.Contains(content.Blocks, b => b is HubMarkdown);
+        }
+
+        [Fact]
+        public async Task WrappedMonths_AreInTheReportForASingleMonth() {
+            var hub = Hub();
+            hub.Answers["hub/wrapped"] = """{"year":2026,"data":{"totalPlaytimeHours":5,"totalSessions":2,"topGames":[{"title":"Hades","gameId":8}],"monthlyPlaytime":[{"month":3,"playtimeHours":5}]}}""";
+
+            var report = await LoadAsync(hub, "wrapped", Query("view", "report"));
+            var months = report.Blocks.OfType<HubBanner>().Single(b => b.Slide.Scene == HubScene.Columns).Slide.Cards;
+            Assert.Equal("March", Assert.Single(months).About);
+
+            // A chart of one month tells no story.
+            var story = await LoadAsync(hub, "wrapped");
+            Assert.DoesNotContain(story.Blocks.OfType<HubStory>().Single().Slides, s => s.Scene == HubScene.Columns);
         }
 
         [Theory]
@@ -136,6 +154,37 @@ namespace GsPlugin.Tests {
 
             Assert.Equal(story.Slides.Count - 1, view.Position);
         });
+
+        [Theory]
+        [InlineData(1200)]
+        [InlineData(420)]
+        public void Scenes_FitTheWidthOfThePage(double width) => RunOnSta(async () => {
+            var hub = Hub();
+            hub.Answers["hub/wrapped"] = FullYear;
+            var slides = (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubStory>().Single().Slides;
+            Assert.Equal(slides.Count, slides.Select(s => s.Overline).Distinct().Count());
+            foreach (var slide in slides) {
+                var view = new HubSceneView { Data = slide, Inset = new Thickness(20) };
+                view.Measure(new Size(width, double.PositiveInfinity));
+                view.Arrange(new Rect(view.DesiredSize));
+                view.UpdateLayout();
+                Assert.True(view.DesiredSize.Width <= width, $"{slide.Overline} is wider than the page");
+                Assert.InRange(view.ActualHeight, 100, 1400);
+            }
+        });
+
+        [Fact]
+        public async Task WrappedStory_GivesTheGuessOfAGame_ItsCovers() {
+            var hub = Hub();
+            hub.Answers["hub/wrapped"] = FullYear;
+            var slides = (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubStory>().Single().Slides;
+            var quiz = slides.Single(s => s.Overline == nameof(Loc.hub_story_top_game)).Quiz!;
+
+            Assert.Equal(quiz.Options, quiz.Pictures.Select(p => p.Title));
+            Assert.Equal(["Celeste", "Hades", "Portal"], slides.Single(s => s.Overline == nameof(Loc.hub_story_intro)).Pictures.Select(p => p.Title));
+            Assert.All(quiz.Pictures, p => Assert.Null(p.Open));
+            Assert.Equal([1, 20d / 60, 10d / 60], slides.Single(s => s.Scene == HubScene.Ranking).Pictures.Select(p => p.Progress!.Value));
+        }
 
         [Fact]
         public void Dossier_IsABoardThatCanBeRead() => RunOnSta(async () => {

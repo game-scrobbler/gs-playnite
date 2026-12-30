@@ -62,6 +62,8 @@ The plugin has two dashboards with the same tabs and the same data. Pick one in 
 - **Native** (default): drawn by Playnite itself, in your theme's colors and fonts.
 - **Web**: the dashboard from gamescrobbler.com, shown inside Playnite.
 
+From the native dashboard you can also play or install a game, or show it in your Playnite library: use the buttons on a game's page, or the menu on its cover.
+
 You can also open the dashboard and sync your library from the Extensions menu or Playnite's search, and right-click a game to see its GameScrobbler stats.
 
 ### Universe
@@ -217,6 +219,8 @@ Supported providers:
 - [Playnite Achievements](https://playnite.link/addons.html#PlayniteAchievements_e6aad2c9-6e06-4d8d-ac55-ac3b252b5f7b)
 
 The plugin checks providers in priority order and uses the first one that returns data. If neither addon is installed, achievement fields are sent as unknown, not zero.
+
+Achievements sync together with your library, and again a minute or two after an addon has updated them, for example when you close a game.
 
 You can disable achievement sync in the plugin settings, under `Sync Settings -> Sync achievement data`.
 

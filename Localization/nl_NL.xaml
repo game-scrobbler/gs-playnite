@@ -276,6 +276,17 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterLayout">Indeling</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">Covers</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">Game bekijken</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">Spelen</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">Spelen ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">Installeren</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">Installeren ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">Tonen in Playnite</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">Geselecteerd in je Playnite-bibliotheek.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">Een filter in Playnite verbergt deze game.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">Playnite is gevraagd {0} te starten.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">Playnite is gevraagd {0} te installeren.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">Deze game draait al, of wordt geïnstalleerd of verwijderd.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">Deze game is gewijzigd in Playnite. Vernieuw de pagina en probeer het opnieuw.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">Zeldzaamheid</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">Periode</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">Stemming</sys:String>

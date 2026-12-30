@@ -236,6 +236,8 @@ namespace GsPlugin.View {
     internal sealed record HubForm(string? Title, IReadOnlyList<HubField> Fields, HubAction Submit);
 
     internal sealed record HubTile(string Label, string Value, string? Note = null) {
+        public HubMark? Mark { get; init; }
+
         /// <summary>In full, because a narrow tile cuts it off.</summary>
         public string Tooltip => string.IsNullOrEmpty(Note) ? $"{Label}: {Value}" : $"{Label}: {Value}, {Note}";
     }
@@ -309,10 +311,31 @@ namespace GsPlugin.View {
         /// <summary>There may be nothing at <see cref="ImageUrl"/>.</summary>
         public bool IsImageGuess { get; init; }
 
+        /// <summary>Call on the UI thread. The row can already show another cover.</summary>
+        internal void ShowLocalCover(string? path) {
+            if (path == LocalCover) {
+                return;
+            }
+
+            // Not kept until the new one is there, because it can be another game's.
+            var isWrong = LocalCover != null && _image != null;
+            LocalCover = path;
+            if (isWrong) {
+                _image = null;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+            }
+
+            if (_isRequested) {
+                _ = LoadAsync().LogFaults("Showing a local cover failed");
+            }
+        }
+
         /// <summary>Call on the UI thread.</summary>
         internal void ShowFoundCover(string url) {
             FoundCover = url;
-            if (_isRequested) {
+
+            // The local cover can have been found while the server was asked.
+            if (_isRequested && LocalCover == null) {
                 _ = LoadAsync().LogFaults("Showing a found cover failed");
             }
         }
@@ -350,7 +373,7 @@ namespace GsPlugin.View {
         public int ValueHue { get; init; } = -1;
         public bool HasValueHue => ValueHue >= 0;
 
-        internal async Task ToggleAsync(Func<string, string?>? findCover, CancellationToken cancellationToken) {
+        internal async Task ToggleAsync(Func<HubRow, string?>? findCover, CancellationToken cancellationToken) {
             if (IsExpanded || Expand == null) {
                 IsExpanded = false;
                 return;
@@ -360,7 +383,7 @@ namespace GsPlugin.View {
                 var rows = await Expand(cancellationToken);
                 if (Children.Count == 0) {
                     foreach (var row in new HubRows(null, rows, string.Empty).Rows) {
-                        row.LocalCover = row.IsGame ? findCover?.Invoke(row.Game) : null;
+                        row.LocalCover = findCover?.Invoke(row);
                         row.Shown = Shown;
                         Children.Add(row);
                     }
@@ -397,12 +420,37 @@ namespace GsPlugin.View {
         /// <summary>Shown under a cover instead of <see cref="Value"/>.</summary>
         public string? Caption { get; init; }
         public string? CoverCaption => Caption ?? Value;
-        public bool HasActions => Actions is { Count: > 0 };
+
+        /// <summary>The game this is about, when nothing here opens its page.</summary>
+        public long? GameId { get; init; }
+
+        /// <summary>The game to look for in Playnite. Null for a row that only mentions one.</summary>
+        public long? LocalGameId => IsGame ? GameId ?? Open?.GameId ?? Actions?.Select(a => a.GameId).FirstOrDefault(i => i != null) : null;
+
+        /// <summary>What the user can do with the game in Playnite.</summary>
+        public IReadOnlyList<HubAction> LocalActions { get; private set; } = [];
+
+        /// <summary>Call on the UI thread. The row can already be on screen.</summary>
+        internal void ShowLocalActions(IReadOnlyList<HubAction> actions) {
+            if (actions.Count == 0 && LocalActions.Count == 0) {
+                return;
+            }
+
+            LocalActions = actions;
+            foreach (var name in new[] { nameof(HasActions), nameof(HasMenu), nameof(LowerActions), nameof(HeroActions) }) {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            }
+        }
+
+        public IReadOnlyList<HubAction> AllActions => [.. LocalActions, .. Actions ?? []];
+        public bool HasActions => AllActions.Count > 0;
 
         /// <summary>Beside the text, or below it where they would leave no room for it.</summary>
-        public IReadOnlyList<HubAction>? SideActions => IsCard || HasMenu ? null : Actions;
-        public bool HasMenu => !IsCard && Actions?.Count > MaxSideActions;
-        public IReadOnlyList<HubAction>? LowerActions => IsCard ? Actions : null;
+        public IReadOnlyList<HubAction>? SideActions => IsCard || Actions?.Count > MaxSideActions ? null : Actions;
+
+        /// <summary>A list has a row for every session or achievement, so what Playnite can do stays in the menu.</summary>
+        public bool HasMenu => !IsCard && (LocalActions.Count > 0 || Actions?.Count > MaxSideActions);
+        public IReadOnlyList<HubAction>? LowerActions => IsCard ? AllActions : null;
         public bool IsCard { get; internal set; }
 
         /// <summary>More about the game, for the tooltip.</summary>
@@ -414,7 +462,9 @@ namespace GsPlugin.View {
         public string CoverTooltip => string.Join("\n", new[] { Title, About, Detail, Value }.Where(t => !string.IsNullOrEmpty(t)));
 
         /// <summary>A banner has no link of its own, so opening it becomes a button.</summary>
-        public IEnumerable<HubAction> HeroActions => Open == null ? Actions ?? [] : (Actions ?? []).Prepend(Open with { Label = Loc.hub_open_game(), IsPrimary = true });
+        public IEnumerable<HubAction> HeroActions => Open == null
+            ? AllActions
+            : [.. LocalActions, Open with { Label = Loc.hub_open_game(), IsPrimary = !LocalActions.Any(a => a.IsPrimary) }, .. Actions ?? []];
 
         internal static bool IsWebImage(string? url) =>
             Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
@@ -422,7 +472,14 @@ namespace GsPlugin.View {
         /// <summary>Shows the first image that can be loaded. Until then, and if there is none, the row keeps what it shows.</summary>
         private async Task LoadAsync() {
             var load = ++_loads;
-            var image = LocalCover is { } file ? await Task.Run(() => Decode(file), CancellationToken.None) : null;
+            BitmapImage? image = null;
+            if (LocalCover is { } file) {
+                image = await Task.Run(() => Decode(file), CancellationToken.None);
+                if (file != LocalCover) {
+                    return;
+                }
+            }
+
             if (image == null && FoundCover is { } found) {
                 image = await DownloadAsync(found);
             }

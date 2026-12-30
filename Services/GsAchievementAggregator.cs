@@ -7,7 +7,7 @@ namespace GsPlugin.Services {
     /// Aggregates multiple achievement providers (e.g. SuccessStory, Playnite Achievements).
     /// For each game, returns data from the first provider that has it.
     /// </summary>
-    public class GsAchievementAggregator : IAchievementProvider, IReliableAchievementProvider {
+    public class GsAchievementAggregator : IAchievementProvider, IReliableAchievementProvider, IAchievementDataStamp {
         private readonly List<IAchievementProvider> _providers;
 
         public GsAchievementAggregator(params IAchievementProvider[] providers) {
@@ -21,6 +21,11 @@ namespace GsPlugin.Services {
         public bool IsPluginLoaded => _providers.Any(p => p.IsPluginLoaded);
 
         public string GetVersion() => null;
+
+        public string GetDataStamp() {
+            var stamps = _providers.OfType<IAchievementDataStamp>().Select(p => p.GetDataStamp()).ToList();
+            return stamps.Contains(null) ? null : string.Join("/", stamps);
+        }
 
         /// <summary>
         /// Installed providers in resolution order: live plugins first (their data is

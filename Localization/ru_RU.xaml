@@ -275,6 +275,17 @@
     <sys:String x:Key="LOCGsPluginHubFilterLayout">Вид</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">Обложки</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">Открыть игру</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">Играть</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">Играть ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">Установить</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">Установить ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">Показать в Playnite</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">Выбрано в вашей библиотеке Playnite.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">Фильтр в Playnite скрывает эту игру.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">Playnite получил запрос на запуск: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">Playnite получил запрос на установку: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">Эта игра уже запущена, устанавливается или удаляется.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">Эта игра изменилась в Playnite. Обновите страницу и попробуйте снова.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">Редкость</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">Период</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">Настроение</sys:String>
