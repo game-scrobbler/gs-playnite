@@ -96,6 +96,7 @@ Describe 'pre-push hook' -Skip:($env:OS -ne 'Windows_NT') {
         @{ File = 'View/Page.cs' }
         @{ File = 'View/Page.xaml' }
         @{ File = 'packages.config' }
+        @{ File = 'extension.yaml' }
     ) {
         Add-RepoCommit $repo $File
         $result = Invoke-PrePushHook $repo
@@ -106,6 +107,15 @@ Describe 'pre-push hook' -Skip:($env:OS -ne 'Windows_NT') {
     It 'refuses the push when the build fails' {
         Add-RepoCommit $repo 'View/Page.cs'
         (Invoke-PrePushHook $repo -BuildExit 1).ExitCode | Should -Be 1
+    }
+
+    It 'refuses the push when dotnet is missing' {
+        Add-RepoCommit $repo 'View/Page.cs'
+        Remove-Item "$repo/tools/dotnet.cmd"
+        $saved = $script:SavedPath
+        $script:SavedPath = (Split-Path (Get-Command git).Source) + ';' + (Split-Path (Get-Command powershell.exe).Source)
+        try { (Invoke-PrePushHook $repo).ExitCode | Should -Be 1 }
+        finally { $script:SavedPath = $env:PATH = $saved }
     }
 
     It 'builds when only a merge brought sources in' {

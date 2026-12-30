@@ -38,7 +38,7 @@ if ($isTeamRepository -and @($pushes | Where-Object { $_.RemoteRef -ceq 'refs/he
 }
 
 # Only what goes into the plugin: not the tests, scripts or docs.
-$pluginSource = '^(?!GsPlugin\.Tests/|scripts/|hooks/|\.github/)(.+\.(cs|xaml|csproj|props|targets|resx|config|ftl)|global\.json|\.editorconfig)$'
+$pluginSource = '^(?!GsPlugin\.Tests/|scripts/|hooks/|\.github/)(.+\.(cs|xaml|csproj|props|targets|resx|config|ftl)|global\.json|\.editorconfig|extension\.(yaml|toml)|icon\.png|favicon\.ico)$'
 $head = git rev-parse HEAD
 $needsBuild = $false
 foreach ($push in $pushes) {
@@ -82,6 +82,11 @@ $arguments = @(
 
 Write-Host 'Building the plugin before the push...' -ForegroundColor Yellow
 if ((Get-Content -Raw "$root/GsPlugin.csproj") -match '<Project\s+Sdk=') {
+    # A command that is not found leaves $LASTEXITCODE at its last value.
+    if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+        Write-Host 'ERROR: dotnet not found. Install the .NET SDK that global.json asks for.' -ForegroundColor Red
+        exit 1
+    }
     & dotnet build @arguments
 }
 else {

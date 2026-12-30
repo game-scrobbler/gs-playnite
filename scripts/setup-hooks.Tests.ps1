@@ -41,8 +41,11 @@ Describe 'setup-hooks.ps1' {
 
         Invoke-Setup | Should -Be 0
 
-        $expected = (Get-ChildItem $script:HooksSource).Name | Sort-Object
-        (Get-ChildItem .git/hooks).Name | Sort-Object | Should -Be $expected
+        $expected = Get-ChildItem $script:HooksSource
+        (Get-ChildItem .git/hooks).Count | Should -Be $expected.Count
+        foreach ($file in $expected) {
+            (Get-FileHash ".git/hooks/$($file.Name)").Hash | Should -Be (Get-FileHash $file.FullName).Hash
+        }
         git config --local core.autocrlf | Should -Be 'false'
     }
 
