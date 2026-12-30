@@ -79,6 +79,9 @@ namespace GsPlugin.View {
             _hasFailed = false;
         }
 
+        /// <summary>The Playnite IDs of this game, as far as the server's last answer says.</summary>
+        public IReadOnlyList<string> IdsOf(long gameId) => _ids.TryGetValue(gameId, out var ids) ? ids : [];
+
         /// <summary>What the user can do with this game, as far as it is in the local library.</summary>
         public IReadOnlyList<HubAction> ActionsFor(long gameId) {
             var entries = Find(gameId);
