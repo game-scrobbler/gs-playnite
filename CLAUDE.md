@@ -80,7 +80,7 @@ GsPlugin.cs              # Entry point (namespace: GsPlugin)
 │   ├── GsNativeDashboardView.*       # Native WPF dashboard (.Shell: frame around the pages, .Chat, .Generation: AI runs)
 │   ├── GsHubPages.cs                 # The native hub's tabs and their loaders; GsHub*Page(s).cs hold the pages (partial)
 │   ├── GsHubBlocks.cs, GsHubControls.cs, GsHubCharts.cs, GsHubLayout.cs # What pages are built from
-│   ├── GsHubBoard.cs, GsHubStory.cs, GsHubUniverse*.cs # Evidence board, story slides, Universe map
+│   ├── GsHubBoard.cs, GsHubStory.cs, GsHubScene.cs, GsHubUniverse*.cs # Evidence board, story player, layouts of its slides and page banners, Universe map
 │   ├── GsHubPlanning.cs, GsHubShell.cs # Server-saved play queue and Home layout; clipboard, browser and file dialogs
 │   ├── GsLocalCovers.cs, GsWebCovers.cs, GsPlatformIcons.cs # Covers Playnite already has; the server's for the rest; platform logos as vector shapes
 │   ├── GsLocalGames.cs, GsPlaynite.cs # Play, install and show a dashboard game in Playnite

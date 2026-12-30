@@ -239,6 +239,7 @@
     <Compile Include="View\GsHubShellPages.cs" />
     <Compile Include="View\GsHubSocialPage.cs" />
     <Compile Include="View\GsHubStatsPages.cs" />
+    <Compile Include="View\GsHubScene.cs" />
     <Compile Include="View\GsHubStory.cs" />
     <Compile Include="View\GsHubTimelinePage.cs" />
     <Compile Include="View\GsHubUniverse.cs" />
