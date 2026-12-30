@@ -275,6 +275,17 @@
     <sys:String x:Key="LOCGsPluginHubFilterLayout">布局</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">封面</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">查看游戏</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">开始游戏</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">开始游戏（{0}）</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">安装</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">安装（{0}）</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">在 Playnite 中显示</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">已在你的 Playnite 库中选中。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">Playnite 中的筛选条件隐藏了此游戏。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">已请求 Playnite 启动 {0}。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">已请求 Playnite 安装 {0}。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">此游戏已在运行，或正在安装或卸载。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">此游戏在 Playnite 中已发生变化。请刷新页面后重试。</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">稀有度</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">时间段</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">心情</sys:String>

@@ -275,6 +275,17 @@ Do you want to switch it to a different account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterLayout">Layout</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">Covers</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">View game</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">Play</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">Play ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">Install</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">Install ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">Show in Playnite</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">Selected in your Playnite library.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">A filter in Playnite hides this game.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">Asked Playnite to start {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">Asked Playnite to install {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">This game is already running, or being installed or removed.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">This game has changed in Playnite. Refresh the page and try again.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">Rarity</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">Period</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">Mood</sys:String>

@@ -276,6 +276,17 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterLayout">Düzen</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">Kapaklar</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">Oyunu gör</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">Oyna</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">Oyna ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">Yükle</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">Yükle ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">Playnite'ta göster</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">Playnite kütüphanenizde seçildi.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">Playnite'taki bir filtre bu oyunu gizliyor.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">Playnite'tan şunu başlatması istendi: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">Playnite'tan şunu yüklemesi istendi: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">Bu oyun zaten çalışıyor, yükleniyor veya kaldırılıyor.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">Bu oyun Playnite'ta değişti. Sayfayı yenileyip tekrar deneyin.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">Nadirlik</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">Dönem</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">Ruh hali</sys:String>
