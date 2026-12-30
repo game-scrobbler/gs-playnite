@@ -3,11 +3,11 @@
 [![GitHub license](https://img.shields.io/github/license/game-scrobbler/gs-playnite.svg)](https://github.com/game-scrobbler/gs-playnite/blob/main/LICENSE)
 [![GitHub release](https://img.shields.io/github/v/release/game-scrobbler/gs-playnite.svg)](https://github.com/game-scrobbler/gs-playnite/releases/latest)
 [![GitHub downloads](https://img.shields.io/github/downloads/game-scrobbler/gs-playnite/total.svg)](https://github.com/game-scrobbler/gs-playnite/releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/game-scrobbler/gs-playnite/build.yml?branch=main)](https://github.com/game-scrobbler/gs-playnite/actions)
+[![Build](https://img.shields.io/github/actions/workflow/status/game-scrobbler/gs-playnite/build.yml?branch=playnite11)](https://github.com/game-scrobbler/gs-playnite/actions)
 [![GitHub issues](https://img.shields.io/github/issues/game-scrobbler/gs-playnite.svg)](https://github.com/game-scrobbler/gs-playnite/issues/)
 [![GitHub pull-requests](https://img.shields.io/github/issues-pr/game-scrobbler/gs-playnite.svg)](https://github.com/game-scrobbler/gs-playnite/pulls/)
 [![GitHub contributors](https://img.shields.io/github/contributors/game-scrobbler/gs-playnite.svg)](https://github.com/game-scrobbler/gs-playnite/graphs/contributors/)
-[![.NET Framework](https://img.shields.io/badge/.NET%20Framework-4.6.2-blue.svg)](https://dotnet.microsoft.com/download/dotnet-framework)
+[![.NET](https://img.shields.io/badge/.NET-10-blue.svg)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![Discord](https://img.shields.io/badge/Discord-community-5865F2?logo=discord&logoColor=white)](https://discord.gg/ynEGCAEBun)
 
 Track, analyze, and visualize your gaming life — like Last.fm, but for games.
@@ -26,16 +26,10 @@ Instead of a static list of games, your library becomes a living profile of how 
 
 ## Install
 
-### Install from Playnite (recommended)
+This branch is the Playnite 11 version, which is still in development. No Playnite 11 package has been published yet: the [releases page](https://github.com/game-scrobbler/gs-playnite/releases) has only the Playnite 10 version (`.pext`), which does not work in Playnite 11.
 
-1. Open Playnite
-2. Go to Addons -> Browse
-3. Search `GameScrobbler`
-4. Click **Install**
-
-### Manual installation
-
-Download the latest `.pext` from the [releases page](https://github.com/game-scrobbler/gs-playnite/releases/latest), then install via `Playnite -> Addons -> Install from file`.
+- **Playnite 10**: see the [README of the `main` branch](https://github.com/game-scrobbler/gs-playnite/blob/main/README.md#install).
+- **Playnite 11**: build the `.pext2` package yourself, see [Development](#development).
 
 ---
 
@@ -45,7 +39,7 @@ Playnite aggregates games from many launchers. GameScrobbler tracks everything P
 
 Steam, GOG, Epic Games, Xbox, PlayStation, Battle.net, Ubisoft Connect, itch.io, Humble, Amazon Games, and more.
 
-Official Playnite library plugins are supported by plugin ID. Recognized OSS/forked library plugins are also supported when Playnite exposes a known source name such as GOG OSS, Legendary, Epic Games, or Amazon Games. Manual/custom games without a library plugin are not synced.
+Which of these you can use depends on the library add-ons available for Playnite 11. Games from other library add-ons, including community ones, are supported when Playnite shows a known source name for them, such as Steam, GOG OSS, Legendary, Epic Games, or Amazon Games. Manual/custom games without a library add-on are not synced.
 
 You can also link your GameScrobbler account to Steam and Discord at [gamescrobbler.com](https://gamescrobbler.com), with more platforms coming soon.
 
@@ -137,7 +131,7 @@ Link your GameScrobbler account to connect data from other platforms (Steam, Xbo
 - Full library and achievement uploads are divided into chunks, preventing large Playnite libraries from producing oversized requests.
 - Later syncs compare compact local fingerprints and send only added, changed, or removed entries.
 - Failed chunked uploads are aborted without replacing the last known-good local baseline, so the next sync can retry safely.
-- A queued upload is confirmed before its local baseline is accepted. Failed or unconfirmed jobs retain the previous baseline for the next sync attempt.
+- When an upload is reported as failed, the previous local baseline is kept, so the next sync sends the changes again.
 - Session starts and stops are saved before network requests, and shutdown saves all active sessions before waiting on the server.
 - Achievement read failures postpone the upload instead of clearing previously synced achievements.
 - Existing installations migrate their legacy local sync snapshot automatically. This migration affects only plugin state on your computer and does not delete library or achievement data.
@@ -205,18 +199,17 @@ Finer-grained integration is being scoped in [#74](https://github.com/game-scrob
 
 ## Achievement Sync
 
-**Playnite 11** stores achievements itself, so no addon is needed. The plugin sends the achievements Playnite has imported for your games, shortly after Playnite imports them. Turn this off with `Sync achievements` in the plugin's `Privacy Controls` settings.
+Playnite 11 stores achievements itself, so no extra achievement add-on is needed. Its Steam and GOG library add-ons import them:
 
-On **Playnite 10**, GameScrobbler can aggregate achievement progress from multiple Playnite addons.
+1. Sign in to the Steam or GOG add-on in Playnite.
+2. Update your library. Playnite then imports the achievements.
+3. Game Scrobbler sends them shortly afterwards.
 
-Supported providers:
+If the Achievements page stays empty, check that you are still signed in to the add-on: Playnite cannot import achievements without it. Achievements from an account you connected to Game Scrobbler, such as Steam, appear as well.
 
-- [SuccessStory](https://playnite.link/addons.html#Success_Story_Addon)
-- [Playnite Achievements](https://playnite.link/addons.html#PlayniteAchievements_e6aad2c9-6e06-4d8d-ac55-ac3b252b5f7b)
+For each achievement the plugin sends its name and description, whether and when you unlocked it, and its rarity if Playnite knows it. The library sync also includes how many achievements of each game you have unlocked.
 
-The plugin checks providers in priority order and uses the first one that returns data. If neither addon is installed, achievement fields are sent as unknown, not zero.
-
-You can disable achievement sync in `Settings -> Experimental Features -> Sync achievement data`.
+To stop sending achievements, turn off `Sync achievements` under `Privacy Controls` in the plugin settings. Your sessions and playtime sync either way.
 
 ---
 
@@ -265,20 +258,26 @@ Library synchronization is authenticated with a per-install token stored in Play
 
 ### Requirements
 
-- .NET Framework 4.6.2
-- Playnite SDK
-- Visual Studio / MSBuild
+- Windows with the .NET 10 SDK
+- Playnite 11 SDK (restored from the feed in `nuget.config`)
 
 ### Build
 
 ```bash
-MSBuild.exe GsPlugin.sln -p:Configuration=Release -restore
+dotnet build GsPlugin.sln --configuration Release
 ```
 
 ### Tests
 
 ```bash
 dotnet test GsPlugin.Tests/GsPlugin.Tests.csproj --configuration Release --no-build
+```
+
+### Package
+
+```powershell
+New-Item -ItemType Directory -Force PackingOutput
+tools\playnite-toolbox\Toolbox.exe pack "bin\Release\net10.0-windows" "PackingOutput\GsPlugin.pext2"
 ```
 
 ### Repository Structure
@@ -306,7 +305,7 @@ This project uses Release Please with Conventional Commits.
 | feat | minor |
 | feat! | major |
 
-Release Please automatically updates version files, generates changelogs, and publishes `.pext` plugin releases.
+Release Please updates version files and generates changelogs, and the release build is set up to attach the `.pext2` package. There has been no Playnite 11 release yet; [MIGRATION.md](MIGRATION.md) lists what is left to do first.
 
 ---
 
