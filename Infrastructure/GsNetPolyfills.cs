@@ -87,6 +87,8 @@ namespace GsPlugin {
     }
 }
 
+// The compiler finds these types only by their real namespaces.
+#pragma warning disable SA1403
 namespace System {
     /// <summary>Lets the compiler accept "^1" as an index.</summary>
     [EditorBrowsable(EditorBrowsableState.Never)]
