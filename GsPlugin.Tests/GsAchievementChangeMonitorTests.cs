@@ -54,6 +54,32 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task ASyncThatKeepsFailing_IsTriedLessOften_UntilTheDataChanges() {
+            var monitor = Started();
+            _stamp = "b";
+            _canSync = false;
+            await monitor.CheckAsync();
+            var triedAt = new List<int>();
+            for (var check = 1; check <= 200; check++) {
+                var before = _syncs;
+                await monitor.CheckAsync();
+                if (_syncs > before) {
+                    triedAt.Add(check);
+                }
+            }
+
+            // Once a minute at first, once an hour in the end.
+            Assert.Equal(new[] { 1, 2, 4, 8, 16, 32, 64, 124, 184 }, triedAt);
+
+            _stamp = "c";
+            await monitor.CheckAsync();
+            var tried = _syncs;
+            await monitor.CheckAsync();
+            await monitor.CheckAsync();
+            Assert.Equal(tried + 2, _syncs);
+        }
+
+        [Fact]
         public async Task AnUnreadableStampIsNotAChange() {
             var monitor = Started();
             _stamp = null;
@@ -126,6 +152,18 @@ namespace GsPlugin.Tests {
                 Assert.Equal(before, helper.GetDataStamp());
 
                 File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(1));
+                Assert.NotEqual(before, helper.GetDataStamp());
+
+                // Another file with a time in the future does not hide a write.
+                File.WriteAllText(Path.Combine(temp.Path, Guid.NewGuid() + ".json"), "{}");
+                File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddYears(1));
+                before = helper.GetDataStamp();
+                foreach (var other in Directory.GetFiles(temp.Path)) {
+                    if (other != file) {
+                        File.SetLastWriteTimeUtc(other, DateTime.UtcNow.AddMinutes(-5));
+                    }
+                }
+
                 Assert.NotEqual(before, helper.GetDataStamp());
             }
         }

@@ -66,9 +66,9 @@ namespace GsPlugin.Tests {
 
         [Theory]
         [InlineData(SyncLibraryResult.Success, true, 1, true)]
-        [InlineData(SyncLibraryResult.Success, false, 1, false)] // Another achievement sync is running.
+        [InlineData(SyncLibraryResult.Success, false, 1, false)]
         [InlineData(SyncLibraryResult.Cooldown, true, 1, true)]
-        [InlineData(SyncLibraryResult.Error, true, 0, true)] // The library's own retry covers achievements.
+        [InlineData(SyncLibraryResult.Error, true, 0, false)] // Nothing is saved that would repeat it.
         [InlineData(SyncLibraryResult.InFlight, true, 0, false)]
         public async Task ChangedAchievements_SyncAfterTheLibrary(SyncLibraryResult library, bool canSync, int expectedSyncs, bool expected) {
             using (TempPluginDir.CreateWithDataManager()) {
@@ -80,6 +80,34 @@ namespace GsPlugin.Tests {
                     return Task.FromResult(canSync);
                 }));
                 Assert.Equal(expectedSyncs, syncs);
+            }
+        }
+
+        [Theory]
+        [InlineData(SyncLibraryResult.Error)]
+        [InlineData(SyncLibraryResult.Pending)]
+        public async Task ChangedAchievements_AreLeftToASavedLibraryRetry(SyncLibraryResult library) {
+            using (TempPluginDir.CreateWithDataManager()) {
+                GsDataManager.MutateAndSave(d => d.PendingLibrarySync = new PendingSyncJob("job", false, DateTime.UtcNow));
+                var coordinator = new GsLibrarySyncCoordinator(() => Task.FromResult(library), () => Task.CompletedTask, _ => { });
+
+                Assert.True(await coordinator.SyncChangedAchievementsAsync(() => throw new InvalidOperationException("must wait")));
+            }
+        }
+
+        [Theory]
+        [InlineData(SyncLibraryResult.Success, true)]
+        [InlineData(SyncLibraryResult.Skipped, true)]
+        [InlineData(SyncLibraryResult.Pending, true)]
+        [InlineData(SyncLibraryResult.Error, false)]
+        [InlineData(SyncLibraryResult.Cooldown, false)]
+        [InlineData(SyncLibraryResult.InFlight, false)]
+        public void AnAchievementSync_IsRepeated_UnlessItIsDoneOrSaved(SyncLibraryResult result, bool isDone) {
+            using (TempPluginDir.CreateWithDataManager()) {
+                Assert.Equal(isDone, GsLibrarySyncCoordinator.IsAchievementSyncDoneOrSaved(result));
+
+                GsDataManager.MutateAndSave(d => d.PendingAchievementSync = new PendingSyncJob(null, false, null, deferred: true));
+                Assert.True(GsLibrarySyncCoordinator.IsAchievementSyncDoneOrSaved(result));
             }
         }
 

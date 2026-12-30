@@ -943,7 +943,7 @@ namespace GsPlugin {
         /// Runs an achievements sync using full or diff based on whether a snapshot baseline exists.
         /// Guarded against concurrent execution — overlapping calls are skipped.
         /// </summary>
-        /// <returns>False when another achievement sync was already running.</returns>
+        /// <returns>False when it did not run or failed, and nothing is saved that will repeat it.</returns>
         private async Task<bool> SyncAchievementsWithDiffAsync() {
             if (GsDataManager.IsTrackingPaused) {
                 return true;
@@ -955,22 +955,19 @@ namespace GsPlugin {
             }
 
             try {
-                if (GsSyncHashIndex.HasAchievementsBaseline) {
-                    await _scrobblingService.SyncAchievementsDiffAsync(PlayniteApi.Database.Games);
-                }
-                else {
-                    await _scrobblingService.SyncAchievementsFullAsync(PlayniteApi.Database.Games);
-                }
+                var result = GsSyncHashIndex.HasAchievementsBaseline
+                    ? await _scrobblingService.SyncAchievementsDiffAsync(PlayniteApi.Database.Games)
+                    : await _scrobblingService.SyncAchievementsFullAsync(PlayniteApi.Database.Games);
+                return GsLibrarySyncCoordinator.IsAchievementSyncDoneOrSaved(result);
             }
             catch (Exception ex) {
                 _logger.Error(ex, "Achievement sync failed");
                 GsSentry.CaptureException(ex, "Achievement sync failed");
+                return false;
             }
             finally {
                 Interlocked.Exchange(ref _achievementSyncInFlight, 0);
             }
-
-            return true;
         }
 
         /// <summary>
