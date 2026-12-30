@@ -45,7 +45,9 @@ namespace GsPlugin.View {
         private sealed class ListWatch(GsNativeDashboardView view, IGsHubClient hub) : IGsHubClient {
             public async Task<HubResponse> SendAsync(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default) {
                 var isChange = method == HttpMethod.Post && path.StartsWith(GsHubPages.ListsUrl, StringComparison.Ordinal) && !path.EndsWith("/preview", StringComparison.Ordinal);
-                var hadNews = isChange && HubNews.Has(view._activity, ListsTab);
+
+                // Until the last own change is recorded as seen, the news can be that change.
+                var hadNews = isChange && view._listChanges == view._seenListChanges && HubNews.Has(view._activity, ListsTab);
                 var response = await hub.SendAsync(method, path, body, cancellationToken);
                 if (isChange && !hadNews && response.IsSuccess) {
                     view._listChanges++;
@@ -111,6 +113,8 @@ namespace GsPlugin.View {
             _shown = null;
             _activity = default;
             _seenListChanges = _listChanges;
+            _chatData = new GsHubPages.ChatData();
+            _chatDataVersion++;
             StartConversation(null);
             Observe(OnActivatedAsync());
         });
@@ -174,10 +178,11 @@ namespace GsPlugin.View {
 
                 // A change that ends while this is running is left for the next time.
                 if (listChanges != _seenListChanges && HubNews.Has(_activity, ListsTab)) {
-                    Observe(RecordVisitAsync(_pages.First(p => p.Id == ListsTab)));
+                    Observe(RecordListChangesAsync(listChanges));
                 }
-
-                _seenListChanges = listChanges;
+                else {
+                    _seenListChanges = listChanges;
+                }
             }
 
             if (unreadTask.Result.IsSuccess) {
@@ -211,10 +216,18 @@ namespace GsPlugin.View {
         /// <summary>Records that the user has seen this tab, which clears its dot on every device.</summary>
         private Task RecordVisitAsync() => RecordVisitAsync(Page);
 
-        private async Task RecordVisitAsync(HubPage page) {
+        /// <summary>Tries again with the next refresh when it fails.</summary>
+        private async Task RecordListChangesAsync(int changes) {
+            if (await RecordVisitAsync(_pages.First(p => p.Id == ListsTab))) {
+                _seenListChanges = Math.Max(_seenListChanges, changes);
+            }
+        }
+
+        /// <returns>Whether nothing is left to record.</returns>
+        private async Task<bool> RecordVisitAsync(HubPage page) {
             page.HasNews = false;
             if (HubNews.Visit(_activity, page.Id) is not { } visit) {
-                return;
+                return true;
             }
 
             var response = await _hub.SendAsync(HttpMethod.Put, GsHubPages.TabActivityUrl, visit, CancellationToken.None);
@@ -222,6 +235,8 @@ namespace GsPlugin.View {
                 // The answer leaves out what is current, and that has not changed.
                 _activity = JsonSerializer.SerializeToElement(new { seen = response.Body.At("seen"), current = _activity.At("current") });
             }
+
+            return response.IsSuccess;
         }
 
         /// <summary>
