@@ -205,77 +205,170 @@ namespace GsPlugin.View {
                 return new HubQuiz(question, options, Array.IndexOf(options, right));
             }
 
-            yield return new HubSlide(Loc.hub_story_intro(), Loc.hub_story_rewind()) { Figure = year };
+            // Every slide has rows of its own, because each shows other things about the same games.
+            List<HubRow> Covers(int count) => games.Take(count).Select(g => WrappedGame(query, g)).ToList();
+
+            // By name, because the order must not give away the most played game, which is asked for later.
+            List<HubRow> Mixed() => Covers(5).OrderBy(r => r.Title, StringComparer.Ordinal).ToList();
+            yield return new HubSlide(Loc.hub_story_intro(), Loc.hub_story_rewind()) { Scene = HubScene.Intro, Figure = year, Pictures = Mixed() };
             var rounded = Math.Round(hours);
             yield return new HubSlide(Loc.hub_story_played(), Loc.hub_story_across(HubFormat.Number(data.Num("uniqueGamesPlayed")), HubFormat.Number(data.Num("totalSessions")))) {
                 Figure = HubFormat.Hours(rounded),
-                Text = hours >= 24 ? Loc.hub_story_full_days(HubFormat.Number(Math.Floor(hours / 24))) : null,
+                Count = rounded,
+                CountText = v => HubFormat.Hours(Math.Floor(v)),
+                Chips = hours >= 24 ? [Loc.hub_story_full_days(HubFormat.Number(Math.Floor(hours / 24)))] : [],
+                Pictures = Mixed(),
+                Hue = 2,
                 Quiz = Guess(Loc.hub_story_guess_hours(), [HubFormat.Hours(Math.Max(1, Math.Round(hours * 0.55))), HubFormat.Hours(Math.Round(hours * 1.7) + 1)], HubFormat.Hours(rounded))
             };
             if (games.Count > 0) {
+                var quiz = Guess(Loc.hub_story_guess_game(), games.Skip(1).Select(g => g.Str("title") ?? string.Empty).ToList(), games[0].Str("title") ?? string.Empty);
                 yield return new HubSlide(Loc.hub_story_top_game(), games[0].Str("title") ?? string.Empty) {
-                    Pictures = [WrappedGame(query, games[0])],
-                    Text = Join(HubFormat.Hours(games[0].Num("playtimeHours")), Loc.hub_share_of_playtime(HubFormat.Percent(Math.Round((games[0].Num("playtimeHours") ?? 0) / hours * 100)))),
-                    Quiz = Guess(Loc.hub_story_guess_game(), games.Skip(1).Select(g => g.Str("title") ?? string.Empty).ToList(), games[0].Str("title") ?? string.Empty)
+                    Scene = HubScene.Game,
+                    Pictures = Covers(1),
+                    Chips = TopGameChips(games[0], hours),
+                    Hue = 1,
+                    Quiz = quiz == null ? null : quiz with {
+                        // Without a link, because choosing one is the answer.
+                        Pictures = quiz.Options.Select(o => WrappedGame(query, games.First(g => (g.Str("title") ?? string.Empty) == o))).Select(r => r with { Open = null }).ToList()
+                    }
                 };
             }
 
             if (games.Count > 2) {
-                yield return new HubSlide(Loc.hub_story_top_games(), string.Empty) {
-                    Pictures = games.Take(5).Select(g => WrappedGame(query, g)).ToList(),
-                    Bars = WrappedBars(data, "topGames", "title", 5)
-                };
+                yield return new HubSlide(Loc.hub_story_top_games(), string.Empty) { Scene = HubScene.Ranking, Pictures = Ranked(query, games, "playtimeHours") };
             }
 
             if (data.At("gameAge") is var age && age.Num("age") is { } years) {
                 var right = HubFormat.Number(years);
-                yield return new HubSlide(Loc.hub_age_title(), AgeText(years)) {
-                    Figure = right,
-                    Text = OldestGame(age),
+                yield return AgeSlide(query, age, years) with {
                     Quiz = Guess(Loc.hub_age_guess(), [HubFormat.Number(years + 6), HubFormat.Number(years > 5 ? years - 4 : years + 12)], right)
                 };
             }
 
-            var months = Months(data);
-            if (months.Count(m => m.hours > 0) > 1) {
-                var peak = months.MaxBy(m => m.hours);
-                yield return new HubSlide(Loc.hub_stats_by_month(), Loc.hub_story_peak(Month(peak.month))) {
-                    Bars = months.Where(m => m.hours > 0).Select(m => new HubBar(Month(m.month), HubFormat.Hours(m.hours), m.hours / peak.hours)).ToList()
-                };
+            if (MonthsSlide(data, 2) is { } months) {
+                yield return months;
             }
 
-            var (name, text, evidence) = WrappedPersona(data, year);
-            yield return new HubSlide(Loc.hub_wrapped_personality(), text) { Figure = name, Text = string.Join(" · ", evidence) };
+            yield return PersonaSlide(data, year);
 
             var moments = Moments(data).ToList();
             if (moments.Count > 0) {
-                yield return new HubSlide(Loc.hub_story_moments(), string.Join("\n", moments.Select(m => $"{m.Title}: {Join(m.Value, m.Detail)}")));
+                yield return new HubSlide(Loc.hub_story_moments(), string.Empty) { Scene = HubScene.Cards, Cards = moments, Hue = 3 };
             }
 
-            if (WrappedBars(data, "topGenres", "name", 5) is { Count: > 1 } genres) {
-                yield return new HubSlide(Loc.native_dashboard_genres(), genres[0].Name) { Bars = genres };
+            if (WrappedBars(data, "topGenres", "name", 6) is { Count: > 1 } genres) {
+                yield return new HubSlide(Loc.native_dashboard_genres(), genres[0].Name) { Scene = HubScene.Bubbles, Bars = genres, Hue = 2 };
             }
 
-            if (WrappedBars(data, "platformBreakdown", "platform", 5) is { Count: > 1 } platforms) {
+            if (WrappedSlices(data) is { Count: > 1 } platforms) {
                 yield return new HubSlide(Loc.native_dashboard_by_source(), Loc.hub_story_launchers(HubFormat.Number(data.Num("launcherCount") ?? platforms.Count))) {
-                    Bars = platforms,
+                    Scene = HubScene.Shares,
+                    Slices = platforms,
                     Text = data.Num("outsideSteamPct") is > 0 and var outside ? Loc.hub_story_outside_steam(HubFormat.Percent(outside)) : null
                 };
             }
 
             if (GemText(data.At("hiddenGem"), year) is { } gem) {
-                yield return new HubSlide(Loc.hub_gem_title(), gem) { Pictures = [WrappedGame(query, data.At("hiddenGem"))] };
+                yield return new HubSlide(Loc.hub_gem_title(), data.Str("hiddenGem.title") ?? string.Empty) {
+                    Scene = HubScene.Game,
+                    Text = gem,
+                    Pictures = [WrappedGame(query, data.At("hiddenGem"))],
+                    Hue = 6
+                };
             }
 
             var standing = Standing(data, year);
             if (standing.Count > 0) {
-                yield return new HubSlide(Loc.hub_standing_title(), $"{standing[0].Title}: {standing[0].Value}") {
-                    Bars = standing.Select(s => new HubBar(Join(s.Title, s.Detail), s.Value ?? string.Empty, Math.Clamp(s.Progress ?? 0, 0, 1))).ToList()
-                };
+                yield return new HubSlide(Loc.hub_standing_title(), string.Empty) { Scene = HubScene.Cards, Cards = standing, Hue = 5 };
             }
 
-            yield return new HubSlide(Loc.hub_story_end(year), Loc.hub_story_end_text()) { Figure = HubFormat.Hours(rounded) };
+            yield return new HubSlide(Loc.hub_story_end(year), Loc.hub_story_end_text()) {
+                Scene = HubScene.Outro,
+                Cards = [
+                    new(Loc.native_dashboard_total_playtime(), Value: HubFormat.Hours(rounded)) { Mark = new("\uE916", 0) },
+                    new(Loc.native_dashboard_games_played(), Value: HubFormat.Number(data.Num("uniqueGamesPlayed"))) { Mark = new("\uE7FC", 2) },
+                    new(Loc.native_dashboard_sessions(), Value: HubFormat.Number(data.Num("totalSessions"))) { Mark = new("\uE768", 1) },
+                    new(Loc.hub_wrapped_personality(), Value: WrappedPersona(data, year).name) { Mark = new(PersonaGlyph(data), 4) }
+                ],
+                Pictures = Covers(5)
+            };
         }
+
+        private static IReadOnlyList<string> TopGameChips(JsonElement game, double hours) => new[] {
+            HubFormat.Hours(game.Num("playtimeHours")),
+            hours > 0 ? Loc.hub_share_of_playtime(HubFormat.Percent(Math.Round((game.Num("playtimeHours") ?? 0) / hours * 100))) : null
+        }.OfType<string>().ToList();
+
+        /// <summary>The five most played, each with its share of the first one's time.</summary>
+        private static List<HubRow> Ranked(HubQuery query, IReadOnlyList<JsonElement> games, string hours) {
+            var most = Math.Max(0.01, games.Take(5).Max(g => g.Num(hours) ?? 0));
+            return games.Take(5).Select(g => WrappedGame(query, g, hours) with { Progress = (g.Num(hours) ?? 0) / most }).ToList();
+        }
+
+        private static HubSlide AgeSlide(HubQuery query, JsonElement age, double years) => new(Loc.hub_age_title(), AgeText(years)) {
+            Figure = HubFormat.Number(years),
+            Count = years,
+            CountText = v => HubFormat.Number(Math.Floor(v)),
+            Chips = OldestGame(age) is { } oldest ? [oldest] : [],
+            Pictures = age.Str("oldest.title") != null ? [WrappedGame(query, age.At("oldest"))] : [],
+            Hue = 3
+        };
+
+        /// <summary>A column for each month from the first to the last one played, or null when fewer were played than asked for.</summary>
+        private static HubSlide? MonthsSlide(JsonElement data, int atLeast) {
+            var months = Months(data).Where(m => m.hours > 0).GroupBy(m => m.month).ToDictionary(g => g.Key, g => g.First().hours);
+            if (months.Count < atLeast) {
+                return null;
+            }
+
+            var games = new Dictionary<int, List<JsonElement>>();
+            foreach (var month in data.Items("monthlyGames").Where(m => m.Num("month") != null)) {
+                games.TryAdd((int)month.Num("month")!.Value, month.Items("games").Where(g => g.Str("title") != null).ToList());
+            }
+
+            foreach (var month in data.Items("monthlyTopGames").Where(m => m.Num("month") != null && m.Str("title") != null)) {
+                games.TryAdd((int)month.Num("month")!.Value, [month]);
+            }
+
+            var peak = months.OrderByDescending(m => m.Value).First();
+            var first = months.Keys.Min();
+            return new HubSlide(Loc.hub_stats_by_month(), Loc.hub_story_peak(Month(peak.Key))) {
+                Scene = HubScene.Columns,
+                Hue = 0,
+                Cards = Enumerable.Range(first, months.Keys.Max() - first + 1).Select(month => {
+                    var hours = months.GetValueOrDefault(month);
+                    var played = games.GetValueOrDefault(month) ?? [];
+                    return new HubRow(Loc.Culture.DateTimeFormat.GetAbbreviatedMonthName(month), string.Join("\n", played.Take(5).Select(g => g.Str("title"))), HubFormat.ShortDuration(hours * 3600), IsGame: true) {
+                        // Empty, so that no cover is looked up for the name of the month.
+                        CoverTitle = (hours > 0 ? played.FirstOrDefault().Str("title") : null) ?? string.Empty,
+                        About = Month(month),
+                        Progress = hours / peak.Value
+                    };
+                }).ToList()
+            };
+        }
+
+        private static HubSlide PersonaSlide(JsonElement data, string year) {
+            var (name, text, evidence) = WrappedPersona(data, year);
+            return new HubSlide(Loc.hub_wrapped_personality(), text) { Scene = HubScene.Persona, Figure = name, Glyph = PersonaGlyph(data), Chips = evidence, Hue = 4 };
+        }
+
+        private static string PersonaGlyph(JsonElement data) => data.Str("personaId") switch {
+            "spark" => "\uE945",
+            "devotee" => "\uEB52",
+            "timeTraveler" => "\uE81C",
+            "nomad" => "\uE774",
+            "nightOwl" => "\uE708",
+            "marathoner" => "\uE916",
+            "weekendWarrior" => "\uE706",
+            "trailblazer" => "\uE7C1",
+            "explorer" => "\uE707",
+            "tactician" => "\uEA86",
+            "brawler" => "\uE7FC",
+            "loreSeeker" => "\uE82D",
+            _ => "\uE8B1"
+        };
 
         /// <summary>For an account whose platforms only report playtime since a game was bought.</summary>
         private static IEnumerable<HubSlide> QuickStory(HubQuery query, JsonElement quick, string year) {
@@ -284,31 +377,35 @@ namespace GsPlugin.View {
                 yield break;
             }
 
-            yield return new HubSlide(Loc.hub_quick_intro(), Loc.hub_quick_intro_text()) { Figure = year };
+            List<HubRow> Covers(int count) => games.Take(count).Select(g => WrappedGame(query, g, "allTimeHours")).ToList();
+            yield return new HubSlide(Loc.hub_quick_intro(), Loc.hub_quick_intro_text()) { Scene = HubScene.Intro, Figure = year, Pictures = Covers(5) };
             yield return new HubSlide(Loc.hub_quick_top(), games[0].Str("title") ?? string.Empty) {
-                Pictures = [WrappedGame(query, games[0], "allTimeHours")],
-                Text = HubFormat.Hours(games[0].Num("allTimeHours"))
+                Scene = HubScene.Game,
+                Pictures = Covers(1),
+                Chips = [HubFormat.Hours(games[0].Num("allTimeHours"))],
+                Hue = 1
             };
             if (games.Count > 2) {
-                yield return new HubSlide(Loc.hub_quick_games(), string.Empty) {
-                    Pictures = games.Take(5).Select(g => WrappedGame(query, g, "allTimeHours")).ToList(),
-                    Bars = HubFormat.Bars(games.Select(g => (g.Str("title"), g.Num("allTimeHours") ?? 0)), HubFormat.Hours, 5)
-                };
+                yield return new HubSlide(Loc.hub_quick_games(), string.Empty) { Scene = HubScene.Ranking, Pictures = Ranked(query, games, "allTimeHours") };
             }
 
             if (quick.Num("twoWeekHours") is > 0 and var recent) {
-                yield return new HubSlide(Loc.hub_quick_two_weeks(), Loc.hub_quick_two_weeks_text()) { Figure = HubFormat.Hours(recent) };
+                yield return new HubSlide(Loc.hub_quick_two_weeks(), Loc.hub_quick_two_weeks_text()) { Figure = HubFormat.Hours(recent), Hue = 2 };
             }
 
             if (quick.Num("libraryGameAge.age") is { } age) {
-                yield return new HubSlide(Loc.hub_age_title(), AgeText(age)) { Figure = HubFormat.Number(age), Text = OldestGame(quick.At("libraryGameAge")) };
+                yield return AgeSlide(query, quick.At("libraryGameAge"), age);
             }
 
-            if (WrappedBars(quick, "libraryGenres", "name", 5) is { Count: > 1 } genres) {
-                yield return new HubSlide(Loc.native_dashboard_genres(), genres[0].Name) { Bars = genres };
+            if (WrappedBars(quick, "libraryGenres", "name", 6) is { Count: > 1 } genres) {
+                yield return new HubSlide(Loc.native_dashboard_genres(), genres[0].Name) { Scene = HubScene.Bubbles, Bars = genres, Hue = 2 };
             }
 
-            yield return new HubSlide(Loc.hub_story_end(year), Loc.hub_wrapped_grows()) { Figure = HubFormat.Hours(quick.Num("libraryHours")) };
+            yield return new HubSlide(Loc.hub_story_end(year), Loc.hub_wrapped_grows()) {
+                Scene = HubScene.Outro,
+                Cards = [new(Loc.native_dashboard_total_playtime(), Value: HubFormat.Hours(quick.Num("libraryHours"))) { Mark = new("\uE916", 0) }],
+                Pictures = Covers(5)
+            };
         }
 
         private static List<JsonElement> QuickGames(JsonElement quick) =>
@@ -341,8 +438,7 @@ namespace GsPlugin.View {
             var hours = data.Num("totalPlaytimeHours") ?? 0;
             var top = data.Items("topGames").FirstOrDefault();
             if (hours >= 1) {
-                var (name, text, evidence) = WrappedPersona(data, year);
-                content.Blocks.Add(new HubText(name, text) { IsHeadline = true, Note = string.Join(" · ", evidence) });
+                content.Blocks.Add(new HubBanner(PersonaSlide(data, year)));
             }
             else {
                 content.Blocks.Add(new HubText(Loc.hub_wrapped_so_far(year), Loc.hub_wrapped_grows()));
@@ -358,37 +454,33 @@ namespace GsPlugin.View {
             }
 
             var tiles = new List<HubTile> {
-                new(Loc.native_dashboard_total_playtime(), HubFormat.Hours(hours)),
-                new(Loc.native_dashboard_games_played(), HubFormat.Number(data.Num("uniqueGamesPlayed"))),
-                new(Loc.native_dashboard_sessions(), HubFormat.Number(data.Num("totalSessions"))),
-                new(Loc.native_dashboard_achievements(), HubFormat.Number(data.Num("achievementCount"))),
-                new(Loc.hub_stats_longest_streak(), HubFormat.Number(data.Num("longestStreak")))
+                new(Loc.native_dashboard_total_playtime(), HubFormat.Hours(hours)) { Mark = new("\uE916", 0) },
+                new(Loc.native_dashboard_games_played(), HubFormat.Number(data.Num("uniqueGamesPlayed"))) { Mark = new("\uE7FC", 2) },
+                new(Loc.native_dashboard_sessions(), HubFormat.Number(data.Num("totalSessions"))) { Mark = new("\uE768", 1) },
+                new(Loc.native_dashboard_achievements(), HubFormat.Number(data.Num("achievementCount"))) { Mark = new("\uE734", 3) },
+                new(Loc.hub_stats_longest_streak(), HubFormat.Number(data.Num("longestStreak"))) { Mark = new("\uECAD", 7) }
             };
 
             // The first import of a library says nothing about what the user bought that year.
             if (data.At("newGamesAddedReliable").ValueKind != JsonValueKind.False) {
-                tiles.Add(new(Loc.hub_wrapped_new_games(), HubFormat.Number(data.Num("newGamesAdded"))));
+                tiles.Add(new(Loc.hub_wrapped_new_games(), HubFormat.Number(data.Num("newGamesAdded"))) { Mark = new("\uE710", 6) });
             }
 
             content.Blocks.Add(new HubTiles(tiles));
             content.Blocks.Add(new HubRows(Loc.native_dashboard_most_played(), data.Items("topGames").Select(g => WrappedGame(query, g)).ToList(), string.Empty, HubLayout.Shelf));
-            var games = data.Items("monthlyGames").Where(m => m.Num("month") != null)
-                .ToDictionary(m => (int)m.Num("month")!.Value, m => m.Items("games").Select(g => g.Str("title")).OfType<string>().ToList());
-            foreach (var month in data.Items("monthlyTopGames").Where(m => m.Num("month") != null && m.Str("title") != null)) {
-                games.TryAdd((int)month.Num("month")!.Value, [month.Str("title")!]);
+            if (MonthsSlide(data, 1) is { } months) {
+                content.Blocks.Add(new HubBanner(months with { Overline = Loc.hub_wrapped_months() }));
             }
 
-            content.Blocks.Add(new HubRows(Loc.hub_wrapped_months(), Months(data).Where(m => m.hours > 0).Select(m => {
-                var played = games.GetValueOrDefault(m.month) ?? [];
-                return new HubRow(Month(m.month), string.Join("\n", played.Take(5)), HubFormat.Hours(m.hours), IsGame: true) {
-                    // Empty, so that no cover is looked up for the name of the month.
-                    CoverTitle = played.FirstOrDefault() ?? string.Empty,
-                    Caption = Join(HubFormat.Hours(m.hours), played.FirstOrDefault())
-                };
-            }).ToList(), string.Empty, HubLayout.Covers));
+            if (Moments(data).ToList() is { Count: > 0 } moments) {
+                content.Blocks.Add(new HubBanner(new HubSlide(Loc.hub_story_moments(), string.Empty) { Scene = HubScene.Cards, Cards = moments, Hue = 3 }));
+            }
+
+            if (Standing(data, year) is { Count: > 0 } standing) {
+                content.Blocks.Add(new HubBanner(new HubSlide(Loc.hub_standing_title(), string.Empty) { Scene = HubScene.Cards, Cards = standing, Hue = 5 }));
+            }
+
             content.Blocks.Add(new HubPanels([
-                new HubRows(Loc.hub_story_moments(), Moments(data).ToList(), string.Empty),
-                new HubRows(Loc.hub_standing_title(), Standing(data, year), string.Empty),
                 new HubBars(Loc.native_dashboard_genres(), WrappedBars(data, "topGenres", "name")),
                 new HubDonut(Loc.native_dashboard_by_source(), WrappedSlices(data)),
                 new HubBars(Loc.hub_stats_themes(), WrappedBars(data, "topThemes", "name")),
@@ -414,11 +506,11 @@ namespace GsPlugin.View {
 
         private static void AddQuickReport(HubContent content, HubQuery query, JsonElement quick) {
             content.Blocks.Add(new HubTiles([
-                new(Loc.native_dashboard_total_playtime(), HubFormat.Hours(quick.Num("libraryHours"))),
-                new(Loc.native_dashboard_games(), HubFormat.Number(quick.Num("libraryGameCount"))),
-                new(Loc.hub_quick_this_year(), HubFormat.Number(quick.Num("gamesThisYear"))),
-                new(Loc.hub_quick_achievements(), HubFormat.Number(quick.Num("achievementsThisYear"))),
-                .. quick.Num("twoWeekHours") is > 0 and var recent ? [new HubTile(Loc.hub_quick_two_weeks(), HubFormat.Hours(recent))] : Array.Empty<HubTile>()
+                new(Loc.native_dashboard_total_playtime(), HubFormat.Hours(quick.Num("libraryHours"))) { Mark = new("\uE916", 0) },
+                new(Loc.native_dashboard_games(), HubFormat.Number(quick.Num("libraryGameCount"))) { Mark = new("\uE8F1", 2) },
+                new(Loc.hub_quick_this_year(), HubFormat.Number(quick.Num("gamesThisYear"))) { Mark = new("\uE7FC", 1) },
+                new(Loc.hub_quick_achievements(), HubFormat.Number(quick.Num("achievementsThisYear"))) { Mark = new("\uE734", 3) },
+                .. quick.Num("twoWeekHours") is > 0 and var recent ? [new HubTile(Loc.hub_quick_two_weeks(), HubFormat.Hours(recent)) { Mark = new("\uE787", 4) }] : Array.Empty<HubTile>()
             ]));
             if (quick.Flag("isPrivateProfile")) {
                 content.Blocks.Add(new HubText(null, Loc.hub_quick_private()));
@@ -457,7 +549,14 @@ namespace GsPlugin.View {
                 var before = recap.Num($"previous.{metric}") ?? 0;
                 var change = (recap.Num($"comparisonCurrent.{metric}") ?? current.Num(metric) ?? 0) - before;
                 return new HubTile(Metric(metric), Amount(metric, current.Num(metric)), Loc.hub_month_change(
-                    (change > 0 ? "+" : change < 0 ? "-" : string.Empty) + Amount(metric, Math.Abs(change)), Amount(metric, before)));
+                    (change > 0 ? "+" : change < 0 ? "-" : string.Empty) + Amount(metric, Math.Abs(change)), Amount(metric, before))) {
+                    Mark = metric switch {
+                        "hours" => new("\uE916", 0),
+                        "sessions" => new("\uE768", 1),
+                        "games" => new("\uE7FC", 2),
+                        _ => new("\uE787", 3)
+                    }
+                };
             }).ToList()));
             content.Blocks.Add(new HubRows(Loc.native_dashboard_most_played(), current.Items("topGames").Take(12).Select(g => WrappedGame(query, g, "hours")).ToList(), Loc.hub_month_none(), HubLayout.Covers));
             content.Blocks.Add(Goals(hub, GoalsOf(goalsTask.Result, month, source), current));
