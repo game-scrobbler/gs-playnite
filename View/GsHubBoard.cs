@@ -325,16 +325,23 @@ namespace GsPlugin.View {
 
         private static Border Owner(HubBoard data) {
             var content = new StackPanel();
-            if (new HubRow(data.Owner, ImageUrl: data.OwnerImage).Image is { } image) {
-                content.Children.Add(new Border {
-                    Width = 92,
-                    Height = 92,
-                    Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill },
-                    BorderBrush = HubPaint.PaleInk,
-                    BorderThickness = new Thickness(2),
-                    Margin = new Thickness(0, 0, 0, 8)
-                });
-            }
+            var owner = new HubRow(data.Owner, ImageUrl: data.OwnerImage);
+            var photo = new Border {
+                Width = 92,
+                Height = 92,
+                BorderBrush = HubPaint.PaleInk,
+                BorderThickness = new Thickness(2),
+                Margin = new Thickness(0, 0, 0, 8),
+                Visibility = Visibility.Collapsed
+            };
+            owner.PropertyChanged += (_, _) => {
+                photo.Background = new ImageBrush(owner.Image) { Stretch = Stretch.UniformToFill };
+                photo.Visibility = Visibility.Visible;
+            };
+
+            // Reading it starts the download.
+            _ = owner.Image;
+            content.Children.Add(photo);
 
             var name = HubPaint.Write(data.Owner, 17, Brushes.White, HubPaint.Typewriter, true);
             name.TextAlignment = TextAlignment.Center;
@@ -411,7 +418,7 @@ namespace GsPlugin.View {
             return sheet;
         }
 
-        /// <summary>The cover, or that there is none. A local cover arrives a moment later.</summary>
+        /// <summary>The cover, or that there is none. It arrives a moment later.</summary>
         private static Border Picture(HubBoardNote note, double width, double height) {
             var frame = new Border { Width = width, Height = height, Background = HubPaint.PaleInk };
             var missing = HubPaint.Write(Loc.hub_board_missing(), 11, HubPaint.Solid("#D6D3D1"), HubPaint.Typewriter, true);

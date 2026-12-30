@@ -286,6 +286,7 @@ namespace GsPlugin.View {
 
         private ImageSource? _image;
         private bool _isRequested;
+        private int _loads;
         private bool _isSelected;
         private bool _isExpanded;
 
@@ -309,8 +310,7 @@ namespace GsPlugin.View {
         internal void ShowFoundCover(string url) {
             FoundCover = url;
             if (_isRequested) {
-                _image = Download();
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+                _ = LoadAsync().LogFaults("Showing a found cover failed");
             }
         }
 
@@ -366,17 +366,12 @@ namespace GsPlugin.View {
             IsExpanded = true;
         }
 
-        /// <summary>Loaded when the row is bound, which is on the UI thread. A local file follows a moment later.</summary>
+        /// <summary>Null until it is loaded, which starts when the row is bound.</summary>
         public ImageSource? Image {
             get {
                 if (!_isRequested) {
                     _isRequested = true;
-                    if (LocalCover != null) {
-                        _ = LoadLocalAsync(LocalCover).LogFaults("Showing a local cover failed");
-                    }
-                    else {
-                        _image = Download();
-                    }
+                    _ = LoadAsync().LogFaults("Showing a dashboard image failed");
                 }
 
                 return _image;
@@ -420,62 +415,30 @@ namespace GsPlugin.View {
         internal static bool IsWebImage(string? url) =>
             Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 
-        private async Task LoadLocalAsync(string path) {
-            _image = await Task.Run(() => Decode(path)) ?? Download();
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+        /// <summary>Shows the first image that can be loaded. Until then, and if there is none, the row keeps what it shows.</summary>
+        private async Task LoadAsync() {
+            var load = ++_loads;
+            var image = LocalCover is { } file ? await Task.Run(() => Decode(file)) : null;
+            foreach (var url in new[] { FoundCover, HasImage ? ImageUrl : null }) {
+                if (image == null && url != null && load == _loads) {
+                    image = await GsWebImages.LoadAsync(url, IsGame ? CoverWidth : ThumbnailWidth);
+                }
+            }
+
+            // A cover that was found in the meantime has its own load.
+            if (image != null && load == _loads) {
+                _image = image;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
+            }
         }
 
-        /// <summary>Off the UI thread, because a page can have 50 large covers.</summary>
         private static BitmapImage? Decode(string path) {
             try {
                 using var file = File.OpenRead(path);
-                var image = new BitmapImage();
-                image.BeginInit();
-                image.CacheOption = BitmapCacheOption.OnLoad;
-                image.DecodePixelWidth = CoverWidth;
-                image.StreamSource = file;
-                image.EndInit();
-                image.Freeze();
-                return image;
+                return GsWebImages.Decode(file, CoverWidth);
             }
             catch (Exception ex) {
                 GsLogger.Warn($"Could not read a local cover: {ex.Message}");
-                return null;
-            }
-        }
-
-        private BitmapImage? Download() {
-            var own = HasImage ? ImageUrl : null;
-            if (FoundCover == null) {
-                return Download(own, null);
-            }
-
-            // A found cover that cannot be shown must not cost the row the image it had.
-            return Download(FoundCover, () => {
-                _image = Download(own, null);
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
-            }) ?? Download(own, null);
-        }
-
-        private BitmapImage? Download(string? url, Action? onFailed) {
-            if (url == null) {
-                return null;
-            }
-
-            try {
-                var image = new BitmapImage();
-                image.BeginInit();
-                image.UriSource = new Uri(url);
-                image.DecodePixelWidth = IsGame ? CoverWidth : ThumbnailWidth;
-                image.EndInit();
-
-                // Without a handler a failed download is raised on the dispatcher.
-                image.DownloadFailed += (_, _) => onFailed?.Invoke();
-                image.DecodeFailed += (_, _) => onFailed?.Invoke();
-                return image;
-            }
-            catch (Exception ex) {
-                GsLogger.Warn($"Could not load a dashboard image: {ex.Message}");
                 return null;
             }
         }

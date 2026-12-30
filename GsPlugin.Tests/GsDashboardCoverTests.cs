@@ -29,6 +29,41 @@ namespace GsPlugin.Tests {
             return hub;
         }
 
+        /// <summary>No test may download an image: a name lookup can take long.</summary>
+        static GsDashboardTests() => GsWebImages.Open = NoWeb;
+
+        private static System.IO.Stream NoWeb(string url) => throw new System.Net.WebException("No web in tests");
+
+        /// <summary>An image of this many pixels each way.</summary>
+        private static System.IO.Stream Png(int size) {
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(
+                size, size, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, new byte[size * size * 4], size * 4)));
+            var data = new System.IO.MemoryStream();
+            encoder.Save(data);
+            data.Position = 0;
+            return data;
+        }
+
+        /// <summary>Runs with this in place of the web.</summary>
+        private static void WithWeb(Func<string, System.IO.Stream> open, Func<Task> body) {
+            GsWebImages.Open = open;
+            try {
+                RunOnSta(body);
+            }
+            finally {
+                GsWebImages.Open = NoWeb;
+            }
+        }
+
+        private static async Task Until(Func<bool> isDone) {
+            for (var i = 0; i < 1000 && !isDone(); i++) {
+                await Task.Delay(10);
+            }
+
+            Assert.True(isDone());
+        }
+
         private static List<string> CoverRequests(FakeHub hub) =>
             hub.Requests.Where(r => r.request == $"POST {GsWebCovers.CoversPath}").Select(r => r.body).ToList();
 
@@ -233,39 +268,127 @@ namespace GsPlugin.Tests {
             Assert.All(months, r => Assert.DoesNotContain(r.Title, asked));
         });
 
-        [Theory]
-        [InlineData("not an address")]
-        [InlineData("https://127.0.0.1:1/refused.webp")]
-        public void AFoundCoverThatCannotBeShown_LeavesTheImageOfTheRow(string found) => RunOnSta(async () => {
-            const string own = "https://127.0.0.1:1/own.jpg";
-            var row = GameRow("Hades", 8, own) with { IsImageGuess = true };
-            Assert.NotNull(row.Image);
-            var isBack = new TaskCompletionSource<bool>();
-            string? Shown() => (row.Image as System.Windows.Media.Imaging.BitmapImage)?.UriSource?.OriginalString;
-            row.PropertyChanged += (_, _) => {
-                if (Shown() == own) {
-                    isBack.TrySetResult(true);
-                }
-            };
+        [Fact]
+        public void AFoundCoverThatCannotBeShown_LeavesTheImageOfTheRow() {
+            const string own = "https://img.example/own.jpg";
+            const string found = "https://img.example/found.webp";
+            using var release = new ManualResetEventSlim();
+            var opened = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            WithWeb(url => {
+                opened.Enqueue(url);
+                release.Wait(TimeSpan.FromSeconds(20));
+                return url == own ? Png(4) : throw new System.Net.WebException("Not found");
+            }, async () => {
+                // The found cover arrives while the row's own image is still on its way.
+                var row = GameRow("Hades", 8, own) with { IsImageGuess = true };
+                Assert.Null(row.Image);
+                row.ShowFoundCover(found);
+                release.Set();
 
-            row.ShowFoundCover(found);
+                await Until(() => row.Image != null);
+                Assert.Contains(found, opened);
 
-            await Task.WhenAny(isBack.Task, Task.Delay(TimeSpan.FromSeconds(20)));
-            Assert.Equal(own, Shown());
-        });
+                // And when that one is already shown.
+                var shown = row.Image;
+                row.ShowFoundCover(found);
+                Assert.Same(shown, row.Image);
+                await Until(() => opened.Count(u => u == found) == 2);
+                await Task.Delay(50);
+                Assert.NotNull(row.Image);
+            });
+        }
 
         [Fact]
-        public void AFoundCover_ReplacesTheLetterThatIsAlreadyShown() => RunOnSta(() => {
+        public void AFoundCover_ReplacesTheLetterThatIsAlreadyShown() => WithWeb(_ => Png(4), async () => {
             var row = GameRow("Hades", 8);
             Assert.Null(row.Image);
             var changes = new List<string?>();
             row.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
 
-            row.ShowFoundCover("https://127.0.0.1:1/8.webp");
+            row.ShowFoundCover("https://img.example/8.webp");
 
+            await Until(() => row.Image != null);
             Assert.Equal([nameof(HubRow.Image)], changes);
-            Assert.NotNull(row.Image);
-            return Task.CompletedTask;
         });
+
+        [Fact]
+        public void AnEarlierImage_DoesNotReplaceTheCoverFoundSince() {
+            const string own = "https://img.example/own.jpg";
+            using var release = new ManualResetEventSlim();
+            using var isRead = new ManualResetEventSlim();
+            WithWeb(url => {
+                if (url == own) {
+                    release.Wait(TimeSpan.FromSeconds(20));
+                    isRead.Set();
+                }
+
+                return Png(4);
+            }, async () => {
+                var row = GameRow("Hades", 8, own) with { IsImageGuess = true };
+                Assert.Null(row.Image);
+                row.ShowFoundCover("https://img.example/found.webp");
+                await Until(() => row.Image != null);
+                var found = row.Image;
+
+                release.Set();
+                await Until(() => isRead.IsSet);
+                await Task.Delay(100);
+
+                Assert.Same(found, row.Image);
+            });
+        }
+
+        [Fact]
+        public void AStuckDownload_DoesNotHoldUpThePage() {
+            using var release = new ManualResetEventSlim();
+            var threads = new System.Collections.Concurrent.ConcurrentBag<int>();
+            WithWeb(_ => {
+                threads.Add(Environment.CurrentManagedThreadId);
+                release.Wait(TimeSpan.FromSeconds(20));
+                return Png(4);
+            }, async () => {
+                var page = Environment.CurrentManagedThreadId;
+                var rows = Enumerable.Range(1, GsWebImages.MaxDownloads * 2).Select(i => GameRow($"Game {i}", i, $"https://img.example/{i}.jpg")).ToList();
+
+                // Every download is stuck, and yet each row answers at once, with its letter.
+                Assert.All(rows, r => Assert.Null(r.Image));
+                await Until(() => threads.Count == GsWebImages.MaxDownloads);
+                await Task.Delay(100);
+                Assert.Equal(GsWebImages.MaxDownloads, threads.Count);
+
+                release.Set();
+                await Until(() => rows.All(r => r.Image != null));
+                Assert.DoesNotContain(page, threads);
+                Assert.All(rows, r => Assert.True(r.Image!.IsFrozen));
+            });
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheBoard_ShowsItsOwnersPhoto_OnceItIsThere(bool isThere) => WithWeb(url => isThere ? Png(4) : NoWeb(url), async () => {
+            var view = new HubBoardView { Data = new HubBoard([], [], "Ana", "https://img.example/ana.jpg", null) };
+            view.Measure(new System.Windows.Size(1200, 800));
+            view.Arrange(new System.Windows.Rect(0, 0, 1200, 800));
+            System.Windows.Controls.Border Photo() => Descendants<System.Windows.Controls.Border>(view).Single(b => b.Width == 92 && b.Height == 92);
+            Assert.Equal(System.Windows.Visibility.Collapsed, Photo().Visibility);
+
+            await (isThere ? Until(() => Photo().Visibility == System.Windows.Visibility.Visible) : Task.Delay(200));
+
+            Assert.Equal(isThere, Photo().Background is System.Windows.Media.ImageBrush { ImageSource: not null });
+            Assert.Equal(isThere, Photo().Visibility == System.Windows.Visibility.Visible);
+        });
+
+        [Fact]
+        public async Task AnAddressThatIsRefused_GivesNoImage() {
+            GsWebImages.Open = GsWebImages.OpenWeb;
+            try {
+                Assert.Null(await GsWebImages.LoadAsync("https://127.0.0.1:1/refused.webp", 80));
+                Assert.Null(await GsWebImages.LoadAsync("not an address", 80));
+            }
+            finally {
+                GsWebImages.Open = NoWeb;
+            }
+        }
     }
 }
