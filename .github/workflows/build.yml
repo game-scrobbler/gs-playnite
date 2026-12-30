@@ -85,8 +85,11 @@ jobs:
           if (-not (Test-Path "$Env:GITHUB_WORKSPACE\PackingOutput\$name")) { throw "Toolbox did not produce $name" }
           Move-Item -Path "$Env:GITHUB_WORKSPACE\PackingOutput\$name" -Destination $Env:GITHUB_WORKSPACE
 
+      # Without a target branch release-please works on the default branch, so on playnite11 it
+      # managed the releases of main. Gated on main like the manifest steps below, so the release
+      # steps stay inert here until this branch becomes main.
       - name: Create GitHub Release
-        if: github.ref == 'refs/heads/playnite11'
+        if: github.ref == 'refs/heads/main'
         id: release
         uses: googleapis/release-please-action@c3fc4de07084f75a2b61a5b933069bda6edf3d5c # v4
         with:
