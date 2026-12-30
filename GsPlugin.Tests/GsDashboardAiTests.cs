@@ -58,6 +58,20 @@ namespace GsPlugin.Tests {
             Assert.Contains(content.Blocks, b => b is HubMarkdown);
         }
 
+        [Fact]
+        public async Task WrappedMonths_AreInTheReportForASingleMonth() {
+            var hub = Hub();
+            hub.Answers["hub/wrapped"] = """{"year":2026,"data":{"totalPlaytimeHours":5,"totalSessions":2,"topGames":[{"title":"Hades","gameId":8}],"monthlyPlaytime":[{"month":3,"playtimeHours":5}]}}""";
+
+            var report = await LoadAsync(hub, "wrapped", Query("view", "report"));
+            var months = report.Blocks.OfType<HubBanner>().Single(b => b.Slide.Scene == HubScene.Columns).Slide.Cards;
+            Assert.Equal("March", Assert.Single(months).About);
+
+            // A chart of one month tells no story.
+            var story = await LoadAsync(hub, "wrapped");
+            Assert.DoesNotContain(story.Blocks.OfType<HubStory>().Single().Slides, s => s.Scene == HubScene.Columns);
+        }
+
         [Theory]
         [InlineData("{}")]
         [InlineData("""{"quick":{"isPrivateProfile":true,"libraryHours":90,"libraryTopGames":[{"title":"Hades","gameId":8,"allTimeHours":50}]}}""")]
