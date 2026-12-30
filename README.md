@@ -220,6 +220,8 @@ Supported providers:
 
 The plugin checks providers in priority order and uses the first one that returns data. If neither addon is installed, achievement fields are sent as unknown, not zero.
 
+Achievements sync together with your library, and again a minute or two after an addon has updated them, for example when you close a game.
+
 You can disable achievement sync in the plugin settings, under `Sync Settings -> Sync achievement data`.
 
 ---

@@ -10,7 +10,7 @@ namespace GsPlugin.Services {
     /// on-disk data: addon presence, version lookup, and the "log a warning and report no
     /// data" wrapper that guards every read. Subclasses supply only the read logic.
     /// </summary>
-    public abstract class AchievementProviderBase : IAchievementProvider, IReliableAchievementProvider {
+    public abstract class AchievementProviderBase : IAchievementProvider, IReliableAchievementProvider, IAchievementDataStamp {
         /// <summary>
         /// Id of the Playnite addon this provider reads data from.
         /// </summary>
@@ -71,6 +71,19 @@ namespace GsPlugin.Services {
             catch (Exception ex) {
                 LogReadFailure("Achievement lookup", gameId, ex, DescribeAchievementReadFailure);
                 return AchievementReadResult.Unavailable(ProviderName);
+            }
+        }
+
+        /// <summary>Describes the data files on disk, see <see cref="IAchievementDataStamp"/>.</summary>
+        protected abstract string ReadDataStamp();
+
+        public string GetDataStamp() {
+            try {
+                return HasLocalData ? ReadDataStamp() : "";
+            }
+            catch (Exception ex) {
+                GsLogger.Warn($"[{LogPrefix}] Checking for new data failed: {ex.Message}");
+                return null;
             }
         }
 
