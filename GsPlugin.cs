@@ -121,6 +121,8 @@ namespace GsPlugin {
         private readonly bool _dataUnavailable;
         private int _achievementSyncInFlight;
         private Timer _pendingFlushTimer;
+        private readonly GsAchievementChangeMonitor _achievementChanges;
+        private Timer _achievementChangeTimer;
 
         /// <summary>
         /// Synchronizes _pendingFlushTimer creation (OnApplicationStarted, after several
@@ -214,6 +216,10 @@ namespace GsPlugin {
                 () => _disposed ? Task.CompletedTask : SyncAchievementsWithDiffAsync(),
                 SetPendingLibrarySyncNotification);
             _scrobblingService.BeginAchievementScan = _librarySyncCoordinator.BeginAchievementScan;
+            _achievementChanges = new GsAchievementChangeMonitor(
+                _achievementHelper.GetDataStamp,
+                () => Application.Current?.Dispatcher.InvokeAsync(SyncChangedAchievementsAsync).Task.Unwrap()
+                    ?? Task.FromResult(false));
 
             // Initialize and register URI handler for automatic account linking
             _uriHandler = new GsUriHandler(api, _linkingService);
@@ -386,6 +392,7 @@ namespace GsPlugin {
                     return;
                 }
 
+                await StartAchievementChangeChecksAsync();
                 var startupSyncResult = await _librarySyncCoordinator.SyncLibraryAsync(notifyWhenPending: true);
                 if (startupSyncResult == SyncLibraryResult.Cooldown) {
                     _logger.Info("Startup library sync skipped: sync cooldown is still active.");
@@ -930,14 +937,15 @@ namespace GsPlugin {
         /// Runs an achievements sync using full or diff based on whether a snapshot baseline exists.
         /// Guarded against concurrent execution — overlapping calls are skipped.
         /// </summary>
-        private async Task SyncAchievementsWithDiffAsync() {
+        /// <returns>False when another achievement sync was already running.</returns>
+        private async Task<bool> SyncAchievementsWithDiffAsync() {
             if (GsDataManager.IsTrackingPaused) {
-                return;
+                return true;
             }
 
             if (Interlocked.CompareExchange(ref _achievementSyncInFlight, 1, 0) != 0) {
                 _logger.Info("Achievement sync already in flight — skipping.");
-                return;
+                return false;
             }
 
             try {
@@ -955,6 +963,34 @@ namespace GsPlugin {
             finally {
                 Interlocked.Exchange(ref _achievementSyncInFlight, 0);
             }
+
+            return true;
+        }
+
+        /// <summary>Every minute, looks for data an achievement addon has written since the last sync.</summary>
+        private async Task StartAchievementChangeChecksAsync() {
+            await Task.Run(() => _achievementChanges.Start());
+            lock (_timerLock) {
+                if (_disposed) return;
+                _achievementChangeTimer = new Timer(_ => {
+                    if (_disposed || GsDataManager.IsTrackingPaused || !GsDataManager.Data.SyncAchievements) return;
+                    _ = _achievementChanges.CheckAsync().LogFaults("Sync after achievement change failed");
+                }, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+            }
+        }
+
+        /// <summary>
+        /// Syncs after an addon updated achievements. The library goes first because its games
+        /// carry the achievement counts.
+        /// </summary>
+        /// <returns>False when another sync was running, so this one has to be repeated.</returns>
+        private async Task<bool> SyncChangedAchievementsAsync() {
+            if (_disposed) return true;
+            var result = await _librarySyncCoordinator.SyncLibraryAsync();
+            if (result == SyncLibraryResult.InFlight) return false;
+
+            // Otherwise the library sync failed or is unconfirmed, and its own retry covers achievements.
+            return !_librarySyncCoordinator.CanSyncAchievements(result) || await SyncAchievementsWithDiffAsync();
         }
 
         /// <summary>
@@ -969,6 +1005,8 @@ namespace GsPlugin {
                 try {
                     _pendingFlushTimer?.Dispose();
                     _pendingFlushTimer = null;
+                    _achievementChangeTimer?.Dispose();
+                    _achievementChangeTimer = null;
                 }
                 catch (Exception ex) {
                     _logger.Error(ex, "Error disposing flush timer");

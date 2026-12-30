@@ -32,6 +32,17 @@ namespace GsPlugin.Services {
 
         protected override bool HasLocalData => _dataPath != null && Directory.Exists(_dataPath);
 
+        protected override string ReadDataStamp() {
+            long count = 0, bytes = 0, newest = 0;
+            foreach (var file in new DirectoryInfo(_dataPath).EnumerateFiles("*.json")) {
+                count++;
+                bytes += file.Length;
+                newest = Math.Max(newest, file.LastWriteTimeUtc.Ticks);
+            }
+
+            return $"{count}:{bytes}:{newest}";
+        }
+
         public override (int unlocked, int total)? GetCounts(Guid gameId) {
             var achievements = GetAchievements(gameId);
             if (achievements == null || achievements.Count == 0) return null;
