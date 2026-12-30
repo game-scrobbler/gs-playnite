@@ -257,6 +257,8 @@ namespace GsPlugin.View {
     internal sealed record HubForm(string? Title, IReadOnlyList<HubField> Fields, HubAction Submit);
 
     internal sealed record HubTile(string Label, string Value, string? Note = null) {
+        public HubMark? Mark { get; init; }
+
         /// <summary>In full, because a narrow tile cuts it off.</summary>
         public string Tooltip => string.IsNullOrEmpty(Note) ? $"{Label}: {Value}" : $"{Label}: {Value}, {Note}";
     }

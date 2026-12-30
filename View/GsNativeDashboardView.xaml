@@ -175,13 +175,22 @@
         <DataTemplate DataType="{x:Type view:HubTile}">
             <Border Style="{StaticResource Card}" Padding="16,14" ToolTip="{Binding Tooltip, Mode=OneTime}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Muted}" Text="{Binding Label, Mode=OneTime}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <DockPanel>
+                        <TextBlock x:Name="Symbol" DockPanel.Dock="Right" Style="{StaticResource Icon}" FontSize="17" Margin="8,0,0,0" Text="{Binding Mark.Glyph, Mode=OneTime}"
+                                   view:HubHue.Index="{Binding Mark.Hue, Mode=OneTime, FallbackValue=-1}" Visibility="Collapsed"/>
+                        <TextBlock Style="{StaticResource Muted}" Text="{Binding Label, Mode=OneTime}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
                     <TextBlock Style="{StaticResource Body}" Text="{Binding Value, Mode=OneTime}" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0"
                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Style="{StaticResource Muted}" Text="{Binding Note, Mode=OneTime}" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                Visibility="{Binding Note, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
                 </StackPanel>
             </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Mark, Mode=OneTime, Converter={StaticResource IsSet}}" Value="True">
+                    <Setter TargetName="Symbol" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate DataType="{x:Type view:HubTiles}">
             <StackPanel>
@@ -761,9 +770,10 @@
             </Border>
         </DataTemplate>
         <DataTemplate DataType="{x:Type view:HubStory}">
-            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                <view:HubStoryView Data="{Binding Mode=OneTime}"/>
-            </Border>
+            <view:HubStoryView Margin="0,0,0,16" Data="{Binding Mode=OneTime}"/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubBanner}">
+            <view:HubSceneView Margin="0,0,0,16" Inset="28,26,28,28" Data="{Binding Slide, Mode=OneTime}"/>
         </DataTemplate>
 
         <!-- Filters: the main one as tabs, the others as drop-downs. -->
