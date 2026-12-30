@@ -312,8 +312,16 @@ namespace GsPlugin.View {
             }
 
             LocalCover = path;
-            if (_isRequested && path != null) {
+            if (!_isRequested) {
+                return;
+            }
+
+            if (path != null) {
                 _ = LoadLocalAsync(path).LogFaults("Showing a local cover failed");
+            }
+            else {
+                _image = Download();
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Image)));
             }
         }
 
