@@ -249,7 +249,7 @@ namespace GsPlugin.View {
                 };
             }
 
-            if (MonthsSlide(data) is { } months) {
+            if (MonthsSlide(data, 2) is { } months) {
                 yield return months;
             }
 
@@ -318,10 +318,10 @@ namespace GsPlugin.View {
             Hue = 3
         };
 
-        /// <summary>A column for each month from the first to the last one played, or null for a single one.</summary>
-        private static HubSlide? MonthsSlide(JsonElement data) {
+        /// <summary>A column for each month from the first to the last one played, or null when fewer were played than asked for.</summary>
+        private static HubSlide? MonthsSlide(JsonElement data, int atLeast) {
             var months = Months(data).Where(m => m.hours > 0).GroupBy(m => m.month).ToDictionary(g => g.Key, g => g.First().hours);
-            if (months.Count < 2) {
+            if (months.Count < atLeast) {
                 return null;
             }
 
@@ -471,7 +471,7 @@ namespace GsPlugin.View {
 
             content.Blocks.Add(new HubTiles(tiles));
             content.Blocks.Add(new HubRows(Loc.native_dashboard_most_played(), data.Items("topGames").Select(g => WrappedGame(query, g)).ToList(), string.Empty, HubLayout.Shelf));
-            if (MonthsSlide(data) is { } months) {
+            if (MonthsSlide(data, 1) is { } months) {
                 content.Blocks.Add(new HubBanner(months with { Overline = Loc.hub_wrapped_months() }));
             }
 
