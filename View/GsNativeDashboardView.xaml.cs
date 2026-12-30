@@ -34,6 +34,7 @@ namespace GsPlugin.View {
         private readonly Action _openSettings;
         private readonly Func<string, string?>? _findCover;
         private readonly GsLocalGames? _localGames;
+        private readonly GsWebCovers _webCovers;
         private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
         private readonly Dictionary<string, HubQuery> _queries = [];
         private readonly HashSet<string> _webTabs = [];
@@ -61,6 +62,7 @@ namespace GsPlugin.View {
             _openSettings = openSettings;
             _findCover = findCover;
             _localGames = localGames;
+            _webCovers = new GsWebCovers(hub);
             IsOnScreen = () => IsVisible;
             _searchDelay.Tick += (_, _) => Search();
             StartChat();
@@ -227,6 +229,10 @@ namespace GsPlugin.View {
             }
 
             ShowContent(message);
+            if (content != null) {
+                // Not awaited, because the page is complete without them.
+                Observe(_webCovers.ShowAsync(content.Covers, load.Token));
+            }
         }
 
         /// <summary>Adds what the user can do with each game in Playnite, once it is known.</summary>
@@ -384,6 +390,7 @@ namespace GsPlugin.View {
                 await row.ToggleAsync(_findCover, load?.Token ?? default);
                 if (isNew) {
                     Observe(ShowLocalActionsAsync(row.Children));
+                    Observe(_webCovers.ShowAsync(row.Children, load?.Token ?? default));
                 }
             }
             catch (OperationCanceledException) when (load?.IsCancellationRequested == true) {
