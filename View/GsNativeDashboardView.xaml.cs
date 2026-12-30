@@ -38,6 +38,9 @@ namespace GsPlugin.View {
         private readonly Dictionary<string, HubQuery> _queries = [];
         private readonly HashSet<string> _webTabs = [];
         private CancellationTokenSource? _load;
+
+        /// <summary>Lives as long as the content on screen, which stays while a refresh runs or after it failed.</summary>
+        private CancellationTokenSource? _shownContent;
         private HubQuery? _shown;
         private HubAction? _pendingAction;
         private HubContent? _content;
@@ -104,10 +107,18 @@ namespace GsPlugin.View {
             IsDisposed = true;
             _searchDelay.Stop();
             _load?.Cancel();
+            StopImages();
             _chatRequest?.Cancel();
             StopGenerations();
             CloseWebTab();
             StopShell();
+        }
+
+        /// <summary>For content that leaves the screen.</summary>
+        private void StopImages() {
+            _shownContent?.Cancel();
+            _shownContent?.Dispose();
+            _shownContent = null;
         }
 
         internal void Navigate(string pageId) =>
@@ -136,6 +147,7 @@ namespace GsPlugin.View {
             if (_shown != query) {
                 // Never leave another page's content under this page's title.
                 _shown = query;
+                StopImages();
                 DataContext = _content = null;
                 Scroller.ScrollToTop();
             }
@@ -204,8 +216,13 @@ namespace GsPlugin.View {
             // After a failed refresh the previous content stays, below the message.
             if (content != null) {
                 content.WithoutLinks();
-                foreach (var row in content.Covers.Where(r => r.IsGame)) {
-                    row.LocalCover = FindCover(row);
+                StopImages();
+                _shownContent = new CancellationTokenSource();
+                foreach (var row in content.Covers) {
+                    row.Shown = _shownContent.Token;
+                    if (row.IsGame) {
+                        row.LocalCover = FindCover(row);
+                    }
                 }
 
                 // Not awaited, because the page is complete without them.
