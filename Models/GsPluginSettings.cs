@@ -69,6 +69,15 @@ namespace GsPlugin.Models {
             set => UseNativeDashboard = !value;
         }
 
+        private bool _syncAchievements = true;
+        public bool SyncAchievements {
+            get => _syncAchievements;
+            set {
+                _syncAchievements = value;
+                OnPropertyChanged();
+            }
+        }
+
         private bool _showUpdateNotifications = true;
         public bool ShowUpdateNotifications {
             get => _showUpdateNotifications;

@@ -145,8 +145,9 @@ Three merge decisions worth knowing:
 2. **The library hash recipe is `main`'s again.** This branch had dropped
    `achievement_count_unlocked`/`_total` from `ComputeGameMetadataHash`, which silently diverged
    from the hash contract. They are back, always null.
-3. **Achievements stay removed** (see CLAUDE.md), but every piece needed to switch them back on
-   — API methods, hash-index half, hash recipes, DTO fields — was kept.
+3. **Achievements stayed removed** in this merge, but every piece needed to switch them back on
+   — API methods, hash-index half, hash recipes, DTO fields — was kept. They have since returned,
+   read from Playnite 11's own storage (see CLAUDE.md).
 
 ### Second merge from `main` (2.8.3 to 2.9.2, October 2026)
 
@@ -196,10 +197,12 @@ have moved since.
 2. **`Services/GsScrobblingService.cs`: keep this branch's side.** Two scrobble guards use this
    branch's local `game` where main has `args?.Game`. The third hunk is main's
    `SyncAchievementsFullAsync`/`SyncAchievementsDiffAsync` and the two helpers `de9a2a2` added
-   for them (`AchievementSyncDisabled`, `SnapshotGames`). Achievement sync stays removed here, so
-   drop all of it. Take main's versions when achievements are switched back on.
+   for them (`AchievementSyncDisabled`, `SnapshotGames`). Drop all of it. This
+   branch has its own `SyncAchievementsAsync`, because it reads Playnite's storage instead of
+   addons and has no `PendingSyncJob`.
 3. **`GsPlugin.Tests/GsScrobblingServiceReliabilityTests.cs`: drop main's achievement-sync
-   tests**, including the two `de9a2a2` added. They exercise methods this branch does not have.
+   tests**, including the two `de9a2a2` added. They exercise methods this branch does not have;
+   `GsAchievementSyncTests` covers its own version.
 
 `IsTrackingPaused`, the two transition methods, their test and the CLAUDE.md bullet are already
 identical on both lines, so they merge without changes.

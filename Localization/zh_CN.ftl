@@ -64,6 +64,7 @@ show_important_notifications_label = 显示 GameScrobbler 的重要通知
 privacy_section_title = 隐私控制
 disable_sentry_label = 禁用错误报告 (Sentry)
 disable_posthog_label = 禁用分析 (PostHog)
+sync_achievements_label = 同步成就
 disable_scrobbling_label = 禁用游戏活动追踪 (Scrobbling)
 scrobbling_disabled_warning = 依赖会话数据的功能将不可用
 
@@ -111,6 +112,7 @@ show_important_notifications_tooltip = 显示有关重要更新和公告的通�
 # ── Privacy Tooltips ──
 disable_sentry_tooltip = 阻止发送崩溃报告和诊断数据
 disable_posthog_tooltip = 阻止发送使用分析
+sync_achievements_tooltip = 发送 Playnite 为你的游戏导入的成就。无论是否开启，游戏会话和游戏时长都会同步。
 disable_scrobbling_tooltip = 阻止追踪你的游戏活动
 opt_back_in_tooltip = 重新启用插件并恢复同步
 
@@ -1127,7 +1129,7 @@ hub_social_friend_one = 1 位好友在玩
 last_synced_one = 上次同步：1 款游戏 · { $time }
 hub_search_name = 按名称搜索
 hub_achievements_start = 还没有成就
-hub_achievements_start_hint = 成就来自 SuccessStory 或 Playnite Achievements 插件，或来自 Steam 等已连接的账户。
+hub_achievements_start_hint = 它们来自 Playnite 导入的成就，或来自已连接的账户（例如 Steam）。
 hub_reason_playing = 正在玩
 hub_reason_unfinished = 已开始但未完成
 hub_reason_priority = 优先级 { $priority }

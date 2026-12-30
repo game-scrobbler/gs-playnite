@@ -65,6 +65,7 @@ show_important_notifications_label = Belangrijke meldingen van GameScrobbler ton
 privacy_section_title = Privacy-instellingen
 disable_sentry_label = Foutrapportage uitschakelen (Sentry)
 disable_posthog_label = Gebruiksanalyse uitschakelen (PostHog)
+sync_achievements_label = Prestaties synchroniseren
 disable_scrobbling_label = Bijhouden van gameactiviteit uitschakelen (scrobbling)
 scrobbling_disabled_warning = Je kunt geen functies gebruiken die op sessiegegevens steunen
 
@@ -112,6 +113,7 @@ show_important_notifications_tooltip = Toon meldingen over belangrijke updates e
 # ── Privacy Tooltips ──
 disable_sentry_tooltip = Voorkomt het versturen van crashrapporten en diagnostische gegevens om de plug-in te verbeteren
 disable_posthog_tooltip = Voorkomt het versturen van gebruiksgegevens om de plug-in te verbeteren
+sync_achievements_tooltip = Verstuurt de prestaties die Playnite voor je games heeft geïmporteerd. Sessies en speeltijd worden hoe dan ook gesynchroniseerd.
 disable_scrobbling_tooltip = Voorkomt het bijhouden van je gameactiviteit
 opt_back_in_tooltip = De plug-in weer inschakelen en verder synchroniseren
 
@@ -1128,7 +1130,7 @@ hub_social_friend_one = 1 vriend speelt het
 last_synced_one = Laatst gesynchroniseerd: 1 game · { $time }
 hub_search_name = Zoeken op naam
 hub_achievements_start = Nog geen prestaties
-hub_achievements_start_hint = Ze komen uit de add-on SuccessStory of Playnite Achievements, of uit een verbonden account zoals Steam.
+hub_achievements_start_hint = Ze komen uit de prestaties die Playnite heeft geïmporteerd of uit een gekoppeld account, zoals Steam.
 hub_reason_playing = Speel je nu
 hub_reason_unfinished = Begonnen, maar niet af
 hub_reason_priority = Prioriteit { $priority }

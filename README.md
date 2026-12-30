@@ -205,9 +205,9 @@ Finer-grained integration is being scoped in [#74](https://github.com/game-scrob
 
 ## Achievement Sync
 
-> **Playnite 11:** not available yet. Achievement sync returns once SuccessStory and Playnite Achievements support Playnite 11. The rest of this section describes the Playnite 10 plugin.
+**Playnite 11** stores achievements itself, so no addon is needed. The plugin sends the achievements Playnite has imported for your games, shortly after Playnite imports them. Turn this off with `Sync achievements` in the plugin's `Privacy Controls` settings.
 
-GameScrobbler can aggregate achievement progress from multiple Playnite addons.
+On **Playnite 10**, GameScrobbler can aggregate achievement progress from multiple Playnite addons.
 
 Supported providers:
 

@@ -65,6 +65,7 @@ show_important_notifications_label = Wichtige Benachrichtigungen von GameScrobbl
 privacy_section_title = Datenschutz
 disable_sentry_label = Fehlerberichte deaktivieren (Sentry)
 disable_posthog_label = Analysen deaktivieren (PostHog)
+sync_achievements_label = Erfolge synchronisieren
 disable_scrobbling_label = Aktivitäts­verfolgung deaktivieren (Scrobbling)
 scrobbling_disabled_warning = Funktionen, die auf Sitzungsdaten basieren, stehen nicht zur Verfügung
 
@@ -112,6 +113,7 @@ show_important_notifications_tooltip = Benachrichtigungen über wichtige Updates
 # ── Privacy Tooltips ──
 disable_sentry_tooltip = Verhindert das Senden von Absturzberichten und Diagnosedaten
 disable_posthog_tooltip = Verhindert das Senden von Nutzungsanalysen
+sync_achievements_tooltip = Sendet die Erfolge, die Playnite für deine Spiele importiert hat. Sitzungen und Spielzeit werden in jedem Fall synchronisiert.
 disable_scrobbling_tooltip = Verhindert die Erfassung deiner Spielaktivität
 opt_back_in_tooltip = Plugin wieder aktivieren und Synchronisierung fortsetzen
 
@@ -1128,7 +1130,7 @@ hub_social_friend_one = 1 Freund spielt es
 last_synced_one = Zuletzt synchronisiert: 1 Spiel · { $time }
 hub_search_name = Nach Namen suchen
 hub_achievements_start = Noch keine Erfolge
-hub_achievements_start_hint = Sie kommen aus dem Add-on SuccessStory oder Playnite Achievements oder aus einem verbundenen Konto wie Steam.
+hub_achievements_start_hint = Sie kommen aus den Erfolgen, die Playnite importiert hat, oder aus einem verbundenen Konto wie Steam.
 hub_reason_playing = Spielst du gerade
 hub_reason_unfinished = Angefangen, aber nicht beendet
 hub_reason_priority = Priorität { $priority }
