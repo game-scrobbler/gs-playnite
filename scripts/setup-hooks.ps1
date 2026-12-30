@@ -31,7 +31,7 @@ if (-not (Test-Path $hooksDir)) {
 }
 
 # Install hooks by copying from hooks/ to .git/hooks/
-$hookFiles = @("pre-commit", "pre-commit.ps1", "commit-msg", "commit-msg.ps1")
+$hookFiles = @("pre-commit", "pre-commit.ps1", "commit-msg", "commit-msg.ps1", "pre-push", "pre-push.ps1")
 $installedCount = 0
 
 foreach ($hookFile in $hookFiles) {
@@ -68,6 +68,10 @@ Write-Host "" -ForegroundColor White
 Write-Host "  2. Commit-msg hook:" -ForegroundColor Cyan
 Write-Host "     - Validates commit messages follow Conventional Commits" -ForegroundColor Gray
 Write-Host "     - Enforces proper format: <type>[scope]: <description>" -ForegroundColor Gray
+Write-Host "" -ForegroundColor White
+Write-Host "  3. Pre-push hook:" -ForegroundColor Cyan
+Write-Host "     - Refuses a push to main" -ForegroundColor Gray
+Write-Host "     - Builds the plugin when its sources changed" -ForegroundColor Gray
 Write-Host "" -ForegroundColor White
 
 Write-Host "Valid commit message examples:" -ForegroundColor Yellow

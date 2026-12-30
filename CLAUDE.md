@@ -288,6 +288,9 @@ All code must be formatted before commits, via `powershell -ExecutionPolicy Bypa
 Hook scripts in `hooks/` are installed to `.git/hooks/` via `scripts/setup-hooks.ps1`:
 - **pre-commit**: Verifies code formatting on staged `.cs` files
 - **commit-msg**: Validates conventional commit message format (`feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`, no `wip`), a header of at most 72 characters, and no em/en dashes (U+2014, U+2013) in the message. Covered by `scripts/commit-msg.Tests.ps1`.
+- **pre-push**: Refuses a push to `main` of this repository, and builds the plugin (not the tests) into `obj/pre-push` when the pushed commits change its sources. Works from `main` and `playnite11` worktrees. Covered by `scripts/pre-push.Tests.ps1`.
+
+Git does not install hooks on clone: run the setup script once per clone, and again when a file in `hooks/` changes.
 
 **Never use `--no-verify` when pushing or committing**, and never get around a hook another way (`core.hooksPath`, editing the hook files). Git hooks enforce formatting and commit message standards; bypassing them is not allowed. See AGENTS.md.
 
