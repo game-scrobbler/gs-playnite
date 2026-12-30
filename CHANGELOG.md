@@ -3,6 +3,15 @@
 ## [3.0.0](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.10.0...GsPlugin-v3.0.0) (2026-12-30)
 
 
+### Highlights
+
+* Brand-new native dashboard built right into Playnite (sidebar, Extensions window, Desktop and Fullscreen), with a choice of native or web view and more languages.
+* Your Wrapped story and year-in-review got a full visual makeover with fanned covers, top-five rankings, charts, and smooth animations.
+* Play, Install, and Show in Playnite buttons now work straight from your dashboard, and covers show up correctly for far more games.
+* Your achievements now sync within a minute of unlocking, even if SuccessStory or Playnite Achievements writes them after you close a game.
+* Fixed Playnite freezing while loading cover art and stopped a stale Install button from starting a second install of the same game.
+
+
 ### Features
 
 * **achievements:** sync when an addon updates achievements ([4e62c90](https://github.com/game-scrobbler/gs-playnite/commit/4e62c9033bdef1bce3dc967168d5ca00558927e8)), closes [#178](https://github.com/game-scrobbler/gs-playnite/issues/178)
