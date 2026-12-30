@@ -3,6 +3,15 @@
 ## [3.0.1](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v3.0.0...GsPlugin-v3.0.1) (2026-12-30)
 
 
+### Highlights
+
+* Your gaming universe map now groups and labels small libraries more clearly, with notes when a game couldn't be identified.
+* Adding games to your own lists is more reliable and won't incorrectly flag them as "new" anymore.
+* Chat suggestions now better match the stats actually available for your library, and won't get overwritten by a slow response.
+* Error messages are clearer when a change (like a favorite or list addition) can't be saved because the game or list is gone.
+* Fixed a display glitch in the games-to-show slider on the universe map.
+
+
 ### Bug Fixes
 
 * **dashboard:** compare stepper values with a tolerance ([674a6c2](https://github.com/game-scrobbler/gs-playnite/commit/674a6c2aaa8523a43142d68203fa4ae35c953b33))
