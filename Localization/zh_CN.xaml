@@ -443,7 +443,7 @@
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">分组方式</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">类型</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">游戏库</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">游戏平台</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">发行平台</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">这些分组由你玩过的游戏组成。“类型”和“游戏库”还会显示你尚未玩过的游戏。</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">按游戏时长统计的游戏</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">待玩</sys:String>
@@ -1166,4 +1166,11 @@
     <sys:String x:Key="LOCGsPluginThemeDark">深色</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">浅色</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">跟随系统</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">你有 1 款游戏无法识别，因此未在此处显示。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">你有 {0} 款游戏无法识别，因此未在此处显示。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">无法保存，因为找不到该内容。它可能已被移除。请选择“刷新”查看当前状态。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">无法将游戏添加到此列表。如果该列表仍然存在，请先将此电脑关联到你的账户。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">至少有 {0} 款游戏无法识别，因此大多数图表和表格未包含它们。</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">由于插件设置中的“{0}”已关闭，Playnite 中的成就不会发送。开启后即可在此查看。也可以使用已连接的账户（例如 Steam）。</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">上次同步：1 款游戏 · {0}</sys:String>
 </ResourceDictionary>

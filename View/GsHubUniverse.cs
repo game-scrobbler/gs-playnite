@@ -21,6 +21,10 @@ namespace GsPlugin.View {
     /// <summary>The user's games around the groups they belong to. Most played first, in both lists.</summary>
     internal sealed record HubUniverse(IReadOnlyList<HubUniverseGroup> Groups, IReadOnlyList<HubUniverseGame> Games) : IHubCovers {
         public IEnumerable<HubRow> Covers => Games.Select(g => g.Row);
+        public bool HasPlaytime => Games.Any(g => g.Seconds > 0);
+
+        /// <summary>What the map leaves out, shown below it.</summary>
+        public string? Note { get; init; }
     }
 
     internal enum HubUniverseMode {
@@ -77,6 +81,10 @@ namespace GsPlugin.View {
         private const double GroupDistance = 210;
         private const double GameDistance = 110;
 
+        // Nodes further apart leave each other alone. Otherwise all of them together push a group
+        // with one game, which has little to hold it, far outside the rest.
+        private const double PushDistance = 400;
+
         private readonly List<(HubUniverseNode a, HubUniverseNode b, double length)> _springs = [];
         private readonly bool _isDeep;
         private double _heat = 40;
@@ -94,6 +102,7 @@ namespace GsPlugin.View {
             layout.Nodes.Add(user);
 
             var games = new Dictionary<HubUniverseGame, HubUniverseNode>();
+            var isByPlaytime = options.SizeByPlaytime && universe.HasPlaytime;
             var most = Math.Max(1, chosen.Select(g => g.Seconds).DefaultIfEmpty().Max());
             var groups = universe.Groups
                 .Select(g => (group: g, games: g.Games.Where(chosen.Contains).ToList()))
@@ -121,7 +130,7 @@ namespace GsPlugin.View {
                             Name = game.Row.Title,
                             Game = game,
                             Hue = i,
-                            Radius = options.GameSize * (options.SizeByPlaytime ? 9 + (15 * Math.Sqrt(game.Seconds / most)) : 12)
+                            Radius = options.GameSize * (isByPlaytime ? 9 + (15 * Math.Sqrt(game.Seconds / most)) : 12)
                         };
                     }
 
@@ -187,6 +196,10 @@ namespace GsPlugin.View {
                 for (var j = i + 1; j < Nodes.Count; j++) {
                     double x = Nodes[i].X - Nodes[j].X, y = Nodes[i].Y - Nodes[j].Y, z = Nodes[i].Z - Nodes[j].Z;
                     var square = (x * x) + (y * y) + (z * z);
+                    if (square >= PushDistance * PushDistance) {
+                        continue;
+                    }
+
                     if (square < 0.01) {
                         // Two nodes in one place need a direction to part in.
                         x = i % 2 == 0 ? 0.5 : -0.5;
@@ -194,7 +207,7 @@ namespace GsPlugin.View {
                         square = 0.5;
                     }
 
-                    var push = 5200 / square;
+                    var push = 5200 / square * (1 - (square / (PushDistance * PushDistance)));
                     moves[i] = (moves[i].x + (x * push), moves[i].y + (y * push), moves[i].z + (z * push));
                     moves[j] = (moves[j].x - (x * push), moves[j].y - (y * push), moves[j].z - (z * push));
                 }

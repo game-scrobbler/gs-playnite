@@ -443,7 +443,7 @@ Möchten Sie zu einem anderen Konto wechseln?</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Gruppieren nach</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Genres</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Bibliotheken</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Spielplattformen</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Erschienen für</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Diese Gruppen bestehen aus den Spielen, die du gespielt hast. Genres und Bibliotheken zeigen auch die Spiele, die du noch nicht gespielt hast.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Spiele nach Spielzeit</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Backlog</sys:String>
@@ -1166,4 +1166,11 @@ Möchten Sie zu einem anderen Konto wechseln?</sys:String>
     <sys:String x:Key="LOCGsPluginThemeDark">Dunkel</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Hell</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">System</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">Eines deiner Spiele konnte nicht erkannt werden und wird hier deshalb nicht angezeigt.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">{0} deiner Spiele konnten nicht erkannt werden und werden hier deshalb nicht angezeigt.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Das konnte nicht gespeichert werden, weil es nicht gefunden wurde. Vielleicht wurde es inzwischen entfernt. Wähle Aktualisieren, um den aktuellen Stand zu sehen.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">Das Spiel konnte nicht zu dieser Liste hinzugefügt werden. Falls es die Liste noch gibt, verknüpfe zuerst diesen PC mit deinem Konto.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">Nicht erkannte Spiele: mindestens {0}. In den meisten Diagrammen und Tabellen fehlen sie.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Erfolge aus Playnite werden nicht gesendet, weil „{0}“ in den Plugin-Einstellungen ausgeschaltet ist. Schalte es ein, um sie hier zu sehen. Ein verbundenes Konto wie Steam funktioniert auch.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Zuletzt synchronisiert: 1 Spiel · {0}</sys:String>
 </ResourceDictionary>

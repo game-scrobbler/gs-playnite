@@ -63,7 +63,12 @@ namespace GsPlugin.View {
             if (stateTask.Result.Flag("canClaim") || current != null) {
                 var handle = new HubField(Loc.hub_profile_handle(), current ?? string.Empty) { MaxLength = 40 };
                 content.Blocks.Add(new HubForm(Loc.hub_profile_handle_title(), [handle], new HubAction(Loc.hub_save(), async token => {
-                    var response = await hub.SendAsync(HttpMethod.Put, HandleUrl, new { handle = handle.Text.Trim() }, token);
+                    var text = handle.Text.Trim();
+                    if (text.Length == 0 || text == current) {
+                        return Loc.hub_nothing_saved();
+                    }
+
+                    var response = await hub.SendAsync(HttpMethod.Put, HandleUrl, new { handle = text }, token);
                     return response.IsSuccess ? null : response.Body.Str("code") switch {
                         "taken" => Loc.hub_profile_taken(),
                         "too_many_changes" => Loc.hub_error_rate_limited(),
@@ -175,8 +180,8 @@ namespace GsPlugin.View {
             var steamTask = hub.SendAsync(HttpMethod.Get, SteamUrl, null, ct);
             var gogTask = hub.SendAsync(HttpMethod.Get, GogUrl, null, ct);
             await Task.WhenAll(steamTask, gogTask);
-            AddRows(content, Loc.hub_data_wishlist(), new[] { (name: "Steam", url: SteamUrl, response: steamTask.Result), (name: "GOG", url: GogUrl, response: gogTask.Result) }
-                .Where(s => s.response.IsSuccess)
+            AddRows(content, Loc.hub_data_wishlist(), new[] { (name: "Steam", url: SteamUrl, account: "hasSteamAccount", response: steamTask.Result), (name: "GOG", url: GogUrl, account: "hasGogAccount", response: gogTask.Result) }
+                .Where(s => s.response.IsSuccess && s.response.Body.At(s.account).ValueKind != JsonValueKind.False)
                 .Select(s => Switch(hub, s.name, s.response.Body.Flag("enabled"), s.url, on => new { enabled = on }, Loc.hub_data_wishlist_hint())));
             content.Blocks.Add(new HubText(Loc.hub_data_export(), Loc.hub_data_export_hint()));
             content.Blocks.Add(new HubButtons([

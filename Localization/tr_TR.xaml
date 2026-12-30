@@ -444,7 +444,7 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Gruplama ölçütü</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Türler</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Kütüphaneler</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Oyun platformları</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Çıktığı platformlar</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Bu gruplar oynadığın oyunlardan oluşur. Türler ve Kütüphaneler henüz oynamadığın oyunları da gösterir.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Oynama süresine göre oyunlar</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Bekleyenler</sys:String>
@@ -1167,4 +1167,11 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginThemeDark">Koyu</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Açık</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Sistem</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">Oyunlarından biri tanınamadı, bu yüzden burada gösterilmiyor.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">Oyunlarından {0} tanesi tanınamadı, bu yüzden burada gösterilmiyorlar.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Bulunamadığı için kaydedilemedi. Bu arada kaldırılmış olabilir. Güncel durumu görmek için Yenile'yi seç.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">Oyun bu listeye eklenemedi. Liste hâlâ duruyorsa önce bu bilgisayarı hesabına bağla.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">En az {0} oyunun tanınamadı, bu yüzden çoğu grafik ve tabloda yer almıyor.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Eklenti ayarlarında "{0}" kapalı olduğu için Playnite başarımları gönderilmiyor. Burada görmek için bu ayarı aç. Steam gibi bağlı bir hesap da işe yarar.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Son eşitleme: 1 oyun · {0}</sys:String>
 </ResourceDictionary>

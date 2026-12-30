@@ -444,7 +444,7 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Agrupar por</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Géneros</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Bibliotecas</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Plataformas de juego</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Publicado en</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Estos grupos se forman con los juegos a los que has jugado. Géneros y Bibliotecas muestran también los juegos a los que aún no has jugado.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Juegos por tiempo de juego</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Pendientes</sys:String>
@@ -1167,4 +1167,11 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginThemeDark">Oscuro</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Claro</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Sistema</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">No se ha podido identificar uno de tus juegos, así que no aparece aquí.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">No se han podido identificar {0} de tus juegos, así que no aparecen aquí.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">No se pudo guardar porque no se encontró. Puede que se haya eliminado mientras tanto. Selecciona Actualizar para ver el estado actual.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">No se pudo añadir el juego a esta lista. Si la lista aún existe, vincula primero este PC a tu cuenta.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">Juegos sin identificar: al menos {0}. La mayoría de los gráficos y tablas no los incluyen.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Los logros de Playnite no se envían porque «{0}» está desactivado en los ajustes del plugin. Actívalo para verlos aquí. También sirve una cuenta conectada, como Steam.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Última sincronización: 1 juego · {0}</sys:String>
 </ResourceDictionary>

@@ -443,7 +443,7 @@
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Группировать</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Жанры</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Библиотеки</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Игровые платформы</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Где вышли</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Эти группы составлены из игр, в которые вы играли. «Жанры» и «Библиотеки» показывают и те игры, в которые вы ещё не играли.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Игры по времени в игре</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Бэклог</sys:String>
@@ -1166,4 +1166,11 @@
     <sys:String x:Key="LOCGsPluginThemeDark">Тёмная</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Светлая</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Системная</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">Одну из ваших игр не удалось распознать, поэтому здесь её нет.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">Не удалось распознать игр: {0}. Поэтому здесь их нет.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Не удалось сохранить: объект не найден. Возможно, его уже удалили. Выберите «Обновить», чтобы увидеть текущее состояние.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">Не удалось добавить игру в этот список. Если список ещё существует, сначала привяжите этот ПК к своей учётной записи.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">Неопознанных игр: не менее {0}. Большинство графиков и таблиц их не учитывают.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Достижения из Playnite не отправляются, потому что в настройках плагина выключен параметр «{0}». Включите его, чтобы видеть их здесь. Подойдёт и подключённый аккаунт, например Steam.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Синхронизация: 1 игра · {0}</sys:String>
 </ResourceDictionary>

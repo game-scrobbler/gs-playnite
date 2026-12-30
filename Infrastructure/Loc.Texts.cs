@@ -927,5 +927,15 @@ namespace GsPlugin.Infrastructure {
         public static string theme_dark() => Text("ThemeDark");
         public static string theme_light() => Text("ThemeLight");
         public static string theme_system() => Text("ThemeSystem");
+        public static string hub_universe_unmatched_one() => Text("HubUniverseUnmatchedOne");
+        public static string hub_universe_unmatched_count(object count) => Text("HubUniverseUnmatchedCount", count);
+        public static string hub_error_change_gone() => Text("HubErrorChangeGone");
+        public static string hub_lists_link_first() => Text("HubListsLinkFirst");
+        public static string hub_games_unidentified(object count) => Text("HubGamesUnidentified", count);
+        public static string hub_achievements_start_off(object setting) => Text("HubAchievementsStartOff", setting);
+        public static string last_synced_one(object time) => Text("LastSyncedOne", time);
+        public static string sync_achievements_label() => Text("SyncAchievementsLabel");
+        public static string never_synced() => Text("NeverSynced");
+        public static string last_synced_format(object count, object time) => Text("LastSyncedFormat", count, time);
     }
 }

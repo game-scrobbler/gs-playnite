@@ -52,6 +52,27 @@ namespace GsPlugin.View {
             return content.WithoutEmptyBlocks();
         }
 
+        /// <summary>Leaves out the page's own offers to link this PC, because there is always one around the page.</summary>
+        public HubContent WithoutLinks() {
+            static List<HubAction> Others(IEnumerable<HubAction> actions) => actions.Where(a => a.Label != Loc.hub_link_open()).ToList();
+            static object Strip(object block) => block switch {
+                HubStart start => start with { Actions = Others(start.Actions) },
+                HubButtons buttons => new HubButtons(Others(buttons.Actions)),
+                HubPanels panels => new HubPanels(panels.Items.Select(Strip).ToList()),
+
+                // Other lists stay the same object, because a page can hold on to its rows.
+                HubRows rows when rows.Rows.Any(r => r.Actions?.Any(a => a.Label == Loc.hub_link_open()) == true) =>
+                    new HubRows(rows.Title, rows.Rows.Select(r => r with { Actions = Others(r.Actions ?? []) }).ToList(), rows.EmptyText, rows.Layout),
+                _ => block
+            };
+            for (var i = 0; i < Blocks.Count; i++) {
+                Blocks[i] = Strip(Blocks[i]);
+            }
+
+            Blocks.RemoveAll(b => b is HubButtons { Actions.Count: 0 });
+            return this;
+        }
+
         /// <summary>Every list on the page, also those beside others.</summary>
         public IEnumerable<HubRows> Lists => Blocks.Concat(Blocks.OfType<HubPanels>().SelectMany(p => p.Items)).OfType<HubRows>();
 
@@ -251,6 +272,9 @@ namespace GsPlugin.View {
         // Laid out as a proportion because a fixed width gets clipped in a narrow window, which
         // makes different values look the same.
         public GridLength Filled => new(Share, GridUnitType.Star);
+
+        /// <summary>Keeps a small value visible. Nothing is drawn for 0.</summary>
+        public double MinFilled => Share > 0 ? 6 : 0;
         public GridLength Rest => new(1 - Share, GridUnitType.Star);
     }
 
