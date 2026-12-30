@@ -84,11 +84,7 @@ namespace GsPlugin.View {
 
         /// <summary>What the user can do with this game, as far as it is in the local library.</summary>
         public IReadOnlyList<HubAction> ActionsFor(long gameId) {
-            if (!_ids.TryGetValue(gameId, out var ids)) {
-                return [];
-            }
-
-            var entries = Find(ids);
+            var entries = Find(gameId);
             if (entries.Count == 0) {
                 return [];
             }
@@ -97,12 +93,12 @@ namespace GsPlugin.View {
             if (!entries.Any(e => e.IsBusy)) {
                 var isInstalled = entries.Any(e => e.IsInstalled);
                 var offered = entries.Where(e => e.IsInstalled == isInstalled).ToList();
-                actions.AddRange(offered.Select((entry, i) => StartOrInstall(entry, offered, ids) with { IsPrimary = isInstalled && i == 0 }));
+                actions.AddRange(offered.Select((entry, i) => StartOrInstall(entry, offered, gameId) with { IsPrimary = isInstalled && i == 0 }));
             }
 
             if (playnite.CanShowGames) {
                 actions.Add(new(Loc.hub_local_show(), async _ => {
-                    var found = Find(ids).Select(e => e.Id).ToList();
+                    var found = Find(gameId).Select(e => e.Id).ToList();
                     return found.Count == 0 ? Loc.hub_local_changed()
                         : await playnite.ShowAsync(found) ? null
                         : Loc.hub_local_hidden();
@@ -112,22 +108,24 @@ namespace GsPlugin.View {
             return actions;
         }
 
-        private List<LocalGame> Find(IEnumerable<string> ids) => ids.Select(playnite.Find).OfType<LocalGame>().ToList();
+        private List<LocalGame> Find(long gameId) =>
+            _ids.TryGetValue(gameId, out var ids) ? ids.Select(playnite.Find).OfType<LocalGame>().ToList() : [];
 
-        private HubAction StartOrInstall(LocalGame entry, IReadOnlyList<LocalGame> offered, IReadOnlyList<string> ids) {
+        private HubAction StartOrInstall(LocalGame entry, IReadOnlyList<LocalGame> offered, long gameId) {
             var play = entry.IsInstalled;
             var store = StoreOf(entry, offered);
             var label = store == null
                 ? play ? Loc.hub_local_play() : Loc.hub_local_install()
                 : play ? Loc.hub_local_play_from(store) : Loc.hub_local_install_from(store);
             return new(label, async _ => {
-                // The page can be older than what the user did in Playnite since.
-                var now = Find(ids);
+                // The page can be older than what the user did in Playnite since, and than the last sync.
+                var now = Find(gameId);
                 if (now.Any(e => e.IsBusy)) {
                     return Loc.hub_local_busy();
                 }
 
-                if (now.FirstOrDefault(e => e.Id == entry.Id)?.IsInstalled != play) {
+                // Once one entry is installed, the others are not offered either.
+                if (now.FirstOrDefault(e => e.Id == entry.Id)?.IsInstalled != play || now.Any(e => e.IsInstalled) != play) {
                     return Loc.hub_local_changed();
                 }
 

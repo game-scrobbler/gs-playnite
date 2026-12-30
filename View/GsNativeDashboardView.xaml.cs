@@ -252,8 +252,9 @@ namespace GsPlugin.View {
                 return;
             }
 
-            Show();
+            // The answer can be there at once, so ask before showing what is known.
             var refresh = localGames.RefreshAsync();
+            Show();
             if (!refresh.IsCompleted) {
                 await refresh;
                 Show();
