@@ -107,7 +107,9 @@ checkout of `main`, never from a contributor's branch, which can carry its own c
     node scripts/merge-pr.mjs --pr <number> --expected-head <full-sha> --merge
 
 It merges into `main` and, for the Playnite 11 plugin, `playnite11` (`TARGETS` in the
-script), and refuses any other target. It refuses a draft, a PR whose head is not the
+script), and refuses any other target. It also refuses a release PR into `playnite11`,
+because the Playnite 11 plugin is not released before Playnite 11 itself; only a human
+decides to lift that (`HELD_RELEASES`). It refuses a draft, a PR whose head is not the
 reviewed SHA or does not contain the current target branch, a scheduled auto-merge, a
 missing required check (on `main` the `WORKFLOW_GATES`: `build`, `Analyze (csharp)`,
 `Analyze (actions)`, `analyze`; on `playnite11` only `build`, because the other
@@ -119,7 +121,7 @@ outstanding change request from a writer. Where GraphQL is unreachable it reads
 review threads over REST instead. It merges with a merge commit, the method this
 repo uses. Every `gh api` call it makes is pinned to `github.com`. The script is the
 team's shared version, unchanged except for `REPOSITORY`, `WORKFLOW_GATES`,
-`TARGETS` with the code that uses it, and a few comments.
+`TARGETS` and `HELD_RELEASES` with the code that uses them, and a few comments.
 
 Never bypass a failing, pending or missing CI gate, or an unresolved review thread.
 Do not use raw merge tools (`gh pr merge`, the merge API, a GitHub MCP merge tool),

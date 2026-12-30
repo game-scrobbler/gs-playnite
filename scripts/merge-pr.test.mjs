@@ -9,6 +9,7 @@ import {
   GH_API_TIMEOUT_MS,
   ghApi,
   ghApiArgs,
+  HELD_RELEASES,
   matchesWorkflowPath,
   requiredWorkflowChecks,
   parseArgs,
@@ -37,7 +38,8 @@ function green() {
       state: 'open',
       auto_merge: null,
       draft: false,
-      head: { sha: head },
+      head: { sha: head, ref: 'fix/something' },
+      labels: [],
       base: { sha: base, ref: 'main', repo: { full_name: REPOSITORY } },
       mergeable: true,
       mergeable_state: 'clean',
@@ -286,6 +288,34 @@ test('a playnite11 PR needs its own checks and merges into playnite11', async ()
     const state = { ...greenPlaynite11(), checks };
     assert.throws(() => assertReady(state, head), /not successful: build/);
   }
+});
+
+test('a release from playnite11 is on hold, and one from main is not', async () => {
+  assert.deepEqual([...HELD_RELEASES], ['playnite11']);
+  const release = 'release-please--branches--x--components--GsPlugin';
+  for (const mutate of [
+    pull => (pull.head.ref = release),
+    pull => (pull.labels = [{ name: 'autorelease: pending' }]),
+    // Without this evidence it could be a release.
+    pull => delete pull.head.ref,
+    pull => delete pull.labels,
+  ]) {
+    const held = greenPlaynite11();
+    mutate(held.pull);
+    const { api, writes } = fixture([held]);
+    await assert.rejects(
+      runGuard({ api, number: '273', expectedHead: head, merge: true }),
+      /Releases from playnite11 are on hold/
+    );
+    assert.equal(writes.length, 0);
+
+    const state = green();
+    mutate(state.pull);
+    assert.equal(assertReady(state, head).target, 'main');
+  }
+  const other = greenPlaynite11();
+  other.pull.labels = [{ name: 'bug' }];
+  assert.equal(assertReady(other, head).target, 'playnite11');
 });
 
 test('the checks of playnite11 are not enough for main', () => {

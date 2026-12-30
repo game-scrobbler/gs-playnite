@@ -34,6 +34,22 @@ export const TARGETS = new Map([
     [{ workflow: 'build.yml', checks: ['build'], paths: null }],
   ],
 ]);
+
+// Merging a release PR publishes the plugin. The Playnite 11 plugin is not
+// released before Playnite 11 itself; remove the branch here when a human
+// decides that it may be.
+export const HELD_RELEASES = new Set(['playnite11']);
+
+// release-please names its branch and labels its PR; either one is enough.
+function isReleasePull(pull) {
+  return (
+    !Array.isArray(pull.labels) ||
+    typeof pull.head.ref !== 'string' ||
+    pull.head.ref.startsWith('release-please--') ||
+    pull.labels.some(label => label?.name?.startsWith('autorelease:'))
+  );
+}
+
 const WRONG_TARGET =
   'PR must target ' + REPOSITORY + ':' + [...TARGETS.keys()].join(' or :');
 
@@ -725,6 +741,8 @@ export function assertReady(state, expectedHead) {
   const target = pull.base.ref;
   if (!TARGETS.has(target) || pull.base.repo?.full_name !== REPOSITORY)
     reasons.push(WRONG_TARGET);
+  if (HELD_RELEASES.has(target) && isReleasePull(pull))
+    reasons.push('Releases from ' + target + ' are on hold (HELD_RELEASES)');
   // GitHub reports `unstable` for a failing commit status, so the exempt
   // blocked Vercel preview never lets a PR reach `clean`. Accept `unstable`
   // only when that status is present; the loops below still refuse every
