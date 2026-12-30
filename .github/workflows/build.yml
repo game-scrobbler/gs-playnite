@@ -106,7 +106,6 @@ jobs:
           $version = [System.Reflection.AssemblyName]::GetAssemblyName("$Env:GITHUB_WORKSPACE\bin\Release\GsPlugin.dll").Version.ToString(3)
           & .\scripts\get-release-build.ps1 -Commit $Env:GITHUB_SHA -BuiltVersion $version -ReleaseCreated "$Env:RELEASE_CREATED"
 
-      # Before the Sentry release, so that a failure there does not keep the plugin from players.
       # --clobber replaces the remains of an upload that broke off.
       - name: Upload Release Artifact
         if: steps.build.outputs.needs_pext == 'true'
@@ -116,25 +115,6 @@ jobs:
         run: |
           Get-ChildItem $Env:GITHUB_WORKSPACE -Filter *.pext | Rename-Item -NewName "$Env:TAG.pext"
           gh release upload $Env:TAG ".\$Env:TAG.pext" --clobber
-
-      - name: Create Sentry Release
-        if: steps.build.outputs.tag
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: game-scrobbler
-          SENTRY_PROJECT: gs-playnite
-          TAG: ${{ steps.build.outputs.tag }}
-        run: |
-          npm install -g @sentry/cli@2.42.2
-          $version = $Env:TAG -replace '^GsPlugin-v', ''
-          $pdb = [System.IO.File]::ReadAllBytes("$Env:GITHUB_WORKSPACE\bin\Release\GsPlugin.pdb")
-          if ($pdb.Length -lt 4 -or [System.Text.Encoding]::ASCII.GetString($pdb, 0, 4) -ne 'BSJB') {
-            throw 'The plugin PDB must use the portable format expected by the symbol upload'
-          }
-          sentry-cli releases new "GsPlugin@$version"
-          sentry-cli releases set-commits "GsPlugin@$version" --auto
-          sentry-cli upload-dif --type=portablepdb "$Env:GITHUB_WORKSPACE\bin\Release" --log-level=info
-          sentry-cli releases finalize "GsPlugin@$version"
 
       # Runs on every build of main, not only when a release was created, so an update that
       # failed earlier is completed by the next build. See installer-manifest.yml.
@@ -167,3 +147,23 @@ jobs:
           # Cancelled counts as failed: nothing shows that another run did this update. A newer
           # build's update can cancel a waiting one; re-running this build then settles it.
           if ($run.conclusion -ne 'success') { throw "The installer manifest update ended as $($run.conclusion), see $($run.html_url)" }
+
+      # Last, so that a failure here does not keep the plugin from players.
+      - name: Create Sentry Release
+        if: steps.build.outputs.tag
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: game-scrobbler
+          SENTRY_PROJECT: gs-playnite
+          TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          npm install -g @sentry/cli@2.42.2
+          $version = $Env:TAG -replace '^GsPlugin-v', ''
+          $pdb = [System.IO.File]::ReadAllBytes("$Env:GITHUB_WORKSPACE\bin\Release\GsPlugin.pdb")
+          if ($pdb.Length -lt 4 -or [System.Text.Encoding]::ASCII.GetString($pdb, 0, 4) -ne 'BSJB') {
+            throw 'The plugin PDB must use the portable format expected by the symbol upload'
+          }
+          sentry-cli releases new "GsPlugin@$version"
+          sentry-cli releases set-commits "GsPlugin@$version" --auto
+          sentry-cli upload-dif --type=portablepdb "$Env:GITHUB_WORKSPACE\bin\Release" --log-level=info
+          sentry-cli releases finalize "GsPlugin@$version"
