@@ -94,19 +94,39 @@ jobs:
           manifest-file: .release-please-manifest.json
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
 
+      # The steps below key off the release itself, not release_created, which is true on one
+      # run only. Re-running a release build that failed partway completes it.
+      - name: Check the Release
+        if: github.ref == 'refs/heads/main'
+        id: build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
+        run: |
+          $version = [System.Reflection.AssemblyName]::GetAssemblyName("$Env:GITHUB_WORKSPACE\bin\Release\GsPlugin.dll").Version.ToString(3)
+          & .\scripts\get-release-build.ps1 -Commit $Env:GITHUB_SHA -BuiltVersion $version -ReleaseCreated "$Env:RELEASE_CREATED"
+
+      # Before the Sentry release, so that a failure there does not keep the plugin from players.
+      # --clobber replaces the remains of an upload that broke off.
+      - name: Upload Release Artifact
+        if: steps.build.outputs.needs_pext == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          Get-ChildItem $Env:GITHUB_WORKSPACE -Filter *.pext | Rename-Item -NewName "$Env:TAG.pext"
+          gh release upload $Env:TAG ".\$Env:TAG.pext" --clobber
+
       - name: Create Sentry Release
-        if: ${{ steps.release.outputs.release_created }}
+        if: steps.build.outputs.tag
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: game-scrobbler
           SENTRY_PROJECT: gs-playnite
+          TAG: ${{ steps.build.outputs.tag }}
         run: |
           npm install -g @sentry/cli@2.42.2
-          $assemblyVersion = [System.Reflection.AssemblyName]::GetAssemblyName("$Env:GITHUB_WORKSPACE\bin\Release\GsPlugin.dll").Version
-          $version = $assemblyVersion.ToString(3)
-          if ("${{ steps.release.outputs.tag_name }}" -ne "GsPlugin-v$version") {
-            throw "Release tag does not match the built plugin version $version"
-          }
+          $version = $Env:TAG -replace '^GsPlugin-v', ''
           $pdb = [System.IO.File]::ReadAllBytes("$Env:GITHUB_WORKSPACE\bin\Release\GsPlugin.pdb")
           if ($pdb.Length -lt 4 -or [System.Text.Encoding]::ASCII.GetString($pdb, 0, 4) -ne 'BSJB') {
             throw 'The plugin PDB must use the portable format expected by the symbol upload'
@@ -115,18 +135,6 @@ jobs:
           sentry-cli releases set-commits "GsPlugin@$version" --auto
           sentry-cli upload-dif --type=portablepdb "$Env:GITHUB_WORKSPACE\bin\Release" --log-level=info
           sentry-cli releases finalize "GsPlugin@$version"
-
-      - name: Rename Packed File Name to Release Tag
-        if: ${{ steps.release.outputs.release_created }}
-        id: rename
-        run: |
-          Get-ChildItem "$Env:GITHUB_WORKSPACE" -Filter *.pext | Rename-Item -NewName ("${{ steps.release.outputs.tag_name }}".Replace("/", "_") + ".pext")
-
-      - name: Upload Release Artifact
-        if: ${{ steps.release.outputs.release_created }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-        run: gh release upload ${{ steps.release.outputs.tag_name }} .\${{ steps.release.outputs.tag_name }}.pext
 
       # Runs on every build of main, not only when a release was created, so an update that
       # failed earlier is completed by the next build. See installer-manifest.yml.
