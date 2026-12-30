@@ -17,10 +17,11 @@ namespace GsPlugin.View {
     /// what it is linked to and select it for more.
     /// </summary>
     internal sealed class HubUniverseMap : FrameworkElement {
-        private const int RestingNames = 8;
+        private const int RestingNames = 12;
         private static readonly TimeSpan FrameTime = TimeSpan.FromMilliseconds(33);
 
         private readonly List<(HubUniverseNode node, Point at, double radius)> _placed = [];
+        private readonly Dictionary<HubUniverseNode, int> _sides = [];
         private HubUniverseLayout? _layout;
         private HubUniverseNode? _hovered;
         private HubUniverseNode? _held;
@@ -56,6 +57,7 @@ namespace GsPlugin.View {
             set {
                 _layout = value;
                 _hovered = null;
+                _sides.Clear();
                 Fit();
                 Animate();
             }
@@ -219,9 +221,14 @@ namespace GsPlugin.View {
             }
         }
 
-        /// <summary>The groups and the most played games, or all that is linked to the focus. Leaves out what would overlap.</summary>
+        /// <summary>
+        /// The groups and the most played games, or all that is linked to the focus. Leaves out the
+        /// games whose name has no room, and the groups only when it would cover another name.
+        /// </summary>
         private void Write(HubPlotPen pen, List<(HubUniverseNode node, Point at, double radius)> nodes, HubUniverseNode? focus) {
             var top = _layout!.Nodes.Where(n => n.Game != null).OrderByDescending(n => n.Game!.Seconds).Take((int)(RestingNames * Math.Max(1, _zoom * _zoom))).ToHashSet();
+            var area = new Rect(RenderSize);
+            var circles = nodes.Select(n => (n.at, n.radius)).ToList();
             var taken = new List<Rect>();
             foreach (var (node, at, radius) in nodes
                 .Where(n => n.node == focus || focus != null || n.node.Game == null || top.Contains(n.node))
@@ -230,15 +237,53 @@ namespace GsPlugin.View {
                 .ThenByDescending(n => n.node.Game?.Seconds ?? n.node.Radius)) {
                 var size = node.Game == null ? 13.0 : 11.5;
                 var width = Math.Min(170, (node.Name.Length * size * 0.56) + 10);
-                var box = new Rect(at.X - (width / 2), at.Y + radius + 3, width, size + 7);
-                if (node != focus && taken.Any(t => t.IntersectsWith(box))) {
+                var sides = NameBoxes(at, radius, new Size(width, size + 7));
+
+                // The side of the last frame comes first, so that names do not jump while the map turns.
+                var side = FindSide(sides, _sides.GetValueOrDefault(node), taken, circles, area);
+                if (side < 0 && node.Game == null) {
+                    side = FindSide(sides, 0, taken, [], null);
+                }
+
+                if (side < 0 && node != focus) {
                     continue;
                 }
 
+                side = Math.Max(0, side);
+                _sides[node] = side;
+                var box = sides[side];
                 taken.Add(box);
                 pen.Box(box, pen.Surface, 4, 0.72);
-                pen.Write(node.Name, new Point(at.X, box.Top + 2), 0.5, size, pen.Text, width, node.Game == null);
+                pen.Write(node.Name, new Point(box.X + (box.Width / 2), box.Top + 2), 0.5, size, pen.Text, width, node.Game == null);
             }
+        }
+
+        /// <summary>Where a name can be: below, above, right and left of its circle.</summary>
+        internal static Rect[] NameBoxes(Point at, double radius, Size size) => [
+            new(new Point(at.X - (size.Width / 2), at.Y + radius + 3), size),
+            new(new Point(at.X - (size.Width / 2), at.Y - radius - 3 - size.Height), size),
+            new(new Point(at.X + radius + 5, at.Y - (size.Height / 2)), size),
+            new(new Point(at.X - radius - 5 - size.Width, at.Y - (size.Height / 2)), size)
+        ];
+
+        /// <summary>The number of the first box that covers no name and no circle, or -1.</summary>
+        /// <param name="area">What the box must be inside of, if anything.</param>
+        internal static int FindSide(Rect[] boxes, int first, List<Rect> names, List<(Point at, double radius)> circles, Rect? area) {
+            for (var i = -1; i < boxes.Length; i++) {
+                var side = i < 0 ? first : i;
+                var box = boxes[side];
+                if (area?.Contains(box) != false && !names.Exists(n => n.IntersectsWith(box)) && !circles.Exists(c => Covers(box, c.at, c.radius))) {
+                    return side;
+                }
+            }
+
+            return -1;
+        }
+
+        private static bool Covers(Rect box, Point at, double radius) {
+            var x = at.X - GsNetPolyfills.Clamp(at.X, box.Left, box.Right);
+            var y = at.Y - GsNetPolyfills.Clamp(at.Y, box.Top, box.Bottom);
+            return (x * x) + (y * y) < radius * radius;
         }
 
         private HubUniverseNode? Find(Point at) =>
@@ -386,12 +431,18 @@ namespace GsPlugin.View {
             nameof(Data), typeof(HubUniverse), typeof(HubUniverseView), new PropertyMetadata(null, (o, _) => ((HubUniverseView)o).Build()));
 
         private const int MaxFound = 8;
+        private const double MinMapHeight = 360;
+        private const double MaxMapHeight = 900;
+        private const double SpaceBelow = 32;
 
         private readonly TextBlock _count = HubBuild.Text(string.Empty, 12, true);
-        private readonly StackPanel _controls = new() { Width = 210, Margin = new Thickness(20, 0, 0, 0) };
         private readonly Border _card = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, MaxWidth = 420, Visibility = Visibility.Collapsed };
         private readonly WrapPanel _found = new();
+        private readonly StackPanel _below = new() { Margin = new Thickness(0, 8, 0, 0) };
+        private readonly TextBlock _note = HubBuild.Text(string.Empty, 12, true);
         private readonly TextBox _search = new() { MinHeight = 32, Width = 240, VerticalContentAlignment = VerticalAlignment.Center };
+        private CheckBox? _rotate;
+        private ScrollViewer? _scroller;
 
         public HubUniverseView() {
             Map.SelectionChanged += ShowSelection;
@@ -412,10 +463,12 @@ namespace GsPlugin.View {
 
             _search.Margin = new Thickness(0, 0, 10, 0);
             _count.Margin = new Thickness(12, 0, 0, 0);
-            var help = HubBuild.Text(Loc.hub_universe_help(), 12, true);
-            help.Margin = new Thickness(0, 8, 0, 0);
+            _note.Margin = new Thickness(0, 4, 0, 0);
+            _below.Children.Add(HubBuild.Text(Loc.hub_universe_help(), 12, true));
+            _below.Children.Add(_note);
 
-            var stage = new Grid();
+            // At the top, so that the place of the map does not depend on its height.
+            var stage = new Grid { VerticalAlignment = VerticalAlignment.Top };
             stage.Children.Add(Map);
             stage.Children.Add(_card);
             var main = new DockPanel();
@@ -424,18 +477,20 @@ namespace GsPlugin.View {
                 main.Children.Add(part);
             }
 
-            DockPanel.SetDock(help, Dock.Bottom);
-            main.Children.Add(help);
+            DockPanel.SetDock(_below, Dock.Bottom);
+            main.Children.Add(_below);
             main.Children.Add(stage);
 
             var content = new DockPanel();
-            DockPanel.SetDock(_controls, Dock.Right);
-            content.Children.Add(_controls);
+            DockPanel.SetDock(Controls, Dock.Right);
+            content.Children.Add(Controls);
             content.Children.Add(main);
             Content = content;
 
             // Below this width the map needs the room more.
-            SizeChanged += (_, e) => _controls.Visibility = e.NewSize.Width < 700 ? Visibility.Collapsed : Visibility.Visible;
+            SizeChanged += (_, e) => Controls.Visibility = e.NewSize.Width < 700 ? Visibility.Collapsed : Visibility.Visible;
+            Loaded += (_, _) => FollowScroller();
+            Unloaded += (_, _) => LeaveScroller();
         }
 
         public HubUniverse? Data {
@@ -444,6 +499,7 @@ namespace GsPlugin.View {
         }
 
         internal HubUniverseMap Map { get; } = new();
+        internal StackPanel Controls { get; } = new() { Width = 210, Margin = new Thickness(20, 0, 0, 0) };
 
         private static HubUniverseOptions Options => HubUniverseOptions.Current;
 
@@ -459,6 +515,41 @@ namespace GsPlugin.View {
             return button;
         }
 
+        /// <summary>Keeps the map as high as the visible part of the page it is on.</summary>
+        internal void FollowScroller() {
+            LeaveScroller();
+            DependencyObject? parent = this;
+            while (parent != null && parent is not ScrollViewer) {
+                parent = VisualTreeHelper.GetParent(parent);
+            }
+
+            _scroller = parent as ScrollViewer;
+            if (_scroller != null) {
+                // Its size comes from the window and not from the map, so this cannot go in circles.
+                _scroller.SizeChanged += Scroller_SizeChanged;
+                FitHeight();
+            }
+        }
+
+        private void LeaveScroller() {
+            if (_scroller != null) {
+                _scroller.SizeChanged -= Scroller_SizeChanged;
+                _scroller = null;
+            }
+        }
+
+        private void Scroller_SizeChanged(object sender, SizeChangedEventArgs e) => FitHeight();
+
+        private void FitHeight() {
+            if (_scroller is { ActualHeight: > 0 } scroller && scroller.IsAncestorOf(Map)) {
+                var above = Map.TransformToAncestor(scroller).Transform(default).Y + scroller.VerticalOffset;
+                Map.Height = MapHeight(scroller.ActualHeight, above + _below.ActualHeight + SpaceBelow);
+            }
+        }
+
+        internal static double MapHeight(double visible, double others) =>
+            GsNetPolyfills.Clamp(Math.Round(visible - others), MinMapHeight, MaxMapHeight);
+
         private void Build() {
             if (Data == null) {
                 return;
@@ -469,7 +560,9 @@ namespace GsPlugin.View {
                 row.PropertyChanged += (_, _) => Map.InvalidateVisual();
             }
 
-            _controls.Children.Clear();
+            _note.Text = Data.Note ?? string.Empty;
+            _note.Visibility = Data.Note == null ? Visibility.Collapsed : Visibility.Visible;
+            Controls.Children.Clear();
             Heading(Loc.hub_filter_show());
             var modes = new StackPanel();
             foreach (var (mode, name) in new[] { (HubUniverseMode.Space, Loc.hub_universe_space()), (HubUniverseMode.Flat, Loc.hub_universe_flat()), (HubUniverseMode.MindMap, Loc.hub_universe_mind_map()) }) {
@@ -478,23 +571,31 @@ namespace GsPlugin.View {
                 choice.Checked += (_, _) => {
                     Options.Mode = mode;
                     Map.Reset();
+                    ShowRotate();
                     Rearrange();
                 };
                 modes.Children.Add(choice);
             }
 
-            _controls.Children.Add(modes);
+            Controls.Children.Add(modes);
             Heading(Loc.hub_universe_display());
-            Stepper(Loc.hub_universe_game_count(), () => Options.GameCount, v => Options.GameCount = (int)v, 10, 5, GsNetPolyfills.Clamp(Data.Games.Count, 5, HubUniverseOptions.MaxGames), v => HubFormat.Number(Math.Min(v, Data.Games.Count)));
+            Stepper(Data.HasPlaytime ? Loc.hub_universe_game_count() : Loc.native_dashboard_games(), () => Options.GameCount, v => Options.GameCount = (int)v, 10, 5, GsNetPolyfills.Clamp(Data.Games.Count, 5, HubUniverseOptions.MaxGames), v => HubFormat.Number(Math.Min(v, Data.Games.Count)));
             Stepper(Loc.hub_universe_min_group(), () => Options.MinGroupSize, v => Options.MinGroupSize = (int)v, 1, 1, 10, v => HubFormat.Number(v));
             Stepper(Loc.hub_universe_game_size(), () => Options.GameSize, v => Options.GameSize = v, 0.25, 0.5, 3, v => HubFormat.Percent(v * 100));
             Switch(Loc.hub_universe_covers(), Options.ShowsCovers, v => Options.ShowsCovers = v);
             Switch(Loc.hub_universe_names(), Options.ShowsNames, v => Options.ShowsNames = v);
             Switch(Loc.hub_universe_show_groups(), Options.ShowsGroups, v => Options.ShowsGroups = v);
-            Switch(Loc.hub_universe_by_playtime(), Options.SizeByPlaytime, v => Options.SizeByPlaytime = v);
-            Switch(Loc.hub_universe_rotate(), Options.Rotates, v => Options.Rotates = v);
+            if (Data.HasPlaytime) {
+                Switch(Loc.hub_universe_by_playtime(), Options.SizeByPlaytime, v => Options.SizeByPlaytime = v);
+            }
+
+            _rotate = Switch(Loc.hub_universe_rotate(), Options.Rotates, v => Options.Rotates = v);
+            ShowRotate();
             Rearrange();
         }
+
+        private void ShowRotate() =>
+            _rotate!.Visibility = Options.Mode == HubUniverseMode.Space ? Visibility.Visible : Visibility.Collapsed;
 
         private void Rearrange() {
             Map.Selected = null;
@@ -505,29 +606,38 @@ namespace GsPlugin.View {
 
         private void Heading(string text) {
             var heading = HubBuild.Text(text, 13, false, true);
-            heading.Margin = new Thickness(0, _controls.Children.Count == 0 ? 0 : 14, 0, 8);
-            _controls.Children.Add(heading);
+            heading.Margin = new Thickness(0, Controls.Children.Count == 0 ? 0 : 14, 0, 8);
+            Controls.Children.Add(heading);
         }
 
-        private void Switch(string name, bool value, Action<bool> set) {
+        private CheckBox Switch(string name, bool value, Action<bool> set) {
             var box = new CheckBox { Content = name, IsChecked = value, Margin = new Thickness(0, 0, 0, 8) };
             box.SetResourceReference(ForegroundProperty, "TextBrush");
             box.Click += (_, _) => {
                 set(box.IsChecked == true);
                 Rearrange();
             };
-            _controls.Children.Add(box);
+            Controls.Children.Add(box);
+            return box;
         }
 
         private void Stepper(string name, Func<double> get, Action<double> set, double step, double min, double max, Func<double, string> format) {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            var value = HubBuild.Text(format(get()), 13);
+
+            // The stored value can be beyond what this library allows, so steps start from the shown one.
+            double Shown() => GsNetPolyfills.Clamp(get(), min, max);
+            var value = HubBuild.Text(format(Shown()), 13);
             value.TextAlignment = TextAlignment.Center;
             value.VerticalAlignment = VerticalAlignment.Center;
             value.MinWidth = 48;
             void Move(double by) {
-                set(GsNetPolyfills.Clamp(get() + by, min, max));
-                value.Text = format(get());
+                var next = GsNetPolyfills.Clamp(Shown() + by, min, max);
+                if (next == Shown()) {
+                    return;
+                }
+
+                set(next);
+                value.Text = format(next);
                 Rearrange();
             }
 
@@ -542,7 +652,7 @@ namespace GsPlugin.View {
             DockPanel.SetDock(buttons, Dock.Right);
             row.Children.Add(buttons);
             row.Children.Add(label);
-            _controls.Children.Add(row);
+            Controls.Children.Add(row);
         }
 
         internal IReadOnlyList<HubUniverseNode> Find(string text) => text.Trim().Length == 0

@@ -33,6 +33,44 @@ namespace GsPlugin.View {
         private bool _isSyncing;
         private bool _hidesLinkBanner;
 
+        /// <summary>How often the user's lists were added to from here, and up to which one that counts as seen.</summary>
+        private int _listChanges;
+        private int _seenListChanges;
+
+        private const string ListsTab = "lists";
+
+        /// <summary>
+        /// Notices when the user adds to a list, because their own change is no news to them.
+        /// While there is other news on that tab, the dot stays until they open it.
+        /// </summary>
+        private sealed class ListWatch(GsNativeDashboardView view, IGsHubClient hub) : IGsHubClient {
+            public async Task<HubResponse> SendAsync(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default) {
+                var isChange = method == HttpMethod.Post && path.StartsWith(GsHubPages.ListsUrl, StringComparison.Ordinal) && !path.EndsWith("/preview", StringComparison.Ordinal);
+                var hadNews = isChange && HubNews.Has(view._activity, ListsTab);
+                var response = await hub.SendAsync(method, path, body, cancellationToken);
+                if (isChange && !hadNews && response.IsSuccess) {
+                    view._listChanges++;
+                }
+
+                return response;
+            }
+
+            public IAsyncEnumerable<JsonElement> StreamAsync(string path, object body, CancellationToken cancellationToken = default) => hub.StreamAsync(path, body, cancellationToken);
+
+            public Task<byte[]?> DownloadAsync(string path, CancellationToken cancellationToken = default) => hub.DownloadAsync(path, cancellationToken);
+        }
+
+        /// <summary>Words the time like the rest of the dashboard, unlike the settings page.</summary>
+        private static string LastSync() {
+            var data = GsDataManager.Data;
+            if (data.LastSyncAt is not { } syncedAt || data.LastSyncGameCount is not { } count) {
+                return Loc.never_synced();
+            }
+
+            var ago = HubFormat.Ago(new DateTimeOffset(DateTime.SpecifyKind(syncedAt, DateTimeKind.Utc)));
+            return count == 1 ? Loc.last_synced_one(ago) : Loc.last_synced_format(HubFormat.Number(count), ago);
+        }
+
         private void StartShell() {
             Navigation.ItemsSource = _pages;
             FindList.ItemsSource = _found;
@@ -73,6 +111,7 @@ namespace GsPlugin.View {
             _found.Clear();
             _shown = null;
             _activity = default;
+            _seenListChanges = _listChanges;
             StartConversation(null);
             Observe(OnActivatedAsync());
         });
@@ -115,6 +154,7 @@ namespace GsPlugin.View {
             using var status = new CancellationTokenSource();
             _status = status;
             bool isLatest;
+            var listChanges = _listChanges;
             var activityTask = _hub.SendAsync(HttpMethod.Get, GsHubPages.TabActivityUrl, null, status.Token);
             var syncTask = _hub.SendAsync(HttpMethod.Get, GsHubPages.SyncStatusUrl, null, status.Token);
             var unreadTask = _hub.SendAsync(HttpMethod.Get, GsHubPages.UnreadUrl, null, status.Token);
@@ -141,6 +181,13 @@ namespace GsPlugin.View {
                 foreach (var page in _pages) {
                     page.HasNews = page != Page && HubNews.Has(_activity, page.Id);
                 }
+
+                // A change that ends while this is running is left for the next time.
+                if (listChanges != _seenListChanges && HubNews.Has(_activity, ListsTab)) {
+                    Observe(RecordVisitAsync(_pages.First(p => p.Id == ListsTab)));
+                }
+
+                _seenListChanges = listChanges;
             }
 
             if (unreadTask.Result.IsSuccess) {
@@ -172,8 +219,9 @@ namespace GsPlugin.View {
         }
 
         /// <summary>Records that the user has seen this tab, which clears its dot on every device.</summary>
-        private async Task RecordVisitAsync() {
-            var page = Page;
+        private Task RecordVisitAsync() => RecordVisitAsync(Page);
+
+        private async Task RecordVisitAsync(HubPage page) {
             page.HasNews = false;
             if (HubNews.Visit(_activity, page.Id) is not { } visit) {
                 return;

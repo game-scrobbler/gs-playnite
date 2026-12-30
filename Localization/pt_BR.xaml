@@ -443,7 +443,7 @@ Deseja trocar para uma conta diferente?</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Agrupar por</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Gêneros</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Bibliotecas</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Plataformas de jogo</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Lançado para</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Estes grupos são formados pelos jogos que você jogou. Gêneros e Bibliotecas também mostram os jogos que você ainda não jogou.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Jogos por tempo de jogo</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Backlog</sys:String>
@@ -1166,4 +1166,11 @@ Deseja trocar para uma conta diferente?</sys:String>
     <sys:String x:Key="LOCGsPluginThemeDark">Escuro</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Claro</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Sistema</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">Não foi possível identificar um dos seus jogos, por isso ele não aparece aqui.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">Não foi possível identificar {0} dos seus jogos, por isso eles não aparecem aqui.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Não foi possível salvar, porque o item não foi encontrado. Talvez ele tenha sido removido nesse meio-tempo. Selecione Atualizar para ver o estado atual.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">Não foi possível adicionar o jogo a esta lista. Se a lista ainda existir, primeiro vincule este PC à sua conta.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">Jogos não identificados: pelo menos {0}. A maioria dos gráficos e tabelas não os inclui.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">As conquistas do Playnite não são enviadas porque "{0}" está desativado nas configurações do plugin. Ative essa opção para vê-las aqui. Uma conta conectada, como a Steam, também funciona.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Última sincronização: 1 jogo · {0}</sys:String>
 </ResourceDictionary>

@@ -443,7 +443,7 @@ Voulez-vous passer à un autre compte ?</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Regrouper par</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Genres</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Bibliothèques</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Plateformes de jeu</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Sorti sur</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Ces groupes sont formés à partir des jeux auxquels vous avez joué. Genres et Bibliothèques montrent aussi les jeux auxquels vous n'avez pas encore joué.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Jeux par temps de jeu</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Backlog</sys:String>
@@ -1166,4 +1166,11 @@ Voulez-vous passer à un autre compte ?</sys:String>
     <sys:String x:Key="LOCGsPluginThemeDark">Sombre</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Clair</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Système</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">L'un de vos jeux n'a pas pu être identifié, il n'apparaît donc pas ici.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">{0} de vos jeux n'ont pas pu être identifiés, ils n'apparaissent donc pas ici.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Enregistrement impossible : l'élément est introuvable. Il a peut-être été supprimé entre-temps. Sélectionnez Actualiser pour voir l'état actuel.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">Le jeu n'a pas pu être ajouté à cette liste. Si la liste existe toujours, associez d'abord ce PC à votre compte.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">Jeux non identifiés : au moins {0}. La plupart des graphiques et tableaux ne les incluent pas.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Les succès de Playnite ne sont pas envoyés, car « {0} » est désactivé dans les paramètres du plugin. Activez cette option pour les voir ici. Un compte connecté comme Steam fonctionne aussi.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Dernière synchronisation : 1 jeu · {0}</sys:String>
 </ResourceDictionary>
