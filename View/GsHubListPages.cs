@@ -12,7 +12,7 @@ using Playnite;
 namespace GsPlugin.View {
     /// <summary>Everything that edits or fills a list.</summary>
     internal static partial class GsHubPages {
-        private const string ListsUrl = "hub/lists";
+        internal const string ListsUrl = "hub/lists";
 
         private static string ListUrl(string slug) => $"{ListsUrl}/{Uri.EscapeDataString(slug)}";
 
@@ -80,7 +80,9 @@ namespace GsPlugin.View {
                         g.Str("releaseYear"),
                         Actions: long.TryParse(g.Str("id"), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
                             ? [Change(hub, Loc.hub_add(), HttpMethod.Post, $"{ListUrl(slug)}/items", new { gameIds = new[] { id } }) with { Done = Loc.hub_lists_added(g.Str("title") ?? string.Empty) }]
-                            : null)).ToList(), Loc.hub_lists_not_found())
+                            : null,
+                        Open: OpenGame(search, g.Str("id"), g.Str("title")),
+                        IsGame: true)).ToList(), Loc.hub_lists_not_found())
                 }
             };
         }, hasSearch: true);

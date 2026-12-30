@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
+using GsPlugin.Models;
 using Playnite;
 
 namespace GsPlugin.View {
@@ -129,7 +130,10 @@ namespace GsPlugin.View {
             new(label, async ct => {
                 var response = await hub.SendAsync(method, url, body(), ct);
                 if (!response.IsSuccess) {
-                    return DescribeRefusal(response);
+                    var isAddition = method == HttpMethod.Post && url.StartsWith(ListsUrl, StringComparison.Ordinal) && url.EndsWith("/items", StringComparison.Ordinal);
+                    return response.Status == 404 && isAddition && GsDataManager.DataOrNull != null && !GsDataManager.IsAccountLinked
+                        ? Loc.hub_lists_link_first()
+                        : DescribeRefusal(response);
                 }
 
                 then?.Invoke();
@@ -138,6 +142,9 @@ namespace GsPlugin.View {
 
         internal static string DescribeRefusal(HubResponse response) => response.Status switch {
             401 or 403 => Loc.hub_error_not_available(),
+
+            // Trying again cannot help.
+            404 => Loc.hub_error_change_gone(),
             429 => Loc.hub_error_rate_limited(),
             _ => Loc.hub_error_change_failed()
         };

@@ -14,7 +14,6 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
-using GsPlugin.Models;
 using Playnite;
 
 namespace GsPlugin.View {
@@ -56,7 +55,7 @@ namespace GsPlugin.View {
             InitializeComponent();
             SizeChanged += View_SizeChanged;
             AddHandler(HubRequestArgs.Event, new RoutedEventHandler((_, e) => Request(((HubRequestArgs)e).Action)));
-            _hub = hub;
+            _hub = new ListWatch(this, hub);
             _createWebTab = createWebTab;
             _syncLibrary = syncLibrary;
             _openSettings = openSettings;
@@ -145,7 +144,7 @@ namespace GsPlugin.View {
 
             // The web version is always the tab itself, also over a page opened from it.
             PageTitle.Text = web ? page.Title : query.Title ?? page.Title;
-            SyncStatusText.Text = GsPluginSettingsViewModel.LastSyncStatus;
+            SyncStatusText.Text = LastSync();
             BackButton.Visibility = Visible(query.IsDetail && !web);
             _searchDelay.Stop();
             if (SearchBox.Text.Trim() != query.Search) {
@@ -204,6 +203,7 @@ namespace GsPlugin.View {
 
             // After a failed refresh the previous content stays, below the message.
             if (content != null) {
+                content.WithoutLinks();
                 foreach (var row in content.Covers.Where(r => r.IsGame)) {
                     row.LocalCover = FindCover(row);
                 }

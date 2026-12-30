@@ -423,7 +423,7 @@ hub_deals_open = Abrir tienda
 hub_universe_group = Agrupar por
 hub_universe_genres = Géneros
 hub_universe_libraries = Bibliotecas
-hub_universe_devices = Plataformas de juego
+hub_universe_devices = Publicado en
 hub_universe_unplayed = Estos grupos se forman con los juegos a los que has jugado. Géneros y Bibliotecas muestran también los juegos a los que aún no has jugado.
 hub_stats_playtime_spread = Juegos por tiempo de juego
 hub_stats_backlog = Pendientes
@@ -1130,7 +1130,7 @@ hub_social_friend_one = 1 amigo lo juega
 last_synced_one = Última sincronización: 1 juego · { $time }
 hub_search_name = Buscar por nombre
 hub_achievements_start = Aún no hay logros
-hub_achievements_start_hint = Vienen de los logros que Playnite ha importado o de una cuenta conectada, como Steam.
+hub_achievements_start_hint = Playnite importa los logros por sí mismo. Inicia sesión en la extensión de Steam o GOG en Playnite y luego actualiza tu biblioteca. También sirve una cuenta conectada, como Steam.
 hub_reason_playing = Jugando ahora
 hub_reason_unfinished = Empezado pero sin terminar
 hub_reason_priority = Prioridad { $priority }
@@ -1145,6 +1145,12 @@ hub_reason_challenging = Desafiante
 # ── Library Sync Operation ──
 sync_operation_name = Sincronización de la biblioteca de Game Scrobbler
 sync_in_progress = Sincronizando la biblioteca...
+hub_universe_unmatched_one = No se ha podido identificar uno de tus juegos, así que no aparece aquí.
+hub_universe_unmatched_count = No se han podido identificar { $count } de tus juegos, así que no aparecen aquí.
+hub_error_change_gone = No se pudo guardar porque no se encontró. Puede que se haya eliminado mientras tanto. Selecciona Actualizar para ver el estado actual.
+hub_lists_link_first = No se pudo añadir el juego a esta lista. Si la lista aún existe, vincula primero este PC a tu cuenta.
+hub_games_unidentified = Juegos sin identificar: al menos { $count }. La mayoría de los gráficos y tablas no los incluyen.
+hub_achievements_start_off = Los logros de Playnite no se envían porque «{ $setting }» está desactivado en los ajustes del plugin. Actívalo para verlos aquí. También sirve una cuenta conectada, como Steam.
 
 # -- Section: ported from main (Playnite 10) --
 confirm_linking_title = Confirmar la vinculación de la cuenta

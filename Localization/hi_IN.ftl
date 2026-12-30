@@ -422,7 +422,7 @@ hub_deals_open = स्टोर खोलें
 hub_universe_group = इसके अनुसार समूह
 hub_universe_genres = शैलियाँ
 hub_universe_libraries = लाइब्रेरी
-hub_universe_devices = गेम प्लेटफ़ॉर्म
+hub_universe_devices = इन पर रिलीज़
 hub_universe_unplayed = ये समूह आपके खेले गए गेम से बने हैं। शैलियाँ और लाइब्रेरी वे गेम भी दिखाते हैं जो आपने अभी नहीं खेले हैं।
 hub_stats_playtime_spread = खेलने के समय के अनुसार गेम
 hub_stats_backlog = बैकलॉग
@@ -1129,7 +1129,7 @@ hub_social_friend_one = 1 दोस्त इसे खेलता है
 last_synced_one = अंतिम सिंक: 1 गेम · { $time }
 hub_search_name = नाम से खोजें
 hub_achievements_start = अभी कोई उपलब्धि नहीं
-hub_achievements_start_hint = ये Playnite द्वारा इम्पोर्ट किए गए अचीवमेंट से या Steam जैसे कनेक्ट किए गए खाते से आते हैं।
+hub_achievements_start_hint = Playnite अचीवमेंट खुद इम्पोर्ट करता है। Playnite में Steam या GOG ऐड-ऑन में साइन इन करें, फिर अपनी लाइब्रेरी अपडेट करें। Steam जैसा कनेक्ट किया गया खाता भी काम करता है।
 hub_reason_playing = अभी खेल रहे हैं
 hub_reason_unfinished = शुरू किया, पर पूरा नहीं
 hub_reason_priority = प्राथमिकता { $priority }
@@ -1144,6 +1144,12 @@ hub_reason_challenging = चुनौतीपूर्ण
 # ── Library Sync Operation ──
 sync_operation_name = Game Scrobbler लाइब्रेरी सिंक
 sync_in_progress = लाइब्रेरी सिंक हो रही है...
+hub_universe_unmatched_one = आपके एक गेम की पहचान नहीं हो सकी, इसलिए वह यहाँ नहीं दिखाया गया है।
+hub_universe_unmatched_count = आपके { $count } गेम की पहचान नहीं हो सकी, इसलिए वे यहाँ नहीं दिखाए गए हैं।
+hub_error_change_gone = इसे सहेजा नहीं जा सका, क्योंकि यह नहीं मिला। हो सकता है इसे इस बीच हटा दिया गया हो। मौजूदा स्थिति देखने के लिए रीफ़्रेश चुनें।
+hub_lists_link_first = गेम इस सूची में नहीं जोड़ा जा सका। अगर सूची अब भी मौजूद है, तो पहले इस PC को अपने खाते से लिंक करें।
+hub_games_unidentified = कम से कम { $count } गेम पहचाने नहीं जा सके, इसलिए ज़्यादातर चार्ट और तालिकाओं में वे शामिल नहीं हैं।
+hub_achievements_start_off = Playnite के अचीवमेंट नहीं भेजे जाते, क्योंकि प्लगइन सेटिंग में "{ $setting }" बंद है। उन्हें यहाँ देखने के लिए इसे चालू करें। Steam जैसा कनेक्ट किया गया खाता भी काम करता है।
 
 # -- Section: ported from main (Playnite 10) --
 confirm_linking_title = खाता लिंकिंग की पुष्टि करें

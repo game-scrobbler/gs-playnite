@@ -423,7 +423,7 @@ hub_deals_open = Shop öffnen
 hub_universe_group = Gruppieren nach
 hub_universe_genres = Genres
 hub_universe_libraries = Bibliotheken
-hub_universe_devices = Spielplattformen
+hub_universe_devices = Erschienen für
 hub_universe_unplayed = Diese Gruppen bestehen aus den Spielen, die du gespielt hast. Genres und Bibliotheken zeigen auch die Spiele, die du noch nicht gespielt hast.
 hub_stats_playtime_spread = Spiele nach Spielzeit
 hub_stats_backlog = Backlog
@@ -1130,7 +1130,7 @@ hub_social_friend_one = 1 Freund spielt es
 last_synced_one = Zuletzt synchronisiert: 1 Spiel · { $time }
 hub_search_name = Nach Namen suchen
 hub_achievements_start = Noch keine Erfolge
-hub_achievements_start_hint = Sie kommen aus den Erfolgen, die Playnite importiert hat, oder aus einem verbundenen Konto wie Steam.
+hub_achievements_start_hint = Playnite importiert Erfolge selbst. Melde dich in Playnite bei der Steam- oder GOG-Erweiterung an und aktualisiere dann deine Bibliothek. Ein verbundenes Konto wie Steam funktioniert auch.
 hub_reason_playing = Spielst du gerade
 hub_reason_unfinished = Angefangen, aber nicht beendet
 hub_reason_priority = Priorität { $priority }
@@ -1145,6 +1145,12 @@ hub_reason_challenging = Herausfordernd
 # ── Library Sync Operation ──
 sync_operation_name = Game Scrobbler Bibliothekssynchronisierung
 sync_in_progress = Bibliothek wird synchronisiert...
+hub_universe_unmatched_one = Eines deiner Spiele konnte nicht erkannt werden und wird hier deshalb nicht angezeigt.
+hub_universe_unmatched_count = { $count } deiner Spiele konnten nicht erkannt werden und werden hier deshalb nicht angezeigt.
+hub_error_change_gone = Das konnte nicht gespeichert werden, weil es nicht gefunden wurde. Vielleicht wurde es inzwischen entfernt. Wähle Aktualisieren, um den aktuellen Stand zu sehen.
+hub_lists_link_first = Das Spiel konnte nicht zu dieser Liste hinzugefügt werden. Falls es die Liste noch gibt, verknüpfe zuerst diesen PC mit deinem Konto.
+hub_games_unidentified = Nicht erkannte Spiele: mindestens { $count }. In den meisten Diagrammen und Tabellen fehlen sie.
+hub_achievements_start_off = Erfolge aus Playnite werden nicht gesendet, weil „{ $setting }“ in den Plugin-Einstellungen ausgeschaltet ist. Schalte es ein, um sie hier zu sehen. Ein verbundenes Konto wie Steam funktioniert auch.
 
 # -- Section: ported from main (Playnite 10) --
 confirm_linking_title = Kontoverknüpfung bestätigen

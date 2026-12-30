@@ -422,7 +422,7 @@ hub_deals_open = 打开商店
 hub_universe_group = 分组方式
 hub_universe_genres = 类型
 hub_universe_libraries = 游戏库
-hub_universe_devices = 游戏平台
+hub_universe_devices = 发行平台
 hub_universe_unplayed = 这些分组由你玩过的游戏组成。“类型”和“游戏库”还会显示你尚未玩过的游戏。
 hub_stats_playtime_spread = 按游戏时长统计的游戏
 hub_stats_backlog = 待玩
@@ -1129,7 +1129,7 @@ hub_social_friend_one = 1 位好友在玩
 last_synced_one = 上次同步：1 款游戏 · { $time }
 hub_search_name = 按名称搜索
 hub_achievements_start = 还没有成就
-hub_achievements_start_hint = 它们来自 Playnite 导入的成就，或来自已连接的账户（例如 Steam）。
+hub_achievements_start_hint = Playnite 会自行导入成就。请在 Playnite 中登录 Steam 或 GOG 扩展，然后更新游戏库。也可以使用已连接的账户（例如 Steam）。
 hub_reason_playing = 正在玩
 hub_reason_unfinished = 已开始但未完成
 hub_reason_priority = 优先级 { $priority }
@@ -1144,6 +1144,12 @@ hub_reason_challenging = 有挑战性
 # ── Library Sync Operation ──
 sync_operation_name = Game Scrobbler 游戏库同步
 sync_in_progress = 正在同步游戏库...
+hub_universe_unmatched_one = 你有 1 款游戏无法识别，因此未在此处显示。
+hub_universe_unmatched_count = 你有 { $count } 款游戏无法识别，因此未在此处显示。
+hub_error_change_gone = 无法保存，因为找不到该内容。它可能已被移除。请选择“刷新”查看当前状态。
+hub_lists_link_first = 无法将游戏添加到此列表。如果该列表仍然存在，请先将此电脑关联到你的账户。
+hub_games_unidentified = 至少有 { $count } 款游戏无法识别，因此大多数图表和表格未包含它们。
+hub_achievements_start_off = 由于插件设置中的“{ $setting }”已关闭，Playnite 中的成就不会发送。开启后即可在此查看。也可以使用已连接的账户（例如 Steam）。
 
 # -- Section: ported from main (Playnite 10) --
 confirm_linking_title = 确认账户关联
