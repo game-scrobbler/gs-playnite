@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.1](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v3.0.0...GsPlugin-v3.0.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **dashboard:** compare stepper values with a tolerance ([674a6c2](https://github.com/game-scrobbler/gs-playnite/commit/674a6c2aaa8523a43142d68203fa4ae35c953b33))
+* **dashboard:** keep own list additions and late chat data in order ([509aa3f](https://github.com/game-scrobbler/gs-playnite/commit/509aa3fed4e53ff38685a278d4051184c2f62fe2))
+
 ## [3.0.0](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.10.0...GsPlugin-v3.0.0) (2026-12-30)
 
 
