@@ -33,6 +33,7 @@ namespace GsPlugin.View {
         private readonly Action _syncLibrary;
         private readonly Action _openSettings;
         private readonly Func<string, string?>? _findCover;
+        private readonly GsLocalGames? _localGames;
         private readonly GsWebCovers _webCovers;
         private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(500) };
         private readonly Dictionary<string, HubQuery> _queries = [];
@@ -50,7 +51,8 @@ namespace GsPlugin.View {
         /// <param name="syncLibrary">Starts a library sync.</param>
         /// <param name="openSettings">Opens the plugin settings.</param>
         /// <param name="findCover">Finds the cover file of a game by its title.</param>
-        public GsNativeDashboardView(IGsHubClient hub, Func<string, FrameworkElement> createWebTab, Action syncLibrary, Action openSettings, Func<string, string?>? findCover = null) {
+        /// <param name="localGames">Plays, installs and shows games in Playnite.</param>
+        public GsNativeDashboardView(IGsHubClient hub, Func<string, FrameworkElement> createWebTab, Action syncLibrary, Action openSettings, Func<string, string?>? findCover = null, GsLocalGames? localGames = null) {
             InitializeComponent();
             SizeChanged += View_SizeChanged;
             AddHandler(HubRequestArgs.Event, new RoutedEventHandler((_, e) => Request(((HubRequestArgs)e).Action)));
@@ -59,6 +61,7 @@ namespace GsPlugin.View {
             _syncLibrary = syncLibrary;
             _openSettings = openSettings;
             _findCover = findCover;
+            _localGames = localGames;
             _webCovers = new GsWebCovers(hub);
             IsOnScreen = () => IsVisible;
             _searchDelay.Tick += (_, _) => Search();
@@ -205,6 +208,9 @@ namespace GsPlugin.View {
                     row.LocalCover = _findCover?.Invoke(row.Game);
                 }
 
+                // Not awaited, because the page is complete without them.
+                Observe(ShowLocalActionsAsync(content.Covers));
+
                 SearchPanel.Visibility = Visible(hasSearch && !content.HidesSearch);
                 SearchLabel.Text = content.SearchLabel ?? Loc.hub_search_hint();
                 ShowPager(content);
@@ -226,6 +232,27 @@ namespace GsPlugin.View {
             if (content != null) {
                 // Not awaited, because the page is complete without them.
                 Observe(_webCovers.ShowAsync(content.Covers, load.Token));
+            }
+        }
+
+        /// <summary>Adds what the user can do with each game in Playnite, once it is known.</summary>
+        private async Task ShowLocalActionsAsync(IEnumerable<HubRow> rows) {
+            if (_localGames is not { } localGames) {
+                return;
+            }
+
+            var games = rows.Where(r => r.LocalGameId != null).ToList();
+            void Show() => games.ForEach(r => r.ShowLocalActions(localGames.ActionsFor(r.LocalGameId!.Value)));
+            if (games.Count == 0) {
+                return;
+            }
+
+            // The answer can be there at once, so ask before showing what is known.
+            var refresh = localGames.RefreshAsync();
+            Show();
+            if (!refresh.IsCompleted) {
+                await refresh;
+                Show();
             }
         }
 
@@ -327,7 +354,7 @@ namespace GsPlugin.View {
 
         internal ContextMenu CoverMenu(HubRow row) {
             var menu = new ContextMenu();
-            foreach (var action in row.Actions ?? []) {
+            foreach (var action in row.AllActions) {
                 var item = new MenuItem { Header = action.Label };
                 item.Click += (_, _) => Request(action);
                 menu.Items.Add(item);
@@ -365,6 +392,7 @@ namespace GsPlugin.View {
                 await row.ToggleAsync(_findCover, load?.Token ?? default);
                 if (isNew) {
                     Observe(_webCovers.ShowAsync(row.Children, load?.Token ?? default));
+                    Observe(ShowLocalActionsAsync(row.Children));
                 }
             }
             catch (OperationCanceledException) when (load?.IsCancellationRequested == true) {

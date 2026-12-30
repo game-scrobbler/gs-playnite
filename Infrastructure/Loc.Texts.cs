@@ -56,6 +56,17 @@ namespace GsPlugin.Infrastructure {
         public static string hub_filter_layout() => Text("HubFilterLayout");
         public static string hub_layout_covers() => Text("HubLayoutCovers");
         public static string hub_open_game() => Text("HubOpenGame");
+        public static string hub_local_play() => Text("HubLocalPlay");
+        public static string hub_local_play_from(object store) => Text("HubLocalPlayFrom", store);
+        public static string hub_local_install() => Text("HubLocalInstall");
+        public static string hub_local_install_from(object store) => Text("HubLocalInstallFrom", store);
+        public static string hub_local_show() => Text("HubLocalShow");
+        public static string hub_local_shown() => Text("HubLocalShown");
+        public static string hub_local_hidden() => Text("HubLocalHidden");
+        public static string hub_local_starting(object game) => Text("HubLocalStarting", game);
+        public static string hub_local_installing(object game) => Text("HubLocalInstalling", game);
+        public static string hub_local_busy() => Text("HubLocalBusy");
+        public static string hub_local_changed() => Text("HubLocalChanged");
         public static string hub_filter_rarity() => Text("HubFilterRarity");
         public static string hub_filter_period() => Text("HubFilterPeriod");
         public static string hub_filter_mood() => Text("HubFilterMood");

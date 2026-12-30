@@ -400,12 +400,37 @@ namespace GsPlugin.View {
         /// <summary>Shown under a cover instead of <see cref="Value"/>.</summary>
         public string? Caption { get; init; }
         public string? CoverCaption => Caption ?? Value;
-        public bool HasActions => Actions is { Count: > 0 };
+
+        /// <summary>The game this is about, when nothing here opens its page.</summary>
+        public long? GameId { get; init; }
+
+        /// <summary>The game to look for in Playnite. Null for a row that only mentions one.</summary>
+        public long? LocalGameId => IsGame ? GameId ?? Open?.GameId ?? Actions?.Select(a => a.GameId).FirstOrDefault(i => i != null) : null;
+
+        /// <summary>What the user can do with the game in Playnite.</summary>
+        public IReadOnlyList<HubAction> LocalActions { get; private set; } = [];
+
+        /// <summary>Call on the UI thread. The row can already be on screen.</summary>
+        internal void ShowLocalActions(IReadOnlyList<HubAction> actions) {
+            if (actions.Count == 0 && LocalActions.Count == 0) {
+                return;
+            }
+
+            LocalActions = actions;
+            foreach (var name in new[] { nameof(HasActions), nameof(HasMenu), nameof(LowerActions), nameof(HeroActions) }) {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            }
+        }
+
+        public IReadOnlyList<HubAction> AllActions => [.. LocalActions, .. Actions ?? []];
+        public bool HasActions => AllActions.Count > 0;
 
         /// <summary>Beside the text, or below it where they would leave no room for it.</summary>
-        public IReadOnlyList<HubAction>? SideActions => IsCard || HasMenu ? null : Actions;
-        public bool HasMenu => !IsCard && Actions?.Count > MaxSideActions;
-        public IReadOnlyList<HubAction>? LowerActions => IsCard ? Actions : null;
+        public IReadOnlyList<HubAction>? SideActions => IsCard || Actions?.Count > MaxSideActions ? null : Actions;
+
+        /// <summary>A list has a row for every session or achievement, so what Playnite can do stays in the menu.</summary>
+        public bool HasMenu => !IsCard && (LocalActions.Count > 0 || Actions?.Count > MaxSideActions);
+        public IReadOnlyList<HubAction>? LowerActions => IsCard ? AllActions : null;
         public bool IsCard { get; internal set; }
 
         /// <summary>More about the game, for the tooltip.</summary>
@@ -417,7 +442,9 @@ namespace GsPlugin.View {
         public string CoverTooltip => string.Join("\n", new[] { Title, About, Detail, Value }.Where(t => !string.IsNullOrEmpty(t)));
 
         /// <summary>A banner has no link of its own, so opening it becomes a button.</summary>
-        public IEnumerable<HubAction> HeroActions => Open == null ? Actions ?? [] : (Actions ?? []).Prepend(Open with { Label = Loc.hub_open_game(), IsPrimary = true });
+        public IEnumerable<HubAction> HeroActions => Open == null
+            ? AllActions
+            : [.. LocalActions, Open with { Label = Loc.hub_open_game(), IsPrimary = !LocalActions.Any(a => a.IsPrimary) }, .. Actions ?? []];
 
         internal static bool IsWebImage(string? url) =>
             Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;

@@ -423,7 +423,7 @@
                         <TextBlock Text="{Binding Detail, Mode=OneTime}" Style="{StaticResource Muted}" Margin="0,2,0,0"
                                    Visibility="{Binding Detail, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
                         <ItemsControl x:Name="Marks" Margin="0,6,0,-4" ItemsSource="{Binding Badges, Mode=OneTime}" ItemTemplate="{StaticResource BadgeTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"/>
-                        <ItemsControl x:Name="Lower" Margin="0,10,0,-8" ItemsSource="{Binding LowerActions, Mode=OneTime}" ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"
+                        <ItemsControl x:Name="Lower" Margin="0,10,0,-8" ItemsSource="{Binding LowerActions, Mode=OneWay}" ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"
                                       Visibility="{Binding IsCard, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
                             <ItemsControl.ItemContainerStyle>
                                 <Style TargetType="ContentPresenter">
@@ -450,10 +450,12 @@
                                 Visibility="{Binding HasValueHue, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
                         <TextBlock Style="{StaticResource Body}" FontSize="13" VerticalAlignment="Center" Text="{Binding Value, Mode=OneTime}"/>
                     </StackPanel>
-                    <ItemsControl Grid.Column="3" Margin="16,0,-8,0" VerticalAlignment="Center" ItemsSource="{Binding SideActions, Mode=OneTime}" Focusable="False"
-                                  ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource HorizontalPanel}"/>
-                    <Button Grid.Column="3" Style="{StaticResource IconButton}" Margin="8,0,-8,0" VerticalAlignment="Center" Content="&#xE712;" ToolTip="{DynamicResource LOCGsPluginHubLibraryOptions}" Click="CoverMenu_Click"
-                            Visibility="{Binding HasMenu, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal">
+                        <ItemsControl Margin="16,0,-8,0" VerticalAlignment="Center" ItemsSource="{Binding SideActions, Mode=OneTime}" Focusable="False"
+                                      ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource HorizontalPanel}"/>
+                        <Button Style="{StaticResource IconButton}" Margin="8,0,-8,0" VerticalAlignment="Center" Content="&#xE712;" ToolTip="{DynamicResource LOCGsPluginHubLibraryOptions}" Click="CoverMenu_Click"
+                                Visibility="{Binding HasMenu, Mode=OneWay, Converter={StaticResource BoolToVisibility}}"/>
+                    </StackPanel>
                     <Button x:Name="Toggle" Grid.Column="4" Style="{StaticResource IconButton}" FontSize="11" Margin="8,0,-6,0" VerticalAlignment="Center" Content="&#xE70D;" ToolTip="{DynamicResource LOCGsPluginHubShowMore}" Click="Expand_Click"
                             Visibility="{Binding CanExpand, Mode=OneTime, Converter={StaticResource BoolToVisibility}}"/>
                 </Grid>
@@ -522,7 +524,7 @@
                                                 Visibility="{Binding IsFavorite, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
                                             <TextBlock Style="{StaticResource Icon}" FontSize="11" Text="&#xE735;" Foreground="{DynamicResource GlyphBrush}"/>
                                         </Border>
-                                        <Border x:Name="Menu" DockPanel.Dock="Right" VerticalAlignment="Top" Opacity="0" Visibility="{Binding HasActions, Mode=OneTime, Converter={StaticResource BoolToVisibility}}">
+                                        <Border x:Name="Menu" DockPanel.Dock="Right" VerticalAlignment="Top" Opacity="0" Visibility="{Binding HasActions, Mode=OneWay, Converter={StaticResource BoolToVisibility}}">
                                             <Button Click="CoverMenu_Click" MinWidth="0" MinHeight="0" Focusable="False" ToolTip="{DynamicResource LOCGsPluginHubLibraryOptions}">
                                                 <Button.Template>
                                                     <ControlTemplate TargetType="Button">
@@ -607,7 +609,7 @@
                             <TextBlock Text="{Binding Detail, Mode=OneTime}" Style="{StaticResource Body}" Opacity="0.8"
                                        Visibility="{Binding Detail, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
                             <ItemsControl Margin="0,8,0,-6" ItemsSource="{Binding Badges, Mode=OneTime}" ItemTemplate="{StaticResource BadgeTemplate}" ItemsPanel="{StaticResource WrappingPanel}" Focusable="False"/>
-                            <ItemsControl Margin="0,14,0,0" ItemsSource="{Binding HeroActions, Mode=OneTime}" Focusable="False"
+                            <ItemsControl Margin="0,14,0,0" ItemsSource="{Binding HeroActions, Mode=OneWay}" Focusable="False"
                                           ItemTemplate="{StaticResource ActionTemplate}" ItemsPanel="{StaticResource WrappingPanel}"/>
                         </StackPanel>
                     </DockPanel>

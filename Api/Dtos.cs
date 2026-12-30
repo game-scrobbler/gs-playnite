@@ -505,4 +505,20 @@ namespace GsPlugin.Api {
         public GameDataDto game { get; set; }
         public string reason { get; set; }
     }
+
+    /// <summary>Response for GET /api/playnite/v2/game-ids. Games the server does not know are left out.</summary>
+    public class GameIdsRes {
+        public bool success { get; set; }
+        public List<GameIdDto> games { get; set; }
+    }
+
+    /// <summary>
+    /// One local game. <c>game_id</c> is the exact edition and <c>canonical_game_id</c> the game all
+    /// its editions belong to. Several local games can share either one.
+    /// </summary>
+    public class GameIdDto {
+        public string playnite_id { get; set; }
+        public long game_id { get; set; }
+        public long canonical_game_id { get; set; }
+    }
 }
