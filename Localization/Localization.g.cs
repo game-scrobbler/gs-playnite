@@ -294,6 +294,13 @@ public static partial class Loc
         return GetString("disable_posthog_label");
     }
     /// <summary>
+    /// Sync achievements
+    /// </summary>
+    public static string sync_achievements_label()
+    {
+        return GetString("sync_achievements_label");
+    }
+    /// <summary>
     /// Disable game activity tracking (Scrobbling)
     /// </summary>
     public static string disable_scrobbling_label()
@@ -523,6 +530,13 @@ public static partial class Loc
     public static string disable_posthog_tooltip()
     {
         return GetString("disable_posthog_tooltip");
+    }
+    /// <summary>
+    /// Sends the achievements Playnite has imported for your games. Your sessions and playtime sync either way.
+    /// </summary>
+    public static string sync_achievements_tooltip()
+    {
+        return GetString("sync_achievements_tooltip");
     }
     /// <summary>
     /// Prevents scrobbling of your game playing activity
@@ -1255,6 +1269,83 @@ public static partial class Loc
     public static string hub_open_game()
     {
         return GetString("hub_open_game");
+    }
+    /// <summary>
+    /// Play
+    /// </summary>
+    public static string hub_local_play()
+    {
+        return GetString("hub_local_play");
+    }
+    /// <summary>
+    /// Play ({$store})
+    /// </summary>
+    public static string hub_local_play_from(object store)
+    {
+        return GetString("hub_local_play_from", ("store", store));
+    }
+    /// <summary>
+    /// Install
+    /// </summary>
+    public static string hub_local_install()
+    {
+        return GetString("hub_local_install");
+    }
+    /// <summary>
+    /// Install ({$store})
+    /// </summary>
+    public static string hub_local_install_from(object store)
+    {
+        return GetString("hub_local_install_from", ("store", store));
+    }
+    /// <summary>
+    /// Show in Playnite
+    /// </summary>
+    public static string hub_local_show()
+    {
+        return GetString("hub_local_show");
+    }
+    /// <summary>
+    /// Selected in your Playnite library.
+    /// </summary>
+    public static string hub_local_shown()
+    {
+        return GetString("hub_local_shown");
+    }
+    /// <summary>
+    /// A filter in Playnite hides this game.
+    /// </summary>
+    public static string hub_local_hidden()
+    {
+        return GetString("hub_local_hidden");
+    }
+    /// <summary>
+    /// Asked Playnite to start {$game}.
+    /// </summary>
+    public static string hub_local_starting(object game)
+    {
+        return GetString("hub_local_starting", ("game", game));
+    }
+    /// <summary>
+    /// Asked Playnite to install {$game}.
+    /// </summary>
+    public static string hub_local_installing(object game)
+    {
+        return GetString("hub_local_installing", ("game", game));
+    }
+    /// <summary>
+    /// This game is already running, or being installed or removed.
+    /// </summary>
+    public static string hub_local_busy()
+    {
+        return GetString("hub_local_busy");
+    }
+    /// <summary>
+    /// This game has changed in Playnite. Refresh the page and try again.
+    /// </summary>
+    public static string hub_local_changed()
+    {
+        return GetString("hub_local_changed");
     }
     /// <summary>
     /// Rarity
@@ -7305,7 +7396,7 @@ public static partial class Loc
         return GetString("hub_achievements_start");
     }
     /// <summary>
-    /// They come from the SuccessStory or Playnite Achievements add-on, or from a connected account such as Steam.
+    /// They come from the achievements Playnite has imported, or from a connected account such as Steam.
     /// </summary>
     public static string hub_achievements_start_hint()
     {
@@ -7685,6 +7776,10 @@ public static partial class LocId
     /// </summary>
     public const string disable_posthog_label = "disable_posthog_label";
     /// <summary>
+    /// Sync achievements
+    /// </summary>
+    public const string sync_achievements_label = "sync_achievements_label";
+    /// <summary>
     /// Disable game activity tracking (Scrobbling)
     /// </summary>
     public const string disable_scrobbling_label = "disable_scrobbling_label";
@@ -7816,6 +7911,10 @@ public static partial class LocId
     /// Prevents sending anonymous usage analytics to help improve the plugin
     /// </summary>
     public const string disable_posthog_tooltip = "disable_posthog_tooltip";
+    /// <summary>
+    /// Sends the achievements Playnite has imported for your games. Your sessions and playtime sync either way.
+    /// </summary>
+    public const string sync_achievements_tooltip = "sync_achievements_tooltip";
     /// <summary>
     /// Prevents scrobbling of your game playing activity
     /// </summary>
@@ -8239,6 +8338,50 @@ public static partial class LocId
     /// View game
     /// </summary>
     public const string hub_open_game = "hub_open_game";
+    /// <summary>
+    /// Play
+    /// </summary>
+    public const string hub_local_play = "hub_local_play";
+    /// <summary>
+    /// Play ({$store})
+    /// </summary>
+    public const string hub_local_play_from = "hub_local_play_from";
+    /// <summary>
+    /// Install
+    /// </summary>
+    public const string hub_local_install = "hub_local_install";
+    /// <summary>
+    /// Install ({$store})
+    /// </summary>
+    public const string hub_local_install_from = "hub_local_install_from";
+    /// <summary>
+    /// Show in Playnite
+    /// </summary>
+    public const string hub_local_show = "hub_local_show";
+    /// <summary>
+    /// Selected in your Playnite library.
+    /// </summary>
+    public const string hub_local_shown = "hub_local_shown";
+    /// <summary>
+    /// A filter in Playnite hides this game.
+    /// </summary>
+    public const string hub_local_hidden = "hub_local_hidden";
+    /// <summary>
+    /// Asked Playnite to start {$game}.
+    /// </summary>
+    public const string hub_local_starting = "hub_local_starting";
+    /// <summary>
+    /// Asked Playnite to install {$game}.
+    /// </summary>
+    public const string hub_local_installing = "hub_local_installing";
+    /// <summary>
+    /// This game is already running, or being installed or removed.
+    /// </summary>
+    public const string hub_local_busy = "hub_local_busy";
+    /// <summary>
+    /// This game has changed in Playnite. Refresh the page and try again.
+    /// </summary>
+    public const string hub_local_changed = "hub_local_changed";
     /// <summary>
     /// Rarity
     /// </summary>
@@ -11696,7 +11839,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_achievements_start = "hub_achievements_start";
     /// <summary>
-    /// They come from the SuccessStory or Playnite Achievements add-on, or from a connected account such as Steam.
+    /// They come from the achievements Playnite has imported, or from a connected account such as Steam.
     /// </summary>
     public const string hub_achievements_start_hint = "hub_achievements_start_hint";
     /// <summary>

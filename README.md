@@ -181,6 +181,8 @@ Playnite 11 can show either of two dashboards. Pick one under **Settings → The
 - **Native dashboard** (default): the same tabs drawn with Playnite's own controls, including game pages, lists, the universe map, chat history, sharing and account settings. All data comes from the Game Scrobbler server, so it needs an internet connection; game covers come from your Playnite library when it has them. Signing in to a gaming platform and turning your public page on open the website, and **Web version** shows the web page for any tab.
 - **Web dashboard**: the full Game Scrobbler hub. Needs an internet connection.
 
+From the native dashboard you can also play or install a game, or show it in your Playnite library: use the buttons on a game's page, or the menu on its cover.
+
 ## Theme Integration
 
 Playnite 11 has no custom theme elements, so the embeddable `GameScrobbler_Dashboard` control from the Playnite 10 plugin does not exist in this build. The dashboard is a Playnite 11 app view instead: it appears in the sidebar and opens from **Game Scrobbler → Open Dashboard**. If the user has opted out of data collection, it shows a native "tracking is off" panel with an Opt Back In action instead of the live dashboard.
@@ -203,9 +205,9 @@ Finer-grained integration is being scoped in [#74](https://github.com/game-scrob
 
 ## Achievement Sync
 
-> **Playnite 11:** not available yet. Achievement sync returns once SuccessStory and Playnite Achievements support Playnite 11. The rest of this section describes the Playnite 10 plugin.
+**Playnite 11** stores achievements itself, so no addon is needed. The plugin sends the achievements Playnite has imported for your games, shortly after Playnite imports them. Turn this off with `Sync achievements` in the plugin's `Privacy Controls` settings.
 
-GameScrobbler can aggregate achievement progress from multiple Playnite addons.
+On **Playnite 10**, GameScrobbler can aggregate achievement progress from multiple Playnite addons.
 
 Supported providers:
 

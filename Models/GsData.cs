@@ -108,10 +108,15 @@ namespace GsPlugin.Models {
         public string LastLibraryHash { get; set; } = null;
 
         // SHA-256 hex hash of the last achievement payload sent to the server.
-        // Achievement sync is not wired up on P11 yet, but the baseline is still cleared
-        // with the rest of the identity-bound state so re-enabling it cannot inherit a
-        // hash from a previous install identity.
+        // Cleared with the rest of the identity-bound state, so a new install identity cannot
+        // inherit it.
         public string LastAchievementHash { get; set; } = null;
+
+        // UTC time until which the server has asked us not to sync achievements.
+        public DateTime? AchievementSyncCooldownExpiresAt { get; set; } = null;
+
+        /// <summary>Whether to send the achievements Playnite has stored for synced games.</summary>
+        public bool SyncAchievements { get; set; } = true;
 
         // UTC time until which the server has asked us not to send library diffs.
         public DateTime? LibraryDiffSyncCooldownExpiresAt { get; set; } = null;
@@ -250,6 +255,7 @@ namespace GsPlugin.Models {
             LastSyncGameCount = null;
             SyncCooldownExpiresAt = null;
             LibraryDiffSyncCooldownExpiresAt = null;
+            AchievementSyncCooldownExpiresAt = null;
             LastIntegrationAccountsHash = null;
 
             if ((scope & IdentityClearScope.InstallToken) != 0) {

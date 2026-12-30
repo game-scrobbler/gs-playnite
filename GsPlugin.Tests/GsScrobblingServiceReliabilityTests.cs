@@ -370,12 +370,15 @@ namespace GsPlugin.Tests {
             }
         }
 
-        private sealed class FakeApi : IGsApiClient {
+        internal sealed class FakeApi : IGsApiClient {
             public Func<ScrobbleStartReq, Task<ScrobbleStartRes>> OnStart = _ => Task.FromResult(new ScrobbleStartRes { session_id = "session" });
             public Func<ScrobbleFinishReq, Task<ScrobbleFinishRes>> OnFinish = _ => Task.FromResult(new ScrobbleFinishRes());
             public List<ScrobbleFinishReq> Finishes = new List<ScrobbleFinishReq>();
             public int AchievementUploads;
             public AchievementsDiffSyncReq AchievementDiff;
+            public List<GameAchievementsDto> AchievementItems = new List<GameAchievementsDto>();
+            public List<GameSyncDto> LibraryItems = new List<GameSyncDto>();
+            public AsyncQueuedResponse AchievementDiffResponse;
             public string QueueId = "job";
             public string QueueStatus = "completed";
             public Func<Task<QueueStatusRes>> OnQueueStatus;
@@ -385,13 +388,13 @@ namespace GsPlugin.Tests {
             public Task<AsyncQueuedResponse> SyncLibraryFull(LibraryFullSyncReq req) => throw new NotSupportedException();
             public Task<AsyncQueuedResponse> SyncLibraryDiff(LibraryDiffSyncReq req) => Task.FromResult(Queued());
             public Task<V4SyncBeginRes> SyncLibraryFullBegin(LibraryV4FullSyncBeginReq req) => Task.FromResult(new V4SyncBeginRes { success = true, status = "started", sync_id = "sync", max_chunk_items = 500 });
-            public Task<V4SyncChunkRes> SyncLibraryFullChunk(LibraryV4ChunkReq req) => Task.FromResult(new V4SyncChunkRes { success = true, status = "accepted", sync_id = "sync", chunk_index = req.chunk_index });
+            public Task<V4SyncChunkRes> SyncLibraryFullChunk(LibraryV4ChunkReq req) { LibraryItems.AddRange(req.items); return Task.FromResult(new V4SyncChunkRes { success = true, status = "accepted", sync_id = "sync", chunk_index = req.chunk_index }); }
             public Task<AsyncQueuedResponse> SyncLibraryFullCommit(LibraryV4CommitReq req) => Task.FromResult(Queued());
             public Task SyncLibraryFullAbort(string syncId) => Task.CompletedTask;
             public Task<AsyncQueuedResponse> SyncAchievementsFull(AchievementsFullSyncReq req) => throw new NotSupportedException();
-            public Task<AsyncQueuedResponse> SyncAchievementsDiff(AchievementsDiffSyncReq req) { AchievementUploads++; AchievementDiff = req; return Task.FromResult(Queued()); }
+            public Task<AsyncQueuedResponse> SyncAchievementsDiff(AchievementsDiffSyncReq req) { AchievementUploads++; AchievementDiff = req; return Task.FromResult(AchievementDiffResponse ?? Queued()); }
             public Task<V4SyncBeginRes> SyncAchievementsFullBegin(AchievementsV4FullSyncBeginReq req) { AchievementUploads++; return Task.FromResult(new V4SyncBeginRes { success = true, status = "started", sync_id = "sync", max_chunk_items = 500 }); }
-            public Task<V4SyncChunkRes> SyncAchievementsFullChunk(AchievementsV4ChunkReq req) => Task.FromResult(new V4SyncChunkRes { success = true, status = "accepted", sync_id = "sync", chunk_index = req.chunk_index });
+            public Task<V4SyncChunkRes> SyncAchievementsFullChunk(AchievementsV4ChunkReq req) { AchievementItems.AddRange(req.items); return Task.FromResult(new V4SyncChunkRes { success = true, status = "accepted", sync_id = "sync", chunk_index = req.chunk_index }); }
             public Task<AsyncQueuedResponse> SyncAchievementsFullCommit(AchievementsV4CommitReq req) => Task.FromResult(Queued());
             public Task SyncAchievementsFullAbort(string syncId) => Task.CompletedTask;
             public Task<QueueStatusRes> GetQueueStatus(string queueId) => OnQueueStatus != null
@@ -406,6 +409,7 @@ namespace GsPlugin.Tests {
             public Task<RegisterInstallTokenRes> RegisterInstallToken(string installId) => throw new NotSupportedException();
             public Task<string> GetDashboardToken() => throw new NotSupportedException();
             public Task<PlayniteNotificationsRes> GetNotifications() => throw new NotSupportedException();
+            public Task<GameIdsRes> GetGameIds() => Task.FromResult<GameIdsRes>(null);
             public Task<GameDataRes> GetGameData(string playniteGameId) => throw new NotSupportedException();
         }
     }

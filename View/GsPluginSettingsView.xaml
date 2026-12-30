@@ -529,6 +529,11 @@
                               ToolTip="{loc:LocalizedString disable_posthog_tooltip}"
                               IsChecked="{Binding Settings.DisablePostHog, Mode=TwoWay}"/>
 
+                    <CheckBox Style="{StaticResource CheckBoxStyle}"
+                              Content="{loc:LocalizedString sync_achievements_label}"
+                              ToolTip="{loc:LocalizedString sync_achievements_tooltip}"
+                              IsChecked="{Binding Settings.SyncAchievements, Mode=TwoWay}"/>
+
                     <CheckBox x:Name="DisableScrobblingCheckBox"
                               Style="{StaticResource CheckBoxStyle}"
                               Content="{loc:LocalizedString disable_scrobbling_label}"

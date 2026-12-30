@@ -37,6 +37,7 @@ GsPlugin.cs              — Entry point (namespace: GsPlugin); extends Plugin (
 │
 ├── Services/            — namespace: GsPlugin.Services
 │   ├── GsScrobblingService.cs       — Game session tracking and library sync
+│   ├── GsAchievementReader.cs — Reads the achievements Playnite 11 stores in its library
 │   ├── GsAllowedPlugins.cs          — Library-source allowlist (ids + source aliases)
 │   ├── GsAccountLinkingService.cs   — Account linking operations
 │   ├── GsNotificationService.cs      — Server notification fetch and display
@@ -87,7 +88,11 @@ GsPlugin.cs              — Entry point (namespace: GsPlugin); extends Plugin (
 │   ├── GsHubUniverse.cs, GsHubUniverseView.cs — Universe map layout and its interactive view (P11)
 │   ├── GsHubLayout.cs                — Column grid and cover shape for those pages (P11)
 │   ├── GsPlatformIcons.cs           # Platform logos as vector shapes (Simple Icons, Font Awesome)
-│   ├── GsLocalCovers.cs              — Covers Playnite already has on disk, by game title (P11)
+│   ├── GsLocalCovers.cs              — Covers Playnite already has on disk, by Playnite ID or title (P11)
+│   ├── GsLocalGames.cs               — Play, install and show a dashboard game in Playnite, found by Playnite ID
+│   ├── GsPlaynite.cs                 — The Playnite calls for GsLocalGames (P11)
+│   ├── GsWebCovers.cs                — The server's covers for games that have none otherwise (P11)
+│   ├── GsWebImages.cs                — Loads web images off the UI thread (P11)
 │   ├── GsHubShellPages.cs            — Quick search, notifications and unseen results (partial GsHubPages)
 │   ├── GsNativeDashboardView.Shell.cs, .Chat.cs — What surrounds the pages, and the chat (partial view, P11)
 │   ├── GsHubShell.cs                 — Clipboard, browser and file dialogs, replaceable in tests (P11)
@@ -170,7 +175,7 @@ GsPlugin (entry point, IDisposable)
 - Pending scrobble flush is fire-and-forget so library sync starts immediately; the periodic timer catches remaining items.
 - First-run detection: when `LastSyncAt` is null and `InstallToken` is empty, progress notifications guide the user through initial setup.
 - `startup_completed` PostHog event captures elapsed time and sync result for startup performance tracking.
-- Achievement sync (`SyncAchievementsWithDiffAsync`) has been removed from the startup flow; it will be re-added once SuccessStory and Playnite Achievements release P11-compatible versions.
+- The startup sync covers the library and then achievements, see **Achievements**.
 
 ### Allowed Library Sources
 - `GsAllowedPlugins.IsAllowed(Game)` is the single predicate for deciding whether a Playnite game can sync, scrobble, contribute achievement counts, or get a theme presenter. Never test `AllowedPluginIds` directly.
@@ -179,7 +184,8 @@ GsPlugin (entry point, IDisposable)
 - Keep DTOs source-aware: send the raw `plugin_id` (`g.LibraryId`) plus the resolved `source_name`. Until the allowlist contains P11 ids, a library whose source name is not a recognized alias cannot sync.
 
 ### Sidebar Dashboard
-- **Two dashboards, chosen in settings** (`UseNativeDashboard`, default true = native): the web hub (`MySidebarView`) and `GsNativeDashboardView`, a WPF version of the same tabs. It must show server data, never figures computed from the local library. Game covers are the one exception: `GsLocalCovers` finds the file Playnite already has by title, and `HubRow` downloads the page's own image link only without one. Do not add a request just to look up covers. The choice stays on the machine; it is not in the dashboard token context.
+- **Two dashboards, chosen in settings** (`UseNativeDashboard`, default true = native): the web hub (`MySidebarView`) and `GsNativeDashboardView`, a WPF version of the same tabs. It must show server data, never figures computed from the local library. Game covers are the one exception: `GsLocalCovers` finds the file Playnite already has by Playnite ID (from `GsLocalGames`, so without a request of its own) and else by title, `HubRow` downloads the page's own image link only without one, and `GsWebCovers` asks the server for what is still missing, with one request after a page is shown, and one when a row is expanded, because its rows are only read then. Do not add cover requests to single pages. Load every web image with `GsWebImages`: a `BitmapImage` with a web address looks up the server's name on the UI thread, and a slow lookup freezes Playnite. The choice stays on the machine; it is not in the dashboard token context.
+- **Playing, installing and showing a game from the native dashboard** goes through `GsLocalGames`. `GET /v2/game-ids` says which Playnite entries a server game is; never match by title here, because it would start the wrong game. The page does not wait for the answer: `HubRow.ShowLocalActions` adds the actions to rows already on screen, so their bindings are `OneWay`. The entry is looked up again on every click, and nothing starts while any entry of the game is running. Without the endpoint the dashboard just has no such buttons. `GsPlaynite` holds every Playnite call, and `GsLocalGames` is the same on `main`. The library view's ID (`Playnite.library`) comes from alpha 11.0.11.0's own code, so check it after an SDK update.
 - **Native hub session** (`Api/GsHubClient.cs`): kept in memory only, tied to the install ID, identity generation and linked user, and renewed once when it expires. A change is only sent when the session's account is known. Nothing is sent while `IsTrackingPaused`. `GsHubPages` reads every response field as optional.
 - **This repository is public.** Client code, comments, docs, commits and PR text name only features that are already released to users, and never describe how the server works inside. Anything unreleased stays in the web dashboard, where the server decides who sees it.
 - **Native AI pages** start their first generation by themselves, like the web hub: only when the read succeeded with nothing stored, the user has given AI consent and the page is on screen (`HubContent.FirstRun`, started in `ShowPageAsync`). Generating costs money, so it happens at most once per page, platform, language and account while the dashboard is open, even after a failure, and never replaces a stored result. Such a run sends `automatic: true`, and the server may answer `needsClick` instead of starting it: the page then shows its button, without an error. A clicked run never sends it. Everything else needs a click, and Chat never starts by itself. A generation runs beside the pages (`GsNativeDashboardView.Generation.cs`): it blocks no other action, survives leaving its page, and stops on dispose, an account change or a pause.
@@ -207,25 +213,16 @@ GsPlugin (entry point, IDisposable)
 - `SidebarItemPopup` caches its menu by default; `CacheMenuItems = false` keeps "Sync" from outliving an opt-out.
 - "Sync Library Now" queues a `GsLibrarySyncOperation` (`BackgroundOperation`). `StartAsync` must return once the work has started, Playnite does no error handling for the work, and `StopAsync` waits for the upload because it cannot be recalled. Automatic syncs do not use it.
 
-### Achievements (removed on this branch)
-SuccessStory and Playnite Achievements have not shipped P11-compatible versions, so there is no
-way to read achievement data on Playnite 11. The provider implementations, the aggregator and the
-`IAchievementProvider` interface are all deleted here; do not reintroduce them speculatively.
+### Achievements
+Playnite 11 stores achievements itself (`Library.GameAchievements`), filled by whichever library plugin supports them. No addon is involved, so the Playnite 10 provider classes and aggregator have no counterpart here.
 
-What deliberately stays, so re-wiring is a small change rather than a re-port:
-- `IGsApiClient`/`GsApiClient` keep every achievement endpoint (`SyncAchievementsFull`/`Diff` and the
-  v4 `SyncAchievementsFullBegin`/`Chunk`/`Commit`/`Abort` pair).
-- `GsSyncHashIndex` keeps its achievement half (`ReplaceAchievementIndex`, `ApplyAchievementDiff`,
-  `HasAchievementsBaseline`), including the legacy-snapshot migration, and `GsData.LastAchievementHash`
-  is still cleared with the rest of the identity-bound state.
-- `GsHashUtils.ComputeAchievementHash` and the achievement fingerprint recipes are untouched.
-- `GameSyncDto.achievement_count_unlocked` / `_total` are still sent, always null. They are part of
-  the library hash recipe, so dropping them would change every library digest; leaving them
-  null serializes as empty and keeps the digest identical to what the server recomputes.
-
-`GsScrobblingService` has no `SyncAchievementsFullAsync`/`SyncAchievementsDiffAsync`, and the startup
-flow and settings UI have no achievement step or toggle. The dashboard-token context still carries
-`sync_achievements`, hard-coded false, to keep that payload shape stable.
+- `GsAchievementReader.ReadAll()` is the only reader. Playnite does not cache this collection: one enumeration loads all of it from SQLite, so read it once per sync and never per game. `null` means the read failed and must never be treated as "no achievements", which would delete them on the server.
+- Unlocked means `UnlockDate` has a value (Playnite's own UI uses the same rule). `Rarity` is a percentage and 0 means unknown, sent as null. Entries sharing a name within a game are merged, because the server identifies achievements by name.
+- `GsScrobblingService.SyncAchievementsAsync` picks the full or the diff upload. `GsPlugin.SyncLibraryAndAchievementsAsync` is its only caller, and every trigger goes through it: library first, then achievements, one run at a time. The server drops achievements of games it does not have, so nothing may send them before the library upload is processed. A library job that outlasts the poll is checked again first; until it is done the result is `Deferred`.
+- A run that is `Deferred`, or asked for while another is running, sets `_syncOwed`, and the five-minute timer repeats it.
+- Playnite imports achievements in an operation that starts *after* `OnLibraryUpdateFinishedAsync`, and again after a game exits. `OnGameAchievementCollectionChange` therefore schedules a sync once changes have stopped for 30 seconds. Do not rely on the library callback for new unlocks.
+- The library payload carries the unlocked and total counts, which are part of the library hash. They are null for games without achievements, when the setting is off and when the read failed.
+- The `SyncAchievements` setting (default on) turns all of this off and is passed on in the dashboard-token context.
 
 ### Settings UI & Localization
 - All user-facing strings use Project Fluent (`.ftl`) localization via `Loc.*()` typed methods generated into `Localization/Localization.g.cs`.
@@ -245,12 +242,12 @@ flow and settings UI have no achievement step or toggle. The dashboard-token con
 
 ### Test Project
 - **GsPlugin.Tests/** — xUnit test project (SDK-style .csproj, `net10.0-windows` — must match the main project's TFM because it references it)
-- Test classes: `AccountLinkingConcurrencyTests`, `AccountLinkingResponseTests`, `CultureInvarianceTests`, `ExpectedLinkingRejectionTests`, `GsAllowedPluginsTests`, `GsApiClientHttpTests`, `GsApiClientValidationTests`, `GsAtomicFileRetryTests`, `GsCircuitBreakerTests`, `GsDataManagerTests`, `GsDataRecoveryTests`, `GsDashboardTests`, `GsDataTests`, `GsFlushAndPairingTests`, `GsGameDataPresenterTests`, `GsHubClientTests`, `GsMetadataHashTests`, `GsNativeUiTests`, `GsOptBackInTests`, `GsPendingScrobbleStateTests`, `GsPluginSettingsViewModelTests`, `GsScrobblingServiceHashTests`, `GsScrobblingServiceReliabilityTests`, `GsSelfContainedFinishTests`, `GsSyncHashIndexTests`, `GsTelemetryTests`, `GsTimeTests`, `GsV4ChunkedSyncClientTests`, `HashContractTests`, `LinkingResultTests`, `LocalizationKeyParityTests`, `TranslatedTextTests`, `ScrobbleStartFailureTests`, `ValidateTokenTests`. Class names, not file names: `GsSyncHashIndexTests.cs` holds both `GsSyncHashIndexTests` (migration, fingerprint, clearing) and `GsV4ChunkedSyncClientTests` (the v4 begin/chunk/commit/abort driver and its failure rendering), and `AccountLinkingResponseTests.cs` holds both `AccountLinkingResponseTests` and `ExpectedLinkingRejectionTests`. main's achievement-provider and assembly-resolve test classes do not exist here.
+- Test classes: `AccountLinkingConcurrencyTests`, `AccountLinkingResponseTests`, `CultureInvarianceTests`, `ExpectedLinkingRejectionTests`, `GsAchievementSyncTests`, `GsAllowedPluginsTests`, `GsApiClientHttpTests`, `GsApiClientValidationTests`, `GsAtomicFileRetryTests`, `GsCircuitBreakerTests`, `GsDataManagerTests`, `GsDataRecoveryTests`, `GsDashboardTests`, `GsDataTests`, `GsFlushAndPairingTests`, `GsGameDataPresenterTests`, `GsHubClientTests`, `GsMetadataHashTests`, `GsNativeUiTests`, `GsOptBackInTests`, `GsPendingScrobbleStateTests`, `GsPluginSettingsViewModelTests`, `GsScrobblingServiceHashTests`, `GsScrobblingServiceReliabilityTests`, `GsSelfContainedFinishTests`, `GsSyncHashIndexTests`, `GsTelemetryTests`, `GsTimeTests`, `GsV4ChunkedSyncClientTests`, `HashContractTests`, `LinkingResultTests`, `LocalizationKeyParityTests`, `TranslatedTextTests`, `ScrobbleStartFailureTests`, `ValidateTokenTests`. Class names, not file names: `GsSyncHashIndexTests.cs` holds both `GsSyncHashIndexTests` (migration, fingerprint, clearing) and `GsV4ChunkedSyncClientTests` (the v4 begin/chunk/commit/abort driver and its failure rendering), and `AccountLinkingResponseTests.cs` holds both `AccountLinkingResponseTests` and `ExpectedLinkingRejectionTests`. main's achievement-provider and assembly-resolve test classes do not exist here.
 - **Parallelization is already disabled** assembly-wide (`[assembly: CollectionBehavior(DisableTestParallelization = true)]` in `GsPlugin.Tests/AssemblyInfo.cs`), and the classes that mutate the static singletons additionally share the `StaticManagerTests` collection (`DisableParallelization = true`). Tests run sequentially, so a flake is not a race between collections.
 - A flake that lands on a *different, unrelated* test each full run, and passes when that test is run alone, is environmental rather than ordering: the suite's thousands of real disk writes mean any assertion about persisted state can lose a race with an antivirus or indexer scan. That was the cause of exactly this symptom on main, fixed by widening the `GsAtomicFile` retry budget. Do not chase it by relaxing assertions.
 - `Loc.*()` returns the Fluent message id when `Loc.Api` is null, which it always is in tests. A test of a method that returns localized text asserts the `LocId.*` it maps to (see `GsOptBackInTests.MessageFor_MapsEachOutcome`), not English.
 - `TempPluginDir` is the shared temp-directory fixture (`Create`, `CreateWithDataManager`, `CreateWithHashIndex`, `CreateWithDataManagerAndHashIndex`). Use it instead of hand-rolling `Path.GetTempPath()` setup so directories are always cleaned up. The factory variants exist because `GsDataManager` and `GsSyncHashIndex` are static singletons and several tests deliberately depend on ambient identity generation rather than re-initializing.
-- Achievement provider tests (`AchievementProviderTests`, `SuccessStoryFileReaderTests`, `PlayniteAchievementsSqliteTests`) and `GsAssemblyIdentityTests` do not exist on this branch: achievement sync and the AssemblyResolve shim are both removed for P11.
+- Achievement provider tests (`AchievementProviderTests`, `SuccessStoryFileReaderTests`, `PlayniteAchievementsSqliteTests`) and `GsAssemblyIdentityTests` do not exist on this branch: Playnite 11 has its own achievement storage (`GsAchievementSyncTests` covers it) and needs no AssemblyResolve shim.
 - `GsDataManagerTests` and `GsDataTests` include coverage for install-token persistence, `IdentityGeneration`, `RotateInstallId()`, `SetInstallTokenIfActive()`, `InstallIdForBody`, opt-out token clearing, and `RecordShownNotifications()`/`GetShownNotificationIds()` thread-safe notification state.
 - `InternalsVisibleTo` is declared via `<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">` in an `<ItemGroup>` in `GsPlugin.csproj` — **not** via `<PropertyGroup>` (which does not work for SDK-style projects).
 

@@ -70,12 +70,25 @@ namespace GsPlugin {
         /// when data is unavailable and so cannot stand in for this.
         /// </summary>
         private bool _dataUnavailable;
-        private int _librarySyncInFlight;
+        private int _syncInFlight;
+
+        /// <summary>
+        /// Set when a sync was asked for but not (fully) done: another one was running, or the
+        /// achievements had to wait. The five-minute timer then tries again.
+        /// </summary>
+        private volatile bool _syncOwed;
         private Timer _pendingFlushTimer;
 
         /// <summary>
-        /// Synchronizes _pendingFlushTimer creation (OnApplicationStarted, after several
-        /// awaits) with its disposal (Dispose()) so a shutdown racing startup can't leave
+        /// How long achievements must stay unchanged before they are synced. Playnite imports them
+        /// game by game after a library update, so this makes one sync out of many changes.
+        /// </summary>
+        private static readonly TimeSpan _achievementSyncDelay = TimeSpan.FromSeconds(30);
+        private Timer? _achievementSyncTimer;
+
+        /// <summary>
+        /// Synchronizes the creation of both timers (_pendingFlushTimer in startup, after several
+        /// awaits) with their disposal (Dispose()) so a shutdown racing startup can't leave
         /// an orphaned timer created after _disposed was already set.
         /// </summary>
         private readonly object _timerLock = new object();
@@ -154,7 +167,8 @@ namespace GsPlugin {
 
             // Initialize scrobbling service
             var integrationAccountReader = new GsIntegrationAccountReader(args.Api);
-            _scrobblingService = new GsScrobblingService(_apiClient, integrationAccountReader, args.Api.Library);
+            _scrobblingService = new GsScrobblingService(_apiClient, integrationAccountReader, args.Api.Library,
+                new GsAchievementReader(() => args.Api.Library.GameAchievements));
 
             // Initialize and register URI handler for automatic account linking
             _uriHandler = new GsUriHandler(args.Api, _linkingService);
@@ -261,6 +275,9 @@ namespace GsPlugin {
                             if (api == null || GsDataManager.IsTrackingPaused) return;
                             try {
                                 _ = api.FlushPendingScrobblesAsync().LogFaults("Periodic pending flush failed");
+                                if (_syncOwed) {
+                                    _ = SyncLibraryAndAchievementsAsync().LogFaults("Periodic sync retry failed");
+                                }
                             }
                             catch (ObjectDisposedException) {
                                 // Timer fired after Dispose() — safe to ignore
@@ -275,7 +292,7 @@ namespace GsPlugin {
                     return;
                 }
 
-                var startupSyncResult = await SyncLibraryWithDiffAsync();
+                var startupSyncResult = (await SyncLibraryAndAchievementsAsync()).library;
                 if (startupSyncResult == SyncLibraryResult.Cooldown) {
                     _logger.Info("Startup library sync skipped: sync cooldown is still active.");
                 }
@@ -360,7 +377,7 @@ namespace GsPlugin {
                 GsPostHog.Capture("library_synced", new Dictionary<string, object> {
                     { "game_count", PlayniteApi.Library.Games?.Count ?? 0 }
                 });
-                var librarySyncResult = await SyncLibraryWithDiffAsync();
+                var librarySyncResult = (await SyncLibraryAndAchievementsAsync()).library;
                 if (librarySyncResult == SyncLibraryResult.Cooldown) {
                     _logger.Info("Library updated sync skipped: sync cooldown is still active.");
                 }
@@ -376,11 +393,38 @@ namespace GsPlugin {
                 // AddedItems is declared non-nullable, but alpha 11.0.11.0 passes null for some
                 // changes: a Steam import threw here five times in a minute before this guard.
                 if (args.AddedItems?.Count > 0) {
-                    _ = SyncLibraryWithDiffAsync().LogFaults("Library sync after game add failed");
+                    _ = SyncLibraryAndAchievementsAsync().LogFaults("Library sync after game add failed");
                 }
 
                 await Task.CompletedTask;
             });
+        }
+
+        /// <summary>
+        /// Called when stored achievements change. Playnite imports them in an operation of its own
+        /// that starts after <see cref="OnLibraryUpdateFinishedAsync"/> and again after a game
+        /// exits, so the library callbacks alone would always miss the newest unlocks.
+        /// </summary>
+        public override async Task OnGameAchievementCollectionChange(DataCollectionChangeArgs<GameAchievement> args) {
+            if (_dataUnavailable) return;
+            await GuardedAsync("OnGameAchievementCollectionChange", () => {
+                if (GsDataManager.Data.SyncAchievements) ScheduleAchievementSync();
+                return Task.CompletedTask;
+            });
+        }
+
+        /// <summary>Syncs once achievements have stopped changing; each call restarts the wait.</summary>
+        private void ScheduleAchievementSync() {
+            lock (_timerLock) {
+                if (_disposed) return;
+                _achievementSyncTimer ??= new Timer(_ => {
+                    if (_disposed) return;
+
+                    // The library goes first because its games carry the achievement counts.
+                    _ = SyncLibraryAndAchievementsAsync().LogFaults("Sync after achievement change failed");
+                });
+                _achievementSyncTimer.Change(_achievementSyncDelay, Timeout.InfiniteTimeSpan);
+            }
         }
 
         public override ICollection<AppViewItemDescriptor>? GetAppViewItemDescriptors(GetAppViewItemDescriptorsArgs args) {
@@ -467,7 +511,10 @@ namespace GsPlugin {
         /// <summary>Queues a sync the user asked for as a Playnite background operation.</summary>
         private void QueueLibrarySync() {
             PlayniteApi.AddBackgroundOperation(new GsLibrarySyncOperation(
-                SyncLibraryWithDiffAsync,
+                async () => {
+                    var (library, achievements) = await SyncLibraryAndAchievementsAsync();
+                    return GsLibrarySyncOperation.Combine(library, achievements);
+                },
                 (message) => PlayniteApi.Notifications.Add(new NotificationMessage(
                     "gs-manual-sync", $"Game Scrobbler: {message}", NotificationSeverity.Info))));
         }
@@ -487,7 +534,8 @@ namespace GsPlugin {
                     (tab) => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings, tab, hidesSiteMenu: true),
                     QueueLibrarySync,
                     OpenSettings,
-                    new GsLocalCovers(() => PlayniteApi.Library.Games, PlayniteApi.Library.GetFullFilePath).Find),
+                    new GsLocalCovers(() => PlayniteApi.Library.Games, PlayniteApi.Library.GetFullFilePath).Find,
+                    new GsLocalGames(new GsPlaynite(PlayniteApi), GetGameIdsAsync)),
                 _ => new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings)
             };
         }
@@ -499,6 +547,11 @@ namespace GsPlugin {
         private async Task<string?> GetDashboardTokenAsync() {
             await EnsureInstallTokenReadyAsync();
             return await _apiClient.GetDashboardToken();
+        }
+
+        private async Task<GameIdsRes?> GetGameIdsAsync() {
+            await EnsureInstallTokenReadyAsync();
+            return await _apiClient.GetGameIds();
         }
 
         /// <summary>
@@ -628,25 +681,40 @@ namespace GsPlugin {
             }
         }
 
-        private async Task<SyncLibraryResult> SyncLibraryWithDiffAsync() {
-            if (GsDataManager.IsTrackingPaused) {
-                return SyncLibraryResult.Skipped;
+        /// <summary>
+        /// Syncs the library and then the achievements of its games. One run at a time covers both,
+        /// so no library upload can start while achievements are being read and sent.
+        /// </summary>
+        private async Task<(SyncLibraryResult library, SyncLibraryResult achievements)> SyncLibraryAndAchievementsAsync() {
+            var service = _scrobblingService;
+            if (service == null || GsDataManager.IsTrackingPaused) {
+                return (SyncLibraryResult.Skipped, SyncLibraryResult.Skipped);
             }
 
-            if (Interlocked.CompareExchange(ref _librarySyncInFlight, 1, 0) != 0) {
-                _logger.Info("Library sync already in flight — skipping.");
-                return SyncLibraryResult.Skipped;
+            if (Interlocked.CompareExchange(ref _syncInFlight, 1, 0) != 0) {
+                _logger.Info("Sync already in flight; trying again later.");
+                _syncOwed = true;
+                return (SyncLibraryResult.Skipped, SyncLibraryResult.Skipped);
             }
 
             try {
-                if (GsSyncHashIndex.HasLibraryBaseline) {
-                    return await _scrobblingService.SyncLibraryDiffAsync(PlayniteApi.Library.Games);
+                _syncOwed = false;
+                var games = PlayniteApi.Library.Games;
+                var library = GsSyncHashIndex.HasLibraryBaseline
+                    ? await service.SyncLibraryDiffAsync(games)
+                    : await service.SyncLibraryFullAsync(games);
+
+                // The server does not have the current games then, and would drop achievements.
+                if (library != SyncLibraryResult.Success && library != SyncLibraryResult.Skipped) {
+                    return (library, SyncLibraryResult.Skipped);
                 }
 
-                return await _scrobblingService.SyncLibraryFullAsync(PlayniteApi.Library.Games);
+                var achievements = await service.SyncAchievementsAsync(games);
+                if (achievements == SyncLibraryResult.Deferred) _syncOwed = true;
+                return (library, achievements);
             }
             finally {
-                Interlocked.Exchange(ref _librarySyncInFlight, 0);
+                Interlocked.Exchange(ref _syncInFlight, 0);
             }
         }
 
@@ -676,6 +744,8 @@ namespace GsPlugin {
                     try {
                         _pendingFlushTimer?.Dispose();
                         _pendingFlushTimer = null;
+                        _achievementSyncTimer?.Dispose();
+                        _achievementSyncTimer = null;
                     }
                     catch (Exception ex) {
                         _logger.Error(ex, "Error disposing flush timer");

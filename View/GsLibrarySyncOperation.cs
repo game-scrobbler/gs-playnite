@@ -40,6 +40,15 @@ namespace GsPlugin.View {
         /// </summary>
         public override Task StopAsync(StopArgs args) => _work;
 
+        /// <summary>
+        /// The one result to show for both halves of a sync: a failure of either, else success when
+        /// either sent something, else what the library reported.
+        /// </summary>
+        internal static SyncLibraryResult Combine(SyncLibraryResult library, SyncLibraryResult achievements) {
+            if (library is SyncLibraryResult.Error or SyncLibraryResult.Cooldown) return library;
+            return achievements is SyncLibraryResult.Error or SyncLibraryResult.Success ? achievements : library;
+        }
+
         internal static string DescribeResult(SyncLibraryResult result) {
             switch (result) {
                 case SyncLibraryResult.Success:
