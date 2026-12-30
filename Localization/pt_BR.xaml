@@ -275,6 +275,17 @@ Deseja trocar para uma conta diferente?</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterLayout">Layout</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">Capas</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">Ver jogo</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">Jogar</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">Jogar ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">Instalar</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">Instalar ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">Mostrar no Playnite</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">Selecionado na sua biblioteca do Playnite.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">Um filtro do Playnite oculta este jogo.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">Foi pedido ao Playnite para iniciar {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">Foi pedido ao Playnite para instalar {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">Este jogo já está em execução, ou está sendo instalado ou removido.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">Este jogo mudou no Playnite. Atualize a página e tente novamente.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">Raridade</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">Período</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">Humor</sys:String>

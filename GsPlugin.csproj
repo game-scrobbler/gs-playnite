@@ -240,6 +240,7 @@
     <Compile Include="View\GsHubShellPages.cs" />
     <Compile Include="View\GsHubSocialPage.cs" />
     <Compile Include="View\GsHubStatsPages.cs" />
+    <Compile Include="View\GsHubScene.cs" />
     <Compile Include="View\GsHubStory.cs" />
     <Compile Include="View\GsHubTimelinePage.cs" />
     <Compile Include="View\GsHubUniverse.cs" />
@@ -247,6 +248,8 @@
     <Compile Include="View\GsHubWrappedPage.cs" />
     <Compile Include="View\GsDashboardHost.cs" />
     <Compile Include="View\GsLocalCovers.cs" />
+    <Compile Include="View\GsLocalGames.cs" />
+    <Compile Include="View\GsPlaynite.cs" />
     <Compile Include="View\GsWebCovers.cs" />
     <Compile Include="View\GsPlatformIcons.cs" />
     <Compile Include="View\GsGameStats.cs" />

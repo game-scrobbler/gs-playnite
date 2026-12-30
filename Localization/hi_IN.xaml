@@ -275,6 +275,17 @@
     <sys:String x:Key="LOCGsPluginHubFilterLayout">लेआउट</sys:String>
     <sys:String x:Key="LOCGsPluginHubLayoutCovers">कवर</sys:String>
     <sys:String x:Key="LOCGsPluginHubOpenGame">गेम देखें</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlay">खेलें</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalPlayFrom">खेलें ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstall">इंस्टॉल करें</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstallFrom">इंस्टॉल करें ({0})</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShow">Playnite में दिखाएँ</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalShown">आपकी Playnite लाइब्रेरी में चुना गया।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalHidden">Playnite का एक फ़िल्टर इस गेम को छिपा रहा है।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalStarting">Playnite से {0} शुरू करने को कहा गया।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalInstalling">Playnite से {0} इंस्टॉल करने को कहा गया।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalBusy">यह गेम पहले से चल रहा है, या इंस्टॉल हो रहा है या हटाया जा रहा है।</sys:String>
+    <sys:String x:Key="LOCGsPluginHubLocalChanged">Playnite में यह गेम बदल गया है। पेज रीफ़्रेश करें और फिर से कोशिश करें।</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterRarity">दुर्लभता</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterPeriod">अवधि</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMood">मूड</sys:String>
