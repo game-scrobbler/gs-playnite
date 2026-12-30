@@ -1,0 +1,8 @@
+#!/bin/sh
+# Git hook wrapper that calls the PowerShell script for the pre-push checks.
+# Git passes the remote's name and URL as arguments and the refs on stdin.
+if command -v powershell.exe >/dev/null 2>&1; then
+    exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(dirname "$0")/pre-push.ps1" "$1" "$2"
+fi
+echo "The pre-push hook needs Windows PowerShell, skipping its checks."
+exit 0
