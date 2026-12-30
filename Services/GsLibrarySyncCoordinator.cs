@@ -88,6 +88,22 @@ namespace GsPlugin.Services {
             && IsLibrarySettled(null);
 
         /// <summary>
+        /// Syncs after an addon updated achievements. The library goes first because its games
+        /// carry the achievement counts.
+        /// </summary>
+        /// <param name="syncAchievements">Returns false when another achievement sync was running.</param>
+        /// <returns>False when another sync was running, so this one has to be repeated.</returns>
+        public async Task<bool> SyncChangedAchievementsAsync(Func<Task<bool>> syncAchievements) {
+            var result = await SyncLibraryAsync();
+            if (result == SyncLibraryResult.InFlight) {
+                return false;
+            }
+
+            // Otherwise the library sync failed or is unconfirmed, and its own retry covers achievements.
+            return !CanSyncAchievements(result) || await syncAchievements();
+        }
+
+        /// <summary>
         /// Called when an achievement scan starts. The returned check, made just before the upload,
         /// is true only if no library sync has started since, none is running, and no library
         /// upload is unconfirmed or still owed. A library sync that starts mid-scan can be adding

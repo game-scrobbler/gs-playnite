@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using GsPlugin.Infrastructure;
 
 namespace GsPlugin.Services {
     /// <summary>A provider that can tell cheaply whether its stored data changed.</summary>
@@ -20,40 +21,72 @@ namespace GsPlugin.Services {
     /// This compares stamps at an interval instead of using a FileSystemWatcher: reading the
     /// SQLite database touches its side files, so a watcher could be triggered by our own sync.
     /// </remarks>
-    internal sealed class GsAchievementChangeMonitor {
+    internal sealed class GsAchievementChangeMonitor : IDisposable {
         private readonly Func<string> _getStamp;
+        private readonly Func<bool> _isEnabled;
         private readonly Func<Task<bool>> _sync;
+        private readonly object _timerLock = new object();
+        private Timer _timer;
+        private bool _isDisposed;
         private string _syncedStamp;
         private string _lastStamp;
         private int _checking;
 
         /// <param name="getStamp">Reads the current stamp, see <see cref="IAchievementDataStamp"/>.</param>
+        /// <param name="isEnabled">Whether achievements may be synced now.</param>
         /// <param name="sync">Runs a sync. False means it could not run now and has to be repeated.</param>
-        public GsAchievementChangeMonitor(Func<string> getStamp, Func<Task<bool>> sync) {
+        public GsAchievementChangeMonitor(Func<string> getStamp, Func<bool> isEnabled, Func<Task<bool>> sync) {
             _getStamp = getStamp;
+            _isEnabled = isEnabled;
             _sync = sync;
         }
 
-        /// <summary>Takes the current data as known. Call it before the startup sync reads it.</summary>
-        public void Start() => _syncedStamp = _lastStamp = _getStamp();
+        /// <summary>
+        /// Takes the current data as known and checks it at this interval. Call it before the
+        /// startup sync reads the data.
+        /// </summary>
+        public void Start(TimeSpan interval) {
+            _syncedStamp = _lastStamp = _getStamp();
+            lock (_timerLock) {
+                if (!_isDisposed) {
+                    _timer = new Timer(_ => CheckAsync().LogFaults("Sync after achievement change failed"), null, interval, interval);
+                }
+            }
+        }
+
+        public void Dispose() {
+            lock (_timerLock) {
+                _isDisposed = true;
+                _timer?.Dispose();
+            }
+        }
 
         /// <summary>
         /// Syncs when the data differs from the last sync and has not changed since the previous
         /// check, so a refresh of many games leads to one sync at its end.
         /// </summary>
         public async Task CheckAsync() {
-            if (Interlocked.CompareExchange(ref _checking, 1, 0) != 0) return;
+            if (!_isEnabled() || Interlocked.CompareExchange(ref _checking, 1, 0) != 0) {
+                return;
+            }
+
             try {
                 var stamp = _getStamp();
-                if (stamp == null) return;
+                if (stamp == null) {
+                    return;
+                }
 
                 var isStable = stamp == _lastStamp;
                 _lastStamp = stamp;
-                if (!isStable || stamp == _syncedStamp) return;
+                if (!isStable || stamp == _syncedStamp) {
+                    return;
+                }
 
                 // The stamp was taken before the sync reads the data, so a write during the sync
                 // is seen as another change.
-                if (await _sync()) _syncedStamp = stamp;
+                if (await _sync()) {
+                    _syncedStamp = stamp;
+                }
             }
             finally {
                 Interlocked.Exchange(ref _checking, 0);

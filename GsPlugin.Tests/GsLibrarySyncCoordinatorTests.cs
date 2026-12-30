@@ -64,6 +64,25 @@ namespace GsPlugin.Tests {
             }
         }
 
+        [Theory]
+        [InlineData(SyncLibraryResult.Success, true, 1, true)]
+        [InlineData(SyncLibraryResult.Success, false, 1, false)] // Another achievement sync is running.
+        [InlineData(SyncLibraryResult.Cooldown, true, 1, true)]
+        [InlineData(SyncLibraryResult.Error, true, 0, true)] // The library's own retry covers achievements.
+        [InlineData(SyncLibraryResult.InFlight, true, 0, false)]
+        public async Task ChangedAchievements_SyncAfterTheLibrary(SyncLibraryResult library, bool canSync, int expectedSyncs, bool expected) {
+            using (TempPluginDir.CreateWithDataManager()) {
+                var syncs = 0;
+                var coordinator = new GsLibrarySyncCoordinator(() => Task.FromResult(library), () => Task.CompletedTask, _ => { });
+
+                Assert.Equal(expected, await coordinator.SyncChangedAchievementsAsync(() => {
+                    syncs++;
+                    return Task.FromResult(canSync);
+                }));
+                Assert.Equal(expectedSyncs, syncs);
+            }
+        }
+
         [Fact]
         public async Task RetryWaitsForLibraryConfirmationBeforeStartingAchievements() {
             using (TempPluginDir.CreateWithDataManager()) {

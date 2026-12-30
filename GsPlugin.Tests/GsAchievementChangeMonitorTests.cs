@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Data.SQLite;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Services;
 using Xunit;
@@ -10,13 +12,14 @@ namespace GsPlugin.Tests {
         private string _stamp = "a";
         private int _syncs;
         private bool _canSync = true;
+        private bool _isEnabled = true;
 
         private GsAchievementChangeMonitor Started() {
-            var monitor = new GsAchievementChangeMonitor(() => _stamp, () => {
+            var monitor = new GsAchievementChangeMonitor(() => _stamp, () => _isEnabled, () => {
                 _syncs++;
                 return Task.FromResult(_canSync);
             });
-            monitor.Start();
+            monitor.Start(Timeout.InfiniteTimeSpan);
             return monitor;
         }
 
@@ -63,6 +66,57 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task WhileTurnedOff_NothingSyncs_AndTheChangeIsKept() {
+            var monitor = Started();
+            _stamp = "b";
+            _isEnabled = false;
+            await monitor.CheckAsync();
+            await monitor.CheckAsync();
+            Assert.Equal(0, _syncs);
+
+            _isEnabled = true;
+            await monitor.CheckAsync();
+            await monitor.CheckAsync();
+            Assert.Equal(1, _syncs);
+        }
+
+        [Fact]
+        public async Task ChecksAtTheIntervalUntilDisposed() {
+            var checks = 0;
+            using (var threeChecks = new CountdownEvent(3)) {
+                var monitor = new GsAchievementChangeMonitor(() => {
+                    if (Interlocked.Increment(ref checks) <= 3) {
+                        threeChecks.Signal();
+                    }
+                    return "a";
+                }, () => true, () => Task.FromResult(true));
+                monitor.Start(TimeSpan.FromMilliseconds(10));
+                Assert.True(threeChecks.Wait(TimeSpan.FromSeconds(30)));
+
+                monitor.Dispose();
+                await Task.Delay(100); // For a check that was already running.
+                var atDispose = Volatile.Read(ref checks);
+                await Task.Delay(200);
+                Assert.Equal(atDispose, Volatile.Read(ref checks));
+
+                // Startup can still be on its way here while Playnite closes.
+                monitor.Start(TimeSpan.FromMilliseconds(10));
+                await Task.Delay(100);
+                Assert.Equal(atDispose + 1, Volatile.Read(ref checks));
+            }
+        }
+
+        [Fact]
+        public void TheAggregatorsStamp_CoversEveryProvider_AndIsUnknownWhenOneFails() {
+            using (var temp = TempPluginDir.Create()) {
+                var working = new GsSuccessStoryHelper(temp.Path);
+                Assert.Equal("/", new GsAchievementAggregator(new BrokenProvider(false), new BrokenProvider(false)).GetDataStamp());
+                Assert.Equal(working.GetDataStamp() + "/", new GsAchievementAggregator(working, new BrokenProvider(false)).GetDataStamp());
+                Assert.Null(new GsAchievementAggregator(working, new BrokenProvider(true)).GetDataStamp());
+            }
+        }
+
+        [Fact]
         public void SuccessStoryStamp_ChangesWhenAGameFileIsWritten() {
             using (var temp = TempPluginDir.Create()) {
                 var helper = new GsSuccessStoryHelper(temp.Path);
@@ -100,6 +154,21 @@ namespace GsPlugin.Tests {
                 Assert.Equal(closed, helper.GetDataStamp());
                 SQLiteConnection.ClearAllPools();
             }
+        }
+
+        /// <summary>Its data is missing, or there but unreadable.</summary>
+        private sealed class BrokenProvider : AchievementProviderBase {
+            private readonly bool _hasData;
+
+            public BrokenProvider(bool hasData) : base(Guid.Empty, null) {
+                _hasData = hasData;
+            }
+
+            public override string ProviderName => "Broken";
+            protected override bool HasLocalData => _hasData;
+            public override (int unlocked, int total)? GetCounts(Guid gameId) => null;
+            protected override List<AchievementItem> ReadAchievementsCore(Guid gameId) => null;
+            protected override string ReadDataStamp() => throw new IOException("locked");
         }
 
         private static void Execute(SQLiteConnection connection, string sql) {
