@@ -76,8 +76,13 @@ namespace GsPlugin.View {
         public List<(Geometry area, string tip, HubAction? open)> Areas { get; } = [];
 
         public static bool IsDark(FrameworkElement owner) =>
-            owner.TryFindResource("ControlBackgroundBrush") is not SolidColorBrush { Color: var c }
-            || ((0.299 * c.R) + (0.587 * c.G) + (0.114 * c.B)) < 128;
+            owner.TryFindResource("ControlBackgroundBrush") is SolidColorBrush { Color: { A: > 0 } background }
+                ? !IsBright(background)
+
+                // Playnite's default theme has a transparent background. The text tells there.
+                : owner.TryFindResource("TextBrush") is not SolidColorBrush { Color: var text } || IsBright(text);
+
+        private static bool IsBright(Color color) => ((0.299 * color.R) + (0.587 * color.G) + (0.114 * color.B)) >= 128;
 
         public static Brush Hue(FrameworkElement owner, int index) => (IsDark(owner) ? Dark : Light)[index % Dark.Length];
 
