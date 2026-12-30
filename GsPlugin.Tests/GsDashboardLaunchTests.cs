@@ -119,6 +119,34 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task AnotherEntryThatWasInstalledSince_StopsASecondInstall() {
+            var playnite = new FakePlaynite().Add("a", isInstalled: false, source: "Steam").Add("b", isInstalled: false, source: "GOG");
+            var install = (await OfferedAsync(playnite, "a", "b"))[0];
+
+            playnite.Add("b", source: "GOG");
+            Assert.Equal(Loc.hub_local_changed(), await Run(install));
+            Assert.Empty(playnite.Calls);
+        }
+
+        [Fact]
+        public async Task AnActionOnAnOlderPage_KnowsTheEntriesOfTheLastSync() {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var playnite = new FakePlaynite().Add("a").Add("b", isBusy: true);
+            var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            var answer = Ids(("a", 8, 8));
+            var games = new GsLocalGames(playnite, () => Task.FromResult<GameIdsRes?>(answer)) { Now = () => now };
+            await games.RefreshAsync();
+            var play = games.ActionsFor(8)[0];
+
+            answer = Ids(("a", 8, 8), ("b", 8, 8));
+            now = now.AddHours(1);
+            await games.RefreshAsync();
+
+            Assert.Equal(Loc.hub_local_busy(), await Run(play));
+            Assert.Empty(playnite.Calls);
+        }
+
+        [Fact]
         public async Task AGameThatChangedInPlaynite_IsNotTouched() {
             var playnite = new FakePlaynite().Add("a");
             var actions = await OfferedAsync(playnite, "a");
