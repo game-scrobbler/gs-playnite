@@ -35,6 +35,10 @@ namespace GsPlugin.View {
             if (own.Count > 0) {
                 // Editions of one game can have different covers.
                 var same = own.FindIndex(e => Key(e.title) == Key(title));
+                if (same < 0) {
+                    same = own.FindIndex(e => Key(WithoutYear(e.title)) == Key(WithoutYear(title)));
+                }
+
                 return own[Math.Max(same, 0)].file;
             }
 

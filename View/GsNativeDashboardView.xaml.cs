@@ -247,7 +247,10 @@ namespace GsPlugin.View {
             }
 
             var games = rows.Where(r => r.LocalGameId != null).ToList();
-            void Show() => games.ForEach(r => r.ShowLocalActions(localGames.ActionsFor(r.LocalGameId!.Value)));
+            void Show() => games.ForEach(r => {
+                r.ShowLocalActions(localGames.ActionsFor(r.LocalGameId!.Value));
+                r.ShowLocalCover(FindCover(r));
+            });
             if (games.Count == 0) {
                 return;
             }
@@ -258,7 +261,6 @@ namespace GsPlugin.View {
             if (!refresh.IsCompleted) {
                 await refresh;
                 Show();
-                games.ForEach(r => r.ShowLocalCover(FindCover(r)));
             }
         }
 
