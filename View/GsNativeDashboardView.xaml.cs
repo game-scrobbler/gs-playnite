@@ -105,11 +105,18 @@ namespace GsPlugin.View {
             IsDisposed = true;
             _searchDelay.Stop();
             _load?.Cancel();
-            _shownContent?.Cancel();
+            StopImages();
             _chatRequest?.Cancel();
             StopGenerations();
             CloseWebTab();
             StopShell();
+        }
+
+        /// <summary>For content that leaves the screen.</summary>
+        private void StopImages() {
+            _shownContent?.Cancel();
+            _shownContent?.Dispose();
+            _shownContent = null;
         }
 
         internal void Navigate(string pageId) =>
@@ -138,7 +145,7 @@ namespace GsPlugin.View {
             if (_shown != query) {
                 // Never leave another page's content under this page's title.
                 _shown = query;
-                _shownContent?.Cancel();
+                StopImages();
                 DataContext = _content = null;
                 Scroller.ScrollToTop();
             }
@@ -206,7 +213,7 @@ namespace GsPlugin.View {
 
             // After a failed refresh the previous content stays, below the message.
             if (content != null) {
-                _shownContent?.Cancel();
+                StopImages();
                 _shownContent = new CancellationTokenSource();
                 foreach (var row in content.Covers) {
                     row.Shown = _shownContent.Token;

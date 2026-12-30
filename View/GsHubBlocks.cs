@@ -422,7 +422,7 @@ namespace GsPlugin.View {
         /// <summary>Shows the first image that can be loaded. Until then, and if there is none, the row keeps what it shows.</summary>
         private async Task LoadAsync() {
             var load = ++_loads;
-            var image = LocalCover is { } file ? await Task.Run(() => Decode(file)) : null;
+            var image = LocalCover is { } file ? await Task.Run(() => Decode(file), CancellationToken.None) : null;
             if (image == null && FoundCover is { } found) {
                 image = await DownloadAsync(found);
             }
