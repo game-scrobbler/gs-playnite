@@ -31,7 +31,7 @@ namespace GsPlugin.Services {
 
         /// <summary>
         /// True when the failure was caused by a network/connectivity problem rather than
-        /// a server-side token rejection. Callers can use this to offer a retry action.
+        /// a rejected token. Callers can use this to offer a retry action.
         /// </summary>
         public bool IsNetworkError { get; set; }
 
@@ -81,22 +81,16 @@ namespace GsPlugin.Services {
 
         /// <summary>
         /// Stable identity for a linking failure that is actually worth looking at. The server's
-        /// wording and the linking context stay in extras: putting either in the title split one
-        /// failure mode into a separate Sentry issue per phrasing (GS-PLAYNITE-P7), which hides
-        /// how often it really happens.
+        /// wording and the linking context stay in extras, so that one failure mode is one issue.
         /// </summary>
         internal const string LinkingFailureMessage = "Account linking failed";
 
         internal static readonly string[] LinkingFailureFingerprint = { "gs-playnite", "account-linking-failed" };
 
         /// <summary>
-        /// Whether a rejected verify is the server reporting the user's own account state rather
-        /// than something the plugin did wrong.
-        ///
-        /// 409 Conflict is "this Playnite installation is already linked to another account". It
-        /// is a normal thing for a person to run into, it carries no errorCode to match on, and
-        /// its message is server-side English that must not become an issue title. Expired and
-        /// invalid tokens are handled separately because they do carry an errorCode.
+        /// Whether linking was rejected because this installation is already linked to another
+        /// account (409), which is not something the plugin did wrong. Expired and invalid tokens
+        /// are handled separately.
         /// </summary>
         internal static bool IsExpectedLinkingRejection(TokenVerificationRes response) =>
             response != null && response.statusCode == 409;
@@ -183,13 +177,9 @@ namespace GsPlugin.Services {
                 }
 
                 if (response.success) {
-                    // A verify can succeed yet resolve to the "not_linked" sentinel (or an empty
-                    // user id): the token was accepted but the server did NOT bind this install to
-                    // an account. Reporting that as success made the settings UI show
-                    // "Successfully linked!" while the connection status stayed "Disconnected" and
-                    // the website's linking page kept polling "not linked" (issue #54). Treat it as
-                    // a failed link, clear any local link so state matches the server, and route the
-                    // user to fetch a fresh token (same recovery path as an expired token).
+                    // An answer without a user id did not link anything (issue #54). Treat it as
+                    // a failed link, clear any local link, and route the user to fetch a fresh
+                    // token (same recovery path as an expired token).
                     if (!IsLinkedUserId(response.userId)) {
                         if (!GsDataManager.TryMutateIfActiveIdentity(expectedInstallId, expectedGeneration,
                             d => d.LinkedUserId = null)) {
@@ -258,8 +248,7 @@ namespace GsPlugin.Services {
                 else {
                     string serverMessage = response?.message ?? Loc.unknown_linking_error();
 
-                    // Prefer structured errorCode; fall back to message matching
-                    // only for older server versions that don't send errorCode.
+                    // Prefer structured errorCode; fall back to message matching without one.
                     string errorCode = response?.errorCode;
                     bool isTokenExpiry = errorCode == "TOKEN_EXPIRED"
                                       || errorCode == "TOKEN_INVALID"
@@ -269,10 +258,8 @@ namespace GsPlugin.Services {
 
                     GsLogger.Error($"{context} linking failed: {serverMessage}");
 
-                    // Expired/invalid tokens and a 409 are the server reporting the user's own
-                    // account state (slow to click, reusing an old link, this install already
-                    // belongs to another account), not a plugin fault. They are breadcrumbs.
-                    // The 409 carries no errorCode, so its status is the only reliable signal.
+                    // Expired/invalid tokens and an install that already belongs to another account
+                    // are not a plugin fault. They are breadcrumbs.
                     if (isTokenExpiry || IsExpectedLinkingRejection(response)) {
                         GsSentry.AddBreadcrumb(
                             message: $"{context} account linking rejected",
@@ -285,9 +272,7 @@ namespace GsPlugin.Services {
                         );
                     }
                     else {
-                        // The server message is extra, not identity: interpolating it into the
-                        // title split one failure mode into a separate Sentry issue per wording,
-                        // which hides the real rate.
+                        // The server message is extra, not identity.
                         GsSentry.CaptureMessage(
                             LinkingFailureMessage,
                             SentryLevel.Warning,
@@ -337,9 +322,8 @@ namespace GsPlugin.Services {
 
         /// <summary>
         /// Returns true when a verify response's user id represents a real linked account.
-        /// A successful verify that resolves to the <see cref="GsData.NotLinkedValue"/> sentinel
-        /// (or an empty value) means the token was accepted without actually binding the install
-        /// to an account, so callers must not treat it as a successful link (issue #54).
+        /// Callers must not treat the <see cref="GsData.NotLinkedValue"/> sentinel (or an empty
+        /// value) as a successful link (issue #54).
         /// </summary>
         internal static bool IsLinkedUserId(string userId) {
             return !string.IsNullOrWhiteSpace(userId) && userId != GsData.NotLinkedValue;

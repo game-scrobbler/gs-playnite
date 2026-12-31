@@ -146,7 +146,7 @@ namespace GsPlugin.Tests {
                 await Service().SyncAchievementsAsync(_games);
                 _api.AchievementItems.Clear();
 
-                // Even an empty list goes up, since the server still holds the old achievements.
+                // Even an empty list is sent.
                 _stored.Clear();
                 _api.AchievementDiffResponse = new AsyncQueuedResponse { status = "force-full-sync" };
                 Assert.Equal(SyncLibraryResult.Success, await Service().SyncAchievementsAsync(_games));

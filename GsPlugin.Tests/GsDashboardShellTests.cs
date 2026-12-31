@@ -30,9 +30,9 @@ namespace GsPlugin.Tests {
         public void Tabs_ShowPinsAndNews_AndRecordTheVisit() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
-            hub.Answers["hub/workspace"] = """{"revision":1,"value":{"version":1,"pinned":["stats","gone","roast"]}}""";
-            hub.Answers["hub/tab-activity"] = Activity;
-            hub.Answers["/api/v1/notifications/unread-count"] = """{"count":120}""";
+            hub.Answers["planning"] = """{"revision":1,"value":{"version":1,"pinned":["stats","gone","roast"]}}""";
+            hub.Answers["home/tab-activity"] = Activity;
+            hub.Answers["notifications/unread-count"] = """{"count":120}""";
             var view = NativeView(hub);
             await view.OnActivatedAsync();
 
@@ -46,26 +46,47 @@ namespace GsPlugin.Tests {
             view.Navigate("roast");
             await DrainAsync();
             Assert.False(pages[1].HasNews);
-            Assert.Contains(("PUT hub/tab-activity", """{"tab":"roast","featureVersion":1,"content":{"roast":"2026-01-02T00:00:00Z"}}"""), hub.Requests);
+            Assert.Contains(("PUT home/tab-activity", """{"tab":"roast","featureVersion":1,"content":{"roast":"2026-01-02T00:00:00Z"}}"""), hub.Requests);
         });
 
         [Fact]
         public void Sync_ReloadsThePageOnceItIsDone() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
-            hub.Answers["hub/sync-status"] = """{"syncing":true,"providers":[{"providerId":"steam"}]}""";
+            hub.Answers["home/sync-status"] = """{"syncing":true,"providers":[{"providerId":"steam"}]}""";
             var view = NativeView(hub);
             await view.OnActivatedAsync();
             Assert.Equal(Visibility.Visible, view.SyncBanner.Visibility);
 
             hub.Requests.Clear();
             await view.RefreshStatusAsync();
-            Assert.DoesNotContain(hub.Requests, r => r.request.StartsWith("GET hub/stats"));
+            Assert.DoesNotContain(hub.Requests, r => r.request.StartsWith("GET home/stats"));
 
-            hub.Answers["hub/sync-status"] = """{"syncing":false}""";
+            hub.Answers["home/sync-status"] = """{"syncing":false}""";
             await view.RefreshStatusAsync();
             Assert.Equal(Visibility.Collapsed, view.SyncBanner.Visibility);
-            Assert.Contains(hub.Requests, r => r.request.StartsWith("GET hub/stats"));
+            Assert.Contains(hub.Requests, r => r.request.StartsWith("GET home/stats"));
+        });
+
+        [Fact]
+        public void AnotherAccount_ReplacesThePage() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var view = NativeView(hub);
+            await view.OnActivatedAsync();
+            var shown = view.DataContext;
+            hub.Requests.Clear();
+            hub.ChangeAccount();
+            await DrainAsync();
+            await DrainAsync();
+            Assert.Contains(hub.Requests, r => r.request.StartsWith("GET home/stats"));
+            Assert.NotSame(shown, view.DataContext);
+
+            view.Dispose();
+            hub.Requests.Clear();
+            hub.ChangeAccount();
+            await DrainAsync();
+            Assert.Empty(hub.Requests);
         });
 
         [Fact]
@@ -87,7 +108,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task Notifications_LinkOnlyToSecurePages() {
             var hub = Hub();
-            hub.Answers["/api/v1/notifications"] = """
+            hub.Answers["notifications"] = """
                 {"total":3,"data":[
                     {"id":"1","is_read":false,"notification":{"title":"A","action_url":"/dashboard/hub"}},
                     {"id":"2","is_read":true,"notification":{"title":"B","action_url":"//evil.example","requires_acknowledge":true}},

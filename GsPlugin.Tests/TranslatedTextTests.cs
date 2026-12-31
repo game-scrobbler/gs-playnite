@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Text.Json;
 using GsPlugin.Models;
 using GsPlugin.View;
 using Playnite;
@@ -39,24 +40,14 @@ namespace GsPlugin.Tests {
         }
 
         [Theory]
-        [InlineData("Never played", false, "Nicht gespielt")]
-        [InlineData("6h remaining", true, "Noch 6 h")]
-        [InlineData("6h remaining", false, "")]
-        [InlineData("Priority 3", false, "Priorität 3")]
-        [InlineData("Something new", false, "Something new")]
-        public void PlayNextReasons_AreTranslated(string reason, bool isPlayed, string expected) {
-            using (PlayniteLanguage.Use("de_DE")) {
-                Assert.Equal(expected, GsHubPages.Reason(reason, isPlayed) ?? string.Empty);
-            }
-        }
-
-        [Fact]
-        public void Times_AreTranslated() {
-            using (PlayniteLanguage.Use("de_DE")) {
-                Assert.Equal(Loc.elapsed_hours_format(5), GsTime.FormatElapsed(TimeSpan.FromHours(5)));
-                Assert.Contains("5", GsTime.FormatElapsed(TimeSpan.FromHours(5)));
-                Assert.DoesNotContain("ago", GsTime.FormatElapsed(TimeSpan.FromHours(5)));
-                Assert.Equal(Loc.remaining_hours_minutes_format(1, 30), GsTime.FormatRemaining(TimeSpan.FromMinutes(90)));
+        [InlineData("never_played", "null", "Nicht gespielt")]
+        [InlineData("hours_remaining", "6", "Noch 6 h")]
+        [InlineData("priority", "3", "Priorität 3")]
+        [InlineData("something_new", "null", "")]
+        public void PlayNextReasons_AreTranslated(string code, string value, string expected) {
+            using (PlayniteLanguage.Use("de_DE"))
+            using (var reason = JsonDocument.Parse($"{{\"code\":\"{code}\",\"value\":{value}}}")) {
+                Assert.Equal(expected, GsHubPages.Reason(reason.RootElement) ?? string.Empty);
             }
         }
 

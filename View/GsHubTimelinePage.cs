@@ -26,7 +26,7 @@ namespace GsPlugin.View {
             var month = DateOnly.TryParseExact(query.Get("month"), "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var chosen)
                 ? chosen
                 : isCalendar ? thisMonth : (DateOnly?)null;
-            Task<JsonElement> Read(int offset) => GetAsync(hub, Url("hub/timeline",
+            Task<JsonElement> Read(int offset) => GetAsync(hub, Url("home/timeline",
                 ("eventTypes", query.Get("type")),
                 ("source", query.Get("source")),
                 ("search", query.Search),
@@ -99,7 +99,7 @@ namespace GsPlugin.View {
 
         private static string MonthKey(DateOnly month) => month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
 
-        /// <summary>The start of a day for the user, as the server expects it.</summary>
+        /// <summary>The start of a day for the user, in UTC.</summary>
         private static string? Instant(DateOnly? day) =>
             day?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
 

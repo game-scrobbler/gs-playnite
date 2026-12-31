@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
@@ -39,7 +40,7 @@ namespace GsPlugin.Models {
 
         /// <summary>
         /// Also clear <see cref="GsData.InstallToken"/>. Used when the install identity itself
-        /// goes away (opt-out invalidates the token server-side, rotation abandons it).
+        /// goes away (opt-out and rotation).
         /// Not used by unlink, where the install stays registered under the same token.
         /// </summary>
         InstallToken = 1 << 0,
@@ -160,12 +161,16 @@ namespace GsPlugin.Models {
         public int IdentityGeneration { get; set; } = 0;
 
         /// <summary>
-        /// Per-install authentication token issued by the server at registration.
-        /// Stored as the raw 64-char hex token (never the hash).
-        /// Sent in every write request as the x-playnite-token header.
-        /// Null until /v2/register has been called successfully.
+        /// Per-install authentication token, sent as the x-playnite-token header.
+        /// Null until the install is registered.
         /// </summary>
         public string InstallToken { get; set; } = null;
+
+        /// <summary>
+        /// The install token from before the user opted out. Only used to opt back in.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string OptInToken { get; set; }
 
         /// <summary>
         /// Whether to show version update notifications in Playnite's notification tray.
@@ -281,6 +286,7 @@ namespace GsPlugin.Models {
 
             if ((scope & IdentityClearScope.InstallToken) != 0) {
                 InstallToken = null;
+                OptInToken = null;
             }
 
             // Asymmetry preserved from the three hand-written copies this method replaced:
@@ -675,7 +681,7 @@ namespace GsPlugin.Models {
         /// </summary>
         /// <summary>
         /// True when the queue already holds a finish for the same launch. Two finishes are the
-        /// same session only when they agree on a non-empty identifier: the server's session_id,
+        /// same session only when they agree on a non-empty identifier: the session_id,
         /// or failing that the exact start instant. Two unidentified finishes are never assumed
         /// to be the same launch.
         /// </summary>
@@ -793,7 +799,7 @@ namespace GsPlugin.Models {
         /// <summary>
         /// Best-effort start instant for a game about to be finished, taken from the active
         /// session or from its still-queued start. Lets a finish describe its own session
-        /// rather than depending on the server having seen the start. Thread-safe.
+        /// rather than depending on its start. Thread-safe.
         /// </summary>
         public static string ResolveSessionStart(string gameId) {
             lock (_lock) {
@@ -886,8 +892,10 @@ namespace GsPlugin.Models {
                     _data.OptedOut = true;
                     _data.IdentityGeneration++;
 
-                    // Token is invalidated server-side on opt-out, so clear it too.
+                    // Opting out again must not lose the token kept the first time.
+                    var optInToken = string.IsNullOrEmpty(_data.InstallToken) ? _data.OptInToken : _data.InstallToken;
                     _data.ClearIdentityBoundState(IdentityClearScope.InstallToken);
+                    _data.OptInToken = optInToken;
                     SaveInternal(durable: true);
                     PendingRestartAfterOptIn = false;
                 }
@@ -916,9 +924,12 @@ namespace GsPlugin.Models {
                 BeginPauseTransition();
                 try {
                     PendingRestartAfterOptIn = true;
+                    var optInToken = _data.OptInToken;
+                    _data.OptInToken = null;
                     _data.OptedOut = false;
                     if (!SaveInternal(durable: true)) {
                         _data.OptedOut = true;
+                        _data.OptInToken = optInToken;
                         PendingRestartAfterOptIn = false;
                         return false;
                     }
@@ -986,9 +997,7 @@ namespace GsPlugin.Models {
 
         /// <summary>
         /// Rotates to a fresh InstallID and clears the stale InstallToken, then persists.
-        /// Used for lost-token recovery: when the server reports PLAYNITE_TOKEN_ALREADY_REGISTERED
-        /// and we have no local token, generating a new identity allows immediate re-registration
-        /// without depending on the missing old token. Thread-safe.
+        /// Used when the local token was lost, so that the install can register again. Thread-safe.
         /// </summary>
         public static string RotateInstallId() {
             string newId;
@@ -999,7 +1008,7 @@ namespace GsPlugin.Models {
 
                 // Clear all identity-bound sync and linking state so the recovered install
                 // cannot inherit stale cooldowns, hashes, baselines, queued work, or an
-                // account link that belongs to the abandoned server-side identity.
+                // account link that belongs to the old identity.
                 _data.ClearIdentityBoundState(
                     IdentityClearScope.InstallToken | IdentityClearScope.ShownNotifications);
                 SaveInternal(durable: true);
@@ -1170,8 +1179,7 @@ namespace GsPlugin.Models {
         }
 
         /// <summary>
-        /// True when a queued finish can be sent on its own, without the server having
-        /// accepted its start: it either names the session or states when it began.
+        /// True when a queued finish can be sent on its own, without its start: it either names the session or states when it began.
         /// </summary>
         private static bool IsSelfContainedFinish(PendingScrobble item) =>
             !string.IsNullOrEmpty(item?.FinishData?.session_id)
@@ -1183,7 +1191,7 @@ namespace GsPlugin.Models {
                     var pairedFinish = FindPairedFinish(d, item);
 
                     // A finish that carries its own start instant outlives the start it was
-                    // paired with: the server reconstructs the session from the finish alone.
+                    // paired with, because it describes the session on its own.
                     // Only a finish that can say nothing without the start goes down with it.
                     if (pairedFinish != null && IsSelfContainedFinish(pairedFinish)) {
                         pairedFinish = null;

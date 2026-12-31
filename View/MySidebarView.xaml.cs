@@ -111,7 +111,6 @@ namespace GsPlugin.View {
         /// <summary>
         /// Fetches a fresh dashboard token and navigates the WebView2 to the hub.
         /// Only theme is passed as a URL param (cosmetic, needed for instant rendering).
-        /// All other context is sent server-side via the POST /v2/dashboard-token body.
         /// Every await is followed by a pause check: an opt-out that lands mid-load must end
         /// on the native panel, never on a hub page that was already on its way.
         /// </summary>

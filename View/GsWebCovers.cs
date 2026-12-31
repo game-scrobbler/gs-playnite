@@ -8,11 +8,11 @@ using GsPlugin.Api;
 
 namespace GsPlugin.View {
     /// <summary>
-    /// Asks the server for the covers that neither Playnite nor the page's own data has, for
-    /// example of a console game. Uses the same lookup as the web version.
+    /// Looks up the covers that neither Playnite nor the page's own data has, for example of a
+    /// console game.
     /// </summary>
     internal sealed class GsWebCovers(IGsHubClient hub) {
-        internal const string CoversPath = "/api/game-images/batch";
+        internal const string CoversPath = "games/images";
         private const string CoverType = "vertical_poster";
 
         /// <summary>The most games in one request.</summary>
@@ -91,8 +91,8 @@ namespace GsPlugin.View {
         }
 
         /// <summary>
-        /// The covers that others may see, by the game's id: those the server has and does not mark as
-        /// adult, whatever the user chose to see. A game that is left out is unknown, not harmless.
+        /// The covers that others may see, by the game's id: those that are not marked as adult,
+        /// whatever the user chose to see. A game that is left out is unknown, not harmless.
         /// </summary>
         public static async Task<Dictionary<long, string>> ForOthersAsync(IGsHubClient hub, IEnumerable<(long id, string name)> games, CancellationToken cancellationToken) {
             var covers = new Dictionary<long, string>();
@@ -132,7 +132,7 @@ namespace GsPlugin.View {
 
         private static string Key(HubRow row) => IdOf(row) is { } id ? $"id:{id}" : $"name:{row.Game.Trim().ToUpperInvariant()}";
 
-        /// <summary>The server refuses an id that is null, so it is left out.</summary>
+        /// <summary>An unknown id is left out.</summary>
         private static Dictionary<string, object> Describe(HubRow row) {
             var game = new Dictionary<string, object> { ["name"] = row.Game };
             if (IdOf(row) is { } id) {

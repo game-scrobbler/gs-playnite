@@ -79,7 +79,7 @@ namespace GsPlugin.Api {
         /// <param name="isPermanent">
         /// Consulted only when <paramref name="isFailure"/> reports a failure.
         /// Returns true when the last attempt failed for a reason retrying cannot
-        /// change — a 4xx the server will answer identically next time. Such a
+        /// change. Such a
         /// result is returned immediately and, deliberately, does NOT count toward
         /// the failure threshold: a rejected request says nothing about whether the
         /// service is healthy, and letting it trip the breaker takes unrelated

@@ -14,7 +14,7 @@ namespace GsPlugin.Tests {
     /// <summary>What the native dashboard says on an unlinked PC, without playtime and about games it cannot place.</summary>
     public partial class GsDashboardTests {
         private static async Task<HubRow> FindForWishlistAsync(FakeHub hub, HubQuery query) {
-            hub.Answers["/api/games/search"] = """{"suggestions":[{"id":"9","slug":"celeste","title":"Celeste","releaseYear":2018}]}""";
+            hub.Answers["games/search"] = """{"suggestions":[{"id":"9","slug":"celeste","title":"Celeste","releaseYear":2018}]}""";
             await FollowAsync(hub, query, await OpenListAsync(hub, "Wishlist", query), LocId.hub_lists_add_game);
             query.Current.Search = "cel";
             return Assert.Single(Rows(await query.Current.Load!(hub, query.Current, CancellationToken.None)));
@@ -60,11 +60,11 @@ namespace GsPlugin.Tests {
         public void AnOwnListChange_IsNoNews_ButHidesNoOther(string before, bool hasNews) => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
-            void SetNews(string current) => hub.Answers["hub/tab-activity"] =
+            void SetNews(string current) => hub.Answers["home/tab-activity"] =
                 """{"seen":{"lists":{"featureVersion":1,"content":{"lists":"2026-01-01T00:00:00Z"}}},"current":{"lists":"NOW"}}""".Replace("NOW", current);
             SetNews(before);
-            hub.Answers["hub/lists/wishlist/items"] = "{}";
-            hub.Answers["/api/games/search"] = """{"suggestions":[{"id":"9","title":"Celeste"}]}""";
+            hub.Answers["lists/wishlist/items"] = "{}";
+            hub.Answers["games/search"] = """{"suggestions":[{"id":"9","title":"Celeste"}]}""";
             var view = NativeView(hub);
             HubContent Shown() => Assert.IsType<HubContent>(view.DataContext);
             await view.OnActivatedAsync();
@@ -75,7 +75,7 @@ namespace GsPlugin.Tests {
             view.Query.Search = "cel";
             await view.ShowPageAsync();
             await view.RunActionAsync(Rows(Shown()).Single().Actions![0]);
-            Assert.Contains(hub.Requests, r => r.request == "POST hub/lists/wishlist/items");
+            Assert.Contains(hub.Requests, r => r.request == "POST lists/wishlist/items");
             view.Navigate("home");
             await DrainAsync();
 
@@ -83,7 +83,7 @@ namespace GsPlugin.Tests {
             SetNews("2026-01-03T00:00:00Z");
             await view.RefreshStatusAsync();
             Assert.Equal(hasNews, view.Navigation.Items.Cast<HubPage>().Single(p => p.Id == "lists").HasNews);
-            var visit = ("PUT hub/tab-activity", """{"tab":"lists","featureVersion":1,"content":{"lists":"2026-01-03T00:00:00Z"}}""");
+            var visit = ("PUT home/tab-activity", """{"tab":"lists","featureVersion":1,"content":{"lists":"2026-01-03T00:00:00Z"}}""");
             Assert.Equal(!hasNews, hub.Requests.Contains(visit));
 
             // Only that one change counts as seen.
@@ -100,13 +100,13 @@ namespace GsPlugin.Tests {
             var hub = Hub();
             string Activity(string seen, string current) =>
                 """{"seen":{"lists":{"featureVersion":1,"content":{"lists":"SEEN"}}},"current":{"lists":"NOW"}}""".Replace("SEEN", seen).Replace("NOW", current);
-            hub.Answers["hub/tab-activity"] = Activity("2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z");
-            hub.Answers["hub/lists/wishlist/items"] = "{}";
-            hub.Answers["/api/games/search"] = """{"suggestions":[{"id":"9","title":"Celeste"}]}""";
+            hub.Answers["home/tab-activity"] = Activity("2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z");
+            hub.Answers["lists/wishlist/items"] = "{}";
+            hub.Answers["games/search"] = """{"suggestions":[{"id":"9","title":"Celeste"}]}""";
             var view = NativeView(hub);
             HubContent Shown() => Assert.IsType<HubContent>(view.DataContext);
             bool HasNews() => view.Navigation.Items.Cast<HubPage>().Single(p => p.Id == "lists").HasNews;
-            int Visits() => hub.Requests.Count(r => r.request == "PUT hub/tab-activity");
+            int Visits() => hub.Requests.Count(r => r.request == "PUT home/tab-activity");
             await view.OnActivatedAsync();
             view.Navigate("lists");
             await DrainAsync();
@@ -122,9 +122,9 @@ namespace GsPlugin.Tests {
             // The first PUT fails, and the second one is still running when the next game is added.
             var visit = new TaskCompletionSource<HubResponse>();
             hub.Requests.Clear();
-            hub.Override = path => path != "hub/tab-activity" || hub.Requests[^1].request.StartsWith("GET") ? null
+            hub.Override = path => path != "home/tab-activity" || hub.Requests[^1].request.StartsWith("GET") ? null
                 : Visits() == 1 ? Task.FromResult(new HubResponse(500, default)) : visit.Task;
-            hub.Answers["hub/tab-activity"] = Activity("2026-01-01T00:00:00Z", "2026-01-03T00:00:00Z");
+            hub.Answers["home/tab-activity"] = Activity("2026-01-01T00:00:00Z", "2026-01-03T00:00:00Z");
             await view.RefreshStatusAsync();
             Assert.Equal((1, false), (Visits(), HasNews()));
             await view.RefreshStatusAsync();
@@ -134,13 +134,13 @@ namespace GsPlugin.Tests {
             await DrainAsync();
 
             hub.Override = null;
-            hub.Answers["hub/tab-activity"] = Activity("2026-01-03T00:00:00Z", "2026-01-04T00:00:00Z");
+            hub.Answers["home/tab-activity"] = Activity("2026-01-03T00:00:00Z", "2026-01-04T00:00:00Z");
             await view.RefreshStatusAsync();
             await DrainAsync();
             Assert.Equal((3, false), (Visits(), HasNews()));
 
             // All of it is recorded now, so the next news is from elsewhere.
-            hub.Answers["hub/tab-activity"] = Activity("2026-01-04T00:00:00Z", "2026-01-05T00:00:00Z");
+            hub.Answers["home/tab-activity"] = Activity("2026-01-04T00:00:00Z", "2026-01-05T00:00:00Z");
             await view.RefreshStatusAsync();
             Assert.Equal((3, true), (Visits(), HasNews()));
         });
@@ -152,10 +152,10 @@ namespace GsPlugin.Tests {
             var view = NativeView(hub);
             await DrainAsync();
             var late = new TaskCompletionSource<HubResponse>();
-            hub.Override = path => path.StartsWith("hub/stats") ? late.Task : null;
+            hub.Override = path => path.StartsWith("home/stats") ? late.Task : null;
             await view.LoadChatStartAsync();
             hub.Override = null;
-            hub.Answers["hub/stats"] = """{"summary":{"totalPlaytime":0,"totalAchievementsUnlocked":0}}""";
+            hub.Answers["home/stats"] = """{"summary":{"totalPlaytime":0,"totalAchievementsUnlocked":0}}""";
             await view.LoadChatStartAsync();
             await DrainAsync();
             view.MorePromptsButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
@@ -172,7 +172,7 @@ namespace GsPlugin.Tests {
         [InlineData("0")]
         public async Task Home_InventsNoPersona_WithoutPlaytime(string playtime) {
             var hub = Hub();
-            hub.Answers["hub/stats"] = """{"summary":{"totalGames":18,"totalPlaytime":PLAYTIME,"currentStreak":6}}""".Replace("PLAYTIME", playtime);
+            hub.Answers["home/stats"] = """{"summary":{"totalGames":18,"totalPlaytime":PLAYTIME,"currentStreak":6}}""".Replace("PLAYTIME", playtime);
             var texts = (await LoadAsync(hub, "home")).Blocks.OfType<HubText>().ToList();
             Assert.Equal([LocId.hub_home_no_playtime, LocId.native_dashboard_scope], texts.Select(t => t.Text));
             Assert.All(texts, t => Assert.Null(t.Title));
@@ -188,8 +188,8 @@ namespace GsPlugin.Tests {
         public void AnUnlinkedPc_IsOfferedTheLinkOncePerPage() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
-            hub.Answers["hub/social"] = "{}";
-            hub.Answers["hub/social/friend-games"] = "{}";
+            hub.Answers["friends"] = "{}";
+            hub.Answers["friends/games"] = "{}";
             var view = NativeView(hub);
             await view.OnActivatedAsync();
             foreach (var (page, section) in new[] { ("social", ""), ("settings", ""), ("settings", "profile"), ("settings", "ai") }) {
@@ -235,7 +235,7 @@ namespace GsPlugin.Tests {
         [InlineData("null", 0)]
         public async Task GamesTheChartsLeaveOut_AreMentionedOnce(string platforms, int notes) {
             var hub = Hub();
-            hub.Answers["hub/stats"] = """{"summary":{"totalGames":18,"totalPlaytime":0},"platforms":PLATFORMS}""".Replace("PLATFORMS", platforms);
+            hub.Answers["home/stats"] = """{"summary":{"totalGames":18,"totalPlaytime":0},"platforms":PLATFORMS}""".Replace("PLATFORMS", platforms);
             async Task<int> CountAsync(string page, string key, string value) =>
                 (await LoadAsync(hub, page, Query(key, value))).Blocks.OfType<HubText>().Count(t => t.Text == LocId.hub_games_unidentified);
 
@@ -295,7 +295,7 @@ namespace GsPlugin.Tests {
             var hub = Hub();
             var query = new HubQuery();
             var tile = (await LoadAsync(hub, "home", query)).Blocks.OfType<HubTiles>().First().Tiles[0];
-            hub.Answers.Remove("/api/accounts/connected");
+            hub.Answers.Remove("accounts");
             var content = await RunAsync(hub, query, tile.Info!);
             Assert.Empty(Rows(content));
             Assert.Contains(content.Blocks.OfType<HubText>(), t => t.Text.Contains(LocId.hub_metric_lifetime));

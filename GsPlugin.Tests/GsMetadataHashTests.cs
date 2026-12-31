@@ -140,12 +140,8 @@ namespace GsPlugin.Tests {
         // ──────────────────────────────────────────────────────────
         // Hash contract (golden vectors)
         //
-        // GsHashUtils.ComputeGameMetadataHash / ComputeLibraryHash are part of
-        // the API contract. If a change touches field order, null handling,
-        // separators, or date formatting, one of these assertions fails before
-        // the divergence ships and causes permanent force-full-sync loops.
-        //
-        // Note: this plugin only implements the slim v3 recipe.
+        // GsHashUtils.ComputeGameMetadataHash / ComputeLibraryHash must not
+        // change: not in field order, null handling, separators or date formatting.
         // ──────────────────────────────────────────────────────────
 
         /// <summary>

@@ -2685,55 +2685,6 @@ public static partial class Loc
         return GetString("hub_consent_title");
     }
     /// <summary>
-    /// What we share with the AI:
-    /// </summary>
-    public static string hub_consent_shared()
-    {
-        return GetString("hub_consent_shared");
-    }
-    /// <summary>
-    /// Game names, playtime, genres, and other library metadata
-    /// </summary>
-    public static string hub_consent_shared_library()
-    {
-        return GetString("hub_consent_shared_library");
-    }
-    /// <summary>
-    /// Achievement data (if available)
-    /// </summary>
-    public static string hub_consent_shared_achievements()
-    {
-        return GetString("hub_consent_shared_achievements");
-    }
-    /// <summary>
-    /// Your display name, but not your email address or account IDs
-    /// </summary>
-    public static string hub_consent_shared_name()
-    {
-        return GetString("hub_consent_shared_name");
-    }
-    /// <summary>
-    /// Your gaming data is sent to OpenAI through Vercel's AI gateway to generate your result. We store results and chats on our servers until they are replaced or deleted. We never sell your data, and we do not use it to train AI models. You can revoke consent at any time in your settings. This does not delete existing AI data. In Chat you can permanently delete saved chats. To permanently delete all your AI data, use "Delete My Data" in your settings; this also deletes your account and gaming data.
-    /// </summary>
-    public static string hub_consent_privacy()
-    {
-        return GetString("hub_consent_privacy");
-    }
-    /// <summary>
-    /// This is a one-time consent. All AI features will be unlocked.
-    /// </summary>
-    public static string hub_consent_scope()
-    {
-        return GetString("hub_consent_scope");
-    }
-    /// <summary>
-    /// I agree, unlock AI features
-    /// </summary>
-    public static string hub_consent_agree()
-    {
-        return GetString("hub_consent_agree");
-    }
-    /// <summary>
     /// You have agreed to the AI terms below.
     /// </summary>
     public static string hub_consent_given()
@@ -3439,13 +3390,6 @@ public static partial class Loc
     public static string hub_data_export_hint()
     {
         return GetString("hub_data_export_hint");
-    }
-    /// <summary>
-    /// Save my data
-    /// </summary>
-    public static string hub_data_export_save()
-    {
-        return GetString("hub_data_export_save");
     }
     /// <summary>
     /// To delete your data, use Delete My Data in the plugin settings.
@@ -5170,20 +5114,6 @@ public static partial class Loc
         return GetString("hub_rate_played");
     }
     /// <summary>
-    /// Hide it until tomorrow
-    /// </summary>
-    public static string hub_rate_skip()
-    {
-        return GetString("hub_rate_skip");
-    }
-    /// <summary>
-    /// Not now, ask again in 30 days
-    /// </summary>
-    public static string hub_rate_snooze()
-    {
-        return GetString("hub_rate_snooze");
-    }
-    /// <summary>
     /// Not my style
     /// </summary>
     public static string hub_rate_style()
@@ -5280,13 +5210,6 @@ public static partial class Loc
     public static string hub_standing_peer(object game)
     {
         return GetString("hub_standing_peer", ("game", game));
-    }
-    /// <summary>
-    /// Compared with {$count} players
-    /// </summary>
-    public static string hub_standing_players(object count)
-    {
-        return GetString("hub_standing_players", ("count", count));
     }
     /// <summary>
     /// Longest session, in {$game}
@@ -6981,13 +6904,6 @@ public static partial class Loc
     public static string hub_data_disconnect_all_hint()
     {
         return GetString("hub_data_disconnect_all_hint");
-    }
-    /// <summary>
-    /// Disconnect every platform except your main account?
-    /// </summary>
-    public static string hub_data_disconnect_all_confirm()
-    {
-        return GetString("hub_data_disconnect_all_confirm");
     }
     /// <summary>
     /// Delete your data
@@ -8691,62 +8607,6 @@ public static partial class Loc
         return GetString("hub_playing_copy_json");
     }
     /// <summary>
-    /// Last used: {$time}
-    /// </summary>
-    public static string hub_account_apps_used(object time)
-    {
-        return GetString("hub_account_apps_used", ("time", time));
-    }
-    /// <summary>
-    /// Not used yet
-    /// </summary>
-    public static string hub_account_apps_unused()
-    {
-        return GetString("hub_account_apps_unused");
-    }
-    /// <summary>
-    /// Stay connected: yes
-    /// </summary>
-    public static string hub_account_apps_stay()
-    {
-        return GetString("hub_account_apps_stay");
-    }
-    /// <summary>
-    /// Stay connected: no
-    /// </summary>
-    public static string hub_account_apps_leave()
-    {
-        return GetString("hub_account_apps_leave");
-    }
-    /// <summary>
-    /// Verified
-    /// </summary>
-    public static string hub_account_apps_verified()
-    {
-        return GetString("hub_account_apps_verified");
-    }
-    /// <summary>
-    /// No apps have access to your account.
-    /// </summary>
-    public static string hub_account_apps_none()
-    {
-        return GetString("hub_account_apps_none");
-    }
-    /// <summary>
-    /// Apps could not be loaded.
-    /// </summary>
-    public static string hub_account_apps_failed()
-    {
-        return GetString("hub_account_apps_failed");
-    }
-    /// <summary>
-    /// You can end an app's access on the website, which stops it right away. Anything it already wrote to your account stays.
-    /// </summary>
-    public static string hub_account_apps_end()
-    {
-        return GetString("hub_account_apps_end");
-    }
-    /// <summary>
     /// Games you have hidden are not counted.
     /// </summary>
     public static string hub_metric_hidden()
@@ -10349,34 +10209,6 @@ public static partial class LocId
     /// </summary>
     public const string hub_consent_title = "hub_consent_title";
     /// <summary>
-    /// What we share with the AI:
-    /// </summary>
-    public const string hub_consent_shared = "hub_consent_shared";
-    /// <summary>
-    /// Game names, playtime, genres, and other library metadata
-    /// </summary>
-    public const string hub_consent_shared_library = "hub_consent_shared_library";
-    /// <summary>
-    /// Achievement data (if available)
-    /// </summary>
-    public const string hub_consent_shared_achievements = "hub_consent_shared_achievements";
-    /// <summary>
-    /// Your display name, but not your email address or account IDs
-    /// </summary>
-    public const string hub_consent_shared_name = "hub_consent_shared_name";
-    /// <summary>
-    /// Your gaming data is sent to OpenAI through Vercel's AI gateway to generate your result. We store results and chats on our servers until they are replaced or deleted. We never sell your data, and we do not use it to train AI models. You can revoke consent at any time in your settings. This does not delete existing AI data. In Chat you can permanently delete saved chats. To permanently delete all your AI data, use "Delete My Data" in your settings; this also deletes your account and gaming data.
-    /// </summary>
-    public const string hub_consent_privacy = "hub_consent_privacy";
-    /// <summary>
-    /// This is a one-time consent. All AI features will be unlocked.
-    /// </summary>
-    public const string hub_consent_scope = "hub_consent_scope";
-    /// <summary>
-    /// I agree, unlock AI features
-    /// </summary>
-    public const string hub_consent_agree = "hub_consent_agree";
-    /// <summary>
     /// You have agreed to the AI terms below.
     /// </summary>
     public const string hub_consent_given = "hub_consent_given";
@@ -10780,10 +10612,6 @@ public static partial class LocId
     /// Save a copy of your Game Scrobbler data as a JSON file.
     /// </summary>
     public const string hub_data_export_hint = "hub_data_export_hint";
-    /// <summary>
-    /// Save my data
-    /// </summary>
-    public const string hub_data_export_save = "hub_data_export_save";
     /// <summary>
     /// To delete your data, use Delete My Data in the plugin settings.
     /// </summary>
@@ -11769,14 +11597,6 @@ public static partial class LocId
     /// </summary>
     public const string hub_rate_played = "hub_rate_played";
     /// <summary>
-    /// Hide it until tomorrow
-    /// </summary>
-    public const string hub_rate_skip = "hub_rate_skip";
-    /// <summary>
-    /// Not now, ask again in 30 days
-    /// </summary>
-    public const string hub_rate_snooze = "hub_rate_snooze";
-    /// <summary>
     /// Not my style
     /// </summary>
     public const string hub_rate_style = "hub_rate_style";
@@ -11832,10 +11652,6 @@ public static partial class LocId
     /// Your time in {$game}
     /// </summary>
     public const string hub_standing_peer = "hub_standing_peer";
-    /// <summary>
-    /// Compared with {$count} players
-    /// </summary>
-    public const string hub_standing_players = "hub_standing_players";
     /// <summary>
     /// Longest session, in {$game}
     /// </summary>
@@ -12804,10 +12620,6 @@ public static partial class LocId
     /// Stops the sync of every platform. Your stored data and your main account stay.
     /// </summary>
     public const string hub_data_disconnect_all_hint = "hub_data_disconnect_all_hint";
-    /// <summary>
-    /// Disconnect every platform except your main account?
-    /// </summary>
-    public const string hub_data_disconnect_all_confirm = "hub_data_disconnect_all_confirm";
     /// <summary>
     /// Delete your data
     /// </summary>
@@ -13783,38 +13595,6 @@ public static partial class LocId
     /// Copy JSON link
     /// </summary>
     public const string hub_playing_copy_json = "hub_playing_copy_json";
-    /// <summary>
-    /// Last used: {$time}
-    /// </summary>
-    public const string hub_account_apps_used = "hub_account_apps_used";
-    /// <summary>
-    /// Not used yet
-    /// </summary>
-    public const string hub_account_apps_unused = "hub_account_apps_unused";
-    /// <summary>
-    /// Stay connected: yes
-    /// </summary>
-    public const string hub_account_apps_stay = "hub_account_apps_stay";
-    /// <summary>
-    /// Stay connected: no
-    /// </summary>
-    public const string hub_account_apps_leave = "hub_account_apps_leave";
-    /// <summary>
-    /// Verified
-    /// </summary>
-    public const string hub_account_apps_verified = "hub_account_apps_verified";
-    /// <summary>
-    /// No apps have access to your account.
-    /// </summary>
-    public const string hub_account_apps_none = "hub_account_apps_none";
-    /// <summary>
-    /// Apps could not be loaded.
-    /// </summary>
-    public const string hub_account_apps_failed = "hub_account_apps_failed";
-    /// <summary>
-    /// You can end an app's access on the website, which stops it right away. Anything it already wrote to your account stays.
-    /// </summary>
-    public const string hub_account_apps_end = "hub_account_apps_end";
     /// <summary>
     /// Games you have hidden are not counted.
     /// </summary>

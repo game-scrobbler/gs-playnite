@@ -132,7 +132,7 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// A status the server actually disowned is the one gs-playnite#83 is about, and it must
+        /// A failed status (gs-playnite#83) must
         /// leave both baselines alone so the next sync retries.
         /// </summary>
         [Theory]
@@ -161,7 +161,7 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// The counterpart: a job the server admitted and is still working on must advance the
+        /// The counterpart: a job that has not finished yet must advance the
         /// baseline. Refusing to means a library whose job outruns the poll budget re-uploads in
         /// full on every launch and never records a sync: the force-full-sync loop the confirm
         /// step exists to avoid.

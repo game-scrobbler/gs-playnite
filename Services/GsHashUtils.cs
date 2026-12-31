@@ -9,7 +9,7 @@ using GsPlugin.Api;
 namespace GsPlugin.Services {
     /// <summary>
     /// Pure static hash utilities for change detection during library and achievement syncs.
-    /// All hashes use SHA-256. The recipes are part of the API contract and must not change.
+    /// All hashes use SHA-256. The recipes must not change.
     /// </summary>
     public static class GsHashUtils {
         /// <summary>
@@ -60,8 +60,7 @@ namespace GsPlugin.Services {
         /// Includes all DTO fields except activity fields (playtime, play_count,
         /// last_activity) which are already covered by the library-level hash key.
         ///
-        /// Field order, separators and formatting are part of the API contract; see
-        /// HashContractTests.
+        /// Field order, separators and formatting must not change; see HashContractTests.
         /// </summary>
         public static string ComputeGameMetadataHash(GameSyncDto g) {
             var sb = new StringBuilder();
@@ -96,7 +95,7 @@ namespace GsPlugin.Services {
         /// Compute a SHA-256 hash of achievement data for change detection.
         /// Per-game key: {playnite_id}:{achievement_count}:{unlocked_count}:{sorted_names_hash}
         /// Keys are sorted ordinally, then hashed with "|" separator.
-        /// This recipe is part of the API contract and must not change.
+        /// This recipe must not change.
         /// </summary>
         public static string ComputeAchievementHash(List<GameAchievementsDto> games) {
             var keys = games
@@ -159,8 +158,8 @@ namespace GsPlugin.Services {
 
         /// <summary>
         /// Per-game achievement fingerprint used by the local hash index for diff detection.
-        /// Unlike <see cref="ComputeAchievementHash"/>, which is an API contract (names + counts
-        /// only) and must NOT change, this local fingerprint also folds in each achievement's
+        /// Unlike <see cref="ComputeAchievementHash"/>, which covers names and counts only and
+        /// must NOT change, this local fingerprint also folds in each achievement's
         /// unlock state and rarity, so the diff path re-sends a game when its rarity changes or its
         /// unlock set swaps without a count change.
         /// Kept in one place so the live and migration recipes never drift apart.
@@ -228,8 +227,7 @@ namespace GsPlugin.Services {
 
         /// <summary>
         /// SHA-256 of a single UTF-8 string, rendered as lowercase hex with no separators.
-        /// Server contract: the digest input is the string exactly as supplied, so callers
-        /// own the pre-image construction and this helper must never alter it.
+        /// The digest input is the string exactly as supplied.
         /// </summary>
         private static string Sha256Hex(string input) {
             using (var sha256 = SHA256.Create()) {
@@ -241,9 +239,8 @@ namespace GsPlugin.Services {
 
         /// <summary>
         /// SHA-256 of an already-ordered key sequence, rendered as lowercase hex with no separators.
-        /// Server contract: each key is fed as UTF-8 bytes followed by a single '|' byte, including
-        /// after the final key, so the digest input always ends with '|'. That trailing separator is
-        /// part of the contract; do not replace this with a string join. Callers are responsible for
+        /// Each key is fed as UTF-8 bytes followed by a single '|' byte, including after the final
+        /// key, so do not replace this with a string join. Callers are responsible for
         /// ordering (StringComparer.Ordinal).
         /// </summary>
         private static string Sha256HexOfKeys(IEnumerable<string> orderedKeys) {

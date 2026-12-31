@@ -83,7 +83,6 @@ namespace GsPlugin.View {
                     HubFormat.Duration(g.Sum(d => d.item.Num("playtime") ?? 0)),
                     g.First().item.Str("topGame") ?? g.First().item.Str("topGame.gameTitle")))), today);
 
-        /// <summary>The server groups sessions by UTC day.</summary>
         private static IEnumerable<(DateOnly date, double seconds)> PlaytimeByDate(JsonElement stats) {
             foreach (var day in stats.Items("playtimeByDate")) {
                 if (DateOnly.TryParseExact(day.Str("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) {
@@ -171,11 +170,11 @@ namespace GsPlugin.View {
 
             content.Filters.AddRange([views, periods, sources]);
             if (view == "charts") {
-                AddCharts(content, await GetAsync(hub, Url("hub/insights", ("period", period), ("source", source), ("tz", TimeZone())), ct));
+                AddCharts(content, await GetAsync(hub, Url("home/insights", ("period", period), ("source", source), ("tz", TimeZone())), ct));
                 return content.WithoutEmptyBlocks();
             }
 
-            var stats = await GetAsync(hub, Url("hub/stats", ("period", period), ("source", source)), ct);
+            var stats = await GetAsync(hub, Url("home/stats", ("period", period), ("source", source)), ct);
             var measure = Measure(query, stats);
             if (Unidentified(query, stats) is { } note) {
                 content.Blocks.Add(note);
@@ -313,7 +312,7 @@ namespace GsPlugin.View {
 
         private static async Task<HubContent> LoadSessionsAsync(IGsHubClient hub, HubQuery query, IEnumerable<HubFilter> filters, string period, string source, CancellationToken ct) {
             int? days = period switch { "365d" => 365, "30d" => 30, "7d" => 7, _ => null };
-            var body = await GetAsync(hub, Url("hub/sessions",
+            var body = await GetAsync(hub, Url("home/sessions",
                 ("source", source),
                 ("from", days == null ? null : DateTime.UtcNow.Date.AddDays(-days.Value).ToString("O", CultureInfo.InvariantCulture)),
                 ("limit", Text(PageSize)),

@@ -34,21 +34,21 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task QuickStory_WithOneGame_IsShown() {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = """{"data":{"quick":{"topGames":[{"title":"Hades","gameId":8,"allTimeHours":12}],"libraryHours":12}}}""";
+            hub.Answers["recap"] = """{"data":{"quick":{"topGames":[{"title":"Hades","gameId":8,"allTimeHours":12}],"libraryHours":12}}}""";
             Assert.Equal(3, (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubStory>().Single().Slides.Count);
         }
 
         [Fact]
         public async Task Calendar_ReadsABusyMonthToItsEnd() {
             var hub = Hub();
-            hub.Override = path => !path.StartsWith("hub/timeline", StringComparison.Ordinal) ? null : Answer(200, $$$"""
+            hub.Override = path => !path.StartsWith("home/timeline", StringComparison.Ordinal) ? null : Answer(200, $$$"""
                 {"events":[{"type":"session","timestamp":"2026-03-{{{(path.Contains("offset=1000") ? "10" : "20")}}}T12:00:00Z","platform":"steam","game":{"title":"Hades","gameId":"8"},"metadata":{"sessionDuration":60}}],
                  "pagination":{"total":1500}}
                 """);
             var query = Query("layout", "calendar");
             query.Set("month", "2026-03");
             Assert.Equal(2, (await LoadAsync(hub, "timeline", query)).Blocks.OfType<HubMonth>().Single().Days.Count);
-            Assert.Equal(2, hub.Requests.Count(r => r.request.StartsWith("GET hub/timeline", StringComparison.Ordinal)));
+            Assert.Equal(2, hub.Requests.Count(r => r.request.StartsWith("GET home/timeline", StringComparison.Ordinal)));
         }
 
         [Theory]
@@ -56,7 +56,7 @@ namespace GsPlugin.Tests {
         [InlineData(404, true)]
         public async Task Game_IsOnlyCalledNotOwned_WhenTheServerSaysSo(int status, bool saysNotOwned) {
             var hub = Hub();
-            hub.Override = path => path.EndsWith("/user-state", StringComparison.Ordinal) ? Task.FromResult(new HubResponse(status, default)) : null;
+            hub.Override = path => path.EndsWith("/state", StringComparison.Ordinal) ? Task.FromResult(new HubResponse(status, default)) : null;
             var game = await GsHubPages.LoadGameAsync(hub, new HubQuery(), "8", CancellationToken.None);
             Assert.Equal(saysNotOwned, (Rows(game)[0].Value ?? string.Empty).Contains(LocId.hub_game_not_owned));
             Assert.Equal(!saysNotOwned, game.Blocks.OfType<HubText>().Any(t => t.Text == GsHubPages.DescribeFailure(new HubResponse(status, default))));
@@ -74,7 +74,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task ASavedView_StartsAtItsFirstPage() {
             var hub = Hub();
-            hub.Answers["hub/workspace"] = """{"revision":2,"value":{"version":1,"views":[{"id":"a","name":"X","criteria":{"filter":"all","sort":"playtime","search":"x"}}]}}""";
+            hub.Answers["planning"] = """{"revision":2,"value":{"version":1,"views":[{"id":"a","name":"X","criteria":{"filter":"all","sort":"playtime","search":"x"}}]}}""";
             var query = new HubQuery();
             var views = await FollowAsync(hub, query, await LoadAsync(hub, "library", query), LocId.hub_views);
             query.Offset = 50;
@@ -90,7 +90,7 @@ namespace GsPlugin.Tests {
             var content = await LoadAsync(hub, "library", query);
             Assert.Single(Rows(content)).Open!.Local!();
             var answer = new TaskCompletionSource<HubResponse>();
-            hub.Override = path => path.EndsWith("user-state", StringComparison.Ordinal) ? answer.Task : null;
+            hub.Override = path => path.EndsWith("/state", StringComparison.Ordinal) ? answer.Task : null;
             var change = content.Blocks.OfType<HubForm>().Single().Submit.Run(CancellationToken.None);
             content.Blocks.OfType<HubButtons>().SelectMany(b => b.Actions).Single(a => a.Label == LocId.hub_select_none).Local!();
             answer.SetResult(new HubResponse(500, default));
@@ -101,7 +101,7 @@ namespace GsPlugin.Tests {
         public void AddingToTheQueue_ShowsItThere_AndKeepsTheMessage() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
-            hub.Answers["hub/workspace"] = """{"revision":1,"value":{"version":1,"items":[]}}""";
+            hub.Answers["planning/operations"] = "{}";
             var view = NativeView(hub);
             await view.OnActivatedAsync();
             var before = Assert.IsType<HubContent>(view.DataContext);
@@ -132,10 +132,10 @@ namespace GsPlugin.Tests {
             Click(view.ChatHistoryButton);
             await DrainAsync();
             var saved = new TaskCompletionSource<HubResponse>();
-            hub.Override = path => path.StartsWith("hub/ai-chat/conversations/", StringComparison.Ordinal) ? saved.Task : null;
+            hub.Override = path => path.StartsWith("ai/chat/conversations/", StringComparison.Ordinal) ? saved.Task : null;
             var opening = view.RunActionAsync(Rows(Assert.IsType<HubContent>(view.DataContext))[0].Open!);
             await DrainAsync();
-            Assert.Contains(hub.Requests, r => r.request.StartsWith("GET hub/ai-chat/conversations/", StringComparison.Ordinal));
+            Assert.Contains(hub.Requests, r => r.request.StartsWith("GET ai/chat/conversations/", StringComparison.Ordinal));
 
             Click(view.NewChatButton);
             saved.SetResult(await Answer(200, """{"messages":[{"role":"user","content":"Hi"}]}"""));
@@ -197,7 +197,7 @@ namespace GsPlugin.Tests {
         public void TheEndOfASync_KeepsWhatTheUserIsTyping() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
-            hub.Answers["hub/sync-status"] = """{"syncing":true}""";
+            hub.Answers["home/sync-status"] = """{"syncing":true}""";
             var view = NativeView(hub);
             await view.OnActivatedAsync();
             view.Navigate("settings");
@@ -205,7 +205,7 @@ namespace GsPlugin.Tests {
             await view.ShowPageAsync();
             var shown = Assert.IsType<HubContent>(view.DataContext);
             shown.Blocks.OfType<HubForm>().First().Fields[0].Text = "new-name";
-            hub.Answers["hub/sync-status"] = """{"syncing":false}""";
+            hub.Answers["home/sync-status"] = """{"syncing":false}""";
             await view.RefreshStatusAsync();
             Assert.Same(shown, view.DataContext);
         });

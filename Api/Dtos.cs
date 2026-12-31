@@ -34,7 +34,7 @@ namespace GsPlugin.Api {
     /// <summary>
     /// v3 JSend envelope. Implements <see cref="IStatusCarryingResponse"/> so a 4xx
     /// body with <c>status=fail</c> (OPTED_OUT, TOKEN_INVALID, …) is returned to the
-    /// caller instead of collapsing to a null envelope and the GS-PLAYNITE-PT warning.
+    /// caller instead of collapsing to a null envelope.
     /// </summary>
     public class ApiResponse<T> : IStatusCarryingResponse {
         public string status { get; set; }
@@ -63,8 +63,7 @@ namespace GsPlugin.Api {
     }
 
     /// <summary>
-    /// A response whose <c>status</c> the server always sets, including on a rejection it wants
-    /// the client to act on. Lets the HTTP layer tell a recognized business outcome apart from an
+    /// A response with a <c>status</c>, also when the request was rejected. Lets the HTTP layer tell a recognized business outcome apart from an
     /// arbitrary error body that merely happens to be JSON: System.Text.Json fills an unmatched
     /// shape with defaults rather than throwing, so "deserialized without error" is not on its own
     /// evidence that the payload was ever meant for this type.
@@ -86,9 +85,8 @@ namespace GsPlugin.Api {
     }
 
     /// <summary>
-    /// Response from GET /api/playnite/queue/status/{queueId}. Polled after a
-    /// "queued" response so the client can wait for terminal worker state
-    /// (completed/failed) instead of treating queue admission as completion.
+    /// The state of a sync that was answered with "queued". Polled until the job
+    /// has completed or failed.
     /// </summary>
     public class QueueStatusRes {
         public bool success { get; set; }
@@ -174,7 +172,7 @@ namespace GsPlugin.Api {
         public DateTime? modified { get; set; }
 
         /// <summary>
-        /// IDs the game has at stores and databases. Not part of any server hash. Null leaves what
+        /// IDs the game has at stores and databases. Null leaves what
         /// was sent before, an empty list clears it.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -291,7 +289,7 @@ namespace GsPlugin.Api {
         public string name { get; set; }
         public string description { get; set; }
 
-        // Not part of any hash recipe. The converter gives it the same format as the library dates:
+        // The converter gives it the same format as the library dates:
         // UTC with whole seconds.
         [JsonConverter(typeof(CanonicalDateTimeConverter))]
         public DateTime? date_unlocked { get; set; }
@@ -384,9 +382,7 @@ namespace GsPlugin.Api {
 
         /// <summary>
         /// HTTP status the verify call came back with, filled in by <c>GsApiClient.VerifyToken</c>.
-        /// The verify endpoint answers some rejections with a status and a human message but no
-        /// <see cref="errorCode"/>, so the status is the only reliable way to tell an expected
-        /// outcome from a fault. Never sent by the server, so it stays out of serialization.
+        /// Tells an expected outcome from a fault when there is no <see cref="errorCode"/>.
         /// </summary>
         [JsonIgnore]
         public int statusCode { get; set; }
@@ -414,17 +410,15 @@ namespace GsPlugin.Api {
         public bool rateLimited { get; set; }
 
         /// <summary>
-        /// Server resolved the install as already opted out (HTTP 403). The data is
-        /// already gone — the client should sync its local opt-out state rather than
-        /// treat this as a retryable failure.
+        /// The install is already opted out (HTTP 403). The client should sync its local
+        /// opt-out state rather than treat this as a retryable failure.
         /// </summary>
         [JsonIgnore]
         public bool alreadyOptedOut { get; set; }
 
         /// <summary>
-        /// Server rejected the install token (HTTP 401). The stored token does not
-        /// resolve to an install, so retrying with the same token cannot succeed —
-        /// the user needs to reconnect rather than keep hitting the same wall.
+        /// The install token was rejected (HTTP 401). Retrying with the same token cannot
+        /// succeed, so the user needs to reconnect.
         /// </summary>
         [JsonIgnore]
         public bool authFailed { get; set; }
@@ -462,7 +456,6 @@ namespace GsPlugin.Api {
 
     /// <summary>
     /// Per-game data for one game in this install's synced library.
-    /// Mirrors GET /api/playnite/v2/game-data.
     /// </summary>
     public class GameDataDto {
         public string playnite_id { get; set; }
@@ -480,9 +473,8 @@ namespace GsPlugin.Api {
     }
 
     /// <summary>
-    /// Response for GET /api/playnite/v2/game-data.
-    /// <c>game</c> is null when the server has no synced record for the game,
-    /// in which case <c>reason</c> explains why (e.g. "not_synced").
+    /// <c>game</c> is null when there is nothing to show for the game,
+    /// in which case <c>reason</c> says why (e.g. "not_synced").
     /// </summary>
     public class GameDataRes {
         public bool success { get; set; }
@@ -490,7 +482,7 @@ namespace GsPlugin.Api {
         public string reason { get; set; }
     }
 
-    /// <summary>Response for GET /api/playnite/v2/game-ids. Games the server does not know are left out.</summary>
+    /// <summary>The website's IDs of the local games. Unknown games are left out.</summary>
     public class GameIdsRes {
         public bool success { get; set; }
         public List<GameIdDto> games { get; set; }
@@ -506,7 +498,7 @@ namespace GsPlugin.Api {
         public long canonical_game_id { get; set; }
     }
 
-    /// <summary>Request for POST /api/playnite/v2/device-label. A null label removes the name.</summary>
+    /// <summary>The name of this PC. A null label removes the name.</summary>
     public class DeviceLabelReq {
         public string? label { get; set; }
     }
@@ -515,7 +507,7 @@ namespace GsPlugin.Api {
         public bool success { get; set; }
     }
 
-    /// <summary>One finished session for POST /api/playnite/v2/session-import.</summary>
+    /// <summary>One finished session to import.</summary>
     public class SessionImportItem {
         public string library_item_id { get; set; }
         public string plugin_id { get; set; }

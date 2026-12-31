@@ -398,9 +398,7 @@ namespace GsPlugin.Models {
         }
 
         /// <summary>
-        /// Starts a local countdown timer from now, assuming the token was just generated
-        /// and has the standard 5-minute TTL. The countdown is a UX hint — the server is
-        /// still the authority on actual expiry.
+        /// Starts a local countdown for a token that was just generated. It is only a hint.
         /// </summary>
         public void StartCountdown() {
             _countdownDeadline = DateTimeOffset.UtcNow.Add(TokenTtl);
@@ -552,10 +550,8 @@ namespace GsPlugin.Models {
                     await import.Task;
                 }
 
-                // Deletion is strictly token-authenticated. If startup registration failed
-                // (e.g. transient network error), the local token stays empty for the whole
-                // session and every delete attempt would fail before reaching the server —
-                // the "it keeps failing" symptom. Register a token on demand first.
+                // Deletion needs a token. If startup registration failed (e.g. transient network
+                // error), register on demand first.
                 if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken) && _plugin != null) {
                     await _plugin.EnsureInstallTokenReadyAsync();
                 }
@@ -580,9 +576,8 @@ namespace GsPlugin.Models {
                     OnLinkingStatusChanged();
                 }
                 else if (result != null && result.alreadyOptedOut) {
-                    // Server says this install is already opted out — the data is gone.
-                    // Sync local state so the Delete button hides instead of looping on a
-                    // failure the user can never clear by retrying.
+                    // This install is already opted out. Sync local state so the Delete button hides
+                    // instead of looping on a failure the user can never clear by retrying.
                     GsDataManager.PerformOptOut();
                     GsSentry.ApplyPreferences();
                     GsPostHog.ApplyPreferences();
@@ -613,8 +608,8 @@ namespace GsPlugin.Models {
 
         /// <summary>
         /// Re-enables the plugin after a previous opt-out / data deletion.
-        /// Calls the server to clear the opted-out flag and reset the token,
-        /// then clears local opt-out state so /v2/register runs on next startup.
+        /// Clears the local opt-out state once the server agreed, so that the install
+        /// registers again on next startup.
         /// </summary>
         public async Task OptBackIn() {
             Settings.DeleteStatusMessage = Loc.opt_back_in_requesting();
