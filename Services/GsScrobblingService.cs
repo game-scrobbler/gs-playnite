@@ -1371,7 +1371,8 @@ namespace GsPlugin.Services {
                     return allGames
                         .Where(GsAllowedPlugins.IsAllowed)
                         .Select(g => {
-                            var achievements = ReadAchievementsForSync(g.Id).Achievements;
+                            var read = ReadAchievementsForSync(g.Id);
+                            var achievements = read.Achievements;
                             if (achievements == null || achievements.Count == 0)
                                 return null;
 
@@ -1395,6 +1396,7 @@ namespace GsPlugin.Services {
                                 game_id = g.GameId,
                                 plugin_id = g.PluginId.ToString(),
                                 source_name = g.Source?.Name,
+                                origin_tool = read.OriginTool,
                                 achievements = dedupedByName.Values.ToList()
                             };
                         })
@@ -1664,6 +1666,7 @@ namespace GsPlugin.Services {
                             game_id = g.GameId,
                             plugin_id = g.PluginId.ToString(),
                             source_name = g.Source?.Name,
+                            origin_tool = read.OriginTool,
                             achievements = dedupedByName.Values.ToList()
                         };
                         live.Add(dto);

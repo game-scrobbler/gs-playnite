@@ -215,7 +215,7 @@ Supported providers:
 - [SuccessStory](https://playnite.link/addons.html#Success_Story_Addon)
 - [Playnite Achievements](https://playnite.link/addons.html#PlayniteAchievements_e6aad2c9-6e06-4d8d-ac55-ac3b252b5f7b)
 
-The plugin checks providers in priority order and uses the first one that returns data. If neither addon is installed, achievement fields are sent as unknown, not zero.
+The plugin checks providers in priority order and uses the first one that returns data. Each synced game names the addon its achievements came from. If neither addon is installed, achievement fields are sent as unknown, not zero.
 
 Achievements sync together with your library, and again a minute or two after an addon has updated them, for example when you close a game.
 

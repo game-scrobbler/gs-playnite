@@ -13,6 +13,17 @@ namespace GsPlugin.Services {
         public List<AchievementItem> Achievements { get; }
         public string ProviderName { get; }
 
+        /// <summary>The addon's name as the server stores it. Null for one it does not know.</summary>
+        public string OriginTool {
+            get {
+                switch (ProviderName) {
+                    case GsSuccessStoryHelper.Name: return "successstory";
+                    case GsPlayniteAchievementsHelper.Name: return "playniteachievements";
+                    default: return null;
+                }
+            }
+        }
+
         private AchievementReadResult(bool isAvailable, List<AchievementItem> achievements, string providerName) {
             IsAvailable = isAvailable;
             Achievements = achievements ?? new List<AchievementItem>();
