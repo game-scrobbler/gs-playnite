@@ -9,6 +9,8 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
+using GsPlugin.Infrastructure;
+using GsPlugin.Models;
 using Playnite;
 
 namespace GsPlugin.View {
@@ -37,6 +39,15 @@ namespace GsPlugin.View {
         private const string GamesKey = "games";
         private static readonly string[] ExtraFilters = [GenreKey, HoursKey, IdleKey, CloudKey, GamesKey];
 
+        private const string StoresMerged = "merged";
+        private const string StoresSeparate = "separate";
+        private const string StoresDirect = "direct-only";
+
+        /// <summary>What to do with several copies of a game, for example one from Steam and one from Playnite.</summary>
+        private static string StoreDisplay => GsDataManager.DataOrNull?.LibraryStoreDisplay is { } saved && (saved is StoresSeparate or StoresDirect) ? saved : StoresMerged;
+
+        private static bool HasCardPerStore => GsDataManager.DataOrNull?.LibraryCardPerStore == true;
+
         private static async Task<HubContent> LoadLibraryAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var sort = query.Get("sort", "playtime");
             var filter = query.Get("filter", "all");
@@ -53,6 +64,7 @@ namespace GsPlugin.View {
                 ("maxHours", query.Get(HoursKey)),
                 ("inactiveDays", query.Get(IdleKey)),
                 ("gameIds", query.Get(GamesKey)),
+                ("platformMergeMode", StoreDisplay == StoresMerged ? null : "separate"),
                 ("streamingService", isCloud ? "geforce_now" : null),
                 ("streamingCountry", isCloud ? CloudCountry : null),
                 ("search", query.Search),
@@ -103,6 +115,7 @@ namespace GsPlugin.View {
             content.Blocks.Add(new HubButtons([
                 LibraryFilters(query, extras),
                 SavedViews(query),
+                StoreSettings(query),
                 new HubAction(selects ? Loc.hub_select_stop() : Loc.hub_select_start(), _ => {
                     query.Pick(SelectKey, selects ? string.Empty : "1");
                     return Task.FromResult<string?>(null);
@@ -110,7 +123,8 @@ namespace GsPlugin.View {
                 Go(query, Loc.hub_deals(), Loc.hub_deals(), LoadDealsAsync)
             ]));
 
-            var items = body.Items("games").ToList();
+            // Changes apply to a game, not to one of its copies.
+            var items = body.Items("games").SelectMany(g => Cards(g, StoreDisplay, HasCardPerStore, splits: !selects)).ToList();
             var isFiltered = extras > 0 || filter != "all" || query.Search.Length > 0 || query.Get("status").Length > 0 || query.Get("platform").Length > 0;
             var empty = isFiltered ? Loc.hub_library_empty() : Loc.hub_library_nothing();
             if (selects) {
@@ -134,6 +148,89 @@ namespace GsPlugin.View {
         private static string? Store(JsonElement copy) =>
             copy.Str("subSource") is { Length: > 0 } store && store != "unknown" ? store : copy.Str("source");
 
+        private static List<JsonElement> Copies(JsonElement game) => game.Items("platformOwnership").Where(c => c.ValueKind == JsonValueKind.Object).ToList();
+
+        /// <summary>Playnite and similar apps report copies from other stores.</summary>
+        private static bool IsFromAggregator(JsonElement copy) => copy.Str("source") == "playnite" || copy.Str("subSource") != null;
+
+        /// <summary>The entries to show for one game: one, or one for each of its copies, with the figures of that copy.</summary>
+        private static IEnumerable<JsonElement> Cards(JsonElement game, string display, bool perStore, bool splits) {
+            var copies = Copies(game);
+            if (display == StoresDirect) {
+                var direct = copies.Where(c => c.Str("subSource") == null).Select(c => c.Str("source")).ToHashSet();
+                var kept = copies.Where(c => c.Str("subSource") is not { } store || (c.Str("source") == "playnite" && !direct.Contains(store))).ToList();
+                if (kept.Count < copies.Count) {
+                    copies = kept;
+                    game = WithCopies(game, copies);
+                }
+            }
+
+            if (!splits || copies.Count < 2) {
+                return [game];
+            }
+
+            if (perStore) {
+                return copies.Select(c => WithFigures(game, [c]));
+            }
+
+            var groups = copies.GroupBy(IsFromAggregator).OrderBy(g => g.Key).ToList();
+            return display == StoresSeparate && groups.Count > 1 ? groups.Select(g => WithFigures(game, g.ToList())) : [game];
+        }
+
+        private static JsonElement WithCopies(JsonElement game, IEnumerable<JsonElement> copies, Action<JsonObject>? change = null) {
+            var card = JsonObject.Create(game)!;
+            card["platformOwnership"] = new JsonArray(copies.Select(c => (JsonNode?)JsonObject.Create(c)).ToArray());
+            change?.Invoke(card);
+            return JsonSerializer.SerializeToElement(card);
+        }
+
+        private static JsonElement WithFigures(JsonElement game, IReadOnlyList<JsonElement> copies) => WithCopies(game, copies, card => {
+            card["totalPlaytime"] = copies.Sum(c => Math.Max(0, c.Num("platformPlaytime") ?? 0));
+            card["lastPlayedAt"] = copies.Where(c => c.Date("platformLastPlayed") != null).OrderByDescending(c => c.Date("platformLastPlayed")).FirstOrDefault().Str("platformLastPlayed");
+        });
+
+        /// <summary>Whether to say which connection a copy came through, because otherwise two entries would look the same.</summary>
+        private static bool ShowsSources => StoreDisplay != StoresMerged || HasCardPerStore;
+
+        private static string StoreNames(JsonElement game) => string.Join(", ", ShowsSources
+            ? Copies(game).Select(c => Store(c) is { } store && c.Str("source") is { } source && store != source
+                ? Loc.hub_stores_via(HubFormat.Platform(store), HubFormat.Platform(source))
+                : HubFormat.Platform(Store(c))).Distinct()
+            : Stores(game).Select(HubFormat.Platform));
+
+        /// <summary>How the library shows several copies of a game. Kept on this PC, as the website keeps it in the browser.</summary>
+        private static HubAction StoreSettings(HubQuery query) => Go(query, Loc.hub_stores(), Loc.hub_stores(), (_, _, _) => {
+            var display = StoreDisplay;
+            var perStore = HasCardPerStore;
+
+            HubAction Choose(string label, Action<GsData> change) => new(label, _ => {
+                GsDataManager.MutateAndSave(change);
+                query.Offset = 0;
+                return Task.FromResult<string?>(null);
+            });
+
+            HubRow Mode(string value, string name, string hint) => new(
+                name,
+                hint,
+                value == display ? Loc.hub_status_current() : null,
+                Actions: value == display ? null : [Choose(Loc.hub_rate_choose(), d => d.LibraryStoreDisplay = value)]);
+
+            return Task.FromResult(new HubContent {
+                Blocks = {
+                    new HubRows(null, [
+                        Mode(StoresMerged, Loc.hub_stores_merged(), Loc.hub_stores_merged_hint()),
+                        Mode(StoresSeparate, Loc.hub_stores_separate(), Loc.hub_stores_separate_hint()),
+                        Mode(StoresDirect, Loc.hub_stores_direct(), Loc.hub_stores_direct_hint())
+                    ], string.Empty),
+                    new HubRows(null, [
+                        new HubRow(Loc.hub_stores_each(), Loc.hub_stores_each_hint(), OnOff(perStore), Actions: [
+                            Choose(perStore ? Loc.hub_turn_off() : Loc.hub_turn_on(), d => d.LibraryCardPerStore = !perStore)
+                        ])
+                    ], string.Empty)
+                }
+            });
+        });
+
         private static string AchievementCount(JsonElement game) {
             var unlocked = game.Num("achievementsUnlocked") ?? 0;
             var total = game.Num("achievementsTotal") ?? 0;
@@ -150,7 +247,7 @@ namespace GsPlugin.View {
             Loc.hub_sort_playtime()
         ], games.Select(g => new HubLine([
             new((g.Flag("isFavorite") ? "★ " : string.Empty) + g.Str("title")),
-            new(string.Join(", ", Stores(g).Select(HubFormat.Platform))),
+            new(StoreNames(g)),
             new(Status(g.Str("completionStatus"))),
             new(AchievementCount(g), g.Num("achievementsTotal") > 0 ? g.Num("achievementsUnlocked") / g.Num("achievementsTotal") : -1),
             new(g.Num("igdbRating") is { } rating ? HubFormat.Number(rating) : string.Empty, g.Num("igdbRating") ?? -1),
@@ -163,7 +260,7 @@ namespace GsPlugin.View {
             var title = game.Str("title") ?? string.Empty;
             var isFavorite = game.Flag("isFavorite");
             var isHidden = game.Flag("isHidden");
-            var stores = Stores(game);
+            var logos = Stores(game).Concat(ShowsSources ? Copies(game).Where(IsFromAggregator).Select(c => c.Str("source")).OfType<string>() : []).Distinct();
             var playtime = game.Num("totalPlaytime") > 0 ? HubFormat.Duration(game.Num("totalPlaytime")) : null;
             var lastPlayed = game.Date("lastPlayedAt") is { } played ? Loc.hub_library_last_played(HubFormat.Date(played)) : null;
             var unlocked = game.Num("achievementsUnlocked") ?? 0;
@@ -181,7 +278,7 @@ namespace GsPlugin.View {
                 title,
                 Join(
                     isFavorite ? "★" : null,
-                    string.Join(", ", stores.Select(HubFormat.Platform)),
+                    StoreNames(game),
                     Status(game.Str("completionStatus")),
                     total > 0 ? Loc.hub_library_achievements(HubFormat.Number(unlocked), HubFormat.Number(total)) : null,
                     lastPlayed),
@@ -191,7 +288,7 @@ namespace GsPlugin.View {
                 OpenGame(query, id, game.Str("title")),
                 true) {
                 IsFavorite = isFavorite,
-                Platforms = stores.Select(p => new HubPlatform(HubFormat.Platform(p), GsPlatformIcons.Find(p))).ToList(),
+                Platforms = logos.Select(p => new HubPlatform(HubFormat.Platform(p), GsPlatformIcons.Find(p))).ToList(),
                 Badges = CoverBadges(game).ToList(),
                 Playtime = playtime == null ? null : HubFormat.ShortDuration(game.Num("totalPlaytime")),
                 Caption = playtime == null ? Loc.hub_library_not_played() : lastPlayed ?? string.Empty,
@@ -301,7 +398,8 @@ namespace GsPlugin.View {
                     foreach (var id in query.Picked.ToList()) {
                         Mark(id, false);
                     }
-                })
+                }),
+                Ask(() => query.Picked.Count == 0 ? null : ScopeOf(Loc.hub_tab_library(), GameIds(query.Picked), query.Get("platform")))
             ]));
             content.Blocks.Add(new HubForm(null, [what, list], new HubAction(Loc.hub_select_apply(), async ct => {
                 var ids = query.Picked.ToList();

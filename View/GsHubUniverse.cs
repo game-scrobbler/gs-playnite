@@ -15,6 +15,9 @@ namespace GsPlugin.View {
 
     internal sealed record HubUniverseGroup(string Name, IReadOnlyList<HubUniverseGame> Games, HubAction? Open) {
         public double Seconds => Games.Sum(g => g.Seconds);
+
+        /// <summary>What can be done with all its games.</summary>
+        public IReadOnlyList<HubAction> Actions { get; init; } = [];
     }
 
     /// <summary>The user's games around the groups they belong to. Most played first, in both lists.</summary>

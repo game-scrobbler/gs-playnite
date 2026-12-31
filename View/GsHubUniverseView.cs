@@ -440,8 +440,10 @@ namespace GsPlugin.View {
         private readonly StackPanel _below = new() { Margin = new Thickness(0, 8, 0, 0) };
         private readonly TextBlock _note = HubBuild.Text(string.Empty, 12, true);
         private readonly TextBox _search = new() { MinHeight = 32, Width = 240, VerticalContentAlignment = VerticalAlignment.Center };
+        private readonly GsHubFullscreen _fullscreen;
         private CheckBox? _rotate;
         private ScrollViewer? _scroller;
+        private double _heightOnPage;
 
         public HubUniverseView() {
             Map.SelectionChanged += ShowSelection;
@@ -452,10 +454,16 @@ namespace GsPlugin.View {
             _search.ToolTip = Loc.hub_universe_search();
             _search.TextChanged += (_, _) => ShowFound();
 
+            _fullscreen = new GsHubFullscreen(this, () => {
+                var hadSelection = Map.Selected != null;
+                Map.Selected = null;
+                return hadSelection;
+            });
+            var expand = Glyph("\uE740", Loc.hub_fullscreen(), _fullscreen.Open);
             var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
             var label = HubBuild.Text(Loc.hub_universe_search(), 12, true);
             label.Margin = new Thickness(0, 0, 10, 0);
-            foreach (var child in new UIElement[] { label, _search, Glyph("\uE8A3", Loc.hub_universe_zoom_in(), () => Map.Zoom(1.25)), Glyph("\uE71F", Loc.hub_universe_zoom_out(), () => Map.Zoom(0.8)), Glyph("\uE72C", Loc.hub_universe_reset(), Map.Reset), _count }) {
+            foreach (var child in new UIElement[] { label, _search, Glyph("\uE8A3", Loc.hub_universe_zoom_in(), () => Map.Zoom(1.25)), Glyph("\uE71F", Loc.hub_universe_zoom_out(), () => Map.Zoom(0.8)), Glyph("\uE72C", Loc.hub_universe_reset(), Map.Reset), expand, _count }) {
                 ((FrameworkElement)child).VerticalAlignment = VerticalAlignment.Center;
                 bar.Children.Add(child);
             }
@@ -486,8 +494,20 @@ namespace GsPlugin.View {
             content.Children.Add(main);
             Content = content;
 
-            // Below this width the map needs the room more.
-            SizeChanged += (_, e) => Controls.Visibility = e.NewSize.Width < 700 ? Visibility.Collapsed : Visibility.Visible;
+            _fullscreen.Changed += () => {
+                expand.Visibility = _fullscreen.IsOpen ? Visibility.Collapsed : Visibility.Visible;
+                stage.VerticalAlignment = _fullscreen.IsOpen ? VerticalAlignment.Stretch : VerticalAlignment.Top;
+                if (_fullscreen.IsOpen) {
+                    _heightOnPage = Map.Height;
+                    Map.Height = double.NaN;
+                }
+                else {
+                    Map.Height = _heightOnPage;
+                }
+
+                ShowControls();
+            };
+            SizeChanged += (_, _) => ShowControls();
             Loaded += (_, _) => FollowScroller();
             Unloaded += (_, _) => LeaveScroller();
         }
@@ -498,6 +518,7 @@ namespace GsPlugin.View {
         }
 
         internal HubUniverseMap Map { get; } = new();
+        internal GsHubFullscreen Fullscreen => _fullscreen;
         internal StackPanel Controls { get; } = new() { Width = 210, Margin = new Thickness(20, 0, 0, 0) };
 
         private static HubUniverseOptions Options => HubUniverseOptions.Current;
@@ -513,6 +534,10 @@ namespace GsPlugin.View {
             button.Click += (_, _) => click();
             return button;
         }
+
+        /// <summary>Below this width the map needs the room more.</summary>
+        private void ShowControls() =>
+            Controls.Visibility = _fullscreen.IsOpen || ActualWidth is 0 or >= 700 ? Visibility.Visible : Visibility.Collapsed;
 
         /// <summary>Keeps the map as high as the visible part of the page it is on.</summary>
         internal void FollowScroller() {
@@ -693,6 +718,12 @@ namespace GsPlugin.View {
                 var show = Styled(new Button { Content = node.Game != null ? Loc.hub_open_game() : Loc.hub_universe_view_games() }, "PrimaryButton");
                 show.Click += (_, _) => HubRequestArgs.Raise(this, open);
                 buttons.Children.Add(show);
+            }
+
+            foreach (var action in node.Group?.Actions ?? []) {
+                var button = Styled(new Button { Content = action.Label, Margin = new Thickness(8, 2, 0, 2) }, "ActionButton");
+                button.Click += (_, _) => HubRequestArgs.Raise(this, action);
+                buttons.Children.Add(button);
             }
 
             var close = Styled(new Button { Content = Loc.hub_universe_clear(), Margin = new Thickness(8, 0, 0, 0) }, "ActionButton");

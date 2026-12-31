@@ -176,10 +176,16 @@ namespace GsPlugin.View {
                     dossier.Items("boardData.connections").Select(c => (c.Str("from") ?? string.Empty, c.Str("to") ?? string.Empty)).ToList(),
                     profileTask.Result.Str("user.name") ?? Loc.hub_universe_you(),
                     profileTask.Result.Str("user.image"),
-                    HubFormat.Date(made))
+                    HubFormat.Date(made)) { FindShareable = token => ShareableNotesAsync(hub, dossier.At("boardData"), token) }
                 : new HubPaper(Loc.hub_dossier_report(), text));
             content.Blocks.Add(new HubText(null, string.Join("\n", new[] { Made(made), wait, Loc.hub_dossier_scope() }.OfType<string>())));
             return content.WithoutEmptyBlocks();
+        }
+
+        private static async Task<HashSet<string>> ShareableNotesAsync(IGsHubClient hub, JsonElement board, CancellationToken ct) {
+            var notes = board.Items("notes").Where(n => n.Str("id") != null).ToList();
+            var covers = await GsWebCovers.ForOthersAsync(hub, notes.Select(n => (SharedId(n), n.Str("gameTitle") ?? n.Str("title") ?? string.Empty)), ct);
+            return notes.GroupBy(n => n.Str("id")!).Where(g => g.All(n => covers.ContainsKey(SharedId(n)))).Select(g => g.Key).ToHashSet();
         }
 
         private static IEnumerable<HubBoardNote> BoardNotes(HubQuery query, JsonElement board) {
@@ -195,7 +201,7 @@ namespace GsPlugin.View {
                 var title = new[] { note.Str("title"), game }.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t)) ?? Loc.hub_dossier_note(HubFormat.Number(number));
                 yield return new HubBoardNote(id, title, text, note.Str("color") ?? "default", Math.Clamp(note.Num("rotation") ?? 0, -12, 12),
                     note.Str("type") == "game-poster" || game != null
-                        ? new HubRow(game ?? title, ImageUrl: note.Str("imageUrl"), Open: OpenGame(query, note.Str("gameId"), game ?? title), IsGame: true)
+                        ? new HubRow(game ?? title, ImageUrl: GsAdultImages.Shows ? note.Str("imageUrl") : null, Open: OpenGame(query, note.Str("gameId"), game ?? title), IsGame: true) { FallbackCover = GsAdultImages.Shows ? null : note.Str("imageUrl") }
                         : null);
             }
         }
@@ -308,7 +314,9 @@ namespace GsPlugin.View {
             var gameId = pick.Str("game_db_id");
             var isLiked = ratings.ContainsKey(igdbId);
             var cover = Cover(data, gameId);
+            var isHidden = cover == null && gameId != null && data.At("imageAssets").At(gameId) is { ValueKind: JsonValueKind.Object } assets && assets.EnumerateObject().Any(a => a.Value.Flag("isAdult"));
             var related = pick.Items("related_games").Select(g => g.Str("title")).Where(t => !string.IsNullOrEmpty(t)).Take(3).ToList();
+            var guess = cover == null && !isHidden && pick.Num("steam_app_id") is > 0 and var app ? $"https://cdn.akamai.steamstatic.com/steam/apps/{app:0}/library_600x900.jpg" : null;
             return new HubRow(
                 title,
                 string.Join("\n", new[] {
@@ -316,7 +324,7 @@ namespace GsPlugin.View {
                     related.Count > 0 ? Loc.hub_picks_related(string.Join(", ", related)) : null
                 }.Where(t => !string.IsNullOrEmpty(t))),
                 null,
-                cover ?? (pick.Num("steam_app_id") is > 0 and var app ? $"https://cdn.akamai.steamstatic.com/steam/apps/{app:0}/library_600x900.jpg" : null),
+                cover ?? (GsAdultImages.Shows ? guess : null),
                 GsHubShell.Actions(
                     long.TryParse(gameId, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
                         ? Change(hub, Loc.hub_action_wishlist(), HttpMethod.Post, "hub/lists/wishlist/items", new { gameIds = new[] { id } })
@@ -327,7 +335,8 @@ namespace GsPlugin.View {
                 OpenGame(query, gameId, title),
                 IsGame: true) {
                 Badges = Badges(pick, isLiked).ToList(),
-                IsImageGuess = cover == null
+                IsImageGuess = cover == null,
+                FallbackCover = GsAdultImages.Shows ? null : guess
             };
         }
 

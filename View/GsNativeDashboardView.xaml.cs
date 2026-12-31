@@ -99,7 +99,7 @@ namespace GsPlugin.View {
         /// <summary>Reloads every time the dashboard is shown.</summary>
         public async Task OnActivatedAsync() {
             _statusTimer.Start();
-            await Task.WhenAll(ShowPageAsync(), RefreshPinsAsync(), RefreshStatusAsync());
+            await Task.WhenAll(RefreshAdultImagesAsync(), ShowPageAsync(), RefreshPinsAsync(), RefreshStatusAsync());
             await RecordVisitAsync();
         }
 
@@ -192,6 +192,8 @@ namespace GsPlugin.View {
             string? message = null;
             HubContent? content = null;
             try {
+                await _adultImages;
+                load.Token.ThrowIfCancellationRequested();
                 content = await (query.Load ?? page.Load)(_hub, query, load.Token);
             }
             catch (OperationCanceledException) when (load.IsCancellationRequested) {
@@ -509,6 +511,15 @@ namespace GsPlugin.View {
             }
 
             if (load != _load) {
+                return;
+            }
+
+            if (error == null && action.Tab is { } tab) {
+                if (_queries.TryGetValue(tab.PageId, out var root)) {
+                    root.CloseDetails();
+                }
+
+                OpenTab(tab.PageId, tab.Prepare);
                 return;
             }
 

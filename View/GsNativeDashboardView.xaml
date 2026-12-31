@@ -180,8 +180,12 @@
                                    view:HubHue.Index="{Binding Mark.Hue, Mode=OneTime, FallbackValue=-1}" Visibility="Collapsed"/>
                         <TextBlock Style="{StaticResource Muted}" Text="{Binding Label, Mode=OneTime}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
-                    <TextBlock Style="{StaticResource Body}" Text="{Binding Value, Mode=OneTime}" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0"
-                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <DockPanel>
+                        <Button x:Name="Info" DockPanel.Dock="Right" Style="{StaticResource IconButton}" DataContext="{Binding Info, Mode=OneTime}" Content="&#xE946;" ToolTip="{Binding Label, Mode=OneTime}"
+                                FontSize="13" Width="24" Height="24" Margin="6,0,-6,-4" VerticalAlignment="Bottom" Click="Action_Click" Visibility="Collapsed"/>
+                        <TextBlock Style="{StaticResource Body}" Text="{Binding Value, Mode=OneTime}" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
                     <TextBlock Style="{StaticResource Muted}" Text="{Binding Note, Mode=OneTime}" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                Visibility="{Binding Note, Mode=OneTime, Converter={StaticResource TextToVisibility}}"/>
                 </StackPanel>
@@ -189,6 +193,9 @@
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Mark, Mode=OneTime, Converter={StaticResource IsSet}}" Value="True">
                     <Setter TargetName="Symbol" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Info, Mode=OneTime, Converter={StaticResource IsSet}}" Value="True">
+                    <Setter TargetName="Info" Property="Visibility" Value="Visible"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -764,6 +771,16 @@
                 <view:HubBoardView Data="{Binding Mode=OneTime}"/>
             </Border>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubPicture}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <view:HubPictureView Data="{Binding Mode=OneTime}"/>
+            </Border>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type view:HubProfileCard}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <view:HubProfileCardView Data="{Binding Mode=OneTime}"/>
+            </Border>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type view:HubPaper}">
             <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                 <view:HubPaperView Data="{Binding Mode=OneTime}"/>
@@ -997,6 +1014,7 @@
             <DockPanel x:Name="ChatPanel" Grid.Row="2" Margin="0,0,20,20" Visibility="Collapsed">
                 <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                     <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" MinHeight="40" MinWidth="80" Content="{loc:LocalizedString hub_chat_send}" Click="Send_Click"/>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Margin="0,0,6,0" Content="&#xE723;" ToolTip="{loc:LocalizedString hub_chat_file_attach}" Click="AttachFile_Click"/>
                     <ComboBox x:Name="ChatScope" DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="140" MinHeight="40" VerticalContentAlignment="Center" DisplayMemberPath="Label" SelectedValuePath="Value"
                               ToolTip="{loc:LocalizedString hub_chat_scope}" AutomationProperties.Name="{loc:LocalizedString hub_chat_scope}"/>
                     <Grid>
@@ -1016,6 +1034,31 @@
                         </TextBlock>
                     </Grid>
                 </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Border x:Name="ChatScopeCard" Style="{StaticResource Card}" Padding="14,10" Margin="0,12,0,0" Visibility="Collapsed">
+                        <DockPanel>
+                            <WrapPanel DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <Button x:Name="ChatScopePrompt" Style="{StaticResource ActionButton}" Content="{loc:LocalizedString hub_scope_use_prompt}" Click="ScopePrompt_Click"/>
+                                <Button x:Name="ChatScopeClear" Style="{StaticResource ActionButton}" Margin="0" Content="{loc:LocalizedString hub_scope_clear}" Click="ScopeClear_Click"/>
+                            </WrapPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="ChatScopeTitle" Style="{StaticResource Body}" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="ChatScopeDetail" Style="{StaticResource Muted}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border x:Name="ChatFileCard" Style="{StaticResource Card}" Padding="14,10" Margin="0,12,0,0" Visibility="Collapsed">
+                        <DockPanel>
+                            <Button x:Name="ChatFileRemove" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="12,0,0,0" Content="&#xE711;" ToolTip="{loc:LocalizedString hub_chat_file_remove}" Click="RemoveFile_Click"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="ChatFileName" Style="{StaticResource Body}" FontWeight="SemiBold"/>
+                                <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto">
+                                    <TextBlock x:Name="ChatFileStatus" Style="{StaticResource Muted}"/>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
                 <Grid>
                     <ScrollViewer x:Name="ChatScroller" VerticalScrollBarVisibility="Auto">
                         <ItemsControl x:Name="ChatList" Focusable="False">

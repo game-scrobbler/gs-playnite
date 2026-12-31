@@ -254,6 +254,54 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task AFigure_ShowsTheAccountsBehindIt_AndCopiesAQuestion() {
+            var hub = Hub();
+            var query = Query("source", "steam");
+            var tile = (await LoadAsync(hub, "stats", query)).Blocks.OfType<HubTiles>().First().Tiles[0];
+            var content = await RunAsync(hub, query, tile.Info!);
+            var account = Assert.Single(Rows(content));
+            Assert.Equal("me", account.Title);
+            Assert.Null(account.Actions);
+
+            var form = content.Blocks.OfType<HubForm>().Single();
+            Assert.Equal(LocId.hub_metric_report_empty, await form.Submit.Run(CancellationToken.None));
+            form.Fields[0].Text = "Too low";
+            var copied = await CopyAsync(form.Submit);
+            Assert.Contains(tile.Value, copied);
+            Assert.EndsWith("Too low", copied);
+        }
+
+        [Theory]
+        [InlineData("all_time", LocId.hub_metric_played, LocId.hub_metric_played_period)]
+        [InlineData("30d", LocId.hub_metric_played_period, LocId.hub_metric_played)]
+        public async Task AFigure_IsExplainedForTheSelectedPeriod(string period, string expected, string other) {
+            var hub = Hub();
+            var query = Query("period", period);
+            var tiles = (await LoadAsync(hub, "stats", query)).Blocks.OfType<HubTiles>().First().Tiles;
+            var content = await RunAsync(hub, query, tiles.Single(t => t.Label == LocId.native_dashboard_games_played).Info!);
+            var paragraphs = content.Blocks.OfType<HubText>().First().Text.Split('\n');
+            Assert.Contains(expected, paragraphs);
+            Assert.DoesNotContain(other, paragraphs);
+
+            content = await RunAsync(hub, query, tiles.Single(t => t.Label == LocId.native_dashboard_streak).Info!);
+            Assert.Equal(period != "all_time", content.Blocks.OfType<HubText>().First().Text.Split('\n').Contains(LocId.hub_metric_all_time));
+            var form = content.Blocks.OfType<HubForm>().Single();
+            form.Fields[0].Text = "Why?";
+            Assert.Contains($"Period: {period}", await CopyAsync(form.Submit));
+        }
+
+        [Fact]
+        public async Task AFigure_IsStillExplained_WhenTheAccountsFail() {
+            var hub = Hub();
+            var query = new HubQuery();
+            var tile = (await LoadAsync(hub, "home", query)).Blocks.OfType<HubTiles>().First().Tiles[0];
+            hub.Answers.Remove("/api/accounts/connected");
+            var content = await RunAsync(hub, query, tile.Info!);
+            Assert.Empty(Rows(content));
+            Assert.Contains(content.Blocks.OfType<HubText>(), t => t.Text.Contains(LocId.hub_metric_lifetime));
+        }
+
+        [Fact]
         public void LastSync_IsWordedLikeTheOtherTimes() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             using var language = PlayniteLanguage.Use("en_US");

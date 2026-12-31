@@ -27,6 +27,9 @@ namespace GsPlugin.View {
 
             public bool IsUser { get; } = isUser;
 
+            /// <summary>What the user typed, when the message says more than that.</summary>
+            public string? Question { get; init; }
+
             public string Text {
                 get => _text;
                 set => Change(ref _text, value, nameof(Text));
@@ -56,6 +59,10 @@ namespace GsPlugin.View {
         private CancellationTokenSource? _chatRequest;
         private string? _conversationId;
         private GsHubPages.ChatData _chatData = new();
+        private HubChatFile? _chatFile;
+
+        /// <summary>The server keeps only the last preview of an import. Null while one is made or after one failed.</summary>
+        private string? _lastPreviewId;
 
         /// <summary>Goes up with every reading of the chat data and with the account, so that a late answer is dropped.</summary>
         private int _chatDataVersion;
@@ -107,7 +114,7 @@ namespace GsPlugin.View {
         private void Reuse_Click(object sender, RoutedEventArgs e) {
             if (sender is FrameworkElement { DataContext: ChatMessage answer }
                 && _chat.Take(_chat.IndexOf(answer)).LastOrDefault(m => m.IsUser) is { } question) {
-                ChatBox.Text = question.Text;
+                ChatBox.Text = question.Question ?? question.Text;
                 ChatBox.CaretIndex = ChatBox.Text.Length;
                 ChatBox.Focus();
             }
@@ -125,6 +132,7 @@ namespace GsPlugin.View {
 
         private void NewChat_Click(object sender, RoutedEventArgs e) {
             Query.Set(GsHubPages.ChatConversation, string.Empty);
+            DropSavedScope(Query);
             StartConversation(null);
 
             // Also ends the loading of a saved conversation, which would replace this one.
@@ -153,14 +161,82 @@ namespace GsPlugin.View {
             MorePromptsButton.Visibility = Visibility.Collapsed;
         }
 
+        private static void DropSavedScope(HubQuery query) {
+            if (query.Scope?.IsSaved == true) {
+                query.Scope = null;
+            }
+        }
+
+        /// <summary>The scope belongs to the tab, also while another page is open in it.</summary>
+        private HubChatScope? CurrentScope => _queries.TryGetValue("chat", out var chat) ? chat.Scope : null;
+
+        /// <summary>Shows what the next question is about. A scope takes the place of the selected platform.</summary>
+        private void ShowScope() {
+            var scope = CurrentScope;
+            ChatScopeCard.Visibility = Visible(scope != null);
+            ChatScope.Visibility = Visible(scope == null);
+            ChatScopeTitle.Text = scope?.Title ?? Loc.hub_scope_title();
+            ChatScopeDetail.Text = scope?.Describe() ?? string.Empty;
+            ChatScopePrompt.Visibility = Visible(scope?.Prompt != null);
+        }
+
+        private void ScopePrompt_Click(object sender, RoutedEventArgs e) {
+            if (CurrentScope?.Prompt is { } prompt) {
+                ChatBox.Text = prompt;
+                ChatBox.CaretIndex = ChatBox.Text.Length;
+                ChatBox.Focus();
+            }
+        }
+
+        private void ScopeClear_Click(object sender, RoutedEventArgs e) {
+            if (_queries.TryGetValue("chat", out var chat)) {
+                chat.Scope = null;
+            }
+
+            ShowScope();
+            ChatBox.Focus();
+        }
+
+        private void AttachFile_Click(object sender, RoutedEventArgs e) {
+            if (GsHubShell.AskChatFile() is { } path) {
+                Observe(AttachChatFileAsync(path));
+            }
+        }
+
+        private void RemoveFile_Click(object sender, RoutedEventArgs e) => RemoveChatFile();
+
+        private void RemoveChatFile() => ShowChatFile(null);
+
+        private void ShowChatFile(HubChatFile? file) {
+            _chatFile = file;
+            ChatFileCard.Visibility = Visible(file != null);
+            ChatFileName.Text = file?.Name ?? string.Empty;
+            ChatFileStatus.Text = file?.Status ?? string.Empty;
+        }
+
+        /// <summary>Reads a file for the next question. It takes the place of an earlier one.</summary>
+        internal async Task AttachChatFileAsync(string path) {
+            var reading = new HubChatFile(path, Loc.hub_chat_file_reading()) { IsReading = true };
+            ShowChatFile(reading);
+            var file = await GsHubPages.ReadChatFileAsync(_hub, path);
+
+            // Removed or replaced meanwhile, or the account changed.
+            if (ReferenceEquals(_chatFile, reading)) {
+                ShowChatFile(file);
+            }
+        }
+
         /// <summary>Loads a saved conversation once it was chosen from the saved ones.</summary>
         private async Task ShowConversationAsync(HubQuery query, CancellationToken cancellationToken) {
             var id = query.Get(GsHubPages.ChatConversation);
             if (id == GsHubPages.ChatDeleted) {
                 query.Set(GsHubPages.ChatConversation, string.Empty);
+                DropSavedScope(query);
                 StartConversation(null);
-                return;
+                id = string.Empty;
             }
+
+            ShowScope();
 
             if (id.Length == 0 || id == _conversationId) {
                 Observe(LoadChatStartAsync());
@@ -180,28 +256,71 @@ namespace GsPlugin.View {
             }
 
             StartConversation(id);
+            query.Scope = HubChatScope.Read(GsHubPages.Data(response.Body).At("scope"));
+            ShowScope();
             foreach (var message in GsHubPages.Data(response.Body).Items("messages")) {
                 var isUser = message.Str("role") == "user";
                 var text = message.Str("content") ?? string.Empty;
-                _chat.Add(new ChatMessage(isUser, text) { IsIncomplete = !isUser && message.Str("status") == "incomplete" });
+                _chat.Add(new ChatMessage(isUser, text) {
+                    Question = isUser ? GsHubPages.WithoutFileNote(text) : null,
+                    IsIncomplete = !isUser && message.Str("status") == "incomplete"
+                });
             }
 
             ShowMessage(null);
             ChatScroller.ScrollToEnd();
         }
 
-        /// <param name="prompt">A suggested question to send instead of what the user has typed.</param>
-        internal async Task SendChatAsync(string? prompt = null) {
-            var text = (prompt ?? ChatBox.Text).Trim();
-            if (text.Length == 0 || _chatRequest != null) {
+        /// <summary>Not over something the user has typed since.</summary>
+        private void PutBack(string question) {
+            if (ChatBox.Text.Trim().Length == 0) {
+                ChatBox.Text = question;
+                ChatBox.CaretIndex = question.Length;
+            }
+        }
+
+        /// <param name="prompt">A question to send instead of what the user has typed.</param>
+        /// <param name="withFile">Sends the attached file with <paramref name="prompt"/> too.</param>
+        internal async Task SendChatAsync(string? prompt = null, bool withFile = false) {
+            var question = (prompt ?? ChatBox.Text).Trim();
+            var file = prompt == null || withFile ? _chatFile : null;
+            if (_chatRequest != null || file is { IsReading: true }) {
+                return;
+            }
+
+            if (file?.UploadId != null && (file.IsOutdated || file.UploadId != _lastPreviewId)) {
+                await AttachChatFileAsync(file.Path);
+                if (_chatFile?.UploadId != null) {
+                    await SendChatAsync(prompt, withFile);
+                }
+
+                return;
+            }
+
+            // One that was refused says so itself, and stays until the user removes it.
+            if (file?.UploadId == null) {
+                file = null;
+            }
+
+            var text = file == null
+                ? question
+                : $"{(question.Length > 0 ? question : Loc.hub_chat_file_import())}\n\n[{Loc.hub_chat_file_attached()}]";
+            if (text.Length == 0) {
+                return;
+            }
+
+            if (file != null && text.Length > ChatBox.MaxLength) {
+                ShowMessage(Loc.hub_chat_file_too_long());
                 return;
             }
 
             var request = _chatRequest = new CancellationTokenSource();
             var answer = new ChatMessage(false, "…");
-            _chat.Add(new ChatMessage(true, text));
+            _chat.Add(new ChatMessage(true, text) { Question = question });
             _chat.Add(answer);
-            if (prompt == null) {
+
+            // A question that is sent again can be in the box too.
+            if (ChatBox.Text.Trim() == question) {
                 ChatBox.Clear();
             }
 
@@ -218,8 +337,15 @@ namespace GsPlugin.View {
                     body["conversationId"] = _conversationId;
                 }
 
-                if (ChatScope.SelectedValue is string { Length: > 0 } source) {
+                if (CurrentScope is { } scope) {
+                    body["scope"] = scope.ToBody();
+                }
+                else if (ChatScope.SelectedValue is string { Length: > 0 } source) {
                     body["scope"] = new { source };
+                }
+
+                if (file?.UploadId is { } upload) {
+                    body["attachedFile"] = upload;
                 }
 
                 await foreach (var item in _hub.StreamAsync("hub/ai-chat/stream", body, request.Token)) {
@@ -260,10 +386,10 @@ namespace GsPlugin.View {
                 // Most likely the AI terms, which the user can read and accept on that page.
                 _chat.Remove(answer);
                 _chat.RemoveAt(_chat.Count - 1);
-                ChatBox.Text = text;
+                PutBack(question);
                 if (ShowsChat) {
                     var send = new HubAction(Loc.hub_chat_send(), _ => {
-                        Observe(SendChatAsync());
+                        Observe(SendChatAsync(question, file != null));
                         return Task.FromResult<string?>(null);
                     });
                     Query.Open(Loc.hub_consent_title(), (hub, consent, ct) => GsHubPages.LoadConsentAsync(hub, consent, send, ct));
@@ -293,6 +419,11 @@ namespace GsPlugin.View {
             answer.IsIncomplete = error != null;
             if (error == null) {
                 answer.Note = Loc.hub_chat_responded(HubFormat.Number(Math.Max(1, Math.Round(clock.Elapsed.TotalSeconds))));
+
+                // After a failure it stays for the next try.
+                if (file != null && ReferenceEquals(_chatFile, file)) {
+                    RemoveChatFile();
+                }
             }
 
             ChatScroller.ScrollToEnd();
@@ -300,6 +431,7 @@ namespace GsPlugin.View {
             if (error != null) {
                 if (received.Length == 0) {
                     _chat.Remove(answer);
+                    PutBack(question);
                 }
 
                 if (ShowsChat) {

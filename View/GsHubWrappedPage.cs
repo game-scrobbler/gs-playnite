@@ -559,6 +559,7 @@ namespace GsPlugin.View {
                 };
             }).ToList()));
             content.Blocks.Add(new HubRows(Loc.native_dashboard_most_played(), current.Items("topGames").Take(12).Select(g => WrappedGame(query, g, "hours")).ToList(), Loc.hub_month_none(), HubLayout.Covers));
+            content.Blocks.AddRange(MonthScope(query, recap, months.First(m => m.Value == month).Label));
             content.Blocks.Add(Goals(hub, GoalsOf(goalsTask.Result, month, source), current));
             content.Blocks.Add(GoalForm(hub, month, source));
             return content;
@@ -626,13 +627,15 @@ namespace GsPlugin.View {
 
         private static IEnumerable<HubAction> ShareWrapped(IGsHubClient hub, HubQuery query, JsonElement wrapped, int year) {
             const string ShareUrl = "hub/wrapped";
-            if (wrapped.Flag("isPublic") && wrapped.Str("shareToken") is { } token) {
-                var link = wrapped.Str("shortCode") is { Length: > 0 } code
-                    ? $"{GsHubShell.Site}/w/{Uri.EscapeDataString(code)}"
-                    : $"{GsHubShell.Site}/play-report/{Uri.EscapeDataString(token)}";
+            if (IsShared(wrapped)) {
+                var link = ShareLink(wrapped);
                 yield return GsHubShell.Copy(link, Loc.hub_share_copy());
                 if (GsHubShell.Browse(Loc.hub_share_open(), link) is { } open) {
                     yield return open;
+                }
+
+                foreach (var action in ShareElsewhere(wrapped, year)) {
+                    yield return action;
                 }
 
                 var showsName = wrapped.Flag("showName");
@@ -643,12 +646,12 @@ namespace GsPlugin.View {
                 yield return Change(hub, Loc.hub_share_create(), HttpMethod.Post, ShareUrl, new { year, acknowledged = true }, Loc.hub_share_create_confirm());
             }
 
-            yield return Go(query, Loc.hub_share_save_card(), Loc.hub_share_save_card(), (_, _, _) => Task.FromResult(CardForm(hub, wrapped, year)));
+            yield return Go(query, Loc.hub_share_save_card(), Loc.hub_share_save_card(), (_, detail, ct) => CardFormAsync(hub, detail, wrapped, year, ct));
         }
 
-        private static HubContent CardForm(IGsHubClient hub, JsonElement wrapped, int year) {
+        private static async Task<HubContent> CardFormAsync(IGsHubClient hub, HubQuery query, JsonElement wrapped, int year, CancellationToken ct) {
             var data = wrapped.At("data");
-            var isQuick = data.At("quick").ValueKind == JsonValueKind.Object || wrapped.At("quick").ValueKind == JsonValueKind.Object;
+            var isQuick = QuickReport(wrapped).ValueKind == JsonValueKind.Object;
             var fields = new List<HubField>();
             var format = new HubField(Loc.hub_card_format(), "landscape") { Options = [new("landscape", Loc.hub_card_landscape()), new("square", Loc.hub_card_square())] };
             var kind = new HubField(Loc.hub_card_kind(), "year") {
@@ -670,17 +673,21 @@ namespace GsPlugin.View {
                 }
             }
 
-            return new HubContent {
-                Blocks = {
-                    new HubText(null, Loc.hub_card_hint()),
-                    new HubForm(null, fields, GsHubShell.Save(hub, Loc.hub_card_save(), () => Url("hub/wrapped/card",
-                        ("year", Text(year)),
-                        ("format", format.Text),
-                        ("quick", isQuick ? "1" : null),
-                        ("kind", !isQuick && kind.Text != "year" ? kind.Text : null),
-                        ("goty", !isQuick && kind.Text == "year" && game.Text != games.FirstOrDefault().Str("gameId") ? game.Text : null)), $"game-scrobbler-{year}.png"))
-                }
-            };
+            string CardUrl() => Url("hub/wrapped/card",
+                ("year", Text(year)),
+                ("format", format.Text),
+                ("quick", isQuick ? "1" : null),
+                ("kind", !isQuick && kind.Text != "year" ? kind.Text : null),
+                ("goty", !isQuick && kind.Text == "year" && game.Text != games.FirstOrDefault().Str("gameId") ? game.Text : null));
+
+            var content = new HubContent { Blocks = { new HubText(null, Loc.hub_card_hint()) } };
+            if (await SharePictureAsync(hub, query, wrapped, year, ct) is { } picture) {
+                content.Blocks.Add(picture);
+            }
+
+            content.Blocks.Add(new HubForm(Loc.hub_picture_card(), fields, GsHubShell.Save(hub, Loc.hub_card_save(), CardUrl, $"game-scrobbler-{year}.png")));
+            content.Blocks.Add(new HubButtons([GsHubShell.CopyImage(token => hub.DownloadAsync(CardUrl(), token), Loc.hub_error_download())]));
+            return content;
         }
     }
 }

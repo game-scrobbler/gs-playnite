@@ -100,6 +100,84 @@ namespace GsPlugin.Tests {
             Assert.Equal("""{"section":"navigation","revision":3,"value":{"version":1,"pinned":["stats","library"]}}""", hub.Requests[^1].body);
         }
 
+        /// <summary>What the action puts on the clipboard.</summary>
+        private static async Task<string?> CopyAsync(HubAction action) {
+            var before = GsHubShell.SetClipboard;
+            string? copied = null;
+            GsHubShell.SetClipboard = text => copied = text;
+            try {
+                Assert.Null(await action.Run(CancellationToken.None));
+                return copied;
+            }
+            finally {
+                GsHubShell.SetClipboard = before;
+            }
+        }
+
+        [Fact]
+        public async Task NowPlaying_HasNoTab_OnceItIsRefused() {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var query = Query("section", "playing");
+            async Task<bool> HasTabAsync() => (await LoadAsync(hub, "settings", query)).Filters[0].Options.Any(o => o.Value == "playing");
+            Assert.True(await HasTabAsync());
+
+            hub.Override = path => path == "hub/now-playing" ? Task.FromResult(new HubResponse(403, default)) : null;
+            await LoadAsync(hub, "home");
+            Assert.False(await HasTabAsync());
+
+            hub.Override = null;
+            hub.Answers["hub/now-playing"] = "{}";
+            await LoadAsync(hub, "home");
+            Assert.True(await HasTabAsync());
+        }
+
+        [Fact]
+        public async Task NowPlaying_CopiesTheChosenLook() {
+            using var language = PlayniteLanguage.Use("de_DE");
+            var query = Query("section", "playing");
+            query.Set("embedTheme", "light");
+            query.Set("embedLayout", "compact");
+            var content = await LoadAsync(Hub(), "settings", query);
+            const string Link = "https://api.gamescrobbler.com/api/v1/public/now-playing/t";
+            Assert.Equal($"{Link}.png?theme=light&layout=compact&lang=de", await CopyAsync(ButtonOf(content, Loc.hub_playing_copy_image())));
+            Assert.Equal($"[img]{Link}.png?theme=light&layout=compact&lang=de[/img]", await CopyAsync(content.Blocks.OfType<HubButtons>().Single().Actions[3]));
+            Assert.Equal(
+                $"<img src=\"{Link}.svg?theme=light&amp;layout=compact&amp;lang=de\" alt=\"Spielt gerade\" width=\"320\" height=\"40\" />",
+                await CopyAsync(content.Blocks.OfType<HubButtons>().Single().Actions[2]));
+            Assert.Equal(Link, await CopyAsync(content.Blocks.OfType<HubButtons>().Single().Actions[4]));
+        }
+
+        [Fact]
+        public async Task Apps_AreListed_AndAFailureIsNotAnEmptyList() {
+            var hub = Hub();
+            var query = Query("section", "ai");
+            async Task<HubContent> LoadAppsAsync() => await LoadAsync(hub, "settings", query);
+            Assert.Contains((await LoadAppsAsync()).Blocks.OfType<HubText>(), t => t.Text == LocId.hub_account_apps_hint);
+
+            hub.Answers["/api/developer/grants"] = """{"grants":[{"id":"g","appName":"Tracker","verified":true,"scopes":["library:read",null],"stayConnected":false,"lastUsedAt":null}]}""";
+            var row = Assert.Single(Rows(await LoadAppsAsync()));
+            Assert.Equal(("Tracker", LocId.hub_account_apps_verified), (row.Title, row.Value));
+            Assert.Contains("library:read", row.Detail);
+
+            hub.Override = path => path == "/api/developer/grants" ? Task.FromResult(new HubResponse(500, default)) : null;
+            var failed = await LoadAppsAsync();
+            Assert.Empty(Rows(failed));
+            Assert.Contains(failed.Blocks.OfType<HubText>(), t => t.Text.Contains(LocId.hub_account_apps_failed));
+        }
+
+        [Theory]
+        [InlineData("""{"eligible":true,"state":"verified","email":"me@example.com"}""", "me@example.com")]
+        [InlineData("""{"eligible":true,"state":"placeholder"}""", LocId.hub_account_email_none)]
+        [InlineData("""{"eligible":false}""", null)]
+        public async Task Email_IsShownWhenThereIsOne(string answer, string? expected) {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers["/api/accounts/email"] = answer;
+            var content = await LoadAsync(hub, "settings", Query("section", "profile"));
+            Assert.Equal(expected, content.Blocks.OfType<HubRows>().SingleOrDefault(b => b.Title == LocId.hub_account_email)?.Rows[0].Title);
+        }
+
         [Fact]
         public async Task Friends_CombineTheFriendsListAndTheLibraries() {
             var hub = Hub();
@@ -176,6 +254,36 @@ namespace GsPlugin.Tests {
             Assert.Equal("""["1","2"]""", saved.At("friendIds").GetRawText());
             Assert.Equal("[1]", saved.At("gameIds").GetRawText());
             Assert.True(Guid.TryParse(saved.Str("id"), out _));
+        }
+
+        [Fact]
+        public async Task Coop_SavesOnlyTheChosenGames_AlsoAfterASearch() {
+            var hub = Hub();
+            hub.Answers["hub/social/friend-games"] = """{"friends":[{"steamId":"1","displayName":"Ana"},{"steamId":"2","displayName":"Ben"}]}""";
+            hub.Answers["hub/social/coop"] = """{"partySize":3,"games":[{"gameId":1,"title":"One"},{"gameId":2,"title":"Two"},{"gameId":3,"title":"Three"}]}""";
+            hub.Answers["hub/workspace"] = """{"revision":0,"value":{"version":1,"shortlists":[{"id":"s","name":"Old","friendIds":["1","2"],"gameIds":[2]}]}}""";
+            var query = Query("view", "coop");
+            query.Set("party", "1,2");
+            var save = await RunAsync(hub, query, ButtonOf(await LoadAsync(hub, "social", query), LocId.hub_coop_save));
+            Assert.All(Rows(save), r => Assert.True(r.IsSelected));
+
+            ButtonOf(save, LocId.hub_select_none).Local!();
+            Assert.Equal(LocId.hub_select_missing, await save.Blocks.OfType<HubForm>().Single().Submit.Run(CancellationToken.None));
+
+            var form = query.Current;
+            Rows(save).Single(r => r.Title == "One").Open!.Local!();
+            form.Search = "three";
+            save = await form.Load!(hub, form, CancellationToken.None);
+            Assert.Single(Rows(save)).Open!.Local!();
+            Assert.Null(await save.Blocks.OfType<HubForm>().Single().Submit.Run(CancellationToken.None));
+            Assert.Equal("[1,3]", JsonDocument.Parse(hub.Requests[^1].body).RootElement.At("value").Items("shortlists").Last().At("gameIds").GetRawText());
+
+            // A saved group shows its games, and can be extended with the others.
+            query.Set("shortlist", "s");
+            var opened = await LoadAsync(hub, "social", query);
+            Assert.Equal(["Two"], opened.Blocks.OfType<HubRows>().First().Rows.Select(r => r.Title));
+            save = await RunAsync(hub, query, ButtonOf(opened, LocId.hub_coop_save));
+            Assert.Equal([false, true, false], Rows(save).Select(r => r.IsSelected));
         }
     }
 }

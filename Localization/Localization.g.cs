@@ -6535,11 +6535,11 @@ public static partial class Loc
         return GetString("hub_coop_save");
     }
     /// <summary>
-    /// Saves your group with the {$count} games shown. Only you can see it.
+    /// Select up to {$max} games to save with your group. Only you can see it.
     /// </summary>
-    public static string hub_coop_save_hint(object count)
+    public static string hub_coop_save_hint(object max)
     {
-        return GetString("hub_coop_save_hint", ("count", count));
+        return GetString("hub_coop_save_hint", ("max", max));
     }
     /// <summary>
     /// You can save up to {$max} groups.
@@ -7849,6 +7849,951 @@ public static partial class Loc
     public static string hub_social_leaderboard_you()
     {
         return GetString("hub_social_leaderboard_you");
+    }
+    /// <summary>
+    /// Attach a game list file
+    /// </summary>
+    public static string hub_chat_file_attach()
+    {
+        return GetString("hub_chat_file_attach");
+    }
+    /// <summary>
+    /// Remove file
+    /// </summary>
+    public static string hub_chat_file_remove()
+    {
+        return GetString("hub_chat_file_remove");
+    }
+    /// <summary>
+    /// Reading the file...
+    /// </summary>
+    public static string hub_chat_file_reading()
+    {
+        return GetString("hub_chat_file_reading");
+    }
+    /// <summary>
+    /// {$count} games recognized, {$left} left out
+    /// </summary>
+    public static string hub_chat_file_ready(object count, object left)
+    {
+        return GetString("hub_chat_file_ready", ("count", count), ("left", left));
+    }
+    /// <summary>
+    /// 1 game recognized, {$left} left out
+    /// </summary>
+    public static string hub_chat_file_ready_one(object left)
+    {
+        return GetString("hub_chat_file_ready_one", ("left", left));
+    }
+    /// <summary>
+    /// This file could not be read. Attach a CSV or Grouvee JSON export of up to 1 MB.
+    /// </summary>
+    public static string hub_chat_file_failed()
+    {
+        return GetString("hub_chat_file_failed");
+    }
+    /// <summary>
+    /// No game in this file was recognized.
+    /// </summary>
+    public static string hub_chat_file_empty()
+    {
+        return GetString("hub_chat_file_empty");
+    }
+    /// <summary>
+    /// Import this file.
+    /// </summary>
+    public static string hub_chat_file_import()
+    {
+        return GetString("hub_chat_file_import");
+    }
+    /// <summary>
+    /// File attached
+    /// </summary>
+    public static string hub_chat_file_attached()
+    {
+        return GetString("hub_chat_file_attached");
+    }
+    /// <summary>
+    /// The chat reads only the numbers, not the contents of the file.
+    /// </summary>
+    public static string hub_chat_file_privacy()
+    {
+        return GetString("hub_chat_file_privacy");
+    }
+    /// <summary>
+    /// Shorten the question a little so that it can be sent with the file.
+    /// </summary>
+    public static string hub_chat_file_too_long()
+    {
+        return GetString("hub_chat_file_too_long");
+    }
+    /// <summary>
+    /// Ask about this
+    /// </summary>
+    public static string hub_scope_ask()
+    {
+        return GetString("hub_scope_ask");
+    }
+    /// <summary>
+    /// Find unplayed
+    /// </summary>
+    public static string hub_scope_unplayed()
+    {
+        return GetString("hub_scope_unplayed");
+    }
+    /// <summary>
+    /// Save to list
+    /// </summary>
+    public static string hub_scope_save()
+    {
+        return GetString("hub_scope_save");
+    }
+    /// <summary>
+    /// Name of the new list
+    /// </summary>
+    public static string hub_scope_list_name()
+    {
+        return GetString("hub_scope_list_name");
+    }
+    /// <summary>
+    /// The list was created, but its games were not saved. Try again to add them to the same list.
+    /// </summary>
+    public static string hub_scope_save_retry()
+    {
+        return GetString("hub_scope_save_retry");
+    }
+    /// <summary>
+    /// Choose a smaller group to ask about it or save it (up to {$count} games).
+    /// </summary>
+    public static string hub_scope_limit(object count)
+    {
+        return GetString("hub_scope_limit", ("count", count));
+    }
+    /// <summary>
+    /// Top played games in this period
+    /// </summary>
+    public static string hub_scope_top_played()
+    {
+        return GetString("hub_scope_top_played");
+    }
+    /// <summary>
+    /// Games played in {$month}
+    /// </summary>
+    public static string hub_scope_month(object month)
+    {
+        return GetString("hub_scope_month", ("month", month));
+    }
+    /// <summary>
+    /// Help me understand this selection: {$title}. Use my actual recorded activity and explain any missing coverage.
+    /// </summary>
+    public static string hub_scope_prompt(object title)
+    {
+        return GetString("hub_scope_prompt", ("title", title));
+    }
+    /// <summary>
+    /// Brought into this chat
+    /// </summary>
+    public static string hub_scope_title()
+    {
+        return GetString("hub_scope_title");
+    }
+    /// <summary>
+    /// Use this question
+    /// </summary>
+    public static string hub_scope_use_prompt()
+    {
+        return GetString("hub_scope_use_prompt");
+    }
+    /// <summary>
+    /// Clear context
+    /// </summary>
+    public static string hub_scope_clear()
+    {
+        return GetString("hub_scope_clear");
+    }
+    /// <summary>
+    /// Copy image
+    /// </summary>
+    public static string hub_copy_image()
+    {
+        return GetString("hub_copy_image");
+    }
+    /// <summary>
+    /// Could not make the image. Please try again.
+    /// </summary>
+    public static string hub_error_image()
+    {
+        return GetString("hub_error_image");
+    }
+    /// <summary>
+    /// Image
+    /// </summary>
+    public static string hub_picture_slide()
+    {
+        return GetString("hub_picture_slide");
+    }
+    /// <summary>
+    /// Size
+    /// </summary>
+    public static string hub_picture_size()
+    {
+        return GetString("hub_picture_size");
+    }
+    /// <summary>
+    /// Wide (16:9)
+    /// </summary>
+    public static string hub_picture_wide()
+    {
+        return GetString("hub_picture_wide");
+    }
+    /// <summary>
+    /// Story (9:16)
+    /// </summary>
+    public static string hub_picture_story()
+    {
+        return GetString("hub_picture_story");
+    }
+    /// <summary>
+    /// Post (4:5)
+    /// </summary>
+    public static string hub_picture_post()
+    {
+        return GetString("hub_picture_post");
+    }
+    /// <summary>
+    /// Headline game
+    /// </summary>
+    public static string hub_picture_game()
+    {
+        return GetString("hub_picture_game");
+    }
+    /// <summary>
+    /// Card with all figures
+    /// </summary>
+    public static string hub_picture_card()
+    {
+        return GetString("hub_picture_card");
+    }
+    /// <summary>
+    /// My year
+    /// </summary>
+    public static string hub_picture_year()
+    {
+        return GetString("hub_picture_year");
+    }
+    /// <summary>
+    /// My gaming so far
+    /// </summary>
+    public static string hub_picture_so_far()
+    {
+        return GetString("hub_picture_so_far");
+    }
+    /// <summary>
+    /// Top games
+    /// </summary>
+    public static string hub_picture_top_games()
+    {
+        return GetString("hub_picture_top_games");
+    }
+    /// <summary>
+    /// My months
+    /// </summary>
+    public static string hub_picture_months()
+    {
+        return GetString("hub_picture_months");
+    }
+    /// <summary>
+    /// My Game Age
+    /// </summary>
+    public static string hub_picture_age()
+    {
+        return GetString("hub_picture_age");
+    }
+    /// <summary>
+    /// Where I stand
+    /// </summary>
+    public static string hub_picture_standing()
+    {
+        return GetString("hub_picture_standing");
+    }
+    /// <summary>
+    /// Gaming personality
+    /// </summary>
+    public static string hub_picture_personality()
+    {
+        return GetString("hub_picture_personality");
+    }
+    /// <summary>
+    /// Share on {$site}
+    /// </summary>
+    public static string hub_share_on(object site)
+    {
+        return GetString("hub_share_on", ("site", site));
+    }
+    /// <summary>
+    /// Copy text for Discord
+    /// </summary>
+    public static string hub_share_discord()
+    {
+        return GetString("hub_share_discord");
+    }
+    /// <summary>
+    /// My {$year} GS Play Report: {$hours}, {$games}, #1 {$title}. Get yours: {$link}
+    /// </summary>
+    public static string hub_share_discord_text(object year, object hours, object games, object title, object link)
+    {
+        return GetString("hub_share_discord_text", ("year", year), ("hours", hours), ("games", games), ("title", title), ("link", link));
+    }
+    /// <summary>
+    /// My GS Play Report so far: {$hours} played all-time, #1 {$title}. Get yours: {$link}
+    /// </summary>
+    public static string hub_share_discord_quick(object hours, object title, object link)
+    {
+        return GetString("hub_share_discord_quick", ("hours", hours), ("title", title), ("link", link));
+    }
+    /// <summary>
+    /// Challenge a friend
+    /// </summary>
+    public static string hub_share_challenge()
+    {
+        return GetString("hub_share_challenge");
+    }
+    /// <summary>
+    /// Can you guess my number 1 game of {$year}? {$link}
+    /// </summary>
+    public static string hub_share_challenge_text(object year, object link)
+    {
+        return GetString("hub_share_challenge_text", ("year", year), ("link", link));
+    }
+    /// <summary>
+    /// Fullscreen
+    /// </summary>
+    public static string hub_fullscreen()
+    {
+        return GetString("hub_fullscreen");
+    }
+    /// <summary>
+    /// Exit fullscreen
+    /// </summary>
+    public static string hub_fullscreen_exit()
+    {
+        return GetString("hub_fullscreen_exit");
+    }
+    /// <summary>
+    /// Handwriting font
+    /// </summary>
+    public static string hub_board_font()
+    {
+        return GetString("hub_board_font");
+    }
+    /// <summary>
+    /// Copy caption
+    /// </summary>
+    public static string hub_dossier_caption()
+    {
+        return GetString("hub_dossier_caption");
+    }
+    /// <summary>
+    /// My gaming case file is open, and the evidence is all over the board. {$link}
+    /// </summary>
+    public static string hub_dossier_caption_text(object link)
+    {
+        return GetString("hub_dossier_caption_text", ("link", link));
+    }
+    /// <summary>
+    /// Share profile
+    /// </summary>
+    public static string hub_profile_share()
+    {
+        return GetString("hub_profile_share");
+    }
+    /// <summary>
+    /// Share your gaming profile
+    /// </summary>
+    public static string hub_profile_share_title()
+    {
+        return GetString("hub_profile_share_title");
+    }
+    /// <summary>
+    /// Live link sharing is off
+    /// </summary>
+    public static string hub_profile_link_off()
+    {
+        return GetString("hub_profile_link_off");
+    }
+    /// <summary>
+    /// The live page shows your archetype, game and playtime totals, achievements, streak, genres and top games. The link also grants read access to your library, recommendations and mind map. Live now-playing sharing is separate.
+    /// </summary>
+    public static string hub_profile_link_shows()
+    {
+        return GetString("hub_profile_link_shows");
+    }
+    /// <summary>
+    /// Platform display
+    /// </summary>
+    public static string hub_stores()
+    {
+        return GetString("hub_stores");
+    }
+    /// <summary>
+    /// Merged
+    /// </summary>
+    public static string hub_stores_merged()
+    {
+        return GetString("hub_stores_merged");
+    }
+    /// <summary>
+    /// Combine direct and aggregated copies, such as those from Playnite, into one entry
+    /// </summary>
+    public static string hub_stores_merged_hint()
+    {
+        return GetString("hub_stores_merged_hint");
+    }
+    /// <summary>
+    /// Separate
+    /// </summary>
+    public static string hub_stores_separate()
+    {
+        return GetString("hub_stores_separate");
+    }
+    /// <summary>
+    /// Show direct and aggregated copies separately
+    /// </summary>
+    public static string hub_stores_separate_hint()
+    {
+        return GetString("hub_stores_separate_hint");
+    }
+    /// <summary>
+    /// Direct only
+    /// </summary>
+    public static string hub_stores_direct()
+    {
+        return GetString("hub_stores_direct");
+    }
+    /// <summary>
+    /// Prefer direct integrations when a game appears more than once
+    /// </summary>
+    public static string hub_stores_direct_hint()
+    {
+        return GetString("hub_stores_direct_hint");
+    }
+    /// <summary>
+    /// Per platform
+    /// </summary>
+    public static string hub_stores_each()
+    {
+        return GetString("hub_stores_each");
+    }
+    /// <summary>
+    /// Show a separate card for each platform with its own playtime
+    /// </summary>
+    public static string hub_stores_each_hint()
+    {
+        return GetString("hub_stores_each_hint");
+    }
+    /// <summary>
+    /// {$store} via {$source}
+    /// </summary>
+    public static string hub_stores_via(object store, object source)
+    {
+        return GetString("hub_stores_via", ("store", store), ("source", source));
+    }
+    /// <summary>
+    /// Kills
+    /// </summary>
+    public static string hub_match_kills()
+    {
+        return GetString("hub_match_kills");
+    }
+    /// <summary>
+    /// Deaths
+    /// </summary>
+    public static string hub_match_deaths()
+    {
+        return GetString("hub_match_deaths");
+    }
+    /// <summary>
+    /// Assists
+    /// </summary>
+    public static string hub_match_assists()
+    {
+        return GetString("hub_match_assists");
+    }
+    /// <summary>
+    /// K/D ratio
+    /// </summary>
+    public static string hub_match_ratio()
+    {
+        return GetString("hub_match_ratio");
+    }
+    /// <summary>
+    /// Outcome
+    /// </summary>
+    public static string hub_match_outcome()
+    {
+        return GetString("hub_match_outcome");
+    }
+    /// <summary>
+    /// Victory
+    /// </summary>
+    public static string hub_match_victory()
+    {
+        return GetString("hub_match_victory");
+    }
+    /// <summary>
+    /// Defeat
+    /// </summary>
+    public static string hub_match_defeat()
+    {
+        return GetString("hub_match_defeat");
+    }
+    /// <summary>
+    /// Draw
+    /// </summary>
+    public static string hub_match_draw()
+    {
+        return GetString("hub_match_draw");
+    }
+    /// <summary>
+    /// Mode
+    /// </summary>
+    public static string hub_match_mode()
+    {
+        return GetString("hub_match_mode");
+    }
+    /// <summary>
+    /// Ranked
+    /// </summary>
+    public static string hub_match_ranked()
+    {
+        return GetString("hub_match_ranked");
+    }
+    /// <summary>
+    /// Map
+    /// </summary>
+    public static string hub_match_map()
+    {
+        return GetString("hub_match_map");
+    }
+    /// <summary>
+    /// Character
+    /// </summary>
+    public static string hub_match_character()
+    {
+        return GetString("hub_match_character");
+    }
+    /// <summary>
+    /// Rounds
+    /// </summary>
+    public static string hub_match_rounds()
+    {
+        return GetString("hub_match_rounds");
+    }
+    /// <summary>
+    /// Match ID
+    /// </summary>
+    public static string hub_match_id()
+    {
+        return GetString("hub_match_id");
+    }
+    /// <summary>
+    /// Match data coverage
+    /// </summary>
+    public static string hub_stats_matches()
+    {
+        return GetString("hub_stats_matches");
+    }
+    /// <summary>
+    /// Sessions with match data
+    /// </summary>
+    public static string hub_stats_matches_share()
+    {
+        return GetString("hub_stats_matches_share");
+    }
+    /// <summary>
+    /// {$count} of {$total} sessions
+    /// </summary>
+    public static string hub_stats_matches_count(object count, object total)
+    {
+        return GetString("hub_stats_matches_count", ("count", count), ("total", total));
+    }
+    /// <summary>
+    /// {$metric}: how it is calculated
+    /// </summary>
+    public static string hub_metric_open(object metric)
+    {
+        return GetString("hub_metric_open", ("metric", metric));
+    }
+    /// <summary>
+    /// Total playtime can include history imported before tracking started. Timeline and recaps use recorded sessions, so their totals can differ.
+    /// </summary>
+    public static string hub_metric_lifetime()
+    {
+        return GetString("hub_metric_lifetime");
+    }
+    /// <summary>
+    /// Editions are grouped into one game for library totals.
+    /// </summary>
+    public static string hub_metric_merge()
+    {
+        return GetString("hub_metric_merge");
+    }
+    /// <summary>
+    /// With a platform selected, only the games you own there count, and only what was recorded there.
+    /// </summary>
+    public static string hub_metric_source()
+    {
+        return GetString("hub_metric_source");
+    }
+    /// <summary>
+    /// The playtime of the sessions recorded in the last 7 days. A day starts at midnight UTC.
+    /// </summary>
+    public static string hub_metric_week()
+    {
+        return GetString("hub_metric_week");
+    }
+    /// <summary>
+    /// The games in your library, including those that could not be identified.
+    /// </summary>
+    public static string hub_metric_games()
+    {
+        return GetString("hub_metric_games");
+    }
+    /// <summary>
+    /// Every game with playtime, even if no session was recorded for it.
+    /// </summary>
+    public static string hub_metric_played()
+    {
+        return GetString("hub_metric_played");
+    }
+    /// <summary>
+    /// The sessions that were recorded. Playtime from before tracking started has no sessions.
+    /// </summary>
+    public static string hub_metric_sessions()
+    {
+        return GetString("hub_metric_sessions");
+    }
+    /// <summary>
+    /// Days in a row with at least one recorded session. A day starts at midnight UTC, and the current streak still counts if the last session was yesterday.
+    /// </summary>
+    public static string hub_metric_streak()
+    {
+        return GetString("hub_metric_streak");
+    }
+    /// <summary>
+    /// Unlocked achievements and available achievements arrive separately. An unknown total means the data is incomplete, not that all achievements are unlocked.
+    /// </summary>
+    public static string hub_metric_achievements()
+    {
+        return GetString("hub_metric_achievements");
+    }
+    /// <summary>
+    /// The share of achievements you unlocked, in games where the total is known.
+    /// </summary>
+    public static string hub_metric_completion()
+    {
+        return GetString("hub_metric_completion");
+    }
+    /// <summary>
+    /// Unlocked achievements of the rarest tier. Those whose rarity is unknown are not counted.
+    /// </summary>
+    public static string hub_metric_ultra_rare()
+    {
+        return GetString("hub_metric_ultra_rare");
+    }
+    /// <summary>
+    /// Only sessions with a measured length of up to 24 hours count. Playtime that was only noticed at a sync is left out here.
+    /// </summary>
+    public static string hub_metric_session_length()
+    {
+        return GetString("hub_metric_session_length");
+    }
+    /// <summary>
+    /// The day of the week with the most playtime in recorded sessions. A day starts at midnight UTC.
+    /// </summary>
+    public static string hub_metric_favorite_day()
+    {
+        return GetString("hub_metric_favorite_day");
+    }
+    /// <summary>
+    /// The game with the earliest known date since which you have owned it.
+    /// </summary>
+    public static string hub_metric_oldest_game()
+    {
+        return GetString("hub_metric_oldest_game");
+    }
+    /// <summary>
+    /// How long the main stories take of the games you have not played on any platform. Games of unknown length are not counted.
+    /// </summary>
+    public static string hub_metric_backlog()
+    {
+        return GetString("hub_metric_backlog");
+    }
+    /// <summary>
+    /// The one with the most playtime. Games that could not be identified are not counted.
+    /// </summary>
+    public static string hub_metric_top()
+    {
+        return GetString("hub_metric_top");
+    }
+    /// <summary>
+    /// Account freshness
+    /// </summary>
+    public static string hub_metric_freshness()
+    {
+        return GetString("hub_metric_freshness");
+    }
+    /// <summary>
+    /// Something looks wrong?
+    /// </summary>
+    public static string hub_metric_report()
+    {
+        return GetString("hub_metric_report");
+    }
+    /// <summary>
+    /// Describe what is wrong, copy the details and send them to {$address}. Nothing is sent automatically.
+    /// </summary>
+    public static string hub_metric_report_hint(object address)
+    {
+        return GetString("hub_metric_report_hint", ("address", address));
+    }
+    /// <summary>
+    /// What is wrong?
+    /// </summary>
+    public static string hub_metric_question()
+    {
+        return GetString("hub_metric_question");
+    }
+    /// <summary>
+    /// Copy details
+    /// </summary>
+    public static string hub_metric_report_copy()
+    {
+        return GetString("hub_metric_report_copy");
+    }
+    /// <summary>
+    /// Describe what is wrong first.
+    /// </summary>
+    public static string hub_metric_report_empty()
+    {
+        return GetString("hub_metric_report_empty");
+    }
+    /// <summary>
+    /// Content
+    /// </summary>
+    public static string hub_account_content()
+    {
+        return GetString("hub_account_content");
+    }
+    /// <summary>
+    /// Show adult images (I am 18 or older)
+    /// </summary>
+    public static string hub_adult_images()
+    {
+        return GetString("hub_adult_images");
+    }
+    /// <summary>
+    /// Art of games with explicit adult content is hidden by default. Turn this on only if you are at least 18. Covers from your Playnite library are always shown.
+    /// </summary>
+    public static string hub_adult_images_hint()
+    {
+        return GetString("hub_adult_images_hint");
+    }
+    /// <summary>
+    /// While it is on, anyone with the link can see your public page and share links. Turning it off hides all of them at once.
+    /// </summary>
+    public static string hub_profile_effect()
+    {
+        return GetString("hub_profile_effect");
+    }
+    /// <summary>
+    /// Connect a web account before you turn on your public profile.
+    /// </summary>
+    public static string hub_profile_web_account()
+    {
+        return GetString("hub_profile_web_account");
+    }
+    /// <summary>
+    /// No email address yet
+    /// </summary>
+    public static string hub_account_email_none()
+    {
+        return GetString("hub_account_email_none");
+    }
+    /// <summary>
+    /// Verified
+    /// </summary>
+    public static string hub_account_email_verified()
+    {
+        return GetString("hub_account_email_verified");
+    }
+    /// <summary>
+    /// Not verified yet
+    /// </summary>
+    public static string hub_account_email_unverified()
+    {
+        return GetString("hub_account_email_unverified");
+    }
+    /// <summary>
+    /// Theme
+    /// </summary>
+    public static string hub_playing_theme()
+    {
+        return GetString("hub_playing_theme");
+    }
+    /// <summary>
+    /// Transparent
+    /// </summary>
+    public static string hub_playing_transparent()
+    {
+        return GetString("hub_playing_transparent");
+    }
+    /// <summary>
+    /// Card
+    /// </summary>
+    public static string hub_playing_card()
+    {
+        return GetString("hub_playing_card");
+    }
+    /// <summary>
+    /// Compact
+    /// </summary>
+    public static string hub_playing_compact()
+    {
+        return GetString("hub_playing_compact");
+    }
+    /// <summary>
+    /// Copy HTML
+    /// </summary>
+    public static string hub_playing_copy_html()
+    {
+        return GetString("hub_playing_copy_html");
+    }
+    /// <summary>
+    /// Copy BBCode for forums
+    /// </summary>
+    public static string hub_playing_copy_bbcode()
+    {
+        return GetString("hub_playing_copy_bbcode");
+    }
+    /// <summary>
+    /// Copy JSON link
+    /// </summary>
+    public static string hub_playing_copy_json()
+    {
+        return GetString("hub_playing_copy_json");
+    }
+    /// <summary>
+    /// Last used: {$time}
+    /// </summary>
+    public static string hub_account_apps_used(object time)
+    {
+        return GetString("hub_account_apps_used", ("time", time));
+    }
+    /// <summary>
+    /// Not used yet
+    /// </summary>
+    public static string hub_account_apps_unused()
+    {
+        return GetString("hub_account_apps_unused");
+    }
+    /// <summary>
+    /// Stay connected: yes
+    /// </summary>
+    public static string hub_account_apps_stay()
+    {
+        return GetString("hub_account_apps_stay");
+    }
+    /// <summary>
+    /// Stay connected: no
+    /// </summary>
+    public static string hub_account_apps_leave()
+    {
+        return GetString("hub_account_apps_leave");
+    }
+    /// <summary>
+    /// Verified
+    /// </summary>
+    public static string hub_account_apps_verified()
+    {
+        return GetString("hub_account_apps_verified");
+    }
+    /// <summary>
+    /// No apps have access to your account.
+    /// </summary>
+    public static string hub_account_apps_none()
+    {
+        return GetString("hub_account_apps_none");
+    }
+    /// <summary>
+    /// Apps could not be loaded.
+    /// </summary>
+    public static string hub_account_apps_failed()
+    {
+        return GetString("hub_account_apps_failed");
+    }
+    /// <summary>
+    /// You can end an app's access on the website, which stops it right away. Anything it already wrote to your account stays.
+    /// </summary>
+    public static string hub_account_apps_end()
+    {
+        return GetString("hub_account_apps_end");
+    }
+    /// <summary>
+    /// Games you have hidden are not counted.
+    /// </summary>
+    public static string hub_metric_hidden()
+    {
+        return GetString("hub_metric_hidden");
+    }
+    /// <summary>
+    /// This figure is always for all time, whatever period is selected.
+    /// </summary>
+    public static string hub_metric_all_time()
+    {
+        return GetString("hub_metric_all_time");
+    }
+    /// <summary>
+    /// Only what happened in the selected period counts.
+    /// </summary>
+    public static string hub_metric_in_period()
+    {
+        return GetString("hub_metric_in_period");
+    }
+    /// <summary>
+    /// This is not the playtime within the selected period, but the playtime of all time of the games with a session recorded in it. Games that could not be identified always count. If there is no session in the period, all games count.
+    /// </summary>
+    public static string hub_metric_playtime_period()
+    {
+        return GetString("hub_metric_playtime_period");
+    }
+    /// <summary>
+    /// The games with playtime and a session recorded in the selected period. Games that could not be identified always count. If there is no session in the period, all games with playtime count.
+    /// </summary>
+    public static string hub_metric_played_period()
+    {
+        return GetString("hub_metric_played_period");
+    }
+    /// <summary>
+    /// Only achievements unlocked in the selected period count. The number of available achievements is for all time.
+    /// </summary>
+    public static string hub_metric_achievements_period()
+    {
+        return GetString("hub_metric_achievements_period");
+    }
+    /// <summary>
+    /// The achievements unlocked in the selected period are divided by all available achievements of your games, so the figure is small for a short period.
+    /// </summary>
+    public static string hub_metric_completion_period()
+    {
+        return GetString("hub_metric_completion_period");
+    }
+    /// <summary>
+    /// The share of the sessions recorded by Overwolf that have match details.
+    /// </summary>
+    public static string hub_metric_matches()
+    {
+        return GetString("hub_metric_matches");
     }
 }
 
@@ -11597,7 +12542,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_coop_save = "hub_coop_save";
     /// <summary>
-    /// Saves your group with the {$count} games shown. Only you can see it.
+    /// Select up to {$max} games to save with your group. Only you can see it.
     /// </summary>
     public const string hub_coop_save_hint = "hub_coop_save_hint";
     /// <summary>
@@ -12351,4 +13296,544 @@ public static partial class LocId
     /// You
     /// </summary>
     public const string hub_social_leaderboard_you = "hub_social_leaderboard_you";
+    /// <summary>
+    /// Attach a game list file
+    /// </summary>
+    public const string hub_chat_file_attach = "hub_chat_file_attach";
+    /// <summary>
+    /// Remove file
+    /// </summary>
+    public const string hub_chat_file_remove = "hub_chat_file_remove";
+    /// <summary>
+    /// Reading the file...
+    /// </summary>
+    public const string hub_chat_file_reading = "hub_chat_file_reading";
+    /// <summary>
+    /// {$count} games recognized, {$left} left out
+    /// </summary>
+    public const string hub_chat_file_ready = "hub_chat_file_ready";
+    /// <summary>
+    /// 1 game recognized, {$left} left out
+    /// </summary>
+    public const string hub_chat_file_ready_one = "hub_chat_file_ready_one";
+    /// <summary>
+    /// This file could not be read. Attach a CSV or Grouvee JSON export of up to 1 MB.
+    /// </summary>
+    public const string hub_chat_file_failed = "hub_chat_file_failed";
+    /// <summary>
+    /// No game in this file was recognized.
+    /// </summary>
+    public const string hub_chat_file_empty = "hub_chat_file_empty";
+    /// <summary>
+    /// Import this file.
+    /// </summary>
+    public const string hub_chat_file_import = "hub_chat_file_import";
+    /// <summary>
+    /// File attached
+    /// </summary>
+    public const string hub_chat_file_attached = "hub_chat_file_attached";
+    /// <summary>
+    /// The chat reads only the numbers, not the contents of the file.
+    /// </summary>
+    public const string hub_chat_file_privacy = "hub_chat_file_privacy";
+    /// <summary>
+    /// Shorten the question a little so that it can be sent with the file.
+    /// </summary>
+    public const string hub_chat_file_too_long = "hub_chat_file_too_long";
+    /// <summary>
+    /// Ask about this
+    /// </summary>
+    public const string hub_scope_ask = "hub_scope_ask";
+    /// <summary>
+    /// Find unplayed
+    /// </summary>
+    public const string hub_scope_unplayed = "hub_scope_unplayed";
+    /// <summary>
+    /// Save to list
+    /// </summary>
+    public const string hub_scope_save = "hub_scope_save";
+    /// <summary>
+    /// Name of the new list
+    /// </summary>
+    public const string hub_scope_list_name = "hub_scope_list_name";
+    /// <summary>
+    /// The list was created, but its games were not saved. Try again to add them to the same list.
+    /// </summary>
+    public const string hub_scope_save_retry = "hub_scope_save_retry";
+    /// <summary>
+    /// Choose a smaller group to ask about it or save it (up to {$count} games).
+    /// </summary>
+    public const string hub_scope_limit = "hub_scope_limit";
+    /// <summary>
+    /// Top played games in this period
+    /// </summary>
+    public const string hub_scope_top_played = "hub_scope_top_played";
+    /// <summary>
+    /// Games played in {$month}
+    /// </summary>
+    public const string hub_scope_month = "hub_scope_month";
+    /// <summary>
+    /// Help me understand this selection: {$title}. Use my actual recorded activity and explain any missing coverage.
+    /// </summary>
+    public const string hub_scope_prompt = "hub_scope_prompt";
+    /// <summary>
+    /// Brought into this chat
+    /// </summary>
+    public const string hub_scope_title = "hub_scope_title";
+    /// <summary>
+    /// Use this question
+    /// </summary>
+    public const string hub_scope_use_prompt = "hub_scope_use_prompt";
+    /// <summary>
+    /// Clear context
+    /// </summary>
+    public const string hub_scope_clear = "hub_scope_clear";
+    /// <summary>
+    /// Copy image
+    /// </summary>
+    public const string hub_copy_image = "hub_copy_image";
+    /// <summary>
+    /// Could not make the image. Please try again.
+    /// </summary>
+    public const string hub_error_image = "hub_error_image";
+    /// <summary>
+    /// Image
+    /// </summary>
+    public const string hub_picture_slide = "hub_picture_slide";
+    /// <summary>
+    /// Size
+    /// </summary>
+    public const string hub_picture_size = "hub_picture_size";
+    /// <summary>
+    /// Wide (16:9)
+    /// </summary>
+    public const string hub_picture_wide = "hub_picture_wide";
+    /// <summary>
+    /// Story (9:16)
+    /// </summary>
+    public const string hub_picture_story = "hub_picture_story";
+    /// <summary>
+    /// Post (4:5)
+    /// </summary>
+    public const string hub_picture_post = "hub_picture_post";
+    /// <summary>
+    /// Headline game
+    /// </summary>
+    public const string hub_picture_game = "hub_picture_game";
+    /// <summary>
+    /// Card with all figures
+    /// </summary>
+    public const string hub_picture_card = "hub_picture_card";
+    /// <summary>
+    /// My year
+    /// </summary>
+    public const string hub_picture_year = "hub_picture_year";
+    /// <summary>
+    /// My gaming so far
+    /// </summary>
+    public const string hub_picture_so_far = "hub_picture_so_far";
+    /// <summary>
+    /// Top games
+    /// </summary>
+    public const string hub_picture_top_games = "hub_picture_top_games";
+    /// <summary>
+    /// My months
+    /// </summary>
+    public const string hub_picture_months = "hub_picture_months";
+    /// <summary>
+    /// My Game Age
+    /// </summary>
+    public const string hub_picture_age = "hub_picture_age";
+    /// <summary>
+    /// Where I stand
+    /// </summary>
+    public const string hub_picture_standing = "hub_picture_standing";
+    /// <summary>
+    /// Gaming personality
+    /// </summary>
+    public const string hub_picture_personality = "hub_picture_personality";
+    /// <summary>
+    /// Share on {$site}
+    /// </summary>
+    public const string hub_share_on = "hub_share_on";
+    /// <summary>
+    /// Copy text for Discord
+    /// </summary>
+    public const string hub_share_discord = "hub_share_discord";
+    /// <summary>
+    /// My {$year} GS Play Report: {$hours}, {$games}, #1 {$title}. Get yours: {$link}
+    /// </summary>
+    public const string hub_share_discord_text = "hub_share_discord_text";
+    /// <summary>
+    /// My GS Play Report so far: {$hours} played all-time, #1 {$title}. Get yours: {$link}
+    /// </summary>
+    public const string hub_share_discord_quick = "hub_share_discord_quick";
+    /// <summary>
+    /// Challenge a friend
+    /// </summary>
+    public const string hub_share_challenge = "hub_share_challenge";
+    /// <summary>
+    /// Can you guess my number 1 game of {$year}? {$link}
+    /// </summary>
+    public const string hub_share_challenge_text = "hub_share_challenge_text";
+    /// <summary>
+    /// Fullscreen
+    /// </summary>
+    public const string hub_fullscreen = "hub_fullscreen";
+    /// <summary>
+    /// Exit fullscreen
+    /// </summary>
+    public const string hub_fullscreen_exit = "hub_fullscreen_exit";
+    /// <summary>
+    /// Handwriting font
+    /// </summary>
+    public const string hub_board_font = "hub_board_font";
+    /// <summary>
+    /// Copy caption
+    /// </summary>
+    public const string hub_dossier_caption = "hub_dossier_caption";
+    /// <summary>
+    /// My gaming case file is open, and the evidence is all over the board. {$link}
+    /// </summary>
+    public const string hub_dossier_caption_text = "hub_dossier_caption_text";
+    /// <summary>
+    /// Share profile
+    /// </summary>
+    public const string hub_profile_share = "hub_profile_share";
+    /// <summary>
+    /// Share your gaming profile
+    /// </summary>
+    public const string hub_profile_share_title = "hub_profile_share_title";
+    /// <summary>
+    /// Live link sharing is off
+    /// </summary>
+    public const string hub_profile_link_off = "hub_profile_link_off";
+    /// <summary>
+    /// The live page shows your archetype, game and playtime totals, achievements, streak, genres and top games. The link also grants read access to your library, recommendations and mind map. Live now-playing sharing is separate.
+    /// </summary>
+    public const string hub_profile_link_shows = "hub_profile_link_shows";
+    /// <summary>
+    /// Platform display
+    /// </summary>
+    public const string hub_stores = "hub_stores";
+    /// <summary>
+    /// Merged
+    /// </summary>
+    public const string hub_stores_merged = "hub_stores_merged";
+    /// <summary>
+    /// Combine direct and aggregated copies, such as those from Playnite, into one entry
+    /// </summary>
+    public const string hub_stores_merged_hint = "hub_stores_merged_hint";
+    /// <summary>
+    /// Separate
+    /// </summary>
+    public const string hub_stores_separate = "hub_stores_separate";
+    /// <summary>
+    /// Show direct and aggregated copies separately
+    /// </summary>
+    public const string hub_stores_separate_hint = "hub_stores_separate_hint";
+    /// <summary>
+    /// Direct only
+    /// </summary>
+    public const string hub_stores_direct = "hub_stores_direct";
+    /// <summary>
+    /// Prefer direct integrations when a game appears more than once
+    /// </summary>
+    public const string hub_stores_direct_hint = "hub_stores_direct_hint";
+    /// <summary>
+    /// Per platform
+    /// </summary>
+    public const string hub_stores_each = "hub_stores_each";
+    /// <summary>
+    /// Show a separate card for each platform with its own playtime
+    /// </summary>
+    public const string hub_stores_each_hint = "hub_stores_each_hint";
+    /// <summary>
+    /// {$store} via {$source}
+    /// </summary>
+    public const string hub_stores_via = "hub_stores_via";
+    /// <summary>
+    /// Kills
+    /// </summary>
+    public const string hub_match_kills = "hub_match_kills";
+    /// <summary>
+    /// Deaths
+    /// </summary>
+    public const string hub_match_deaths = "hub_match_deaths";
+    /// <summary>
+    /// Assists
+    /// </summary>
+    public const string hub_match_assists = "hub_match_assists";
+    /// <summary>
+    /// K/D ratio
+    /// </summary>
+    public const string hub_match_ratio = "hub_match_ratio";
+    /// <summary>
+    /// Outcome
+    /// </summary>
+    public const string hub_match_outcome = "hub_match_outcome";
+    /// <summary>
+    /// Victory
+    /// </summary>
+    public const string hub_match_victory = "hub_match_victory";
+    /// <summary>
+    /// Defeat
+    /// </summary>
+    public const string hub_match_defeat = "hub_match_defeat";
+    /// <summary>
+    /// Draw
+    /// </summary>
+    public const string hub_match_draw = "hub_match_draw";
+    /// <summary>
+    /// Mode
+    /// </summary>
+    public const string hub_match_mode = "hub_match_mode";
+    /// <summary>
+    /// Ranked
+    /// </summary>
+    public const string hub_match_ranked = "hub_match_ranked";
+    /// <summary>
+    /// Map
+    /// </summary>
+    public const string hub_match_map = "hub_match_map";
+    /// <summary>
+    /// Character
+    /// </summary>
+    public const string hub_match_character = "hub_match_character";
+    /// <summary>
+    /// Rounds
+    /// </summary>
+    public const string hub_match_rounds = "hub_match_rounds";
+    /// <summary>
+    /// Match ID
+    /// </summary>
+    public const string hub_match_id = "hub_match_id";
+    /// <summary>
+    /// Match data coverage
+    /// </summary>
+    public const string hub_stats_matches = "hub_stats_matches";
+    /// <summary>
+    /// Sessions with match data
+    /// </summary>
+    public const string hub_stats_matches_share = "hub_stats_matches_share";
+    /// <summary>
+    /// {$count} of {$total} sessions
+    /// </summary>
+    public const string hub_stats_matches_count = "hub_stats_matches_count";
+    /// <summary>
+    /// {$metric}: how it is calculated
+    /// </summary>
+    public const string hub_metric_open = "hub_metric_open";
+    /// <summary>
+    /// Total playtime can include history imported before tracking started. Timeline and recaps use recorded sessions, so their totals can differ.
+    /// </summary>
+    public const string hub_metric_lifetime = "hub_metric_lifetime";
+    /// <summary>
+    /// Editions are grouped into one game for library totals.
+    /// </summary>
+    public const string hub_metric_merge = "hub_metric_merge";
+    /// <summary>
+    /// With a platform selected, only the games you own there count, and only what was recorded there.
+    /// </summary>
+    public const string hub_metric_source = "hub_metric_source";
+    /// <summary>
+    /// The playtime of the sessions recorded in the last 7 days. A day starts at midnight UTC.
+    /// </summary>
+    public const string hub_metric_week = "hub_metric_week";
+    /// <summary>
+    /// The games in your library, including those that could not be identified.
+    /// </summary>
+    public const string hub_metric_games = "hub_metric_games";
+    /// <summary>
+    /// Every game with playtime, even if no session was recorded for it.
+    /// </summary>
+    public const string hub_metric_played = "hub_metric_played";
+    /// <summary>
+    /// The sessions that were recorded. Playtime from before tracking started has no sessions.
+    /// </summary>
+    public const string hub_metric_sessions = "hub_metric_sessions";
+    /// <summary>
+    /// Days in a row with at least one recorded session. A day starts at midnight UTC, and the current streak still counts if the last session was yesterday.
+    /// </summary>
+    public const string hub_metric_streak = "hub_metric_streak";
+    /// <summary>
+    /// Unlocked achievements and available achievements arrive separately. An unknown total means the data is incomplete, not that all achievements are unlocked.
+    /// </summary>
+    public const string hub_metric_achievements = "hub_metric_achievements";
+    /// <summary>
+    /// The share of achievements you unlocked, in games where the total is known.
+    /// </summary>
+    public const string hub_metric_completion = "hub_metric_completion";
+    /// <summary>
+    /// Unlocked achievements of the rarest tier. Those whose rarity is unknown are not counted.
+    /// </summary>
+    public const string hub_metric_ultra_rare = "hub_metric_ultra_rare";
+    /// <summary>
+    /// Only sessions with a measured length of up to 24 hours count. Playtime that was only noticed at a sync is left out here.
+    /// </summary>
+    public const string hub_metric_session_length = "hub_metric_session_length";
+    /// <summary>
+    /// The day of the week with the most playtime in recorded sessions. A day starts at midnight UTC.
+    /// </summary>
+    public const string hub_metric_favorite_day = "hub_metric_favorite_day";
+    /// <summary>
+    /// The game with the earliest known date since which you have owned it.
+    /// </summary>
+    public const string hub_metric_oldest_game = "hub_metric_oldest_game";
+    /// <summary>
+    /// How long the main stories take of the games you have not played on any platform. Games of unknown length are not counted.
+    /// </summary>
+    public const string hub_metric_backlog = "hub_metric_backlog";
+    /// <summary>
+    /// The one with the most playtime. Games that could not be identified are not counted.
+    /// </summary>
+    public const string hub_metric_top = "hub_metric_top";
+    /// <summary>
+    /// Account freshness
+    /// </summary>
+    public const string hub_metric_freshness = "hub_metric_freshness";
+    /// <summary>
+    /// Something looks wrong?
+    /// </summary>
+    public const string hub_metric_report = "hub_metric_report";
+    /// <summary>
+    /// Describe what is wrong, copy the details and send them to {$address}. Nothing is sent automatically.
+    /// </summary>
+    public const string hub_metric_report_hint = "hub_metric_report_hint";
+    /// <summary>
+    /// What is wrong?
+    /// </summary>
+    public const string hub_metric_question = "hub_metric_question";
+    /// <summary>
+    /// Copy details
+    /// </summary>
+    public const string hub_metric_report_copy = "hub_metric_report_copy";
+    /// <summary>
+    /// Describe what is wrong first.
+    /// </summary>
+    public const string hub_metric_report_empty = "hub_metric_report_empty";
+    /// <summary>
+    /// Content
+    /// </summary>
+    public const string hub_account_content = "hub_account_content";
+    /// <summary>
+    /// Show adult images (I am 18 or older)
+    /// </summary>
+    public const string hub_adult_images = "hub_adult_images";
+    /// <summary>
+    /// Art of games with explicit adult content is hidden by default. Turn this on only if you are at least 18. Covers from your Playnite library are always shown.
+    /// </summary>
+    public const string hub_adult_images_hint = "hub_adult_images_hint";
+    /// <summary>
+    /// While it is on, anyone with the link can see your public page and share links. Turning it off hides all of them at once.
+    /// </summary>
+    public const string hub_profile_effect = "hub_profile_effect";
+    /// <summary>
+    /// Connect a web account before you turn on your public profile.
+    /// </summary>
+    public const string hub_profile_web_account = "hub_profile_web_account";
+    /// <summary>
+    /// No email address yet
+    /// </summary>
+    public const string hub_account_email_none = "hub_account_email_none";
+    /// <summary>
+    /// Verified
+    /// </summary>
+    public const string hub_account_email_verified = "hub_account_email_verified";
+    /// <summary>
+    /// Not verified yet
+    /// </summary>
+    public const string hub_account_email_unverified = "hub_account_email_unverified";
+    /// <summary>
+    /// Theme
+    /// </summary>
+    public const string hub_playing_theme = "hub_playing_theme";
+    /// <summary>
+    /// Transparent
+    /// </summary>
+    public const string hub_playing_transparent = "hub_playing_transparent";
+    /// <summary>
+    /// Card
+    /// </summary>
+    public const string hub_playing_card = "hub_playing_card";
+    /// <summary>
+    /// Compact
+    /// </summary>
+    public const string hub_playing_compact = "hub_playing_compact";
+    /// <summary>
+    /// Copy HTML
+    /// </summary>
+    public const string hub_playing_copy_html = "hub_playing_copy_html";
+    /// <summary>
+    /// Copy BBCode for forums
+    /// </summary>
+    public const string hub_playing_copy_bbcode = "hub_playing_copy_bbcode";
+    /// <summary>
+    /// Copy JSON link
+    /// </summary>
+    public const string hub_playing_copy_json = "hub_playing_copy_json";
+    /// <summary>
+    /// Last used: {$time}
+    /// </summary>
+    public const string hub_account_apps_used = "hub_account_apps_used";
+    /// <summary>
+    /// Not used yet
+    /// </summary>
+    public const string hub_account_apps_unused = "hub_account_apps_unused";
+    /// <summary>
+    /// Stay connected: yes
+    /// </summary>
+    public const string hub_account_apps_stay = "hub_account_apps_stay";
+    /// <summary>
+    /// Stay connected: no
+    /// </summary>
+    public const string hub_account_apps_leave = "hub_account_apps_leave";
+    /// <summary>
+    /// Verified
+    /// </summary>
+    public const string hub_account_apps_verified = "hub_account_apps_verified";
+    /// <summary>
+    /// No apps have access to your account.
+    /// </summary>
+    public const string hub_account_apps_none = "hub_account_apps_none";
+    /// <summary>
+    /// Apps could not be loaded.
+    /// </summary>
+    public const string hub_account_apps_failed = "hub_account_apps_failed";
+    /// <summary>
+    /// You can end an app's access on the website, which stops it right away. Anything it already wrote to your account stays.
+    /// </summary>
+    public const string hub_account_apps_end = "hub_account_apps_end";
+    /// <summary>
+    /// Games you have hidden are not counted.
+    /// </summary>
+    public const string hub_metric_hidden = "hub_metric_hidden";
+    /// <summary>
+    /// This figure is always for all time, whatever period is selected.
+    /// </summary>
+    public const string hub_metric_all_time = "hub_metric_all_time";
+    /// <summary>
+    /// Only what happened in the selected period counts.
+    /// </summary>
+    public const string hub_metric_in_period = "hub_metric_in_period";
+    /// <summary>
+    /// This is not the playtime within the selected period, but the playtime of all time of the games with a session recorded in it. Games that could not be identified always count. If there is no session in the period, all games count.
+    /// </summary>
+    public const string hub_metric_playtime_period = "hub_metric_playtime_period";
+    /// <summary>
+    /// The games with playtime and a session recorded in the selected period. Games that could not be identified always count. If there is no session in the period, all games with playtime count.
+    /// </summary>
+    public const string hub_metric_played_period = "hub_metric_played_period";
+    /// <summary>
+    /// Only achievements unlocked in the selected period count. The number of available achievements is for all time.
+    /// </summary>
+    public const string hub_metric_achievements_period = "hub_metric_achievements_period";
+    /// <summary>
+    /// The achievements unlocked in the selected period are divided by all available achievements of your games, so the figure is small for a short period.
+    /// </summary>
+    public const string hub_metric_completion_period = "hub_metric_completion_period";
+    /// <summary>
+    /// The share of the sessions recorded by Overwolf that have match details.
+    /// </summary>
+    public const string hub_metric_matches = "hub_metric_matches";
 }

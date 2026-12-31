@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using GsPlugin.Infrastructure;
 using Playnite;
 
 namespace GsPlugin.View {
@@ -284,8 +285,14 @@ namespace GsPlugin.View {
 
             link.Click += async (_, e) => {
                 e.Handled = true;
-                if (await open.Run(CancellationToken.None) is { } error) {
-                    MessageBox.Show(error, Loc.error_dialog_title(), MessageBoxButton.OK, MessageBoxImage.Error);
+                try {
+                    if (await open.Run(CancellationToken.None) is { } error) {
+                        MessageBox.Show(error, Loc.error_dialog_title(), MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+                catch (Exception ex) {
+                    // Nothing awaits this, so it would end Playnite.
+                    GsLogger.Error("Opening a link from the dashboard failed", ex);
                 }
             };
             inlines.Add(link);
