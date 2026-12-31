@@ -1052,6 +1052,15 @@ namespace GsPlugin.Models {
             }
         }
 
+        /// <summary>
+        /// False once an item left the queue, for example because unlinking cleared it. Thread-safe.
+        /// </summary>
+        public static bool IsScrobblePending(PendingScrobble item) {
+            lock (_lock) {
+                return _data != null && _data.PendingScrobbles.Contains(item);
+            }
+        }
+
         /// <summary>Identity a pending item's ordering is scoped to: one launch target.</summary>
         internal static string GameKeyOf(PendingScrobble item) {
             var gameId = item.StartData?.game_id ?? item.FinishData?.game_id;

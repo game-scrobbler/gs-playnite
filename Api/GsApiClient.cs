@@ -391,6 +391,10 @@ namespace GsPlugin.Api {
                     // Re-check opt-out before each send (user may have opted out mid-flush)
                     if (GsDataManager.IsTrackingPaused) break;
 
+                    // This pass works on a snapshot. Unlinking can clear the queue during an earlier
+                    // send, and a removed session must not be sent afterwards.
+                    if (!GsDataManager.IsScrobblePending(item)) continue;
+
                     // The breaker can trip partway through a pass: the first real send fails and
                     // opens it, then every remaining item fast-fails with no network call. Stop
                     // rather than burning an attempt per item on a circuit we already know is open.

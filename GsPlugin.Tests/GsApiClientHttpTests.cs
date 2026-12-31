@@ -881,6 +881,27 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task FlushPendingScrobblesAsync_QueueClearedDuringSend_SendsNothingMore() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                EnqueueSession("game-1");
+                EnqueueSession("game-2");
+                var handler = new MockHttpHandler {
+                    ResponseFactory = _ => {
+                        // What unlinking does to the queue while the first send is on its way.
+                        GsDataManager.MutateAndSave(d => d.PendingScrobbles.Clear());
+                        return new HttpResponseMessage(HttpStatusCode.Forbidden) {
+                            Content = new StringContent("<html></html>", System.Text.Encoding.UTF8, "text/html")
+                        };
+                    }
+                };
+
+                await new GsApiClient(new HttpClient(handler)).FlushPendingScrobblesAsync();
+
+                Assert.Equal(1, handler.CallCount);
+            }
+        }
+
+        [Fact]
         public async Task FlushPendingScrobblesAsync_InvalidType_DropsItem() {
             using (var temp = TempPluginDir.CreateWithDataManager("valid-token")) {
                 GsDataManager.EnqueuePendingScrobble(new PendingScrobble {
