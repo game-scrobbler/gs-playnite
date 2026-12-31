@@ -1194,6 +1194,7 @@ history_import_rate_limited = 已发送 { $sent } / { $total } 个时段,已达�
 history_import_already = 之前已导入：{ $count }。
 history_import_rejected = 因时间或时长不可能正确而略过：{ $count }。
 history_import_skipped = 已跳过,因为游戏已不在 Playnite 中或其游戏库不受支持:{ $count }。
+history_import_hand_entered = 手动输入的时段不会显示:{ $count }。
 history_import_no_token = 无法连接到 GameScrobbler。请检查您的网络连接后重试。
 history_import_remove_confirm_body = 删除您从 Playnite 游戏记录导入的所有时段？Game Scrobbler 记录的时段会保留。您以后可以重新导入。
 history_import_removing = 正在删除...

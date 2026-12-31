@@ -1195,6 +1195,7 @@ history_import_rate_limited = { $sent }/{ $total } oturum gönderildi, şimdilik
 history_import_already = Daha önce içe aktarılmış: { $count }.
 history_import_rejected = Zamanı veya süresi doğru olamayacağı için atlananlar: { $count }.
 history_import_skipped = Oyun artık Playnite'ta olmadığı veya kütüphanesi desteklenmediği için atlananlar: { $count }.
+history_import_hand_entered = Elle girilen oturumlar gösterilmez: { $count }.
 history_import_no_token = GameScrobbler'a ulaşılamadı. İnternet bağlantını kontrol edip yeniden dene.
 history_import_remove_confirm_body = Playnite oyun geçmişinden içe aktardığın tüm oturumlar kaldırılsın mı? Game Scrobbler'ın kaydettiği oturumlar kalır. Daha sonra yeniden içe aktarabilirsin.
 history_import_removing = Kaldırılıyor...

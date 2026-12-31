@@ -1195,6 +1195,7 @@ history_import_rate_limited = Sessioni inviate: { $sent } su { $total }. È il l
 history_import_already = Già importate in precedenza: { $count }.
 history_import_rejected = Escluse, perché l'orario o la durata non possono essere corretti: { $count }.
 history_import_skipped = Saltate, perché il gioco non è più in Playnite o la sua libreria non è supportata: { $count }.
+history_import_hand_entered = Le sessioni inserite a mano non vengono mostrate: { $count }.
 history_import_no_token = Impossibile raggiungere GameScrobbler. Controlla la connessione a Internet e riprova.
 history_import_remove_confirm_body = Rimuovere tutte le sessioni importate dalla cronologia di gioco di Playnite? Le sessioni registrate da Game Scrobbler restano. Puoi importarle di nuovo in seguito.
 history_import_removing = Rimozione in corso...

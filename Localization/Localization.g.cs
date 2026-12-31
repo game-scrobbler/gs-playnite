@@ -7746,6 +7746,13 @@ public static partial class Loc
         return GetString("history_import_skipped", ("count", count));
     }
     /// <summary>
+    /// Sessions typed in by hand are not shown: {$count}.
+    /// </summary>
+    public static string history_import_hand_entered(object count)
+    {
+        return GetString("history_import_hand_entered", ("count", count));
+    }
+    /// <summary>
     /// Couldn't reach GameScrobbler. Check your internet connection and try again.
     /// </summary>
     public static string history_import_no_token()
@@ -13236,6 +13243,10 @@ public static partial class LocId
     /// Skipped, because the game is no longer in Playnite or its library is not supported: {$count}.
     /// </summary>
     public const string history_import_skipped = "history_import_skipped";
+    /// <summary>
+    /// Sessions typed in by hand are not shown: {$count}.
+    /// </summary>
+    public const string history_import_hand_entered = "history_import_hand_entered";
     /// <summary>
     /// Couldn't reach GameScrobbler. Check your internet connection and try again.
     /// </summary>

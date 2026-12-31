@@ -524,6 +524,7 @@ namespace GsPlugin.Models {
             }
 
             Add(result.AlreadyImported, Loc.history_import_already);
+            Add(result.HandEntered, Loc.history_import_hand_entered);
             Add(result.Rejected, Loc.history_import_rejected);
             Add(result.Skipped, Loc.history_import_skipped);
             return string.Join(" ", parts);

@@ -1195,6 +1195,7 @@ history_import_rate_limited = Verzonden sessies: { $sent } van { $total }. Dat i
 history_import_already = Al eerder geïmporteerd: { $count }.
 history_import_rejected = Weggelaten, omdat de tijd of duur niet kan kloppen: { $count }.
 history_import_skipped = Overgeslagen, omdat de game niet meer in Playnite staat of de bibliotheek niet wordt ondersteund: { $count }.
+history_import_hand_entered = Handmatig ingevoerde sessies worden niet getoond: { $count }.
 history_import_no_token = GameScrobbler is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.
 history_import_remove_confirm_body = Alle sessies verwijderen die je uit de speelgeschiedenis van Playnite hebt geïmporteerd? Sessies die Game Scrobbler heeft opgenomen, blijven staan. Je kunt later opnieuw importeren.
 history_import_removing = Verwijderen...

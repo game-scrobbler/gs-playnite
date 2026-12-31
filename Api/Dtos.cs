@@ -524,6 +524,7 @@ namespace GsPlugin.Api {
         public string? source_name { get; set; }
         public string started_at { get; set; }
         public long duration_sec { get; set; }
+        public bool hand_entered { get; set; }
     }
 
     public class SessionImportReq {
