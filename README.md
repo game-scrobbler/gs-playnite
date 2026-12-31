@@ -139,7 +139,7 @@ Steam friends, Discord servers, and linked accounts, all in one place.
 ## How It Works
 
 1. You play a game, and the plugin records the session automatically
-2. Your library, playtime, and achievements sync to GameScrobbler in bounded batches
+2. Your library, playtime, and achievements sync to GameScrobbler
 3. AI and analytics generate insights, visualizations, and recommendations
 4. View everything in Playnite's sidebar or at [gamescrobbler.com](https://gamescrobbler.com)
 
@@ -147,14 +147,9 @@ Link your GameScrobbler account to connect data from other platforms (Steam, Xbo
 
 ### Reliable synchronization
 
-- Full library and achievement uploads are divided into chunks, preventing large Playnite libraries from producing oversized requests.
-- Later syncs compare compact local fingerprints and send only added, changed, or removed entries.
-- Failed chunked uploads are aborted without replacing the last known-good local baseline, so the next sync can retry safely.
-- The plugin saves a recovery marker before sending a diff or committing a staged full upload. It records the queue job ID on admission and rechecks pending jobs every five minutes while Playnite is open, including after a restart. Completed jobs reuse the saved baseline. A full upload repairs failed, partial, or missing jobs, jobs still unconfirmed after 24 hours, and uploads whose queue ID could not be saved.
-- Session starts and stops are saved before network requests, and shutdown saves all active sessions before waiting on the server.
-- Achievement read failures postpone the upload instead of clearing previously synced achievements.
-- Existing installations migrate their legacy local sync snapshot automatically. This migration affects only plugin state on your computer and does not delete library or achievement data.
-- Sync writes use the server-issued install token. On first startup, registration completes before the initial library sync begins.
+- Large libraries sync without problems, and later syncs send only what changed.
+- If your connection drops or Playnite closes, a later sync completes your library.
+- Play sessions that cannot be sent are saved on your computer, and the plugin tries again.
 
 ---
 
@@ -258,15 +253,13 @@ GameScrobbler is [open source](https://github.com/game-scrobbler/gs-playnite), s
 Settings allow you to:
 
 - disable scrobbling entirely
-- disable error reporting (crash reports and diagnostics sent to [Sentry](https://sentry.io))
-- disable usage analytics (plugin usage events sent to [PostHog](https://posthog.com))
+- disable error reporting (crash reports and diagnostics)
+- disable usage analytics (plugin usage events)
 - disable achievement syncing
 - **delete all your data** from GameScrobbler servers (permanently removes server-side data and disables the plugin)
 - opt back in at any time after deletion
 
 All options are configurable inside the plugin settings.
-
-Library synchronization is authenticated with a per-install token stored in Playnite's plugin data directory. Current full-sync requests do not place the installation identity in the request body.
 
 ---
 
@@ -310,10 +303,10 @@ Use this script instead of calling `dotnet format` directly: it picks an SDK tha
 
 ```text
 gs-playnite/
-├── Api/                # HTTP client, request/response DTOs, circuit breaker
-├── Services/           # scrobbling, chunked sync, hashes, achievements
-├── Models/             # settings, persistent data, compact sync indexes
-├── Infrastructure/     # logging, telemetry, localization, atomic files
+├── Api/                # HTTP client and DTOs
+├── Services/           # sessions, sync, achievements
+├── Models/             # settings and saved data
+├── Infrastructure/     # logging, localization, file helpers
 ├── View/               # settings screen, native and web dashboards, opted-out panel
 ├── Localization/       # one XAML file per language (12), en_US is the source
 ├── scripts/            # formatting, hook setup, release automation
