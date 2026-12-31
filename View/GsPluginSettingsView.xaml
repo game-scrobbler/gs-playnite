@@ -25,6 +25,12 @@
         <SolidColorBrush x:Key="DangerBrush" Color="#E53935"/>
         <SolidColorBrush x:Key="DangerAccentBrush" Color="#E53E3E"/>
 
+        <!-- Solid buttons: fixed, and dark enough for their white text -->
+        <SolidColorBrush x:Key="PrimaryButtonBrush" Color="#2563EB"/>
+        <SolidColorBrush x:Key="PrimaryButtonHoverBrush" Color="#1D4ED8"/>
+        <SolidColorBrush x:Key="DangerButtonBrush" Color="#DC2626"/>
+        <SolidColorBrush x:Key="DangerButtonHoverBrush" Color="#B91C1C"/>
+
         <!-- Section header label -->
         <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13"/>
@@ -150,7 +156,7 @@
         <!-- Primary button: fixed colors on both sides, so it reads the same on every theme -->
         <Style x:Key="PrimaryButtonStyle" TargetType="Button">
             <Setter Property="Template" Value="{StaticResource ButtonTemplate}"/>
-            <Setter Property="Background" Value="#2563EB"/>
+            <Setter Property="Background" Value="{StaticResource PrimaryButtonBrush}"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="14,7"/>
@@ -160,7 +166,7 @@
             <Setter Property="MinWidth" Value="110"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#1D4ED8"/>
+                    <Setter Property="Background" Value="{StaticResource PrimaryButtonHoverBrush}"/>
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
                     <Setter Property="Opacity" Value="0.5"/>
@@ -170,11 +176,11 @@
 
         <!-- Destructive action button: same shape as primary, red palette -->
         <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
-            <Setter Property="Background" Value="#DC2626"/>
+            <Setter Property="Background" Value="{StaticResource DangerButtonBrush}"/>
             <Setter Property="MinWidth" Value="160"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#B91C1C"/>
+                    <Setter Property="Background" Value="{StaticResource DangerButtonHoverBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
