@@ -96,7 +96,7 @@ namespace GsPlugin.View {
         public static async Task<byte[]?> ReadAsync(Func<CancellationToken, Task<BitmapSource>> draw, CancellationToken cancellationToken) {
             try {
                 var picture = await draw(cancellationToken);
-                return await Task.Run(() => Encode(picture));
+                return await Task.Run(() => Encode(picture), cancellationToken);
             }
             catch (Exception ex) when (IsFailure(ex)) {
                 GsLogger.Warn($"Could not make a dashboard image: {ex.Message}");
