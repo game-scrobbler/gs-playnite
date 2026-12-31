@@ -159,7 +159,9 @@ GsPlugin (entry point, IDisposable)
 - Shutdown persists all active and pending-start finishes in one identity-checked write before the first network await.
 - `_flushInFlight` Interlocked guard prevents concurrent flush invocations (circuit recovery + periodic timer + startup can overlap).
 - The flush, scrobble and sync service methods check `GsDataManager.IsTrackingPaused`, not just `IsOptedOut`, even though `GsPlugin`'s handlers, startup and timer already do. The circuit breaker's recovery callback calls `FlushPendingScrobblesAsync` directly, with no plugin-level gate, so the paused-until-restart state after an opt-back-in has to hold at the service layer too.
-- Failed items stay queued with an incremented `FlushAttempts` counter. A blocked circuit consumes no attempt; an expired open circuit permits a recovery probe. A failed send stops the pass, and dropping a start after five attempts also drops its paired finish before the next same-game start.
+- Failed items stay queued. Only a rejection increments `FlushAttempts`: a `fail` envelope, or a request that cannot be built. No connection, a timeout, 408, 429, 5xx and an unreadable answer do not count, so an offline PC never loses a session. A blocked circuit consumes no attempt; an expired open circuit permits a recovery probe.
+- After a failed send, the pass skips that game's other items and continues with other games; recently failed games go last in the next pass. An item that left the queue during the pass (unlink) is not sent.
+- An item is dropped after five rejections. Dropping a start also drops its paired finish before the next same-game start, unless that finish names its session or start time.
 - A periodic 5-minute timer (`_pendingFlushTimer`) retries queued scrobbles independently of circuit breaker recovery. Disposed in `Dispose()`.
 
 ### Startup Flow
