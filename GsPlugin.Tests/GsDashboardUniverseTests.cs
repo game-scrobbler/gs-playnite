@@ -332,6 +332,51 @@ namespace GsPlugin.Tests {
             Assert.DoesNotContain("attachedFile", LastQuestion(hub));
         }));
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ChatFile_ThatIsReadAgain_KeepsItsQuestionAndConversation(bool startsNewChat) => RunOnSta(() => WithFileAsync(".csv", "title", async path => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Events.Add("""{"type":"token","token":"Done"}""");
+            var id = new string('a', 64);
+            Task<HubResponse> Preview() => Answer(200, $$$"""{"previewId":"{{{id}}}","lists":[{"matched":1}]}""");
+            hub.Override = p => p == PreviewPath ? Preview() : null;
+            var view = await OpenChatAsync(hub);
+            var maxAge = HubChatFile.MaxAge;
+            try {
+                HubChatFile.MaxAge = TimeSpan.FromMinutes(-1);
+                await view.AttachChatFileAsync(path);
+                var preview = new TaskCompletionSource<HubResponse>();
+                hub.Override = p => p == PreviewPath ? preview.Task : null;
+                view.ChatBox.Text = "What now?";
+                var sending = view.SendChatAsync();
+                HubChatFile.MaxAge = maxAge;
+                if (startsNewChat) {
+                    Click(view.NewChatButton);
+                }
+                else {
+                    view.ChatBox.Text = "A draft";
+                }
+
+                preview.SetResult(await Preview());
+                await sending;
+                await DrainAsync();
+                Assert.Equal(startsNewChat ? "What now?" : "A draft", view.ChatBox.Text);
+                if (startsNewChat) {
+                    Assert.DoesNotContain(hub.Requests, r => r.request.StartsWith("STREAM", StringComparison.Ordinal));
+                }
+                else {
+                    var sent = JsonDocument.Parse(LastQuestion(hub)).RootElement;
+                    Assert.StartsWith("What now?", sent.GetProperty("message").GetString());
+                    Assert.Equal(id, sent.GetProperty("attachedFile").GetString());
+                }
+            }
+            finally {
+                HubChatFile.MaxAge = maxAge;
+            }
+        }));
+
         [Fact]
         public void ChatFile_ThatWasRemovedWhileItWasRead_StaysAway() => RunOnSta(() => WithFileAsync(".csv", "title", async path => {
             using var temp = TempPluginDir.CreateWithDataManager();
@@ -473,8 +518,17 @@ namespace GsPlugin.Tests {
         [InlineData("Import it\n\n[File attached]", "Import it")]
         [InlineData("Import it\n\n[Fichier joint]", "Import it")]
         [InlineData("Compare [these]", "Compare [these]")]
+        [InlineData("Compare these:\n\n[Hades, Portal]", "Compare these:\n\n[Hades, Portal]")]
         [InlineData("One\n\n[two]\nthree]", "One\n\n[two]\nthree]")]
         public void AReusedQuestion_LeavesOutTheFileNote(string message, string question) => Assert.Equal(question, GsHubPages.WithoutFileNote(message));
+
+        [Fact]
+        public void AReusedQuestion_LeavesOutTheFileNote_OfEveryLanguage() {
+            foreach (var file in System.IO.Directory.GetFiles(System.IO.Path.Combine(AppContext.BaseDirectory, "Localization"), "*.ftl")) {
+                using var language = PlayniteLanguage.Use(System.IO.Path.GetFileNameWithoutExtension(file));
+                Assert.Equal("Import it", GsHubPages.WithoutFileNote($"Import it\n\n[{Loc.hub_chat_file_attached()}]"));
+            }
+        }
 
         [Fact]
         public async Task ATooLargeGroup_HasNoActions() {

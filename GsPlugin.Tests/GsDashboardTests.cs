@@ -24,7 +24,9 @@ namespace GsPlugin.Tests {
     /// Loc returns message ids in tests, so durations are compared with LocId.
     /// </summary>
     [Collection("StaticManagerTests")]
-    public partial class GsDashboardTests {
+    public partial class GsDashboardTests : IDisposable {
+        public void Dispose() => GsAdultImages.Forget();
+
         private sealed class FakeContent : FrameworkElement, IGsDashboardContent, IDisposable {
             public GsDashboardKind Kind { get; init; }
             public int Activations { get; private set; }

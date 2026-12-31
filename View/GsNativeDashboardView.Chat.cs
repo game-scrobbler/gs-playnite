@@ -61,6 +61,9 @@ namespace GsPlugin.View {
         private GsHubPages.ChatData _chatData = new();
         private HubChatFile? _chatFile;
 
+        /// <summary>Goes up when another conversation starts, so that a question which waits for its file is not sent there.</summary>
+        private int _conversations;
+
         /// <summary>The server keeps only the last preview of an import. Null while one is made or after one failed.</summary>
         private string? _lastPreviewId;
 
@@ -147,6 +150,7 @@ namespace GsPlugin.View {
         private void StartConversation(string? id) {
             _chatRequest?.Cancel();
             _chatRequest = null;
+            _conversations++;
             _conversationId = id;
             _chat.Clear();
             ChatPrompts.ItemsSource = GsHubPages.PickChatPrompts(_chatData);
@@ -289,9 +293,11 @@ namespace GsPlugin.View {
             }
 
             if (file?.UploadId != null && (file.IsOutdated || file.UploadId != _lastPreviewId)) {
+                var conversation = _conversations;
                 await AttachChatFileAsync(file.Path);
-                if (_chatFile?.UploadId != null) {
-                    await SendChatAsync(prompt, withFile);
+                if (_chatFile?.UploadId != null && conversation == _conversations) {
+                    // The user can have typed something else since.
+                    await SendChatAsync(question, withFile: true);
                 }
 
                 return;

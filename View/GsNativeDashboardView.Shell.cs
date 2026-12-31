@@ -27,6 +27,10 @@ namespace GsPlugin.View {
         private readonly DispatcherTimer _findDelay = new() { Interval = TimeSpan.FromMilliseconds(250) };
         private static readonly TimeSpan _adultImagesWait = TimeSpan.FromSeconds(1);
         private Task _adultImages = Task.CompletedTask;
+
+        /// <summary>How often the choice changed, and up to which change the page on screen follows it.</summary>
+        private int _adultImageChanges;
+        private int _shownAdultImageChanges;
         private CancellationTokenSource? _status;
         private CancellationTokenSource? _find;
         private Task<IReadOnlyList<HubFind>>? _lists;
@@ -89,6 +93,7 @@ namespace GsPlugin.View {
             _statusTimer.Tick += (_, _) => {
                 if (IsVisible) {
                     Observe(RefreshStatusAsync());
+                    Observe(ShowAdultImagesChoiceAsync());
                 }
                 else {
                     // Started again when the dashboard is shown.
@@ -224,7 +229,10 @@ namespace GsPlugin.View {
         }
 
         /// <summary>Not while the user is in the middle of something.</summary>
-        private bool CanReload => !Query.IsDetail && !ShowsWeb && !ShowsChat && _busy == null && _pendingAction == null && Query.Picked.Count == 0
+        private bool CanReload => !Query.IsDetail && IsIdle;
+
+        /// <summary>Whether nothing the user has started is lost when the page is loaded again.</summary>
+        private bool IsIdle => !ShowsWeb && !ShowsChat && _busy == null && _pendingAction == null && Query.Picked.Count == 0
             && _content?.Blocks.OfType<HubForm>().Any(f => f.Fields.Any(i => i.IsChanged)) != true;
 
         /// <summary>
@@ -238,10 +246,15 @@ namespace GsPlugin.View {
             _adultImages = isKnown ? Task.CompletedTask : wait;
             var hasChanged = await refresh;
             var isInTime = !isKnown && await wait == refresh;
-            if (hasChanged && !isInTime && !IsDisposed && CanReload) {
-                await ShowPageAsync();
+            if (hasChanged && !isInTime) {
+                _adultImageChanges++;
+                await ShowAdultImagesChoiceAsync();
             }
         }
+
+        /// <summary>Loads the page again when it still follows the previous choice. Later, if the user is busy with it.</summary>
+        internal Task ShowAdultImagesChoiceAsync() =>
+            _adultImageChanges != _shownAdultImageChanges && !IsDisposed && IsIdle ? ShowPageAsync() : Task.CompletedTask;
 
         /// <summary>Records that the user has seen this tab, which clears its dot on every device.</summary>
         private Task RecordVisitAsync() => RecordVisitAsync(Page);

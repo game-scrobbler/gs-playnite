@@ -35,10 +35,10 @@ namespace GsPlugin.Tests {
 
         private static Task<System.IO.Stream> NoWeb(string url, CancellationToken cancellationToken) => throw new System.Net.Http.HttpRequestException("No web in tests");
 
-        private static System.IO.Stream Png(int width = 4, int height = 4) {
+        private static System.IO.Stream Png(int width = 4, int? height = null, byte color = 0) {
             var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
             encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(
-                width, height, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, new byte[width * height * 4], width * 4)));
+                width, height ?? width, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, Enumerable.Repeat(color, width * (height ?? width) * 4).ToArray(), width * 4)));
             var data = new System.IO.MemoryStream();
             encoder.Save(data);
             data.Position = 0;
@@ -703,6 +703,50 @@ namespace GsPlugin.Tests {
             var found = CoversIn(temp.Path).Find(title, ids);
             Assert.Equal(expected, found == null ? null : System.IO.Path.GetFileName(found));
             return Task.CompletedTask;
+        });
+
+        [Fact]
+        public void LocalCovers_AreNotUsedInImagesForOthers() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var view = new GsNativeDashboardView(Hub(), _ => new FakeContent(), () => { }, () => { }, CoversIn(temp.Path).Find) { IsOnScreen = () => true };
+            var own = GameRow("Hades", 8);
+            var shared = GameRow("Hades", 8) with { IsForOthers = true };
+            view.Query.Open("Image", (_, _, _) => Task.FromResult(new HubContent { Blocks = { new HubRows(null, [own, shared], string.Empty) } }));
+            await view.ShowPageAsync();
+            Assert.NotNull(own.LocalCover);
+            Assert.Null(shared.LocalCover);
+        });
+
+        [Fact]
+        public void AdultImages_ChangedElsewhere_AlsoReloadAnOpenPage_ButNotOverAnEdit() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers[GsAdultImages.PreferencesUrl] = """{"showAdultImages":true}""";
+            var view = NativeView(hub);
+            await view.OnActivatedAsync();
+            var shown = new List<bool>();
+            var field = new HubField("Name");
+            view.Query.Open("Page", (_, _, _) => {
+                shown.Add(GsAdultImages.Shows);
+                return Task.FromResult(new HubContent { Blocks = { new HubForm(null, [field], new HubAction("Save", _ => Task.FromResult<string?>(null))) } });
+            });
+            await view.ShowPageAsync();
+            field.Text = "Edited";
+
+            // The page is loaded before the answer is there, so it follows the choice of before.
+            var preferences = new TaskCompletionSource<HubResponse>();
+            hub.Override = path => path == GsAdultImages.PreferencesUrl ? preferences.Task : null;
+            var opening = view.OnActivatedAsync();
+            preferences.SetResult(await Answer(200, "{}"));
+            await opening;
+            Assert.Equal([true, true], shown);
+
+            await view.ShowAdultImagesChoiceAsync();
+            Assert.Equal(2, shown.Count);
+            field.Text = string.Empty;
+            await view.ShowAdultImagesChoiceAsync();
+            await view.ShowAdultImagesChoiceAsync();
+            Assert.Equal([true, true, false], shown);
         });
 
         [Fact]

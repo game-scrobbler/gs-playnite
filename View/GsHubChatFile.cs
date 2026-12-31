@@ -1,5 +1,6 @@
 #nullable enable annotations
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -27,7 +28,12 @@ namespace GsPlugin.View {
 
     internal static partial class GsHubPages {
         private const int MaxChatFileBytes = 1024 * 1024;
-        private const int MaxFileNote = 40;
+
+        /// <summary>What <see cref="Loc.hub_chat_file_attached"/> says in every language. The website uses the same texts.</summary>
+        private static readonly HashSet<string> _fileNotes = [
+            "File attached", "Datei angehängt", "Archivo adjunto", "Fichier joint", "फ़ाइल जोड़ी गई", "File allegato",
+            "Bestand toegevoegd", "Dołączono plik", "Arquivo anexado", "Файл прикреплён", "Dosya eklendi", "已附加文件"
+        ];
 
         private static readonly Regex _backlogName = new(@"game[ _-]name", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
         private static readonly Regex _backlogId = new(@"igdb[ _-]id", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
@@ -40,7 +46,7 @@ namespace GsPlugin.View {
         /// <summary>Leaves out the last line that says a file was attached, in whichever language it was sent.</summary>
         internal static string WithoutFileNote(string message) {
             var start = message.LastIndexOf("\n\n[", StringComparison.Ordinal);
-            return start >= 0 && message.EndsWith("]", StringComparison.Ordinal) && message.Length - start < MaxFileNote && message.IndexOf('\n', start + 2) < 0
+            return start >= 0 && message.EndsWith("]", StringComparison.Ordinal) && _fileNotes.Contains(message[(start + 3)..^1])
                 ? message[..start]
                 : message;
         }

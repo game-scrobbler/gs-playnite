@@ -29,8 +29,8 @@ namespace GsPlugin.View {
         string? Date) : IHubCovers {
         public IEnumerable<HubRow> Covers => Notes.Select(n => n.Picture).OfType<HubRow>();
 
-        /// <summary>Finds the notes whose cover others may see. Without it an image of the board shows none.</summary>
-        public Func<CancellationToken, Task<HashSet<string>>>? FindShareable { get; init; }
+        /// <summary>Finds the covers that others may see, by the note's id. Without it an image of the board shows none.</summary>
+        public Func<CancellationToken, Task<Dictionary<string, string>>>? FindShareable { get; init; }
     }
 
     /// <summary>The report as a sheet of paper in a folder.</summary>
@@ -141,6 +141,7 @@ namespace GsPlugin.View {
         private readonly Dictionary<string, (FrameworkElement element, Point at)> _notes = [];
         private readonly List<(string id, Border frame)> _photos = [];
         private readonly List<(Line shadow, Line yarn, Ellipse pin, string from, string to)> _yarn = [];
+        internal FrameworkElement Board => _board;
         private readonly Canvas _board = new() { Width = BoardWidth, Height = BoardHeight, ClipToBounds = true };
         private readonly Grid _stage = new() { Width = BoardWidth, Height = BoardHeight };
         private readonly Grid _enlarged = new() { Visibility = Visibility.Collapsed };
@@ -603,24 +604,28 @@ namespace GsPlugin.View {
         }
 
         internal async Task<BitmapSource> DrawAsync(CancellationToken cancellationToken) {
-            HashSet<string> shareable = Data?.FindShareable is { } find ? await find(cancellationToken) : [];
-            await HubImage.WaitForAsync(Data?.Notes.Where(n => shareable.Contains(n.Id)).Select(n => n.Picture).OfType<HubRow>() ?? [], cancellationToken);
-            return Draw(shareable);
+            var shareable = Data?.FindShareable is { } find ? await find(cancellationToken) : new Dictionary<string, string>();
+
+            // Not the photos on screen, which can be covers from Playnite that nobody checked.
+            var rows = shareable.ToDictionary(s => s.Key, s => new HubRow(s.Key, ImageUrl: s.Value, IsGame: true) { IsForOthers = true });
+            await HubImage.WaitForAsync(rows.Values, cancellationToken);
+            return Draw(rows.Where(r => r.Value.Image != null).ToDictionary(r => r.Key, r => r.Value.Image!));
         }
 
-        /// <summary>Covers the other photos only while it draws, so the board on screen does not change.</summary>
-        internal BitmapSource Draw(HashSet<string> shareable) {
-            var hidden = _photos.Where(p => !shareable.Contains(p.id)).Select(p => (p.frame, background: p.frame.Background, child: p.frame.Child)).ToList();
+        /// <summary>Shows only these covers while it draws, so the board on screen does not change.</summary>
+        internal BitmapSource Draw(Dictionary<string, ImageSource> covers) {
+            var shown = _photos.Select(p => (p.frame, background: p.frame.Background, child: p.frame.Child)).ToList();
             try {
-                foreach (var (frame, _, _) in hidden) {
-                    frame.Background = HubPaint.PaleInk;
-                    frame.Child = Missing();
+                foreach (var (id, frame) in _photos) {
+                    var cover = covers.TryGetValue(id, out var found) ? found : null;
+                    frame.Background = cover == null ? HubPaint.PaleInk : new ImageBrush(cover) { Stretch = Stretch.UniformToFill };
+                    frame.Child = cover == null ? Missing() : null;
                 }
 
                 return HubImage.Draw(_board, 1.5);
             }
             finally {
-                foreach (var (frame, background, child) in hidden) {
+                foreach (var (frame, background, child) in shown) {
                     frame.Background = background;
                     frame.Child = child;
                 }

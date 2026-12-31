@@ -207,13 +207,13 @@ namespace GsPlugin.Tests {
             view.Enlarge("b");
             Assert.True(view.IsEnlarged);
             view.Tidy();
-            Assert.Equal(1770, view.Draw([]).PixelWidth);
+            Assert.Equal(1770, view.Draw(new Dictionary<string, ImageSource>()).PixelWidth);
 
             // Asked for only when the board is shared.
             Assert.Empty(CoverRequests(hub));
             Assert.Empty(await board.FindShareable!(CancellationToken.None));
             hub.Answers[GsWebCovers.CoversPath] = Batch("");
-            Assert.Equal("a", Assert.Single(await board.FindShareable!(CancellationToken.None)));
+            Assert.Equal(new KeyValuePair<string, string>("a", "https://127.0.0.1:1/shared.png"), Assert.Single(await board.FindShareable!(CancellationToken.None)));
             hub.Answers[GsWebCovers.CoversPath] = Batch(",\"isAdult\":true");
             Assert.Empty(await board.FindShareable!(CancellationToken.None));
 
@@ -232,9 +232,9 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
-        public void SharedBoard_HidesCoversThatOthersMayNotSee() => WithWeb(_ => Png(8), async () => {
+        public void SharedBoard_ShowsOnlyCoversThatWereChecked() => WithWeb(url => Png(8, color: url.EndsWith("shared.png", StringComparison.Ordinal) ? (byte)255 : (byte)0), async () => {
             var row = GameRow("Hades", 8, "https://127.0.0.1:1/8.png");
-            var shareable = new HashSet<string>();
+            var shareable = new Dictionary<string, string>();
             var note = new HubBoardNote("a", "Hades", "Text", "yellow", 0, row);
             var view = new HubBoardView { Data = new HubBoard([note], [], "Ana", null, null) { FindShareable = _ => Task.FromResult(shareable) } };
             await RenderAsync(view);
@@ -244,9 +244,13 @@ namespace GsPlugin.Tests {
             // The picture is black, and what stands in for it is not. The text is in the middle, so look beside it.
             var (element, center) = view.Notes["a"];
             var at = new Point((center.X - 50) * 1.5, (center.Y - (element.ActualHeight / 2) + 20) * 1.5);
+            Assert.Equal(Colors.Black, MiddleOf(HubImage.Draw(view.Board, 1.5), at));
             Assert.NotEqual(Colors.Black, MiddleOf(await view.DrawAsync(CancellationToken.None), at));
-            shareable.Add("a");
-            Assert.Equal(Colors.Black, MiddleOf(await view.DrawAsync(CancellationToken.None), at));
+
+            // The one on screen can be from Playnite, so it is not that one either.
+            shareable.Add("a", "https://127.0.0.1:1/shared.png");
+            Assert.Equal(Colors.White, MiddleOf(await view.DrawAsync(CancellationToken.None), at));
+            Assert.Equal(Colors.Black, MiddleOf(HubImage.Draw(view.Board, 1.5), at));
         });
 
         [Fact]
@@ -334,6 +338,7 @@ namespace GsPlugin.Tests {
             Assert.All(picture.Covers.Where(c => c.Game == "Hades"), c => {
                 Assert.Equal(8, c.LocalGameId);
                 Assert.Equal("https://127.0.0.1:1/shared.png", c.ImageUrl);
+                Assert.True(c.IsForOthers);
             });
 
             // Neither a cover from Playnite nor one that is looked up.
@@ -399,6 +404,7 @@ namespace GsPlugin.Tests {
 
             // Nothing is known about the second one.
             Assert.Equal([true, false], card.Games.Select(g => g.IsGame));
+            Assert.True(card.Games[0].IsForOthers);
 
             // Without an answer nothing is said about the link.
             Assert.Single((await ShareAsync()).Blocks);
