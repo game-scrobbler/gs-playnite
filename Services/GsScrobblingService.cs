@@ -485,9 +485,25 @@ namespace GsPlugin.Services {
                 is_favorite = g.Favorite,
                 is_hidden = g.Hidden,
                 source_name = ResolveSourceName(g),
-                modified = g.ModifiedDate?.UtcDateTime
+                modified = g.ModifiedDate?.UtcDateTime,
+                external_ids = ReadExternalIds(g)
             };
         }
+
+        private const int MaxExternalIdTypeLength = 64;
+        private const int MaxExternalIdLength = 255;
+
+        /// <summary>
+        /// The IDs Playnite has for the game at stores and databases. Empty rather than null for a
+        /// game without any, so that IDs which were removed in Playnite are removed here as well.
+        /// </summary>
+        internal static List<GameExternalIdDto> ReadExternalIds(Game g) =>
+            (g.ExternalIdentifiers ?? Enumerable.Empty<ExternalIdentifier>())
+                .Select(i => (type: i?.TypeId?.Trim(), id: i?.IdValue?.Trim()))
+                .Where(i => i.type is { Length: > 0 and <= MaxExternalIdTypeLength } && i.id is { Length: > 0 and <= MaxExternalIdLength })
+                .Distinct()
+                .Select(i => new GameExternalIdDto { type = i.type!, id = i.id! })
+                .ToList();
 
         /// <summary>
         /// Builds a full { playnite_id, fingerprint } map for the library, the shape the local
@@ -497,6 +513,16 @@ namespace GsPlugin.Services {
             return library.ToDictionary(
                 g => g.playnite_id,
                 g => GsHashUtils.ComputeLibraryItemFingerprint(g));
+        }
+
+        /// <summary>
+        /// The same map to repair the index with, for games that were not sent now. It leaves out
+        /// the store IDs, because nobody knows whether those were ever sent: the next sync does it.
+        /// </summary>
+        private static Dictionary<string, string> BuildRepairFingerprints(List<GameSyncDto> library) {
+            return library.ToDictionary(
+                g => g.playnite_id,
+                g => GsHashUtils.ComputeLibraryItemFingerprintWithoutIds(g));
         }
 
         /// <summary>
@@ -930,8 +956,9 @@ namespace GsPlugin.Services {
         /// </summary>
         /// <param name="playniteDatabaseGames">List of games from Playnite's database</param>
         /// <param name="bypassCooldown">When true, skip the client-side cooldown check (used when server requests force-full-sync)</param>
+        /// <param name="force">When true, send even if the library hash is unchanged. That hash does not cover store IDs.</param>
         public async Task<SyncLibraryResult> SyncLibraryFullAsync(
-            IEnumerable<Game> playniteDatabaseGames, bool bypassCooldown = false) {
+            IEnumerable<Game> playniteDatabaseGames, bool bypassCooldown = false, bool force = false) {
             try {
                 if (GsDataManager.IsTrackingPaused) return SyncLibraryResult.Skipped;
                 var installId = GsDataManager.Data.InstallID;
@@ -953,12 +980,12 @@ namespace GsPlugin.Services {
                 var accountsHash = GsHashUtils.ComputeIntegrationAccountsHash(integrationAccounts);
                 var accountsChanged = accountsHash != (GsDataManager.Data.LastIntegrationAccountsHash ?? "");
 
-                if (libraryHash == GsDataManager.Data.LastLibraryHash && GsSyncHashIndex.HasLibraryBaseline && !accountsChanged) {
+                if (!force && libraryHash == GsDataManager.Data.LastLibraryHash && GsSyncHashIndex.HasLibraryBaseline && !accountsChanged) {
                     return SkipOrRepairIndex(
                         "Full library sync",
                         GsSyncHashIndex.LibraryEntryCount,
                         library.Count,
-                        () => GsSyncHashIndex.ReplaceLibraryIndex(BuildLibraryFingerprints(library)));
+                        () => GsSyncHashIndex.ReplaceLibraryIndex(BuildRepairFingerprints(library)));
                 }
 
                 if (GsDataManager.IsTrackingPaused) return SyncLibraryResult.Skipped;
@@ -1095,15 +1122,16 @@ namespace GsPlugin.Services {
                 var accountsHash = GsHashUtils.ComputeIntegrationAccountsHash(integrationAccounts);
                 var accountsChanged = accountsHash != (GsDataManager.Data.LastIntegrationAccountsHash ?? "");
 
-                if (libraryHash == GsDataManager.Data.LastLibraryHash && !accountsChanged) {
+                var fingerprints = GsSyncHashIndex.GetLibraryFingerprints();
+                if (libraryHash == GsDataManager.Data.LastLibraryHash && !accountsChanged
+                    && (fingerprints.Count != library.Count || !GsHashUtils.HasUnsentExternalIds(library, fingerprints))) {
                     return SkipOrRepairIndex(
                         "Library diff sync",
-                        GsSyncHashIndex.LibraryEntryCount,
+                        fingerprints.Count,
                         library.Count,
-                        () => GsSyncHashIndex.ReplaceLibraryIndex(BuildLibraryFingerprints(library)));
+                        () => GsSyncHashIndex.ReplaceLibraryIndex(BuildRepairFingerprints(library)));
                 }
 
-                var fingerprints = GsSyncHashIndex.GetLibraryFingerprints();
                 var (added, updated, removed, currentFingerprints) = await Task.Run(() =>
                     ComputeLibraryDiff(library, fingerprints));
 
@@ -1122,6 +1150,12 @@ namespace GsPlugin.Services {
 
                 // Re-check opt-out before sending data (user may have opted out mid-flight)
                 if (GsDataManager.IsTrackingPaused) return SyncLibraryResult.Skipped;
+
+                // One request with this many games can time out, and would then do so on every launch.
+                if (added.Count + updated.Count > V4FullSyncChunkSize) {
+                    _logger.Info("Library diff is too large for one request. Sending the library in chunks.");
+                    return await SyncLibraryFullAsync(playniteDatabaseGames, force: true);
+                }
 
                 var response = await _apiClient.SyncLibraryDiff(new LibraryDiffSyncReq {
                     user_id = GsDataManager.InstallIdForBody,

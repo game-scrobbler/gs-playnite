@@ -1173,3 +1173,39 @@ dashboard_webview_missing = Failed to load the Game Scrobbler dashboard. The Web
 theme_dark = Dark
 theme_light = Light
 theme_system = System
+
+history_import_title = Playnite play history
+history_import_hint = Adds the sessions from Playnite's own play history, including those from before you installed Game Scrobbler. Sessions you already have are not added twice.
+history_import_button = Import sessions
+history_import_remove_button = Remove imported sessions
+history_import_reading = Reading your play history...
+history_import_confirm_body =
+    Import your play history into Game Scrobbler?
+
+    Play sessions: { $sessions }
+    Games: { $games }
+
+    This sends the game, the start time and the length of each session. You can remove the imported sessions again at any time.
+history_import_progress = Sessions sent: { $sent } of { $total }...
+history_import_done = Sessions sent: { $count }. The ones you did not have yet will appear on your dashboard soon.
+history_import_nothing = There were no sessions to import.
+history_import_stopped = The import stopped. Sessions sent: { $sent } of { $total }. Import again to send the rest. Nothing is added twice.
+history_import_rate_limited = Sessions sent: { $sent } of { $total }. That is the limit for now. Import again in an hour to send the rest.
+history_import_already = Already imported before: { $count }.
+history_import_rejected = Left out, because the time or length cannot be right: { $count }.
+history_import_skipped = Skipped, because the game is no longer in Playnite or its library is not supported: { $count }.
+history_import_no_token = Couldn't reach GameScrobbler. Check your internet connection and try again.
+history_import_remove_confirm_body = Remove every session you imported from Playnite's play history? Sessions Game Scrobbler recorded stay. You can import again later.
+history_import_removing = Removing...
+history_import_removed = Imported sessions removed: { $count }.
+history_import_remove_failed = The imported sessions could not be removed. Please try again later.
+device_label_title = PC / Device Name (optional)
+device_label_description = Give this Playnite installation a friendly name to identify it on gamescrobbler.com (e.g., Gaming PC, Living Room, Steam Deck). Leave blank to omit.
+device_label_tooltip = Optional label for this PC or device (max 50 characters)
+device_label_too_long = Device label must be { $count } characters or fewer.
+first_run_link_prompt = Already use GameScrobbler? Link this PC in your browser to sync with your existing account.
+hub_social_leaderboard = Leaderboard
+hub_social_leaderboard_intro = You and your friends ranked by total playtime. Friends with a public Steam profile are listed whether or not they use GameScrobbler. Your total counts only Steam, plus Xbox when Xbox friends are listed.
+hub_social_leaderboard_none = No friends to rank yet
+hub_social_leaderboard_none_hint = Friends with a public Steam profile appear here once their libraries are synced.
+hub_social_leaderboard_you = You

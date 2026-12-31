@@ -16,7 +16,8 @@ using Playnite;
 namespace GsPlugin.View {
     /// <summary>Dashboard actions that reach outside the page: clipboard, browser and files.</summary>
     internal static class GsHubShell {
-        internal const string Site = "https://gamescrobbler.com";
+        private const string SiteHost = "gamescrobbler.com";
+        internal const string Site = "https://" + SiteHost;
         internal const int MaxImportBytes = 1_000_000;
 
         // Replaced in tests, which have no desktop.
@@ -55,6 +56,20 @@ namespace GsPlugin.View {
                     return Task.FromResult<string?>(Loc.open_url_failed_format(ex.Message));
                 }
             }, Done: Loc.hub_opened_browser());
+
+        /// <summary>
+        /// The address in the form to open, when it is an https page of the website or of one of its
+        /// subdomains. Null for everything else, for example a host that only ends in the same letters.
+        /// </summary>
+        internal static string? OwnPage(string? url) =>
+            Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                && uri.Scheme == Uri.UriSchemeHttps
+                && uri.IsDefaultPort
+                && uri.UserInfo.Length == 0
+                && (uri.IdnHost.Equals(SiteHost, StringComparison.OrdinalIgnoreCase)
+                    || uri.IdnHost.EndsWith("." + SiteHost, StringComparison.OrdinalIgnoreCase))
+                ? uri.AbsoluteUri
+                : null;
 
         /// <summary>Opens the page where the user signs in and links this PC. The dashboard reloads when that is done.</summary>
         public static HubAction Link() =>

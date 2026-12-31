@@ -115,11 +115,38 @@ namespace GsPlugin.Services {
 
         /// <summary>
         /// Per-game library fingerprint used by the local hash index for diffs.
-        /// Must stay aligned with the activity + metadata fields in ComputeLibraryHash.
+        /// Must stay aligned with the activity + metadata fields in ComputeLibraryHash. The game's
+        /// store IDs come on top: they are not in that hash, so without them here a game that
+        /// changes nothing else would never be sent again with its IDs.
         /// </summary>
         public static string ComputeLibraryItemFingerprint(GameSyncDto g) {
-            return $"{g.playtime_seconds}|{g.play_count}|{FormatDateForHash(g.last_activity)}|{ComputeGameMetadataHash(g)}";
+            return ComputeLibraryItemFingerprintWithoutIds(g) + ExternalIdsFingerprint(g);
         }
+
+        internal static string ComputeLibraryItemFingerprintWithoutIds(GameSyncDto g) =>
+            $"{g.playtime_seconds}|{g.play_count}|{FormatDateForHash(g.last_activity)}|{ComputeGameMetadataHash(g)}";
+
+        private const string ExternalIdsMark = "|ids:";
+
+        /// <summary>Empty for a game without IDs, so that such a game keeps the fingerprint it always had.</summary>
+        private static string ExternalIdsFingerprint(GameSyncDto g) =>
+            g.external_ids is { Count: > 0 } ids
+                ? ExternalIdsMark + Sha256Hex(string.Join("\n", ids.Select(i => $"{i.type}\t{i.id}").OrderBy(i => i, StringComparer.Ordinal)))
+                : "";
+
+        /// <summary>
+        /// Whether a game in the index was last sent with other store IDs than it has now. The
+        /// library hash cannot tell.
+        /// </summary>
+        internal static bool HasUnsentExternalIds(IEnumerable<GameSyncDto> library, IReadOnlyDictionary<string, string> fingerprints) =>
+            library.Any(g => {
+                if (!fingerprints.TryGetValue(g.playnite_id, out var sent)) {
+                    return false;
+                }
+
+                var mark = sent.IndexOf(ExternalIdsMark, StringComparison.Ordinal);
+                return (mark < 0 ? "" : sent[mark..]) != ExternalIdsFingerprint(g);
+            });
 
         /// <summary>
         /// Rebuild fingerprint from a legacy fat GameSnapshot row (migration only).

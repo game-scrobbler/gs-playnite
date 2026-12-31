@@ -386,7 +386,15 @@ namespace GsPlugin.Tests {
             public Task<ScrobbleStartRes> StartGameSession(ScrobbleStartReq req) => OnStart(req);
             public Task<ScrobbleFinishRes> FinishGameSession(ScrobbleFinishReq req) { Finishes.Add(req); return OnFinish(req); }
             public Task<AsyncQueuedResponse> SyncLibraryFull(LibraryFullSyncReq req) => throw new NotSupportedException();
-            public Task<AsyncQueuedResponse> SyncLibraryDiff(LibraryDiffSyncReq req) => Task.FromResult(Queued());
+            public List<LibraryDiffSyncReq> LibraryDiffs = new List<LibraryDiffSyncReq>();
+            public Task<AsyncQueuedResponse> SyncLibraryDiff(LibraryDiffSyncReq req) { LibraryDiffs.Add(req); return Task.FromResult(Queued()); }
+            public List<string> DeviceLabels = new List<string>();
+            public bool RejectsDeviceLabel;
+            public Task<DeviceLabelRes?> UpdateDeviceLabel(string? label) { DeviceLabels.Add(label); return Task.FromResult<DeviceLabelRes?>(RejectsDeviceLabel ? null : new DeviceLabelRes { success = true }); }
+            public List<SessionImportReq> Imports = new List<SessionImportReq>();
+            public Func<SessionImportReq, Task<SessionImportRes>> OnImport = _ => Task.FromResult(new SessionImportRes { success = true });
+            public Task<SessionImportRes?> ImportSessions(SessionImportReq req) { Imports.Add(req); return OnImport(req); }
+            public Task<SessionImportRemoveRes?> RemoveImportedSessions(SessionImportRemoveReq req) => Task.FromResult<SessionImportRemoveRes?>(new SessionImportRemoveRes { success = req.tool == "history", removed = 4 });
             public Task<V4SyncBeginRes> SyncLibraryFullBegin(LibraryV4FullSyncBeginReq req) => Task.FromResult(new V4SyncBeginRes { success = true, status = "started", sync_id = "sync", max_chunk_items = 500 });
             public Task<V4SyncChunkRes> SyncLibraryFullChunk(LibraryV4ChunkReq req) { LibraryItems.AddRange(req.items); return Task.FromResult(new V4SyncChunkRes { success = true, status = "accepted", sync_id = "sync", chunk_index = req.chunk_index }); }
             public Task<AsyncQueuedResponse> SyncLibraryFullCommit(LibraryV4CommitReq req) => Task.FromResult(Queued());

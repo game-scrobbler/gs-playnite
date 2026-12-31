@@ -1174,3 +1174,39 @@ dashboard_webview_missing = Het Game Scrobbler-dashboard kon niet worden geladen
 theme_dark = Donker
 theme_light = Licht
 theme_system = Systeem
+
+history_import_title = Speelgeschiedenis van Playnite
+history_import_hint = Voegt de sessies uit de speelgeschiedenis van Playnite toe, ook die van voordat je Game Scrobbler installeerde. Sessies die je al hebt, worden niet dubbel toegevoegd.
+history_import_button = Sessies importeren
+history_import_remove_button = Geïmporteerde sessies verwijderen
+history_import_reading = Je speelgeschiedenis wordt gelezen...
+history_import_confirm_body =
+    Je speelgeschiedenis importeren in Game Scrobbler?
+
+    Speelsessies: { $sessions }
+    Games: { $games }
+
+    Van elke sessie worden de game, de starttijd en de duur verzonden. Je kunt de geïmporteerde sessies op elk moment weer verwijderen.
+history_import_progress = Verzonden sessies: { $sent } van { $total }...
+history_import_done = Verzonden sessies: { $count }. De sessies die je nog niet had, verschijnen binnenkort op je dashboard.
+history_import_nothing = Er waren geen sessies om te importeren.
+history_import_stopped = Het importeren is gestopt. Verzonden sessies: { $sent } van { $total }. Importeer opnieuw om de rest te verzenden. Niets wordt dubbel toegevoegd.
+history_import_rate_limited = Verzonden sessies: { $sent } van { $total }. Dat is voorlopig de limiet. Importeer over een uur opnieuw om de rest te verzenden.
+history_import_already = Al eerder geïmporteerd: { $count }.
+history_import_rejected = Weggelaten, omdat de tijd of duur niet kan kloppen: { $count }.
+history_import_skipped = Overgeslagen, omdat de game niet meer in Playnite staat of de bibliotheek niet wordt ondersteund: { $count }.
+history_import_no_token = GameScrobbler is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.
+history_import_remove_confirm_body = Alle sessies verwijderen die je uit de speelgeschiedenis van Playnite hebt geïmporteerd? Sessies die Game Scrobbler heeft opgenomen, blijven staan. Je kunt later opnieuw importeren.
+history_import_removing = Verwijderen...
+history_import_removed = Verwijderde geïmporteerde sessies: { $count }.
+history_import_remove_failed = De geïmporteerde sessies konden niet worden verwijderd. Probeer het later opnieuw.
+device_label_title = Naam van pc of apparaat (optioneel)
+device_label_description = Geef deze Playnite-installatie een naam om haar op gamescrobbler.com te herkennen (bijv. Game-pc, Woonkamer, Steam Deck). Laat leeg om over te slaan.
+device_label_tooltip = Optionele naam voor deze pc of dit apparaat (maximaal 50 tekens)
+device_label_too_long = De apparaatnaam mag maximaal { $count } tekens lang zijn.
+first_run_link_prompt = Gebruik je GameScrobbler al? Koppel deze pc in je browser om te synchroniseren met je bestaande account.
+hub_social_leaderboard = Ranglijst
+hub_social_leaderboard_intro = Jij en je vrienden, gerangschikt op totale speeltijd. Vrienden met een openbaar Steam-profiel staan erin, of ze GameScrobbler gebruiken of niet. Jouw totaal telt alleen Steam, plus Xbox als er Xbox-vrienden in de lijst staan.
+hub_social_leaderboard_none = Nog geen vrienden om te rangschikken
+hub_social_leaderboard_none_hint = Vrienden met een openbaar Steam-profiel verschijnen hier zodra hun bibliotheken zijn gesynchroniseerd.
+hub_social_leaderboard_you = Jij

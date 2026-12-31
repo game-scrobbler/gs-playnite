@@ -132,6 +132,28 @@ namespace GsPlugin.Models {
             }
         }
 
+        private string _deviceLabel = "";
+
+        /// <summary>The user's name for this PC on the website. Empty for none.</summary>
+        public string DeviceLabel {
+            get => _deviceLabel;
+            set => SetProperty(ref _deviceLabel, value);
+        }
+
+        private bool _isImporting;
+        [JsonIgnore]
+        public bool IsImporting {
+            get => _isImporting;
+            set => SetProperty(ref _isImporting, value);
+        }
+
+        private string _importStatusMessage = "";
+        [JsonIgnore]
+        public string ImportStatusMessage {
+            get => _importStatusMessage;
+            set => SetProperty(ref _importStatusMessage, value);
+        }
+
         private bool _isDeleting = false;
         public bool IsDeleting {
             get => _isDeleting;

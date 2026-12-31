@@ -1174,3 +1174,39 @@ dashboard_webview_missing = Game Scrobbler paneli yüklenemedi. WebView2 Runtime
 theme_dark = Koyu
 theme_light = Açık
 theme_system = Sistem
+
+history_import_title = Playnite oyun geçmişi
+history_import_hint = Playnite'ın kendi oyun geçmişindeki oturumları, Game Scrobbler'ı kurmadan öncekiler dahil, ekler. Zaten sahip olduğun oturumlar iki kez eklenmez.
+history_import_button = Oturumları içe aktar
+history_import_remove_button = İçe aktarılan oturumları kaldır
+history_import_reading = Oyun geçmişin okunuyor...
+history_import_confirm_body =
+    Oyun geçmişin Game Scrobbler'a aktarılsın mı?
+
+    Oyun oturumları: { $sessions }
+    Oyunlar: { $games }
+
+    Her oturumun oyunu, başlangıç zamanı ve süresi gönderilir. İçe aktarılan oturumları istediğin zaman kaldırabilirsin.
+history_import_progress = { $sent }/{ $total } oturum gönderildi...
+history_import_done = { $count } oturum gönderildi. Henüz sende olmayanlar yakında panelinde görünecek.
+history_import_nothing = İçe aktarılacak oturum yoktu.
+history_import_stopped = İçe aktarma { $sent }/{ $total } oturumdan sonra durdu. Kalanını göndermek için yeniden içe aktar. Hiçbir şey iki kez eklenmez.
+history_import_rate_limited = { $sent }/{ $total } oturum gönderildi, şimdilik sınır bu. Kalanını göndermek için bir saat sonra yeniden içe aktar.
+history_import_already = Daha önce içe aktarılmış: { $count }.
+history_import_rejected = Zamanı veya süresi doğru olamayacağı için atlananlar: { $count }.
+history_import_skipped = Oyun artık Playnite'ta olmadığı veya kütüphanesi desteklenmediği için atlananlar: { $count }.
+history_import_no_token = GameScrobbler'a ulaşılamadı. İnternet bağlantını kontrol edip yeniden dene.
+history_import_remove_confirm_body = Playnite oyun geçmişinden içe aktardığın tüm oturumlar kaldırılsın mı? Game Scrobbler'ın kaydettiği oturumlar kalır. Daha sonra yeniden içe aktarabilirsin.
+history_import_removing = Kaldırılıyor...
+history_import_removed = İçe aktarılan { $count } oturum kaldırıldı.
+history_import_remove_failed = İçe aktarılan oturumlar kaldırılamadı. Lütfen daha sonra yeniden dene.
+device_label_title = Bilgisayar / cihaz adı (isteğe bağlı)
+device_label_description = Bu Playnite kurulumunu gamescrobbler.com üzerinde tanımak için bir ad verin (ör. Oyun bilgisayarı, Oturma odası, Steam Deck). Kullanmamak için boş bırakın.
+device_label_tooltip = Bu bilgisayar veya cihaz için isteğe bağlı ad (en fazla 50 karakter)
+device_label_too_long = Cihaz adı en fazla { $count } karakter olabilir.
+first_run_link_prompt = GameScrobbler'ı zaten kullanıyor musunuz? Mevcut hesabınızla eşitlemek için bu bilgisayarı tarayıcınızda bağlayın.
+hub_social_leaderboard = Sıralama
+hub_social_leaderboard_intro = Sen ve arkadaşların toplam oyun süresine göre sıralanır. Herkese açık Steam profili olan arkadaşlar, GameScrobbler kullansın ya da kullanmasın listelenir. Senin toplamın yalnızca Steam'i, listede Xbox arkadaşları varsa Xbox'ı da kapsar.
+hub_social_leaderboard_none = Henüz sıralanacak arkadaş yok
+hub_social_leaderboard_none_hint = Herkese açık Steam profili olan arkadaşlar, kütüphaneleri eşitlendiğinde burada görünür.
+hub_social_leaderboard_you = Sen

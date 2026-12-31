@@ -7642,6 +7642,214 @@ public static partial class Loc
     {
         return GetString("theme_system");
     }
+    /// <summary>
+    /// Playnite play history
+    /// </summary>
+    public static string history_import_title()
+    {
+        return GetString("history_import_title");
+    }
+    /// <summary>
+    /// Adds the sessions from Playnite's own play history, including those from before you installed Game Scrobbler. Sessions you already have are not added twice.
+    /// </summary>
+    public static string history_import_hint()
+    {
+        return GetString("history_import_hint");
+    }
+    /// <summary>
+    /// Import sessions
+    /// </summary>
+    public static string history_import_button()
+    {
+        return GetString("history_import_button");
+    }
+    /// <summary>
+    /// Remove imported sessions
+    /// </summary>
+    public static string history_import_remove_button()
+    {
+        return GetString("history_import_remove_button");
+    }
+    /// <summary>
+    /// Reading your play history...
+    /// </summary>
+    public static string history_import_reading()
+    {
+        return GetString("history_import_reading");
+    }
+    /// <summary>
+    /// Import your play history into Game Scrobbler?
+    /// 
+    /// Play sessions: {$sessions}
+    /// Games: {$games}
+    /// 
+    /// This sends the game, the start time and the length of each session. You can remove the imported sessions again at any time.
+    /// </summary>
+    public static string history_import_confirm_body(object sessions, object games)
+    {
+        return GetString("history_import_confirm_body", ("sessions", sessions), ("games", games));
+    }
+    /// <summary>
+    /// Sessions sent: {$sent} of {$total}...
+    /// </summary>
+    public static string history_import_progress(object sent, object total)
+    {
+        return GetString("history_import_progress", ("sent", sent), ("total", total));
+    }
+    /// <summary>
+    /// Sessions sent: {$count}. The ones you did not have yet will appear on your dashboard soon.
+    /// </summary>
+    public static string history_import_done(object count)
+    {
+        return GetString("history_import_done", ("count", count));
+    }
+    /// <summary>
+    /// There were no sessions to import.
+    /// </summary>
+    public static string history_import_nothing()
+    {
+        return GetString("history_import_nothing");
+    }
+    /// <summary>
+    /// The import stopped. Sessions sent: {$sent} of {$total}. Import again to send the rest. Nothing is added twice.
+    /// </summary>
+    public static string history_import_stopped(object sent, object total)
+    {
+        return GetString("history_import_stopped", ("sent", sent), ("total", total));
+    }
+    /// <summary>
+    /// Sessions sent: {$sent} of {$total}. That is the limit for now. Import again in an hour to send the rest.
+    /// </summary>
+    public static string history_import_rate_limited(object sent, object total)
+    {
+        return GetString("history_import_rate_limited", ("sent", sent), ("total", total));
+    }
+    /// <summary>
+    /// Already imported before: {$count}.
+    /// </summary>
+    public static string history_import_already(object count)
+    {
+        return GetString("history_import_already", ("count", count));
+    }
+    /// <summary>
+    /// Left out, because the time or length cannot be right: {$count}.
+    /// </summary>
+    public static string history_import_rejected(object count)
+    {
+        return GetString("history_import_rejected", ("count", count));
+    }
+    /// <summary>
+    /// Skipped, because the game is no longer in Playnite or its library is not supported: {$count}.
+    /// </summary>
+    public static string history_import_skipped(object count)
+    {
+        return GetString("history_import_skipped", ("count", count));
+    }
+    /// <summary>
+    /// Couldn't reach GameScrobbler. Check your internet connection and try again.
+    /// </summary>
+    public static string history_import_no_token()
+    {
+        return GetString("history_import_no_token");
+    }
+    /// <summary>
+    /// Remove every session you imported from Playnite's play history? Sessions Game Scrobbler recorded stay. You can import again later.
+    /// </summary>
+    public static string history_import_remove_confirm_body()
+    {
+        return GetString("history_import_remove_confirm_body");
+    }
+    /// <summary>
+    /// Removing...
+    /// </summary>
+    public static string history_import_removing()
+    {
+        return GetString("history_import_removing");
+    }
+    /// <summary>
+    /// Imported sessions removed: {$count}.
+    /// </summary>
+    public static string history_import_removed(object count)
+    {
+        return GetString("history_import_removed", ("count", count));
+    }
+    /// <summary>
+    /// The imported sessions could not be removed. Please try again later.
+    /// </summary>
+    public static string history_import_remove_failed()
+    {
+        return GetString("history_import_remove_failed");
+    }
+    /// <summary>
+    /// PC / Device Name (optional)
+    /// </summary>
+    public static string device_label_title()
+    {
+        return GetString("device_label_title");
+    }
+    /// <summary>
+    /// Give this Playnite installation a friendly name to identify it on gamescrobbler.com (e.g., Gaming PC, Living Room, Steam Deck). Leave blank to omit.
+    /// </summary>
+    public static string device_label_description()
+    {
+        return GetString("device_label_description");
+    }
+    /// <summary>
+    /// Optional label for this PC or device (max 50 characters)
+    /// </summary>
+    public static string device_label_tooltip()
+    {
+        return GetString("device_label_tooltip");
+    }
+    /// <summary>
+    /// Device label must be {$count} characters or fewer.
+    /// </summary>
+    public static string device_label_too_long(object count)
+    {
+        return GetString("device_label_too_long", ("count", count));
+    }
+    /// <summary>
+    /// Already use GameScrobbler? Link this PC in your browser to sync with your existing account.
+    /// </summary>
+    public static string first_run_link_prompt()
+    {
+        return GetString("first_run_link_prompt");
+    }
+    /// <summary>
+    /// Leaderboard
+    /// </summary>
+    public static string hub_social_leaderboard()
+    {
+        return GetString("hub_social_leaderboard");
+    }
+    /// <summary>
+    /// You and your friends ranked by total playtime. Friends with a public Steam profile are listed whether or not they use GameScrobbler. Your total counts only Steam, plus Xbox when Xbox friends are listed.
+    /// </summary>
+    public static string hub_social_leaderboard_intro()
+    {
+        return GetString("hub_social_leaderboard_intro");
+    }
+    /// <summary>
+    /// No friends to rank yet
+    /// </summary>
+    public static string hub_social_leaderboard_none()
+    {
+        return GetString("hub_social_leaderboard_none");
+    }
+    /// <summary>
+    /// Friends with a public Steam profile appear here once their libraries are synced.
+    /// </summary>
+    public static string hub_social_leaderboard_none_hint()
+    {
+        return GetString("hub_social_leaderboard_none_hint");
+    }
+    /// <summary>
+    /// You
+    /// </summary>
+    public static string hub_social_leaderboard_you()
+    {
+        return GetString("hub_social_leaderboard_you");
+    }
 }
 
 public static partial class LocId
@@ -12022,4 +12230,125 @@ public static partial class LocId
     /// System
     /// </summary>
     public const string theme_system = "theme_system";
+    /// <summary>
+    /// Playnite play history
+    /// </summary>
+    public const string history_import_title = "history_import_title";
+    /// <summary>
+    /// Adds the sessions from Playnite's own play history, including those from before you installed Game Scrobbler. Sessions you already have are not added twice.
+    /// </summary>
+    public const string history_import_hint = "history_import_hint";
+    /// <summary>
+    /// Import sessions
+    /// </summary>
+    public const string history_import_button = "history_import_button";
+    /// <summary>
+    /// Remove imported sessions
+    /// </summary>
+    public const string history_import_remove_button = "history_import_remove_button";
+    /// <summary>
+    /// Reading your play history...
+    /// </summary>
+    public const string history_import_reading = "history_import_reading";
+    /// <summary>
+    /// Import your play history into Game Scrobbler?
+    /// 
+    /// Play sessions: {$sessions}
+    /// Games: {$games}
+    /// 
+    /// This sends the game, the start time and the length of each session. You can remove the imported sessions again at any time.
+    /// </summary>
+    public const string history_import_confirm_body = "history_import_confirm_body";
+    /// <summary>
+    /// Sessions sent: {$sent} of {$total}...
+    /// </summary>
+    public const string history_import_progress = "history_import_progress";
+    /// <summary>
+    /// Sessions sent: {$count}. The ones you did not have yet will appear on your dashboard soon.
+    /// </summary>
+    public const string history_import_done = "history_import_done";
+    /// <summary>
+    /// There were no sessions to import.
+    /// </summary>
+    public const string history_import_nothing = "history_import_nothing";
+    /// <summary>
+    /// The import stopped. Sessions sent: {$sent} of {$total}. Import again to send the rest. Nothing is added twice.
+    /// </summary>
+    public const string history_import_stopped = "history_import_stopped";
+    /// <summary>
+    /// Sessions sent: {$sent} of {$total}. That is the limit for now. Import again in an hour to send the rest.
+    /// </summary>
+    public const string history_import_rate_limited = "history_import_rate_limited";
+    /// <summary>
+    /// Already imported before: {$count}.
+    /// </summary>
+    public const string history_import_already = "history_import_already";
+    /// <summary>
+    /// Left out, because the time or length cannot be right: {$count}.
+    /// </summary>
+    public const string history_import_rejected = "history_import_rejected";
+    /// <summary>
+    /// Skipped, because the game is no longer in Playnite or its library is not supported: {$count}.
+    /// </summary>
+    public const string history_import_skipped = "history_import_skipped";
+    /// <summary>
+    /// Couldn't reach GameScrobbler. Check your internet connection and try again.
+    /// </summary>
+    public const string history_import_no_token = "history_import_no_token";
+    /// <summary>
+    /// Remove every session you imported from Playnite's play history? Sessions Game Scrobbler recorded stay. You can import again later.
+    /// </summary>
+    public const string history_import_remove_confirm_body = "history_import_remove_confirm_body";
+    /// <summary>
+    /// Removing...
+    /// </summary>
+    public const string history_import_removing = "history_import_removing";
+    /// <summary>
+    /// Imported sessions removed: {$count}.
+    /// </summary>
+    public const string history_import_removed = "history_import_removed";
+    /// <summary>
+    /// The imported sessions could not be removed. Please try again later.
+    /// </summary>
+    public const string history_import_remove_failed = "history_import_remove_failed";
+    /// <summary>
+    /// PC / Device Name (optional)
+    /// </summary>
+    public const string device_label_title = "device_label_title";
+    /// <summary>
+    /// Give this Playnite installation a friendly name to identify it on gamescrobbler.com (e.g., Gaming PC, Living Room, Steam Deck). Leave blank to omit.
+    /// </summary>
+    public const string device_label_description = "device_label_description";
+    /// <summary>
+    /// Optional label for this PC or device (max 50 characters)
+    /// </summary>
+    public const string device_label_tooltip = "device_label_tooltip";
+    /// <summary>
+    /// Device label must be {$count} characters or fewer.
+    /// </summary>
+    public const string device_label_too_long = "device_label_too_long";
+    /// <summary>
+    /// Already use GameScrobbler? Link this PC in your browser to sync with your existing account.
+    /// </summary>
+    public const string first_run_link_prompt = "first_run_link_prompt";
+    /// <summary>
+    /// Leaderboard
+    /// </summary>
+    public const string hub_social_leaderboard = "hub_social_leaderboard";
+    /// <summary>
+    /// You and your friends ranked by total playtime. Friends with a public Steam profile are listed whether or not they use GameScrobbler. Your total counts only Steam, plus Xbox when Xbox friends are listed.
+    /// </summary>
+    public const string hub_social_leaderboard_intro = "hub_social_leaderboard_intro";
+    /// <summary>
+    /// No friends to rank yet
+    /// </summary>
+    public const string hub_social_leaderboard_none = "hub_social_leaderboard_none";
+    /// <summary>
+    /// Friends with a public Steam profile appear here once their libraries are synced.
+    /// </summary>
+    public const string hub_social_leaderboard_none_hint = "hub_social_leaderboard_none_hint";
+    /// <summary>
+    /// You
+    /// </summary>
+    public const string hub_social_leaderboard_you = "hub_social_leaderboard_you";
 }

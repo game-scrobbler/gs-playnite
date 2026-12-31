@@ -477,5 +477,8 @@ namespace GsPlugin.Tests {
         public Task<UnlinkRes> UnlinkAccount() =>
             Task.FromResult(new UnlinkRes { success = true });
 
+        public Task<DeviceLabelRes?> UpdateDeviceLabel(string? label) => Task.FromResult<DeviceLabelRes?>(null);
+        public Task<SessionImportRes?> ImportSessions(SessionImportReq req) => Task.FromResult<SessionImportRes?>(null);
+        public Task<SessionImportRemoveRes?> RemoveImportedSessions(SessionImportRemoveReq req) => Task.FromResult<SessionImportRemoveRes?>(null);
     }
 }

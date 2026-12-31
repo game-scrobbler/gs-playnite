@@ -45,6 +45,9 @@ namespace GsPlugin.Tests {
             public Task<string> GetDashboardToken() => Task.FromResult<string>(null);
             public Task<PlayniteNotificationsRes> GetNotifications() => Task.FromResult<PlayniteNotificationsRes>(null);
             public Task<QueueStatusRes> GetQueueStatus(string q) => Task.FromResult<QueueStatusRes>(null);
+            public Task<DeviceLabelRes?> UpdateDeviceLabel(string? label) => Task.FromResult<DeviceLabelRes?>(null);
+            public Task<SessionImportRes?> ImportSessions(SessionImportReq req) => Task.FromResult<SessionImportRes?>(null);
+            public Task<SessionImportRemoveRes?> RemoveImportedSessions(SessionImportRemoveReq req) => Task.FromResult<SessionImportRemoveRes?>(null);
             public Task<V4SyncBeginRes> SyncLibraryFullBegin(LibraryV4FullSyncBeginReq r) => Task.FromResult<V4SyncBeginRes>(null);
             public Task<V4SyncChunkRes> SyncLibraryFullChunk(LibraryV4ChunkReq r) => Task.FromResult<V4SyncChunkRes>(null);
             public Task<AsyncQueuedResponse> SyncLibraryFullCommit(LibraryV4CommitReq r) => Task.FromResult<AsyncQueuedResponse>(null);

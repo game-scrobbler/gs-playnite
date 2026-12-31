@@ -249,6 +249,21 @@
                                    VerticalAlignment="Center"/>
                     </StackPanel>
 
+                    <!-- Optional name of this PC -->
+                    <TextBlock Style="{StaticResource SectionTitleStyle}"
+                               FontSize="12"
+                               Margin="0,12,0,4"
+                               Text="{loc:LocalizedString device_label_title}"/>
+                    <TextBlock Style="{StaticResource MutedTextStyle}"
+                               Margin="0,0,0,6"
+                               Text="{loc:LocalizedString device_label_description}"/>
+                    <TextBox x:Name="DeviceLabelTextBox"
+                             Style="{StaticResource DarkTextBoxStyle}"
+                             MaxLength="50"
+                             AutomationProperties.Name="{loc:LocalizedString device_label_title}"
+                             ToolTip="{loc:LocalizedString device_label_tooltip}"
+                             Text="{Binding Settings.DeviceLabel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+
                 </StackPanel>
             </HeaderedContentControl>
 
@@ -488,6 +503,33 @@
                                        Foreground="{StaticResource DangerBrush}"/>
                         </StackPanel>
                     </Border>
+
+                    <!-- Import of the sessions Playnite recorded -->
+                    <TextBlock Style="{StaticResource SectionTitleStyle}"
+                               FontSize="12"
+                               Margin="0,16,0,4"
+                               Text="{loc:LocalizedString history_import_title}"/>
+                    <TextBlock Style="{StaticResource MutedTextStyle}"
+                               Margin="0,0,0,8"
+                               Text="{loc:LocalizedString history_import_hint}"/>
+                    <WrapPanel>
+                        <Button x:Name="ImportHistoryButton"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Content="{loc:LocalizedString history_import_button}"
+                                Margin="0,0,8,8"
+                                Click="ImportHistory_Click"/>
+                        <Button x:Name="RemoveHistoryImportButton"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Content="{loc:LocalizedString history_import_remove_button}"
+                                Margin="0,0,0,8"
+                                Click="RemoveHistoryImport_Click"/>
+                    </WrapPanel>
+                    <TextBlock Foreground="{DynamicResource TextBrush}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite"
+                               Text="{Binding Settings.ImportStatusMessage}"
+                               Visibility="{Binding Settings.ImportStatusMessage, Converter={StaticResource StringToVisibilityConverter}, FallbackValue=Collapsed}"/>
 
                 </StackPanel>
             </HeaderedContentControl>

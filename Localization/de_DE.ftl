@@ -1174,3 +1174,39 @@ dashboard_webview_missing = Das Game Scrobbler-Dashboard konnte nicht geladen we
 theme_dark = Dunkel
 theme_light = Hell
 theme_system = System
+
+history_import_title = Playnite-Spielverlauf
+history_import_hint = Fügt die Sitzungen aus dem Spielverlauf von Playnite hinzu, auch die aus der Zeit vor der Installation von Game Scrobbler. Bereits vorhandene Sitzungen werden nicht doppelt hinzugefügt.
+history_import_button = Sitzungen importieren
+history_import_remove_button = Importierte Sitzungen entfernen
+history_import_reading = Spielverlauf wird gelesen...
+history_import_confirm_body =
+    Deinen Spielverlauf in Game Scrobbler importieren?
+
+    Spielsitzungen: { $sessions }
+    Spiele: { $games }
+
+    Gesendet werden das Spiel, die Startzeit und die Dauer jeder Sitzung. Du kannst die importierten Sitzungen jederzeit wieder entfernen.
+history_import_progress = Gesendete Sitzungen: { $sent } von { $total }...
+history_import_done = Gesendete Sitzungen: { $count }. Die noch fehlenden erscheinen bald in deinem Dashboard.
+history_import_nothing = Es gab keine Sitzungen zum Importieren.
+history_import_stopped = Der Import wurde abgebrochen. Gesendete Sitzungen: { $sent } von { $total }. Importiere erneut, um den Rest zu senden. Nichts wird doppelt hinzugefügt.
+history_import_rate_limited = Gesendete Sitzungen: { $sent } von { $total }. Mehr ist im Moment nicht möglich. Importiere in einer Stunde erneut, um den Rest zu senden.
+history_import_already = Bereits früher importiert: { $count }.
+history_import_rejected = Ausgelassen, weil Zeitpunkt oder Dauer nicht stimmen können: { $count }.
+history_import_skipped = Übersprungen, weil das Spiel nicht mehr in Playnite ist oder seine Bibliothek nicht unterstützt wird: { $count }.
+history_import_no_token = GameScrobbler ist nicht erreichbar. Überprüfe deine Internetverbindung und versuche es erneut.
+history_import_remove_confirm_body = Alle Sitzungen entfernen, die du aus dem Spielverlauf von Playnite importiert hast? Von Game Scrobbler aufgezeichnete Sitzungen bleiben erhalten. Du kannst sie später erneut importieren.
+history_import_removing = Wird entfernt...
+history_import_removed = Entfernte importierte Sitzungen: { $count }.
+history_import_remove_failed = Die importierten Sitzungen konnten nicht entfernt werden. Bitte versuche es später erneut.
+device_label_title = PC- / Gerätename (optional)
+device_label_description = Geben Sie dieser Playnite-Installation einen Namen, um sie auf gamescrobbler.com wiederzuerkennen (z. B. Gaming-PC, Wohnzimmer, Steam Deck). Leer lassen, um keinen Namen festzulegen.
+device_label_tooltip = Optionaler Name für diesen PC oder dieses Gerät (max. 50 Zeichen)
+device_label_too_long = Der Gerätename darf höchstens { $count } Zeichen lang sein.
+first_run_link_prompt = Sie nutzen GameScrobbler bereits? Verknüpfen Sie diesen PC im Browser, um mit Ihrem bestehenden Konto zu synchronisieren.
+hub_social_leaderboard = Bestenliste
+hub_social_leaderboard_intro = Du und deine Freunde, sortiert nach gesamter Spielzeit. Freunde mit öffentlichem Steam-Profil erscheinen hier, ob sie GameScrobbler nutzen oder nicht. Deine Zeit umfasst nur Steam, dazu Xbox, wenn Xbox-Freunde aufgeführt sind.
+hub_social_leaderboard_none = Noch keine Freunde in der Rangliste
+hub_social_leaderboard_none_hint = Freunde mit öffentlichem Steam-Profil erscheinen hier, sobald ihre Bibliotheken synchronisiert sind.
+hub_social_leaderboard_you = Du

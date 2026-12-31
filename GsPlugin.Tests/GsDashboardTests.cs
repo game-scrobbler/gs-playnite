@@ -596,7 +596,37 @@ namespace GsPlugin.Tests {
         [Fact]
         public void Markdown_ShowsNoMarkers() => RunOnSta(() => {
             var view = new HubMarkdownView { Text = "# Title\n\nSome **bold** and *thin* `code`, 2 * 3 * 4.\n- one\n2. two\n> said\n\n---\n| a | b |\n|---|---|\n| 1 | [x](https://e.example) |" };
-            Assert.Equal("Title\nSome bold and thin code, 2 * 3 * 4.\n•\none\n2.\ntwo\nsaid\na\nb\n1\nx", view.Shown);
+            Assert.Equal("Title\nSome bold and thin code, 2 * 3 * 4.\n•\none\n2.\ntwo\nsaid\na\nb\n1\nx (https://e.example)", view.Shown);
+            return Task.CompletedTask;
+        });
+
+        [Theory]
+        [InlineData("https://gamescrobbler.com/dashboard/hub/lists", true)]
+        [InlineData("https://docs.gamescrobbler.com/a", true)]
+        [InlineData("http://gamescrobbler.com/", false)]
+        [InlineData("https://evilgamescrobbler.com/", false)]
+        [InlineData("https://gamescrobbler.com.evil.example/", false)]
+        [InlineData("https://gamescrobbler.com@evil.example/", false)]
+        [InlineData("https://someone@gamescrobbler.com/", false)]
+        [InlineData("javascript:alert", false)]
+        [InlineData("/dashboard/hub", false)]
+        public void Markdown_OpensOnlyLinksToTheWebsite(string url, bool opens) => RunOnSta(() => {
+            var opened = new List<string>();
+            var previous = GsHubShell.OpenUrl;
+            GsHubShell.OpenUrl = opened.Add;
+            try {
+                var view = new HubMarkdownView { Text = $"See **[your lists]({url})**." };
+                Assert.Equal(opens ? "See your lists." : $"See your lists ({url}).", view.Shown);
+                foreach (var link in view.Links) {
+                    link.RaiseEvent(new RoutedEventArgs(System.Windows.Documents.Hyperlink.ClickEvent, link));
+                }
+
+                Assert.Equal(opens ? new[] { url } : Array.Empty<string>(), opened);
+            }
+            finally {
+                GsHubShell.OpenUrl = previous;
+            }
+
             return Task.CompletedTask;
         });
 

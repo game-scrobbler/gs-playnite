@@ -1173,3 +1173,39 @@ dashboard_webview_missing = 无法加载 Game Scrobbler 仪表板。可能未安
 theme_dark = 深色
 theme_light = 浅色
 theme_system = 跟随系统
+
+history_import_title = Playnite 游戏记录
+history_import_hint = 添加 Playnite 自身游戏记录中的时段，包括安装 Game Scrobbler 之前的时段。已有的时段不会重复添加。
+history_import_button = 导入游戏时段
+history_import_remove_button = 删除已导入的时段
+history_import_reading = 正在读取您的游戏记录...
+history_import_confirm_body =
+    将您的游戏记录导入 Game Scrobbler？
+
+    游戏时段：{ $sessions }
+    游戏：{ $games }
+
+    将发送每个时段的游戏、开始时间和时长。您可以随时删除已导入的时段。
+history_import_progress = 已发送 { $sent } / { $total } 个时段...
+history_import_done = 已发送 { $count } 个时段。您还没有的时段很快会显示在仪表板上。
+history_import_nothing = 没有可导入的时段。
+history_import_stopped = 导入在发送 { $sent } / { $total } 个时段后停止。请再次导入以发送其余部分,不会重复添加。
+history_import_rate_limited = 已发送 { $sent } / { $total } 个时段,已达到当前上限。请在一小时后再次导入以发送其余部分。
+history_import_already = 之前已导入：{ $count }。
+history_import_rejected = 因时间或时长不可能正确而略过：{ $count }。
+history_import_skipped = 已跳过,因为游戏已不在 Playnite 中或其游戏库不受支持:{ $count }。
+history_import_no_token = 无法连接到 GameScrobbler。请检查您的网络连接后重试。
+history_import_remove_confirm_body = 删除您从 Playnite 游戏记录导入的所有时段？Game Scrobbler 记录的时段会保留。您以后可以重新导入。
+history_import_removing = 正在删除...
+history_import_removed = 已删除 { $count } 个导入的时段。
+history_import_remove_failed = 无法删除已导入的时段。请稍后重试。
+device_label_title = 电脑 / 设备名称（可选）
+device_label_description = 为此 Playnite 安装设置一个易识别的名称，以便在 gamescrobbler.com 上区分（例如：游戏主机、客厅电脑、Steam Deck）。留空则不设置。
+device_label_tooltip = 此电脑或设备的可选名称（最多 50 个字符）
+device_label_too_long = 设备名称不得超过 { $count } 个字符。
+first_run_link_prompt = 已经在使用 GameScrobbler？在浏览器中关联此电脑以同步您的现有账户。
+hub_social_leaderboard = 排行榜
+hub_social_leaderboard_intro = 你和好友按总游戏时长排名。拥有公开 Steam 资料的好友都会列出，无论他们是否使用 GameScrobbler。你的总时长仅计算 Steam；列出 Xbox 好友时也会计入 Xbox。
+hub_social_leaderboard_none = 暂无可排名的好友
+hub_social_leaderboard_none_hint = 拥有公开 Steam 资料的好友在其游戏库同步后会显示在这里。
+hub_social_leaderboard_you = 你

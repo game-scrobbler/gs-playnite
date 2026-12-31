@@ -1005,6 +1005,32 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task ImportSessions_TellsTheHourlyLimitFromAFailure() {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                var handler = new MockHttpHandler { StatusCode = (HttpStatusCode)429 };
+                var client = new GsApiClient(new HttpClient(handler));
+                var request = new SessionImportReq { tool = "history", sessions = [] };
+
+                Assert.True((await client.ImportSessions(request)).rateLimited);
+                Assert.Equal("test-token", Assert.Single(handler.LastRequest.Headers.GetValues("x-playnite-token")));
+
+                handler.StatusCode = HttpStatusCode.InternalServerError;
+                var failed = await client.ImportSessions(request);
+                Assert.Equal((false, false), (failed.success, failed.rateLimited));
+            }
+        }
+
+        [Fact]
+        public async Task UpdateDeviceLabel_RemovesTheNameWithAnExplicitNull() {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                var handler = new MockHttpHandler { ResponseBody = """{"success":true,"label":null}""" };
+
+                Assert.True((await new GsApiClient(new HttpClient(handler)).UpdateDeviceLabel(null)).success);
+                Assert.Equal("""{"label":null}""", handler.LastRequestBody);
+            }
+        }
+
+        [Fact]
         public async Task GetGameIds_OnAServerWithoutIt_ReturnsNull() {
             using (TempPluginDir.CreateWithDataManager("test-token")) {
                 Assert.Null(await new GsApiClient(new HttpClient(new MockHttpHandler { StatusCode = HttpStatusCode.NotFound, ResponseBody = "{}" })).GetGameIds());

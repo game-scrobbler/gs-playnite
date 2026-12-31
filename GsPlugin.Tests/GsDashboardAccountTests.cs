@@ -115,6 +115,33 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task Leaderboard_KeepsTheRanksWhileSearching() {
+            var hub = Hub();
+            hub.Answers["hub/social/leaderboard"] = """
+                {"scope":null,"entries":[
+                 {"steamId":"2","displayName":"Ben","totalPlaytimeSec":7200,"isCurrentUser":false},
+                 {"steamId":null,"platform":"xbox","displayName":"Cem","totalPlaytimeSec":3600,"isCurrentUser":false},
+                 {"steamId":"1","displayName":"Ana","totalPlaytimeSec":60,"isCurrentUser":true}]}
+                """;
+            var query = Query("view", "leaderboard");
+            var rows = Rows(await LoadAsync(hub, "social", query));
+            Assert.Equal(["1. Ben", "2. Cem", "3. Ana"], rows.Select(r => r.Title));
+            Assert.Equal([null, "Xbox", null], rows.Select(r => r.Detail));
+            Assert.Equal(LocId.hub_social_leaderboard_you, Assert.Single(rows.SelectMany(r => r.Badges)).Text);
+
+            query.Search = "ana";
+            Assert.Equal("3. Ana", Assert.Single(Rows(await LoadAsync(hub, "social", query))).Title);
+        }
+
+        [Fact]
+        public async Task Leaderboard_WithoutFriends_SaysHowToGetThem() {
+            var hub = Hub();
+            hub.Answers["hub/social/leaderboard"] = """{"entries":[{"steamId":"1","displayName":"Ana","totalPlaytimeSec":60,"isCurrentUser":true}]}""";
+            var content = await LoadAsync(hub, "social", Query("view", "leaderboard"));
+            Assert.Equal(LocId.hub_social_leaderboard_none, Assert.Single(content.Blocks.OfType<HubStart>()).Title);
+        }
+
+        [Fact]
         public async Task Friend_ShowsEveryGameInCommon() {
             var hub = Hub();
             hub.Answers["hub/social/friend-games"] = """

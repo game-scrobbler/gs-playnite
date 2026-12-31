@@ -159,7 +159,13 @@ namespace GsPlugin {
             // Initialize settings view model
             // Create settings with the linking service dependency.
             _settings = new GsPluginSettingsViewModel(
-                args.Api.UserDataDir, _linkingService, _apiClient, this);
+                args.Api.UserDataDir, _linkingService, _apiClient, this) {
+                HistoryImporter = new GsPlayHistoryImporter(
+                    _apiClient,
+                    () => args.Api.Library.Games,
+                    () => args.Api.Library.GameSessions,
+                    (sourceId) => args.Api.Library.Sources.Get(sourceId)?.Name)
+            };
 
             // Load saved privacy preferences before starting either telemetry SDK.
             GsSentry.ApplyPreferences();
@@ -186,6 +192,8 @@ namespace GsPlugin {
                 () => PlayniteApi.MainView.OpenPluginSettingsAsync(GsPluginPlugin.Id),
                 async (gameId) => await _apiClient.GetGameData(gameId),
                 (message) => PlayniteApi.Dialogs.ShowMessageAsync(message, "Game Scrobbler"));
+
+            GsAccountLinkingService.LinkingStatusChanged += OnLinkingStatusChanged;
 
             // Run startup sequence asynchronously (non-blocking)
             _ = RunStartupAsync();
@@ -227,6 +235,7 @@ namespace GsPlugin {
                 });
 
                 if (isFirstRun) {
+                    PrepareLinkOffer();
                     PlayniteApi.Notifications.Add(new NotificationMessage(
                         "gs-first-run-setup",
                         "Game Scrobbler: Setting up for the first time\u2026",
@@ -313,6 +322,8 @@ namespace GsPlugin {
                     }
                 }
 
+                SyncDeviceLabel();
+
                 sw.Stop();
                 GsPostHog.Capture("startup_completed", new Dictionary<string, object> {
                     { "elapsed_ms", sw.ElapsedMilliseconds },
@@ -327,6 +338,77 @@ namespace GsPlugin {
                 if (isFirstRun) {
                     PlayniteApi.Notifications.Remove("gs-first-run-setup");
                 }
+
+                // Nobody would see it while Playnite closes. The next start makes the offer then.
+                if (!_disposed) {
+                    OfferLinkingOnce(PlayniteApi.Notifications);
+                }
+            }
+        }
+
+        internal const string LinkPromptId = "gs-first-run-link";
+
+        /// <summary>Remembers the offer from the start of a first run, which can end before it is made.</summary>
+        internal static void PrepareLinkOffer() {
+            if (!GsDataManager.Data.LinkPromptShown) {
+                GsDataManager.MutateAndSave(d => d.LinkPromptPending = true);
+            }
+        }
+
+        /// <summary>
+        /// Tells a new user once that this PC can be linked to an account. Remembered before it is
+        /// shown, so that neither dismissing it nor a restart brings it back.
+        /// </summary>
+        internal static void OfferLinkingOnce(INotificationsAPI notifications) {
+            if (GsDataManager.IsTrackingPaused || !GsDataManager.Data.LinkPromptPending) {
+                return;
+            }
+
+            try {
+                GsDataManager.MutateAndSave(d => {
+                    d.LinkPromptPending = false;
+                    d.LinkPromptShown = true;
+                });
+                if (GsDataManager.IsAccountLinked) {
+                    return;
+                }
+
+                Action open = () => {
+                    notifications.Remove(LinkPromptId);
+                    _ = GsHubShell.Link().Run(CancellationToken.None).LogFaults("Opening the linking page failed");
+                };
+                notifications.Add(new NotificationMessage(
+                    LinkPromptId, Loc.first_run_link_prompt(), NotificationSeverity.Info, open));
+
+                // Linking can finish on another thread just before the notification is there.
+                if (GsDataManager.IsAccountLinked) {
+                    notifications.Remove(LinkPromptId);
+                }
+            }
+            catch (Exception ex) {
+                _logger.Warn(ex, "Could not offer to link an account");
+            }
+        }
+
+        private void OnLinkingStatusChanged(object? sender, EventArgs e) {
+            if (!GsDataManager.IsAccountLinked) {
+                return;
+            }
+
+            try {
+                UIDispatcher.Invoke(() => PlayniteApi.Notifications.Remove(LinkPromptId));
+            }
+            catch (Exception ex) {
+                _logger.Warn(ex, "Could not remove the linking notification");
+            }
+
+            SyncDeviceLabel();
+        }
+
+        /// <summary>Makes up for a name that could not be sent when the settings were saved.</summary>
+        private void SyncDeviceLabel() {
+            if (_apiClient is { } api) {
+                _ = GsPluginSettingsViewModel.SyncDeviceLabelAsync(api).LogFaults("Failed to update the device name");
             }
         }
 
@@ -729,6 +811,8 @@ namespace GsPlugin {
             }
 
             if (!alreadyDisposed) {
+                GsAccountLinkingService.LinkingStatusChanged -= OnLinkingStatusChanged;
+
                 // Clean up active game session on shutdown
                 if (!_dataUnavailable && !GsDataManager.IsTrackingPaused) {
                     try {
