@@ -944,11 +944,16 @@ namespace GsPlugin.Tests {
                         };
                     }
                 };
-                var client = new GsApiClient(new HttpClient(handler), CreateInstantBreaker());
+                var cooldown = TimeSpan.FromMilliseconds(500);
+                var client = new GsApiClient(new HttpClient(handler),
+                    new GsCircuitBreaker(failureThreshold: 1, timeout: cooldown));
 
-                // Each failure opens the circuit and can end the pass, so the third game's turn
-                // comes only when the first two no longer go first.
-                for (var i = 0; i < 3; i++) {
+                // The first failure opens the circuit and ends the pass, so the third game gets
+                // its turn only because the two that failed no longer go first.
+                await client.FlushPendingScrobblesAsync();
+                Assert.Equal(6, GsDataManager.PeekPendingScrobbles().Count);
+                for (var i = 0; i < 2; i++) {
+                    await Task.Delay(cooldown + cooldown);
                     await client.FlushPendingScrobblesAsync();
                 }
 
