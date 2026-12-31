@@ -38,9 +38,12 @@ namespace GsPlugin.View {
         private static readonly Regex _backlogId = new(@"igdb[ _-]id", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
         private static readonly Regex _shelves = new(@"\bshelves\b", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
-        /// <summary>Whether a request replaces the preview the server keeps.</summary>
-        internal static bool IsImportPreview(string path) =>
-            path.StartsWith(ImportUrl, StringComparison.Ordinal) && path.EndsWith("/preview", StringComparison.Ordinal);
+        /// <summary>Whether a request makes a new preview, which ends the last one.</summary>
+        internal static bool IsImportPreview(string path) => path.EndsWith("/preview", StringComparison.Ordinal);
+
+        /// <summary>Whether a request is about the user's lists or the services that fill them.</summary>
+        internal static bool IsAboutLists(string path) =>
+            path.StartsWith(ListsUrl, StringComparison.Ordinal) || path.StartsWith(ServicesUrl, StringComparison.Ordinal);
 
         /// <summary>Leaves out the last line that says a file was attached, in whichever language it was sent.</summary>
         internal static string WithoutFileNote(string message) {
@@ -66,7 +69,7 @@ namespace GsPlugin.View {
             return _backlogName.IsMatch(header) && _backlogId.IsMatch(header) ? "infinite_backlog" : "generic";
         }
 
-        /// <summary>Has the server look up the games in a file. Nothing is changed by that.</summary>
+        /// <summary>Looks up the games in a file. Nothing is changed by that.</summary>
         internal static async Task<HubChatFile> ReadChatFileAsync(IGsHubClient hub, string path) {
             string content;
             try {
@@ -81,7 +84,7 @@ namespace GsPlugin.View {
                 return new HubChatFile(path, Loc.hub_chat_file_failed());
             }
 
-            var response = await hub.SendAsync(HttpMethod.Post, $"{ImportUrl}/import/preview", new { provider = "file", format = GuessFormat(content), content }, CancellationToken.None);
+            var response = await hub.SendAsync(HttpMethod.Post, $"{ListsUrl}/import/preview", new { provider = "file", format = GuessFormat(content), content }, CancellationToken.None);
             var preview = Data(response.Body);
             if (!response.IsSuccess || preview.Str("previewId") is not { } id) {
                 return new HubChatFile(path, response.Status is 401 or 403 or 404 or 429 ? DescribeFailure(response) : Loc.hub_chat_file_failed());

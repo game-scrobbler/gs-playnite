@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
@@ -17,7 +18,14 @@ namespace GsPlugin.Api {
     internal sealed record HubResponse(int Status, JsonElement Body) {
         public bool IsSuccess => Status is >= 200 and < 300;
         public string? Error => Body.Str("error");
+        public string? Code => Body.Str("code");
     }
+
+    /// <summary>The name and picture of the account.</summary>
+    internal sealed record HubProfile(string? Name, string? Image);
+
+    /// <summary>The body for agreeing to the AI terms. Names the text the user has read.</summary>
+    internal sealed record HubAiConsent(string Version);
 
     /// <summary>The server answered a stream request with an error.</summary>
     internal sealed class HubRefusedException : HttpRequestException {
@@ -30,10 +38,13 @@ namespace GsPlugin.Api {
     }
 
     internal interface IGsHubClient {
-        /// <summary>
-        /// Sends a request as the account behind this install. A path that starts with a slash
-        /// counts from the site root. Never throws for a failed request.
-        /// </summary>
+        /// <summary>Another account is behind this install now, so nothing on screen may be used any more. Comes from any thread.</summary>
+        event EventHandler? AccountChanged;
+
+        /// <summary>Who is signed in. Null until a request was answered.</summary>
+        HubProfile? Profile { get; }
+
+        /// <summary>Sends a request as the account behind this install. Never throws for a failed request.</summary>
         Task<HubResponse> SendAsync(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default);
 
         /// <summary>Posts and yields the JSON payload of every server-sent event.</summary>
@@ -45,21 +56,16 @@ namespace GsPlugin.Api {
     }
 
     /// <summary>
-    /// Signs in the way the dashboard page does and keeps the session in memory only.
+    /// Reads and changes the dashboard's data with a short session that is kept in memory only.
     ///
     /// Bypasses the shared circuit breaker, because it only feeds a view.
     /// </summary>
     internal sealed class GsHubClient : IGsHubClient {
-        internal static readonly Uri BaseUri = new("https://gamescrobbler.com/");
-        internal const string PlanningPath = "hub/workspace";
-        internal const string TabActivityPath = "hub/tab-activity";
-        internal const string AiConsentPath = "/api/consent/ai";
-
-        /// <summary>Names the text in the hub_consent_* strings. Change both together.</summary>
-        private const string AiConsentVersion = "3";
+        internal static readonly Uri BaseUri = new("https://gamescrobbler.com/api/plugin/dashboard/");
         private static readonly HttpClient _defaultHttpClient = new(new HttpClientHandler {
-            // The session cookie is handled here, and must not follow a redirect to another host.
             UseCookies = false,
+
+            // The session must not follow a redirect to another host.
             AllowAutoRedirect = false
         }) {
             // AI generations answer after up to 45 seconds.
@@ -69,8 +75,11 @@ namespace GsPlugin.Api {
         /// <summary>The account can change with any of these, and the session must not outlive it.</summary>
         private sealed record SessionOwner(string InstallId, int Generation, string? LinkedUserId);
 
-        private sealed record Session(SessionOwner Owner, CookieContainer Cookies) {
-            public string? UserId { get; set; }
+        /// <summary>Not a record, because its text must never end up in a log.</summary>
+        private sealed class Session(SessionOwner owner, string token, string account) {
+            public SessionOwner Owner => owner;
+            public string Token => token;
+            public string Account => account;
         }
 
         private readonly Func<Task<string?>> _getDashboardToken;
@@ -78,8 +87,16 @@ namespace GsPlugin.Api {
         private readonly SemaphoreSlim _sessionGate = new(1, 1);
         private Session? _session;
 
+        /// <summary>The account whose data is on screen. A new session does not change it.</summary>
+        private string? _account;
+        private SessionOwner? _accountOwner;
+
+        public event EventHandler? AccountChanged;
+
+        public HubProfile? Profile { get; private set; }
+
         /// <param name="getDashboardToken">Requests a short-lived dashboard token, or null on failure.</param>
-        /// <param name="httpClient">Replaces the default client in tests. Must not handle cookies.</param>
+        /// <param name="httpClient">Replaces the default client in tests.</param>
         public GsHubClient(Func<Task<string?>> getDashboardToken, HttpClient? httpClient = null) {
             _getDashboardToken = getDashboardToken;
             _httpClient = httpClient ?? _defaultHttpClient;
@@ -163,40 +180,9 @@ namespace GsPlugin.Api {
                     return null;
                 }
 
-                using var request = CreateRequest(session, method, path);
-                var isPlanning = path.StartsWith(PlanningPath, StringComparison.Ordinal);
-                if (isPlanning || path == TabActivityPath || method != HttpMethod.Get) {
-                    // Changes are bound to the account they were made for, and not sent without one.
-                    session.UserId ??= await GetUserIdAsync(session, cancellationToken).ConfigureAwait(false);
-                    if (session.UserId != null) {
-                        request.Headers.Add("x-gs-expected-user", session.UserId);
-                        if (isPlanning) {
-                            request.Headers.Add("x-gs-workspace-account", session.UserId);
-                        }
-                    }
-                    else if (method != HttpMethod.Get) {
-                        // An expired session has no account either, so a new one gets a try.
-                        if (rejected == null) {
-                            rejected = session;
-                            continue;
-                        }
+                using var request = CreateRequest(session, method, path, body);
 
-                        GsLogger.Warn($"Hub request {method} {PathOnly(path)} was not sent: the account is unknown");
-                        return null;
-                    }
-                }
-
-                if (method != HttpMethod.Get) {
-                    if (path == AiConsentPath && method == HttpMethod.Post) {
-                        request.Headers.Add("x-gs-ai-consent-version", AiConsentVersion);
-                    }
-
-                    if (body != null || method != HttpMethod.Delete) {
-                        request.Content = JsonContent(body ?? new { });
-                    }
-                }
-
-                // The user can opt out or change accounts while the session or the account is read.
+                // The user can opt out or change accounts while the session is opened.
                 if (CurrentOwner() != session.Owner) {
                     return null;
                 }
@@ -209,8 +195,11 @@ namespace GsPlugin.Api {
                     return null;
                 }
 
+                if (response.StatusCode == HttpStatusCode.Conflict) {
+                    await ForgetChangedAccountAsync(session, response).ConfigureAwait(false);
+                }
+
                 if (response.StatusCode != HttpStatusCode.Unauthorized || rejected != null) {
-                    StoreCookies(session.Cookies, response);
                     return response;
                 }
 
@@ -219,21 +208,50 @@ namespace GsPlugin.Api {
             }
         }
 
-        private static HttpRequestMessage CreateRequest(Session session, HttpMethod method, string path) {
-            var uri = new Uri(BaseUri, path.StartsWith("/", StringComparison.Ordinal) ? path : "/api/dashboard/" + path);
-            if (uri.Host != BaseUri.Host) {
-                throw new ArgumentException("Not a hub path", nameof(path));
+        private static HttpRequestMessage CreateRequest(Session session, HttpMethod method, string path, object? body) {
+            var uri = new Uri(BaseUri, path);
+            if (!BaseUri.IsBaseOf(uri)) {
+                throw new ArgumentException("Not a dashboard path", nameof(path));
             }
 
             var request = new HttpRequestMessage(method, uri);
-            request.Headers.Add("Cookie", session.Cookies.GetCookieHeader(uri));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
+            request.Headers.Add("x-gs-plugin-account", session.Account);
+            if (body is HubAiConsent consent) {
+                request.Headers.Add("x-gs-ai-consent-version", consent.Version);
+                body = null;
+            }
+
+            if (method != HttpMethod.Get && (body != null || method != HttpMethod.Delete)) {
+                request.Content = JsonContent(body ?? new { });
+            }
+
             return request;
         }
 
-        private async Task<string?> GetUserIdAsync(Session session, CancellationToken cancellationToken) {
-            using var request = CreateRequest(session, HttpMethod.Get, "/api/auth/get-session");
-            using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            return Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false)).Str("user.id");
+        /// <summary>Starts over when the answer says that the session belongs to another account than the data on screen.</summary>
+        private async Task ForgetChangedAccountAsync(Session session, HttpResponseMessage response) {
+            await response.Content.LoadIntoBufferAsync().ConfigureAwait(false);
+            if (Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false)).Str("code") != "account_changed") {
+                return;
+            }
+
+            await _sessionGate.WaitAsync().ConfigureAwait(false);
+            try {
+                // Several requests can hear of the same change.
+                if (_session != session) {
+                    return;
+                }
+
+                _session = null;
+                _account = null;
+                Profile = null;
+            }
+            finally {
+                _sessionGate.Release();
+            }
+
+            AccountChanged?.Invoke(this, EventArgs.Empty);
         }
 
         /// <summary>Returns the shared session, creating one if there is none, or only the rejected one.</summary>
@@ -260,17 +278,22 @@ namespace GsPlugin.Api {
                 }
 
                 using var response = await _httpClient.PostAsync(
-                    new Uri(BaseUri, "api/playnite/resolve-token"),
+                    new Uri(BaseUri, "session"),
                     JsonContent(new { access_token = token }),
                     cancellationToken).ConfigureAwait(false);
-                var cookies = new CookieContainer();
-                StoreCookies(cookies, response);
-                if (!response.IsSuccessStatusCode || cookies.Count == 0 || CurrentOwner() != owner) {
+                var opened = Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+                if (!response.IsSuccessStatusCode || opened.Str("session_token") is not { Length: > 0 } sessionToken
+                    || opened.Str("account_key") is not { Length: > 0 } account || CurrentOwner() != owner) {
                     GsLogger.Warn($"Could not open a hub session (status {(int)response.StatusCode})");
                     return null;
                 }
 
-                return _session = new Session(owner, cookies);
+                if (_account == null || _accountOwner != owner) {
+                    (_account, _accountOwner) = (account, owner);
+                }
+
+                Profile = new HubProfile(opened.Str("profile.name"), opened.Str("profile.image"));
+                return _session = new Session(owner, sessionToken, _account);
             }
             finally {
                 _sessionGate.Release();
@@ -279,21 +302,6 @@ namespace GsPlugin.Api {
 
         private static StringContent JsonContent(object body) =>
             new(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
-
-        private static void StoreCookies(CookieContainer cookies, HttpResponseMessage response) {
-            if (!response.Headers.TryGetValues("Set-Cookie", out var headers)) {
-                return;
-            }
-
-            foreach (var header in headers) {
-                try {
-                    cookies.SetCookies(BaseUri, header);
-                }
-                catch (CookieException ex) {
-                    GsLogger.Warn($"Ignored a hub cookie: {ex.Message}");
-                }
-            }
-        }
 
         private static JsonElement Parse(string text) {
             try {

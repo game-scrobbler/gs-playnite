@@ -138,8 +138,7 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// A full sync replaces the server-side baseline wholesale, so a snapshot missing a game
-        /// it could not read would delete that game's achievements. It has to abort.
+        /// A full snapshot must not miss a game that could not be read. It has to abort.
         /// </summary>
         [Fact]
         public async Task FailedAchievementRead_AbortsFullSyncWithoutUploading() {
@@ -160,7 +159,7 @@ namespace GsPlugin.Tests {
         /// <summary>
         /// A diff only describes the games it could read, so one unreadable game is skipped
         /// rather than failing the pass. The game must keep its baseline fingerprint and must not
-        /// be reported as cleared, which would delete its achievements server-side.
+        /// be reported as cleared.
         /// </summary>
         [Fact]
         public async Task FailedAchievementRead_SkipsOnlyThatGameInDiffSync() {
@@ -269,7 +268,7 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// A status the server actually disowned is the one gs-playnite#83 is about, and it must
+        /// A failed status (gs-playnite#83) must
         /// leave both baselines alone so the next sync retries.
         /// </summary>
         [Theory]
@@ -401,7 +400,7 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// The server accepted the change but one or both local baseline writes failed. A compact
+        /// The change was accepted but one or both local baseline writes failed. A compact
         /// index and global hash from different syncs must not be trusted. Diffing against one can hide a change for good
         /// (an item synced, then removed locally before a restart, matches the old baseline and
         /// the unchanged global hash), so the half must fall back to a full upload, now and after
@@ -1120,11 +1119,8 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// Skipping an unreadable game keeps its achievements on the server, but the result hash
-        /// is built only from the games that were readable. Uploading that would hand the server a
-        /// baseline describing a snapshot it does not have, and the next diff would fail hash
-        /// validation and force a full sync. With two games, one unreadable and one changed, the
-        /// diff must be deferred rather than sent.
+        /// The result hash is built only from the games that were readable. With two games, one
+        /// unreadable and one changed, the diff must be deferred rather than sent.
         /// </summary>
         [Fact]
         public async Task UnreadableGameAlongsideAChangedOne_DefersTheDiffInsteadOfUploading() {
@@ -1158,8 +1154,7 @@ namespace GsPlugin.Tests {
 
         /// <summary>
         /// An empty result after a real baseline exists means the games went away, not that the
-        /// install is new. Committing locally there would record a baseline the server never
-        /// agreed to, leaving it serving achievements forever. The empty snapshot must go up.
+        /// install is new. The empty snapshot must be sent.
         /// </summary>
         [Fact]
         public async Task EmptyAchievementsWithPriorBaseline_UploadsInsteadOfCommittingLocally() {

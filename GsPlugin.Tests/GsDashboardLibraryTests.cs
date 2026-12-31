@@ -1,9 +1,9 @@
 #nullable enable annotations
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Net.Http;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
@@ -41,19 +41,17 @@ namespace GsPlugin.Tests {
         }
 
         [Theory]
-        [InlineData("merged", false, false, new[] { "9000" })]
-        [InlineData("separate", false, true, new[] { "3600", "5400" })]
-        [InlineData("direct-only", false, true, new[] { "9000" })]
-        [InlineData("merged", true, false, new[] { "3600", "3600", "1800" })]
-        [InlineData("direct-only", true, true, new[] { "3600", "1800" })]
-        public async Task StoreDisplay_SplitsAGameLikeTheWebsite(string display, bool perStore, bool asksForCopies, string[] seconds) {
+        [InlineData("merged", false, "")]
+        [InlineData("separate", false, "platformMergeMode=separate&")]
+        [InlineData("direct-only", false, "platformMergeMode=direct-only&")]
+        [InlineData("merged", true, "cardPerCopy=true&")]
+        [InlineData("direct-only", true, "platformMergeMode=direct-only&cardPerCopy=true&")]
+        public async Task StoreDisplay_AsksForTheChosenCards_AndShowsThem(string display, bool perStore, string asked) {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
             hub.Answers["library"] = """
-                {"games":[{"gameId":8,"title":"Hades","totalPlaytime":9000,"platformOwnership":[
-                  {"source":"steam","subSource":null,"platformPlaytime":3600,"platformLastPlayed":"2026-03-01T00:00:00Z"},
-                  {"source":"playnite","subSource":"steam","platformPlaytime":3600,"platformLastPlayed":"2026-03-02T00:00:00Z"},
-                  {"source":"playnite","subSource":"gog","platformPlaytime":1800,"platformLastPlayed":null}]}],
+                {"games":[{"gameId":8,"title":"Hades","totalPlaytime":9000,"platformOwnership":[{"source":"steam"},{"source":"playnite","subSource":"gog"}],
+                 "cards":[{"totalPlaytime":3600,"platformOwnership":[{"source":"steam"}]},{"totalPlaytime":5400,"platformOwnership":[{"source":"playnite","subSource":"gog"}]}]}],
                  "pagination":{"total":1}}
                 """;
             var query = new HubQuery();
@@ -74,12 +72,16 @@ namespace GsPlugin.Tests {
                 }
 
                 var lines = (await LoadAsync(hub, "library", query)).Blocks.OfType<HubTable>().Single().Lines;
-                Assert.Equal(seconds, lines.Select(l => l.Cells[^1].Order?.ToString(CultureInfo.InvariantCulture)));
-                Assert.Equal(asksForCopies, hub.Requests.Last(r => r.request.StartsWith("GET library?", StringComparison.Ordinal)).request.Contains("platformMergeMode=separate"));
+                Assert.Equal([3600.0, 5400], lines.Select(l => l.Cells[^1].Order));
+                Assert.All(lines, l => Assert.Equal("Hades", l.Cells[0].Text));
+                Assert.NotEqual(lines[0].Cells[1].Text, lines[1].Cells[1].Text);
+                var request = hub.Requests.Last(r => r.request.StartsWith("GET library?", StringComparison.Ordinal)).request;
+                Assert.Contains($"filter=all&{asked}limit=50", request);
 
                 // Changes are for the game, so it can be selected only once.
                 query.Pick("select", "1");
                 Assert.Single(Rows(await LoadAsync(hub, "library", query)));
+                Assert.DoesNotContain("cardPerCopy", hub.Requests.Last(r => r.request.StartsWith("GET library?", StringComparison.Ordinal)).request);
             }
             finally {
                 GsDataManager.MutateAndSave(d => {
@@ -96,7 +98,7 @@ namespace GsPlugin.Tests {
 
             const string Won = """{"type":"session","timestamp":"2026-03-20T12:10:00Z","platform":"overwolf","game":{"title":"Arena","gameId":"9"},"metadata":{"sessionDuration":1800,"gepEnriched":true,"matchData":{"kills":7,"deaths":2,"map":"Harbor","outcome":"Victory","is_ranked":true}}}""";
             const string Lost = """{"type":"session","timestamp":"2026-03-20T12:05:00Z","platform":"overwolf","game":{"title":"Arena","gameId":"9"},"metadata":{"gepEnriched":true,"matchData":{"kills":3,"deaths":0,"outcome":"surrender","rounds_played":null}}}""";
-            hub.Answers["hub/timeline"] = $$$"""{"events":[{{{Won}}}],"pagination":{"total":1}}""";
+            hub.Answers["home/timeline"] = $$$"""{"events":[{{{Won}}}],"pagination":{"total":1}}""";
             var one = Assert.Single(Rows(await LoadAsync(hub, "timeline")));
             Assert.Equal(["7 / 2 / 0", nameof(Loc.hub_match_victory), "Harbor"], one.Badges.Select(b => b.Text));
             var facts = (await one.Expand!(CancellationToken.None)).ToDictionary(r => r.Title, r => r.Value);
@@ -104,7 +106,7 @@ namespace GsPlugin.Tests {
             Assert.Equal(nameof(Loc.hub_match_ranked), facts[nameof(Loc.hub_match_mode)]);
             Assert.DoesNotContain(nameof(Loc.hub_match_rounds), facts.Keys);
 
-            hub.Answers["hub/timeline"] = $$$"""{"events":[{{{Won}}},{{{Lost}}}],"pagination":{"total":2}}""";
+            hub.Answers["home/timeline"] = $$$"""{"events":[{{{Won}}},{{{Lost}}}],"pagination":{"total":2}}""";
             var both = Assert.Single(Rows(await LoadAsync(hub, "timeline")));
             Assert.Empty(both.Badges);
             var matches = await both.Expand!(CancellationToken.None);
@@ -119,7 +121,7 @@ namespace GsPlugin.Tests {
         [InlineData(20, 9, true)]
         public async Task Stats_ShowMatchCoverage_OnlyWithMatches(int sessions, int matches, bool isShown) {
             var hub = Hub();
-            hub.Answers["hub/stats"] = $$$"""{"summary":{"totalGames":1,"gepTotalSessions":{{{sessions}}},"gepEnrichedSessions":{{{matches}}}},"detectionSources":{"steam":2,"gog":5}}""";
+            hub.Answers["home/stats"] = $$$"""{"summary":{"totalGames":1,"gepTotalSessions":{{{sessions}}},"gepEnrichedSessions":{{{matches}}}},"detectionSources":{"steam":2,"gog":5}}""";
             var tiles = (await LoadAsync(hub, "stats")).Blocks.OfType<HubTiles>().SingleOrDefault(t => t.Title == nameof(Loc.hub_stats_matches));
             Assert.Equal(isShown, tiles != null);
             if (tiles != null) {
@@ -131,15 +133,27 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task SavedViews_KeepAndRestoreTheFilters() {
             var hub = Hub();
-            hub.Answers["hub/workspace"] = """{"revision":2,"value":{"version":1,"views":[{"id":"a","name":"Short","criteria":{"filter":"unplayed","sort":"last-played","search":"x","source":"gog","genre":"","maxHours":5.5,"inactiveDays":null,"completionStatus":null,"gameIds":[7,8]}}]}}""";
+            hub.Answers["planning"] = """{"revision":2,"value":{"version":1,"views":[{"id":"a","name":"Short","criteria":{"filter":"unplayed","sort":"last-played","search":"x","source":"gog","genre":"","maxHours":5.5,"inactiveDays":null,"completionStatus":null,"gameIds":[7,8]}}]}}""";
+            hub.Answers["planning/operations"] = "{}";
             var query = Query("genre", "Indie");
             var views = await FollowAsync(hub, query, await LoadAsync(hub, "library", query), nameof(Loc.hub_views));
             var form = views.Blocks.OfType<HubForm>().Single();
             form.Fields[0].Text = "Mine";
             Assert.Null(await form.Submit.Run(CancellationToken.None));
-            var saved = JsonDocument.Parse(Saved(hub).Single()).RootElement.GetProperty("value").GetProperty("views")[1].GetProperty("criteria");
-            Assert.Equal("Indie", saved.GetProperty("genre").GetString());
-            Assert.Equal(JsonValueKind.Null, saved.GetProperty("maxHours").ValueKind);
+            Assert.Equal(
+                """{"type":"view.save","view":{"name":"Mine","criteria":{"filter":"all","sort":"playtime","search":"","source":null,"genre":"Indie","maxHours":null,"inactiveDays":null,"completionStatus":null}}}""",
+                Edits(hub).Single());
+
+            var delete = ActionOf(Rows(views).Single(), nameof(Loc.hub_delete));
+            Assert.NotNull(delete.Confirm);
+            Assert.Null(await delete.Run(CancellationToken.None));
+            Assert.Equal("""{"type":"view.remove","id":"a"}""", Edits(hub).Last());
+
+            hub.Override = path => path == "planning/operations" ? Answer(422, """{"limit":20}""") : null;
+            Assert.Equal(nameof(Loc.hub_views_full), await form.Submit.Run(CancellationToken.None));
+            hub.Override = path => path == "planning/operations" ? Answer(400, "{}") : null;
+            Assert.Equal(nameof(Loc.hub_lists_name_missing), await form.Submit.Run(CancellationToken.None));
+            hub.Override = null;
 
             await Rows(views).Single().Actions![0].Run(CancellationToken.None);
             await LoadAsync(hub, "library", query);
@@ -159,13 +173,13 @@ namespace GsPlugin.Tests {
             var row = Assert.Single(Rows(content));
             row.Open!.Local!();
             Assert.True(row.IsSelected);
-            hub.Override = path => path.EndsWith("user-state", StringComparison.Ordinal) ? Task.FromResult(new HubResponse(500, default)) : null;
+            hub.Override = path => path.EndsWith("/state", StringComparison.Ordinal) ? Task.FromResult(new HubResponse(500, default)) : null;
             Assert.Equal(nameof(Loc.hub_select_failed), await form.Submit.Run(CancellationToken.None));
             Assert.True(row.IsSelected);
 
-            hub.Override = path => path.EndsWith("user-state", StringComparison.Ordinal) ? Task.FromResult(new HubResponse(200, default)) : null;
+            hub.Override = path => path.EndsWith("/state", StringComparison.Ordinal) ? Task.FromResult(new HubResponse(200, default)) : null;
             Assert.Null(await form.Submit.Run(CancellationToken.None));
-            Assert.Equal(("PATCH /api/games/by-id/8/user-state", """{"isFavorite":true}"""), hub.Requests[^1]);
+            Assert.Equal(("PATCH game/8/state", """{"isFavorite":true}"""), hub.Requests[^1]);
             Assert.Empty(query.Picked);
 
             row.Open.Local!();
@@ -176,16 +190,20 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task Game_ShowsRatingsRelatedGamesAndOnlyTheKnownLauncher() {
             var hub = Hub();
-            hub.Answers["/api/games/by-id/8/detail"] = """{"slug":"hades","ratings":{"igdbCritic":93,"gsCommunity":9,"gsRatingCount":2},"similarGames":[{"id":"5","title":"Bastion"}]}""";
-            hub.Answers["/api/games/ownership-check"] = """{"ownedGameIds":[5]}""";
-            hub.Answers["/api/geforce-now/availability"] = """{"games":[{"offers":[{"store":"steam","launchUrl":"https://play.geforcenow.com/x"},{"store":"epic","launchUrl":"https://play.geforcenow.com.example/x"}]}]}""";
+            hub.Answers["game/8"] = """{"slug":"hades","ratings":{"igdbCritic":93,"gsCommunity":9,"gsRatingCount":2},"similarGames":[{"id":"5","title":"Bastion"}]}""";
+            hub.Answers["games/ownership"] = """{"ownedGameIds":[5]}""";
+            hub.Answers["games/streaming"] = """{"games":[{"offers":[{"store":"steam","launchUrl":"https://play.geforcenow.com/x"},{"store":"epic","launchUrl":"https://play.geforcenow.com.example/x"}]}]}""";
             var query = new HubQuery();
             await Rows(await LoadAsync(hub, "library", query))[0].Open!.Run(CancellationToken.None);
             var game = await query.Current.Load!(hub, query.Current, CancellationToken.None);
 
-            Assert.Equal(["IGDB"], game.Blocks.OfType<HubTiles>().Single(t => t.Title == nameof(Loc.hub_game_ratings)).Tiles.Select(t => t.Label));
+            static IEnumerable<string> Ratings(HubContent page) => page.Blocks.OfType<HubTiles>().Single(t => t.Title == nameof(Loc.hub_game_ratings)).Tiles.Select(t => t.Label);
+            Assert.Equal(["IGDB"], Ratings(game));
             Assert.Single(game.Lists.Single(r => r.Title == nameof(Loc.hub_game_similar)).Rows.Single().Badges);
             Assert.Equal([1, 0], game.Lists.Single(r => r.Title == "GeForce NOW").Rows.Select(r => r.Actions?.Count ?? 0));
+
+            hub.Answers["game/8"] = """{"ratings":{"igdbCritic":93,"gsCommunity":9,"gsRatingCount":2,"showGsCommunity":true}}""";
+            Assert.Equal(["IGDB", "Game Scrobbler"], Ratings(await query.Current.Load!(hub, query.Current, CancellationToken.None)));
         }
     }
 }

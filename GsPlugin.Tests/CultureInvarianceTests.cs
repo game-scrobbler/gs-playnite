@@ -16,9 +16,7 @@ namespace GsPlugin.Tests {
     /// "yyyy" renders through CurrentCulture.Calendar. So a timestamp formatted
     /// without an explicit provider silently becomes 2569-... under th-TH
     /// (ThaiBuddhist), 1447-11-14 under ar-SA (UmAlQura), and 14.47.53 under fi-FI.
-    /// A hash built from those bytes can never match the server's, and a scrobble
-    /// carrying one cannot be parsed at all -- for every user in those locales,
-    /// permanently, with no error the user or the logs would attribute to locale.
+    /// Hashes and scrobbles must not depend on that.
     ///
     /// The cultures below are chosen for what each one breaks: a non-Gregorian
     /// calendar (th-TH, ar-SA), a non-":" time separator (fi-FI), and a locale whose

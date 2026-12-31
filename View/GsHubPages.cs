@@ -189,7 +189,7 @@ namespace GsPlugin.View {
             string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
 
         private static async Task<HubFilter> SourceFilterAsync(IGsHubClient hub, HubQuery query, string key, CancellationToken ct) {
-            var sources = await TryGetAsync(hub, "hub/library-sources", ct);
+            var sources = await TryGetAsync(hub, "library/sources", ct);
             var options = sources.Items("sources")
                 .Select(s => s.Str("source"))
                 .Where(s => !string.IsNullOrEmpty(s))

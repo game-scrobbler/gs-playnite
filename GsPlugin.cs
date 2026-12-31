@@ -581,7 +581,7 @@ namespace GsPlugin {
 
         /// <summary>
         /// Adds the game's stats to its context menu. Only for one game that Game Scrobbler would
-        /// sync: for any other game the server has nothing to show.
+        /// sync: for any other game there is nothing to show.
         /// </summary>
         public override IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs args) {
             if (_dataUnavailable || GsDataManager.IsTrackingPaused || args.Games?.Count != 1 || !GsAllowedPlugins.IsAllowed(args.Games[0])) {
@@ -726,15 +726,13 @@ namespace GsPlugin {
         internal Task EnsureInstallTokenReadyAsync() => EnsureInstallTokenAsync();
 
         /// <summary>
-        /// Ensures the install has a valid server-issued auth token stored in GsData.
+        /// Ensures the install has an auth token stored in GsData.
         /// Starts in parallel with other startup work and is awaited before the first v4 sync.
         ///
         /// Flow:
         ///   - If a token is already stored → nothing to do.
-        ///   - If no token → call /v2/register. On success store the token.
-        ///   - If register returns 409 PLAYNITE_TOKEN_ALREADY_REGISTERED → local token was lost.
-        ///     Rotate to a new InstallID (abandoning the old server-side identity) and re-register
-        ///     immediately. This is deterministic and requires no missing old token.
+        ///   - If no token → register. On success store the token.
+        ///   - If the local token was lost → rotate to a new InstallID and register that one.
         ///   - Persisting the token is guarded against a concurrent opt-out.
         /// </summary>
         private async Task EnsureInstallTokenAsync() {
@@ -809,9 +807,7 @@ namespace GsPlugin {
                     return;
                 }
 
-                // 409: token already issued for this install ID but the local copy was lost.
-                // Recovery: rotate to a fresh InstallID so we can re-register immediately without
-                // needing the missing old token. The old server-side identity is abandoned.
+                // The local copy of the token was lost: start over with a fresh InstallID.
                 if (result.error_code == "PLAYNITE_TOKEN_ALREADY_REGISTERED") {
                     _logger.Warn("EnsureInstallTokenAsync: lost-token conflict — rotating InstallID and re-registering");
                     var newInstallId = GsDataManager.RotateInstallId();

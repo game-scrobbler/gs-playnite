@@ -11,7 +11,7 @@ using Xunit;
 namespace GsPlugin.Tests {
     /// <summary>The lists, imports and achievements of the native dashboard.</summary>
     public partial class GsDashboardTests {
-        private const string Service = "hub/lists/integrations/";
+        private const string Service = "list-services/";
 
         /// <summary>Opens a list from the overview, as a click does.</summary>
         private static async Task<HubContent> OpenListAsync(FakeHub hub, string name, HubQuery? query = null) {
@@ -23,7 +23,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task SmartList_IsFilteredHere() {
             var hub = Hub();
-            hub.Answers["hub/lists/backlog"] = """
+            hub.Answers["lists/backlog"] = """
                 {"list":{"isSmart":true,"sections":{
                     "not_started":[{"gameId":1,"title":"Zelda","section":"not_started","variantCount":2},{"gameId":2,"title":"Abzu","section":"not_started"}],
                     "in_progress":[{"gameId":3,"title":"Zork","section":"in_progress","playtimeSec":60}]}}}
@@ -46,13 +46,13 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task List_OnlyMovesGamesInItsOwnOrder() {
             var hub = Hub();
-            hub.Answers["hub/lists/wishlist"] = """{"list":{"total":2,"items":[{"gameId":9,"title":"Celeste"},{"gameId":10,"title":"Hades"}]}}""";
+            hub.Answers["lists/wishlist"] = """{"list":{"total":2,"items":[{"gameId":9,"title":"Celeste"},{"gameId":10,"title":"Hades"}]}}""";
             var query = new HubQuery();
             var rows = Rows(await OpenListAsync(hub, "Wishlist", query));
             Assert.DoesNotContain(rows[0].Actions!, a => a.Label == nameof(Loc.hub_move_up));
             Assert.DoesNotContain(rows[1].Actions!, a => a.Label == nameof(Loc.hub_move_down));
             await rows[0].Actions!.Single(a => a.Label == nameof(Loc.hub_move_down)).Run(CancellationToken.None);
-            Assert.Equal(("PATCH hub/lists/wishlist/items/reorder", """{"gameId":9,"direction":"later"}"""), hub.Requests[^1]);
+            Assert.Equal(("PATCH lists/wishlist/items/reorder", """{"gameId":9,"direction":"later"}"""), hub.Requests[^1]);
 
             query.Current.Set("sort", "name");
             rows = Rows(await query.Current.Load!(hub, query.Current, CancellationToken.None));
@@ -91,7 +91,7 @@ namespace GsPlugin.Tests {
             var daily = import.Lists.Single(l => l.Title == nameof(Loc.hub_import_daily)).Rows;
             Assert.Equal(["Steam", "IsThereAnyDeal"], daily.Select(r => r.Title));
             await daily[1].Actions![0].Run(CancellationToken.None);
-            Assert.Equal((("PUT " + Service) + "automation/itad", """{"enabled":false}"""), hub.Requests[^1]);
+            Assert.Equal((("PUT " + Service) + "itad/automation", """{"enabled":false}"""), hub.Requests[^1]);
 
             await daily[0].Actions![0].Run(CancellationToken.None);
             var form = (await query.Current.Load!(hub, query.Current, CancellationToken.None)).Blocks.OfType<HubForm>().Single();
@@ -112,7 +112,7 @@ namespace GsPlugin.Tests {
             await Rows(await LoadAsync(hub, "achievements", query))[0].Expand!(CancellationToken.None);
             Assert.Contains("rarity=rare&sortBy=rarity", hub.Requests[^1].request);
 
-            hub.Answers["hub/achievements"] = """{"months":[{"month":"2026-03","count":80}],"achievements":[{"name":"Escape"}],"pagination":{"total":80}}""";
+            hub.Answers["achievements"] = """{"months":[{"month":"2026-03","count":80}],"achievements":[{"name":"Escape"}],"pagination":{"total":80}}""";
             query.Set("view", "timeline");
             var month = await Rows(await LoadAsync(hub, "achievements", query))[0].Expand!(CancellationToken.None);
             Assert.Contains("month=2026-03", hub.Requests[^1].request);
@@ -123,7 +123,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task Achievements_DoNotInventATotal() {
             var hub = Hub();
-            hub.Answers["hub/achievements"] = """{"summary":{"totalUnlocked":5,"achievementTotalKnown":false},"games":[{"gameName":"Hades","externalGameId":"x1","unlocked":5,"total":0,"completionPct":0,"totalKnown":false}]}""";
+            hub.Answers["achievements"] = """{"summary":{"totalUnlocked":5,"achievementTotalKnown":false},"games":[{"gameName":"Hades","externalGameId":"x1","unlocked":5,"total":0,"completionPct":0,"totalKnown":false}]}""";
             var content = await LoadAsync(hub, "achievements");
             Assert.Null(content.Blocks.OfType<HubTiles>().Single().Tiles[0].Note);
             var game = Rows(content).Single();

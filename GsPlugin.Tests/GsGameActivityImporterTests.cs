@@ -84,7 +84,7 @@ namespace GsPlugin.Tests {
             Assert.Contains("\"external_game_id\":\"620\"", body);
             Assert.Contains("\"started_at\":\"2021-03-01T18:22:11.1234567Z\"", body);
             Assert.Contains("\"duration_sec\":3600", body);
-            Assert.Contains("\"hand_entered\":false", body);
+            Assert.DoesNotContain("hand_entered", body);
             Assert.DoesNotContain("CPU", body);
             Assert.DoesNotContain("GameActionName", body);
             Assert.DoesNotContain("Portal", body);
@@ -92,15 +92,27 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
-        public async Task ImportAsync_MarksAWholeSecondStartAsTypedByHand() {
-            WriteFile(_game.Id, Items(Recorded,
-                "{\"DateSession\":\"2021-03-02T18:00:00Z\",\"ElapsedSeconds\":60}"));
+        public async Task ImportAsync_AddsUpTheSessionsThatAreNotShown_AlsoAfterItWasStopped() {
+            WriteTwoRequests();
+            var importer = CreateImporter();
+            _server.Status = call => call == 2 ? (HttpStatusCode)429 : HttpStatusCode.OK;
+            _server.ResponseBody = "{\"success\":true,\"rejected\":0,\"hand_entered\":2}";
 
-            var result = await CreateImporter().ImportAsync(new[] { _game });
+            Assert.Equal(2, (await importer.ImportAsync(new[] { _game })).HandEntered);
+            var resumed = await importer.ImportAsync(new[] { _game });
 
-            Assert.Equal(2, result.Sent);
-            Assert.Equal(1, result.HandEntered);
-            Assert.Contains("\"hand_entered\":true", _server.Bodies[0]);
+            Assert.True(resumed.Complete);
+            Assert.Equal(4, resumed.HandEntered);
+            Assert.Contains("typed in by hand are not shown: 4.", GsPluginSettingsViewModel.DescribeImport(resumed));
+        }
+
+        [Fact]
+        public async Task ImportAsync_SendsAWholeSecondStartUnchanged() {
+            WriteFile(_game.Id, Items("{\"DateSession\":\"2021-03-02T18:00:00Z\",\"ElapsedSeconds\":60}"));
+
+            await CreateImporter().ImportAsync(new[] { _game });
+
+            Assert.Contains("2021-03-02T18:00:00.0000000Z", _server.Bodies[0]);
         }
 
         [Fact]

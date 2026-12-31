@@ -176,17 +176,17 @@ namespace GsPlugin.Tests {
         public async Task Universe_SaysHowManyGamesAreMissing(int shown, int? total, string? note) {
             var hub = Hub();
             var nodes = Enumerable.Range(1, shown).Select(i => $$"""{"id":"game_{{i}}","type":"game","label":"Game {{i}}","genre":"RPG","timePlayed":0}""");
-            hub.Answers["hub/graph"] = $$$"""{"graphData":{"nodes":[{{{string.Join(",", nodes)}}}],"links":[]}}""";
+            hub.Answers["home/graph"] = $$$"""{"graphData":{"nodes":[{{{string.Join(",", nodes)}}}],"links":[]}}""";
             if (total == null) {
-                hub.Answers.Remove("hub/stats");
+                hub.Answers.Remove("home/stats");
             }
             else {
-                hub.Answers["hub/stats"] = $$$"""{"summary":{"totalGames":{{{total}}}}}""";
+                hub.Answers["home/stats"] = $$$"""{"summary":{"totalGames":{{{total}}}}}""";
             }
 
             var universe = (await LoadAsync(hub, "universe", Query("source", "steam"))).Blocks.OfType<HubUniverse>().Single();
             Assert.Equal(note, universe.Note);
-            Assert.Contains(hub.Requests, r => r.request.StartsWith("GET hub/stats?") && r.request.EndsWith("source=steam"));
+            Assert.Contains(hub.Requests, r => r.request.StartsWith("GET home/stats?") && r.request.EndsWith("source=steam"));
         }
 
         [Fact]
@@ -222,10 +222,10 @@ namespace GsPlugin.Tests {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
             if (stats == null) {
-                hub.Answers.Remove("hub/stats");
+                hub.Answers.Remove("home/stats");
             }
             else {
-                hub.Answers["hub/stats"] = stats;
+                hub.Answers["home/stats"] = stats;
             }
 
             var view = NativeView(hub);
@@ -238,9 +238,9 @@ namespace GsPlugin.Tests {
             Assert.Equal(count, view.ChatPrompts.Items.Count);
         });
 
-        private const string PreviewPath = "hub/lists/integrations/import/preview";
+        private const string PreviewPath = "lists/import/preview";
 
-        private static string LastQuestion(FakeHub hub) => hub.Requests.Last(r => r.request == "STREAM hub/ai-chat/stream").body;
+        private static string LastQuestion(FakeHub hub) => hub.Requests.Last(r => r.request == "STREAM ai/chat").body;
 
         private static async Task<GsNativeDashboardView> OpenChatAsync(FakeHub hub) {
             var view = NativeView(hub);
@@ -450,8 +450,8 @@ namespace GsPlugin.Tests {
             await group.Actions.Single(a => a.Label == nameof(Loc.hub_scope_save)).Run(CancellationToken.None);
             var fails = true;
             hub.Override = path => path switch {
-                "hub/lists" => Answer(200, """{"lists":[],"list":{"slug":"indie"}}"""),
-                "hub/lists/indie/items" => fails ? Answer(500, "{}") : Answer(200, "{}"),
+                "lists" => Answer(200, """{"lists":[],"list":{"slug":"indie"}}"""),
+                "lists/indie/items" => fails ? Answer(500, "{}") : Answer(200, "{}"),
                 _ => null
             };
             var form = (await query.Current.Load!(hub, query.Current, CancellationToken.None)).Blocks.OfType<HubForm>().Single();
@@ -459,7 +459,7 @@ namespace GsPlugin.Tests {
             fails = false;
             Assert.Null(await form.Submit.Run(CancellationToken.None));
 
-            Assert.Contains("\"name\":\"Indie\"", Assert.Single(hub.Requests, r => r.request == "POST hub/lists").body);
+            Assert.Contains("\"name\":\"Indie\"", Assert.Single(hub.Requests, r => r.request == "POST lists").body);
             Assert.Equal("""{"gameIds":[8,7]}""", hub.Requests[^1].body);
             Assert.False(query.Current.IsDetail);
             Assert.Equal("Indie", query.TakeNext()?.Label);
@@ -473,9 +473,9 @@ namespace GsPlugin.Tests {
             await group.Actions.Single(a => a.Label == nameof(Loc.hub_scope_save)).Run(CancellationToken.None);
             var fails = true;
             hub.Override = path => path switch {
-                "hub/lists" => Answer(200, """{"lists":[],"list":{"slug":"indie"}}"""),
-                "hub/lists/indie" => Answer(200, "{}"),
-                "hub/lists/indie/items" => Answer(fails ? 500 : 200, "{}"),
+                "lists" => Answer(200, """{"lists":[],"list":{"slug":"indie"}}"""),
+                "lists/indie" => Answer(200, "{}"),
+                "lists/indie/items" => Answer(fails ? 500 : 200, "{}"),
                 _ => null
             };
             var form = (await query.Current.Load!(hub, query.Current, CancellationToken.None)).Blocks.OfType<HubForm>().Single();
@@ -484,8 +484,8 @@ namespace GsPlugin.Tests {
             fails = false;
             Assert.Null(await form.Submit.Run(CancellationToken.None));
 
-            Assert.Single(hub.Requests, r => r.request == "POST hub/lists");
-            Assert.Equal("{\"name\":\"Small games\"}", Assert.Single(hub.Requests, r => r.request == "PATCH hub/lists/indie").body);
+            Assert.Single(hub.Requests, r => r.request == "POST lists");
+            Assert.Equal("{\"name\":\"Small games\"}", Assert.Single(hub.Requests, r => r.request == "PATCH lists/indie").body);
             Assert.Equal("Small games", query.TakeNext()?.Label);
         }
 
@@ -534,7 +534,7 @@ namespace GsPlugin.Tests {
         public async Task ATooLargeGroup_HasNoActions() {
             var hub = Hub();
             var nodes = Enumerable.Range(1, 201).Select(i => $$"""{"id":"game_{{i}}","type":"game","label":"Game {{i}}","genre":"RPG","timePlayed":0}""");
-            hub.Answers["hub/graph"] = $$$"""{"graphData":{"nodes":[{{{string.Join(",", nodes)}}}],"links":[]}}""";
+            hub.Answers["home/graph"] = $$$"""{"graphData":{"nodes":[{{{string.Join(",", nodes)}}}],"links":[]}}""";
             var query = new HubQuery();
             var group = Assert.Single((await LoadAsync(hub, "universe", query)).Blocks.OfType<HubUniverse>().Single().Groups);
             Assert.Empty(group.Actions);
@@ -546,8 +546,8 @@ namespace GsPlugin.Tests {
         public void AMonth_IsAskedAboutWithItsPeriod() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
-            hub.Answers["hub/workspace"] = """{"revision":1,"value":{"version":1,"goals":[]}}""";
-            hub.Answers["hub/wrapped"] = """{"earliestMonth":"2026-01","from":"2026-02-01T00:00:00.000Z","to":"2026-03-01T00:00:00.000Z","current":{"hours":12,"topGames":[{"gameId":8,"title":"Hades","hours":12}]}}""";
+            hub.Answers["planning"] = """{"revision":1,"value":{"version":1,"goals":[]}}""";
+            hub.Answers["recap"] = """{"earliestMonth":"2026-01","from":"2026-02-01T00:00:00.000Z","to":"2026-03-01T00:00:00.000Z","current":{"hours":12,"topGames":[{"gameId":8,"title":"Hades","hours":12}]}}""";
             var view = NativeView(hub);
             view.Navigate("wrapped");
             view.Query.Set("view", "month");
@@ -564,7 +564,7 @@ namespace GsPlugin.Tests {
         public void ASavedConversation_KeepsItsScope_AndANewOneHasNone() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
-            hub.Answers["hub/ai-chat/conversations/c1"] = """{"data":{"scope":{"gameIds":[8],"source":null},"messages":[{"role":"user","content":"Hi"}]}}""";
+            hub.Answers["ai/chat/conversations/c1"] = """{"data":{"scope":{"gameIds":[8],"source":null},"messages":[{"role":"user","content":"Hi"}]}}""";
             var view = await OpenChatAsync(hub);
             await view.RunActionAsync(Assert.IsType<HubAction>(Assert.Single(view.ChatRecent.Items)));
             Assert.Equal(nameof(Loc.hub_scope_title), view.ChatScopeTitle.Text);

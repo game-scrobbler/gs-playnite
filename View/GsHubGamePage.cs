@@ -15,20 +15,19 @@ namespace GsPlugin.View {
     internal static partial class GsHubPages {
         private const string CloudCountry = "US";
         private const string CloudSite = "https://play.geforcenow.com/";
-        private const int MinRatings = 10;
         private const int JourneyEvents = 100;
 
         internal static async Task<HubContent> LoadGameAsync(IGsHubClient hub, HubQuery query, string id, CancellationToken ct) {
-            var stateUrl = $"/api/games/by-id/{id}/user-state";
+            var stateUrl = $"game/{id}/state";
             var libraryTask = GetAsync(hub, Url("library", ("gameIds", id), ("includeHidden", "true")), ct);
             var stateTask = hub.SendAsync(HttpMethod.Get, stateUrl, null, ct);
-            var detailTask = TryGetAsync(hub, $"/api/games/by-id/{id}/detail", ct);
-            var relatedTask = TryGetAsync(hub, $"/api/games/by-id/{id}/related", ct);
-            var addOnsTask = TryGetAsync(hub, $"/api/games/by-id/{id}/dlc", ct);
-            var cloudTask = TryGetAsync(hub, Url("/api/geforce-now/availability", ("gameIds", id), ("country", CloudCountry)), ct);
-            var journeyTask = TryGetAsync(hub, Url("hub/timeline", ("eventTypes", $"{SessionEvent},{AchievementEvent},{AddedEvent}"), ("gameId", id), ("limit", Text(JourneyEvents))), ct);
-            var achievementsTask = TryGetAsync(hub, Url("hub/achievements", ("gameId", id), ("limit", "50")), ct);
-            var dealsTask = TryGetAsync(hub, Url("hub/deals", ("gameId", id)), ct);
+            var detailTask = TryGetAsync(hub, $"game/{id}", ct);
+            var relatedTask = TryGetAsync(hub, $"game/{id}/related", ct);
+            var addOnsTask = TryGetAsync(hub, $"game/{id}/dlc", ct);
+            var cloudTask = TryGetAsync(hub, Url("games/streaming", ("gameIds", id), ("country", CloudCountry)), ct);
+            var journeyTask = TryGetAsync(hub, Url("home/timeline", ("eventTypes", $"{SessionEvent},{AchievementEvent},{AddedEvent}"), ("gameId", id), ("limit", Text(JourneyEvents))), ct);
+            var achievementsTask = TryGetAsync(hub, Url("achievements", ("gameId", id), ("limit", "50")), ct);
+            var dealsTask = TryGetAsync(hub, Url("deals", ("gameId", id)), ct);
             var queueTask = PlanningAsync(hub, QueueSection, ct);
             var listsTask = ListRowsAsync(hub, id, ct);
             await Task.WhenAll(libraryTask, stateTask, detailTask, relatedTask, addOnsTask, cloudTask, journeyTask, achievementsTask, dealsTask, queueTask, listsTask);
@@ -52,8 +51,8 @@ namespace GsPlugin.View {
                 Join(Status(state.Str("completionStatus")), inLibrary || !knowsState ? null : Loc.hub_game_not_owned()),
                 Cover(body, game.Str("imageGameId") ?? id),
                 GsHubShell.Actions(
-                    inLibrary ? Change(hub, isFavorite ? Loc.hub_action_unfavorite() : Loc.hub_action_favorite(), GsNetPolyfills.Patch, $"hub/library/{id}/favorite", new { isFavorite = !isFavorite }) : null,
-                    inLibrary ? Change(hub, isHidden ? Loc.hub_action_unhide() : Loc.hub_action_hide(), GsNetPolyfills.Patch, $"hub/library/{id}/hidden", new { isHidden = !isHidden }) : null,
+                    inLibrary ? Change(hub, isFavorite ? Loc.hub_action_unfavorite() : Loc.hub_action_favorite(), GsNetPolyfills.Patch, $"library/{id}/favorite", new { isFavorite = !isFavorite }) : null,
+                    inLibrary ? Change(hub, isHidden ? Loc.hub_action_unhide() : Loc.hub_action_hide(), GsNetPolyfills.Patch, $"library/{id}/hidden", new { isHidden = !isHidden }) : null,
                     QueueGame(hub, id, title, slug, queueTask.Result.Items("items").Any(i => i.Str("gameId") == id)),
                     slug is { Length: > 0 } ? GsHubShell.Browse(Loc.hub_game_public_page(), $"{GsHubShell.Site}/games/{Uri.EscapeDataString(slug)}") : null),
                 IsGame: true) {
@@ -70,7 +69,7 @@ namespace GsPlugin.View {
                 content.Blocks.Add(GameForm(hub, stateUrl, state));
             }
 
-            var copies = game.Num("variants.count") >= 2 ? await TryGetAsync(hub, $"hub/library/games/{id}/variants", ct) : default;
+            var copies = game.Num("variants.count") >= 2 ? await TryGetAsync(hub, $"library/{id}/variants", ct) : default;
             content.Blocks.Add(new HubPanels([
                 new HubRows(Loc.hub_game_platforms(), game.Items("platformOwnership").Select(CopyRow).ToList(), string.Empty),
                 new HubRows(Loc.hub_game_editions(), copies.Items("owned").SelectMany(EditionRows).ToList(), string.Empty),
@@ -173,7 +172,7 @@ namespace GsPlugin.View {
                 yield return new("RAWG", $"{stars.ToString("0.#", CultureInfo.CurrentCulture)} / 5");
             }
 
-            if (detail.Num("ratings.gsCommunity") is > 0 and var own && detail.Num("ratings.gsRatingCount") >= MinRatings) {
+            if (detail.Flag("ratings.showGsCommunity") && detail.Num("ratings.gsCommunity") is { } own) {
                 yield return new("Game Scrobbler", $"{own.ToString("0.#", CultureInfo.CurrentCulture)} / 10", Loc.hub_game_votes(HubFormat.Number(detail.Num("ratings.gsRatingCount"))));
             }
         }
@@ -228,7 +227,7 @@ namespace GsPlugin.View {
                 return;
             }
 
-            var check = await hub.SendAsync(HttpMethod.Post, "/api/games/ownership-check", new { gameIds = ids }, ct);
+            var check = await hub.SendAsync(HttpMethod.Post, "games/ownership", new { gameIds = ids }, ct);
             var owned = check.IsSuccess ? check.Body.Items("ownedGameIds").Select(i => i.ToString()).ToHashSet() : [];
             foreach (var (title, games) in groups) {
                 content.Blocks.Add(new HubRows(title, games.Select(g => new HubRow(g.title, Open: OpenGame(query, g.id, g.title), IsGame: true) {

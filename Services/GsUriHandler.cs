@@ -101,9 +101,7 @@ namespace GsPlugin.Services {
                     // Always ask for explicit confirmation before sending a deep-link token to the
                     // server — even when the install looks linked locally, because the link could
                     // have been removed on the website (making local state stale) or an unlink
-                    // could be in progress. Once confirmed, verifying with the server distinguishes
-                    // same-account re-links (200) from different-account conflicts (409) without
-                    // ever exposing a raw UUID or asking to switch accounts on a same-account link.
+                    // could be in progress.
                     if (!ConfirmLinking()) {
                         GsLogger.Info("User declined account linking confirmation");
                         return;

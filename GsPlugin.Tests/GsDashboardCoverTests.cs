@@ -78,12 +78,12 @@ namespace GsPlugin.Tests {
         public void EveryGame_OnEveryPage_HasACover() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = HubWithCovers();
-            hub.Answers["hub/wrapped"] = FullYear;
-            hub.Answers["hub/dossier/latest"] = """{"dossier":"# Report","generatedAt":"2026-03-20T10:00:00Z","boardData":{"notes":[{"id":"a","type":"game-poster","gameTitle":"Hades","gameId":8}],"connections":[]}}""";
-            hub.Answers["hub/ai-recommendations"] = """{"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11,"game_db_id":"55","steam_app_id":588650}]}}""";
-            hub.Answers["hub/social/friend-games"] = """{"friends":[{"steamId":"1","displayName":"Ana"},{"steamId":"2","displayName":"Ben"}],"games":[{"title":"Hades","friendNames":["Ana"]}]}""";
-            hub.Answers["hub/workspace"] = """{"revision":1,"value":{"version":1,"entries":[{"igdbId":12,"title":"Celeste","action":"interested","until":null}]}}""";
-            hub.Answers["/api/games/by-id/8/detail"] = """{"slug":"hades","similarGames":[{"id":"5","title":"Bastion"}]}""";
+            hub.Answers["recap"] = FullYear;
+            hub.Answers["ai/dossier"] = """{"dossier":"# Report","generatedAt":"2026-03-20T10:00:00Z","boardData":{"notes":[{"id":"a","type":"game-poster","gameTitle":"Hades","gameId":8}],"connections":[]}}""";
+            hub.Answers["ai/recommendations"] = """{"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11,"game_db_id":"55","steam_app_id":588650}]}}""";
+            hub.Answers["friends/games"] = """{"friends":[{"steamId":"1","displayName":"Ana"},{"steamId":"2","displayName":"Ben"}],"games":[{"title":"Hades","friendNames":["Ana"]}]}""";
+            hub.Answers["planning"] = """{"revision":1,"value":{"version":1,"entries":[{"igdbId":12,"title":"Celeste","action":"interested","until":null}]}}""";
+            hub.Answers["game/8"] = """{"slug":"hades","similarGames":[{"id":"5","title":"Bastion"}]}""";
             var view = NativeView(hub);
             await view.OnActivatedAsync();
             var empty = new List<string>();
@@ -130,7 +130,7 @@ namespace GsPlugin.Tests {
         public void WrappedStory_ShowsCovers_OfGamesThatAreNotInPlaynite() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = HubWithCovers();
-            hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["recap"] = FullYear;
             var view = NativeView(hub);
             view.Navigate("wrapped");
             await view.ShowPageAsync();
@@ -216,7 +216,7 @@ namespace GsPlugin.Tests {
             var preferences = new TaskCompletionSource<HubResponse>();
             hub.Override = path => path == GsAdultImages.PreferencesUrl ? preferences.Task : null;
             var opening = NativeView(hub).OnActivatedAsync();
-            int Loads() => hub.Requests.Count(r => r.request.StartsWith("GET hub/stats"));
+            int Loads() => hub.Requests.Count(r => r.request.StartsWith("GET home/stats"));
             Assert.Equal(0, Loads());
 
             preferences.SetResult(new HubResponse(200, JsonDocument.Parse("""{"showAdultImages":true}""").RootElement));
@@ -242,9 +242,9 @@ namespace GsPlugin.Tests {
         public async Task PicksAndPlayNext_HoldBackCoversThatCouldBeAdult() {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = Hub();
-            hub.Answers["hub/ai-recommendations"] = """{"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11,"game_db_id":"55","steam_app_id":588650}]}}""";
-            hub.Answers["hub/play-next"] = """{"suggestions":[{"gameId":7,"gameTitle":"Portal","coverUrl":"https://127.0.0.1:1/7.jpg"}]}""";
-            hub.Answers["hub/dossier/latest"] = """{"dossier":"# Report","generatedAt":"2026-03-20T10:00:00Z","boardData":{"notes":[{"id":"a","type":"game-poster","gameTitle":"Hades","gameId":8,"imageUrl":"https://127.0.0.1:1/8.jpg"}],"connections":[]}}""";
+            hub.Answers["ai/recommendations"] = """{"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11,"game_db_id":"55","steam_app_id":588650}]}}""";
+            hub.Answers["picks"] = """{"suggestions":[{"gameId":7,"gameTitle":"Portal","coverUrl":"https://127.0.0.1:1/7.jpg"}]}""";
+            hub.Answers["ai/dossier"] = """{"dossier":"# Report","generatedAt":"2026-03-20T10:00:00Z","boardData":{"notes":[{"id":"a","type":"game-poster","gameTitle":"Hades","gameId":8,"imageUrl":"https://127.0.0.1:1/8.jpg"}],"connections":[]}}""";
             var rows = (await LoadAsync(hub, "recommendations")).Covers.Concat((await LoadAsync(hub, "dossier")).Covers).ToList();
             foreach (var title in new[] { "Dead Cells", "Portal", "Hades" }) {
                 var row = rows.First(r => r.Title == title);
@@ -290,7 +290,7 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
-        public async Task WebCovers_AskForEveryGame_InPartsTheServerTakes() {
+        public async Task WebCovers_AskForEveryGame_InParts() {
             var hub = HubWithCovers();
             var rows = Enumerable.Range(1, 1001).Select(i => GameRow($"Game {i}", i)).ToList();
 
@@ -307,7 +307,7 @@ namespace GsPlugin.Tests {
             var view = NativeView(hub);
             var row = new HubRow("2 games added") { Expand = _ => Task.FromResult<IReadOnlyList<HubRow>>([GameRow("Hades", 8), GameRow("Portal", 7)]) };
 
-            // The server has no cover, so the games still need one each time.
+            // No cover was found, so the games still need one each time.
             for (var i = 0; i < 4; i++) {
                 await view.ExpandAsync(row);
                 await DrainAsync();
@@ -348,7 +348,7 @@ namespace GsPlugin.Tests {
         public void WrappedReport_AsksForNoCover_OfAMonthWithoutAGame() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = HubWithCovers();
-            hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["recap"] = FullYear;
             var view = NativeView(hub);
             view.Navigate("wrapped");
             view.Query.Set("view", "report");
@@ -716,8 +716,8 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
-        public void ALocalCoverThatArrivesLater_ReplacesTheOneFromTheServer_AndStays() => WithWeb(_ => Png(1, 2), async () => {
-            // The server's covers are upright and the local one is not.
+        public void ALocalCoverThatArrivesLater_ReplacesTheFoundOne_AndStays() => WithWeb(_ => Png(1, 2), async () => {
+            // The found covers are upright and the local one is not.
             static bool IsUpright(System.Windows.Media.Imaging.BitmapImage? image) => image != null && image.PixelHeight > image.PixelWidth;
             static bool IsLocal(System.Windows.Media.Imaging.BitmapImage? image) => image != null && !IsUpright(image);
             using var temp = TempPluginDir.Create();

@@ -115,8 +115,7 @@ namespace GsPlugin.Services {
         /// Called when an achievement scan starts. The returned check, made just before the upload,
         /// is true only if no library sync has started since, none is running, and no library
         /// upload is unconfirmed or still owed. A library sync that starts mid-scan can be adding
-        /// games the scan already read, and their achievements must not reach the server ahead of
-        /// the library job that creates them.
+        /// games the scan already read, and their achievements must not be sent ahead of them.
         /// </summary>
         public Func<bool> BeginAchievementScan() {
             lock (_librarySyncLock) {

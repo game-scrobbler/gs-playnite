@@ -64,9 +64,9 @@ namespace GsPlugin.View {
 
     /// <summary>What surrounds the pages: the quick search and the notifications.</summary>
     internal static partial class GsHubPages {
-        internal const string TabActivityUrl = GsHubClient.TabActivityPath;
-        internal const string SyncStatusUrl = "hub/sync-status";
-        internal const string NotificationsUrl = "/api/v1/notifications";
+        internal const string TabActivityUrl = "home/tab-activity";
+        internal const string SyncStatusUrl = "home/sync-status";
+        internal const string NotificationsUrl = "notifications";
         internal const string UnreadUrl = NotificationsUrl + "/unread-count";
         private const int QuickGameLimit = 8;
         private const int MinQuickSearch = 2;

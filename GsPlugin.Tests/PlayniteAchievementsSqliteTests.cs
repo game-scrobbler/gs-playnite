@@ -184,7 +184,7 @@ namespace GsPlugin.Tests {
             var unlocked = Assert.Single(result).DateUnlocked;
             Assert.NotNull(unlocked);
             Assert.Equal(DateTimeKind.Utc, unlocked.Value.Kind);
-            // The value the server must receive, whatever the machine's zone.
+            // The same value, whatever the machine's zone.
             Assert.Equal(new DateTime(2025, 6, 1, 12, 0, 0, DateTimeKind.Utc), unlocked.Value.ToUniversalTime());
         }
 

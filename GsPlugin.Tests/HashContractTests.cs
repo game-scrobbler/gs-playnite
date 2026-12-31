@@ -9,18 +9,10 @@ using Xunit;
 
 namespace GsPlugin.Tests {
     /// <summary>
-    /// Cross-repo hash contract. The backend keeps a matching suite that asserts
-    /// the SAME digests from the SAME fixture against its own implementation of
-    /// the recipe.
-    ///
-    /// Either implementation drifting turns one of the two suites red. Never
-    /// re-baseline a digest to make a test pass: a changed digest means the two
-    /// sides no longer agree on the snapshot hash, which is precisely the failure
-    /// this file exists to catch.
+    /// The hash recipes must not change. Never re-baseline a digest to make a test pass.
     ///
     /// The vectors deliberately include offset-bearing timestamps, because that is
-    /// the shape a Kind=Local DateTime takes on the wire and the shape most likely
-    /// to normalize inconsistently between two implementations.
+    /// the shape a Kind=Local DateTime takes.
     /// </summary>
     public class HashContractTests {
         private static JsonElement LoadFixture() {
@@ -46,10 +38,8 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// Every wire shape must normalize to the same canonical string both sides
-        /// agree on. `wire` is what System.Text.Json emits for a C# DateTime;
-        /// parsing it back with RoundtripKind and re-rendering is exactly what
-        /// GsHashUtils.FormatDateForHash does to the live DTO value.
+        /// Every shape must normalize to the same canonical string. `wire` is what
+        /// System.Text.Json emits for a C# DateTime.
         /// </summary>
         [Theory]
         [MemberData(nameof(DateVectors))]
@@ -65,10 +55,7 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// The digests the backend suite asserts for the same single-game library.
-        /// These are the load-bearing values: they prove the two independent
-        /// implementations of the recipe agree end to end, not merely that each is
-        /// self-consistent.
+        /// The fixed digests for a library with one game.
         /// </summary>
         [Fact]
         public void Library_hashes_match_the_shared_digests() {
@@ -122,8 +109,7 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// A null date must stay null on the wire rather than becoming "", so both
-        /// sides continue to map an absent date to the same empty hash input.
+        /// A null date is sent as null rather than "", and hashed as an empty text.
         /// </summary>
         [Fact]
         public void Null_dates_serialize_as_null() {
@@ -136,13 +122,8 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// The achievement recipe had no vector on either side of the contract, while
-        /// the library recipe had two. It gates the same force-full-sync loop: a
-        /// disagreement here makes every achievements diff mismatch its baseline, and
-        /// the client re-uploads in full forever without surfacing an error.
-        ///
         /// The names deliberately sort differently under ordinal and linguistic
-        /// comparers, so a comparer swap on either side turns this red.
+        /// comparers, so a comparer swap turns this red.
         /// </summary>
         [Fact]
         public void Achievement_hash_matches_the_shared_digest() {
@@ -171,11 +152,8 @@ namespace GsPlugin.Tests {
         }
 
         /// <summary>
-        /// A null name and an empty name must hash identically. string.Join renders a
-        /// null as "", but JS Array.sort coerces null via ToString to the literal
-        /// "null" and orders it among the n's -- so a null reaching the wire would
-        /// give the two sides different digests. The DTO builders normalize to "";
-        /// this pins that the recipe agrees with that choice.
+        /// A null name and an empty name must hash identically. The DTO builders
+        /// normalize to ""; this pins that the recipe agrees with that choice.
         /// </summary>
         [Fact]
         public void Achievement_hash_treats_a_null_name_as_empty() {

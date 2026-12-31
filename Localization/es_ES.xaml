@@ -501,13 +501,6 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginHubChatNone">No hay conversaciones guardadas.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatDeleteConfirm">¿Eliminar la conversación "{0}"? Esto no se puede deshacer.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentTitle">Consentimiento único para las funciones de IA</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentShared">Qué compartimos con la IA:</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedLibrary">Nombres de juegos, tiempo de juego, géneros y otros metadatos de la biblioteca</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedAchievements">Datos de logros (si están disponibles)</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedName">Tu nombre visible, pero no tu correo electrónico ni los ID de tus cuentas</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentPrivacy">Tus datos de juego se envían a OpenAI a través de la pasarela de IA de Vercel para generar tu resultado. Guardamos los resultados y los chats en nuestros servidores hasta que se sustituyen o se eliminan. Nunca vendemos tus datos ni los usamos para entrenar modelos de IA. Puedes revocar el consentimiento en cualquier momento en tus ajustes. Esto no elimina los datos de IA existentes. En Chat puedes eliminar de forma permanente los chats guardados. Para eliminar de forma permanente todos tus datos de IA, usa "Eliminar mis datos" en tus ajustes; esto también elimina tu cuenta y tus datos de juego.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentScope">Este es un consentimiento único. Todas las funciones de IA quedarán desbloqueadas.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentAgree">Acepto, desbloquear las funciones de IA</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentGiven">Has aceptado las condiciones de IA que aparecen abajo.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentNotGiven">No has aceptado las condiciones de IA que aparecen abajo, así que las funciones de IA están bloqueadas.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentWithdraw">Retirar el consentimiento</sys:String>
@@ -609,7 +602,6 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginHubDataWishlistHint">Registra cuándo se añadieron y se quitaron juegos de tu lista de deseos.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExport">Exportar</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExportHint">Guarda una copia de tus datos de Game Scrobbler como archivo JSON.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataExportSave">Guardar mis datos</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDeleteHint">Para eliminar tus datos, usa Eliminar mis datos en los ajustes del plugin.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMeasure">Contar por</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMonth">Mes</sys:String>
@@ -856,8 +848,6 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginHubRateLong">Es demasiado largo</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateOther">Otro motivo</sys:String>
     <sys:String x:Key="LOCGsPluginHubRatePlayed">Ya lo he jugado</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSkip">Ocultar hasta mañana</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSnooze">Ahora no, vuelve a preguntar en 30 días</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateStyle">No es mi estilo</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUndo">Deshacer</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUntil">Oculto hasta el {0}</sys:String>
@@ -872,7 +862,6 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginHubStandingDays">Días jugados en {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingHours">Horas jugadas en {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingPeer">Tu tiempo en {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStandingPlayers">En comparación con {0} jugadores</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingSessionGame">Sesión más larga, en {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTitle">Cómo te comparas</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTop">Top {0}</sys:String>
@@ -1115,7 +1104,6 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginHubDataKeptConfirm">¿Eliminar todo lo sincronizado desde {0}? Esto no se puede deshacer.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAll">Desconectar todas las plataformas</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAllHint">Detiene la sincronización de todas las plataformas. Tus datos guardados y tu cuenta principal se mantienen.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataDisconnectAllConfirm">¿Desconectar todas las plataformas excepto tu cuenta principal?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDelete">Eliminar tus datos</sys:String>
     <sys:String x:Key="LOCGsPluginHubAccountLayoutHome">Elegir qué muestra Inicio</sys:String>
     <sys:String x:Key="LOCGsPluginHubFindText">Ir a una página, lista o juego</sys:String>
@@ -1321,14 +1309,6 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginHubPlayingCopyHtml">Copiar HTML</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyBbcode">Copiar BBCode para foros</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyJson">Copiar enlace JSON</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUsed">Último uso: {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUnused">Aún sin usar</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsStay">Mantener la conexión: sí</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsLeave">Mantener la conexión: no</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsVerified">Verificada</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsNone">Ninguna aplicación tiene acceso a tu cuenta.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsFailed">No se pudieron cargar las aplicaciones.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsEnd">Puedes terminar el acceso de una aplicación en el sitio web, lo que la detiene de inmediato. Todo lo que ya escribió en tu cuenta permanece.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricHidden">Los juegos que has ocultado no cuentan.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricAllTime">Este dato es siempre de todo el tiempo, sea cual sea el periodo seleccionado.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricInPeriod">Solo cuenta lo que ocurrió en el periodo seleccionado.</sys:String>

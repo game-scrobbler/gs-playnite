@@ -137,8 +137,8 @@ namespace GsPlugin.Models {
                 var currentGeneration = GsDataManager.DataOrNull?.IdentityGeneration ?? 0;
 
                 // Finish an invalidation a previous session could not complete (see InvalidateHalf).
-                // The half starts empty whether or not the delete succeeds now, so a baseline the
-                // server has moved past is never served; the flag is cleared below once the files
+                // The half starts empty whether or not the delete succeeds now, so an
+                // outdated baseline is never served; the flag is cleared below once the files
                 // are gone.
                 if (libPending) {
                     libInvalidationDone = FinishPendingInvalidation(_library);
@@ -371,16 +371,15 @@ namespace GsPlugin.Models {
         }
 
         /// <summary>
-        /// Called when the server accepted a library change but the library index could not
-        /// record it. See <see cref="InvalidateHalf"/>.
+        /// Called when a library change was accepted but the library index could not record it. See <see cref="InvalidateHalf"/>.
         /// </summary>
         public static bool InvalidateLibraryBaseline() {
             return InvalidateHalf(_library, d => d.LibraryBaselineInvalidationPending = true);
         }
 
         /// <summary>
-        /// Called when the server accepted an achievements change but the achievement index could
-        /// not record it. See <see cref="InvalidateHalf"/>.
+        /// Called when an achievements change was accepted but the achievement index could not
+        /// record it. See <see cref="InvalidateHalf"/>.
         /// </summary>
         public static bool InvalidateAchievementBaseline() {
             return InvalidateHalf(_achievements, d => d.AchievementBaselineInvalidationPending = true);
@@ -388,9 +387,8 @@ namespace GsPlugin.Models {
 
         /// <summary>
         /// Drops one half's baseline in memory and on disk so its next sync is a full upload.
-        /// Leaving any baseline loadable here lets the server sit ahead of it: an item added and
-        /// synced, then removed locally before a restart, would match the recovered baseline and
-        /// the unchanged global hash, so no sync would ever remove it from the server.
+        /// With an outdated baseline left loadable, an item added and synced, then removed locally
+        /// before a restart, would look unchanged, and its removal would never be sent.
         ///
         /// The legacy snapshot goes too, because it would re-derive the same outdated baseline on
         /// the next launch. That also drops the other half's legacy fallback, which costs at most

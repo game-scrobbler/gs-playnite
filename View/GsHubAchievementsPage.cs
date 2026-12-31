@@ -13,7 +13,7 @@ using GsPlugin.Models;
 namespace GsPlugin.View {
     /// <summary>The user's achievements: by game, by rarity, by month, the rarest or all of them.</summary>
     internal static partial class GsHubPages {
-        private const string AchievementsUrl = "hub/achievements";
+        private const string AchievementsUrl = "achievements";
 
         /// <summary>The rarest first.</summary>
         private static readonly string[] Rarities = ["ultra_rare", "rare", "uncommon", "common"];

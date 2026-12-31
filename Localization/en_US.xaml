@@ -500,13 +500,6 @@ Do you want to switch it to a different account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatNone">There are no saved conversations.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatDeleteConfirm">Delete the conversation "{0}"? This cannot be undone.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentTitle">One-time consent for the AI features</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentShared">What we share with the AI:</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedLibrary">Game names, playtime, genres, and other library metadata</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedAchievements">Achievement data (if available)</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedName">Your display name, but not your email address or account IDs</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentPrivacy">Your gaming data is sent to OpenAI through Vercel's AI gateway to generate your result. We store results and chats on our servers until they are replaced or deleted. We never sell your data, and we do not use it to train AI models. You can revoke consent at any time in your settings. This does not delete existing AI data. In Chat you can permanently delete saved chats. To permanently delete all your AI data, use "Delete My Data" in your settings; this also deletes your account and gaming data.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentScope">This is a one-time consent. All AI features will be unlocked.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentAgree">I agree, unlock AI features</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentGiven">You have agreed to the AI terms below.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentNotGiven">You have not agreed to the AI terms below, so the AI features are locked.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentWithdraw">Withdraw consent</sys:String>
@@ -608,7 +601,6 @@ Do you want to switch it to a different account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataWishlistHint">Keeps a record of when games were added to and removed from your wishlist.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExport">Export</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExportHint">Save a copy of your Game Scrobbler data as a JSON file.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataExportSave">Save my data</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDeleteHint">To delete your data, use Delete My Data in the plugin settings.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMeasure">Count by</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMonth">Month</sys:String>
@@ -855,8 +847,6 @@ Do you want to switch it to a different account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateLong">It is too long</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateOther">Another reason</sys:String>
     <sys:String x:Key="LOCGsPluginHubRatePlayed">I already played it</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSkip">Hide it until tomorrow</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSnooze">Not now, ask again in 30 days</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateStyle">Not my style</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUndo">Undo</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUntil">Hidden until {0}</sys:String>
@@ -871,7 +861,6 @@ Do you want to switch it to a different account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingDays">Days played in {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingHours">Hours played in {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingPeer">Your time in {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStandingPlayers">Compared with {0} players</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingSessionGame">Longest session, in {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTitle">How you compare</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTop">Top {0}</sys:String>
@@ -1114,7 +1103,6 @@ Do you want to switch it to a different account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataKeptConfirm">Delete everything that was synced from {0}? This cannot be undone.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAll">Disconnect all platforms</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAllHint">Stops the sync of every platform. Your stored data and your main account stay.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataDisconnectAllConfirm">Disconnect every platform except your main account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDelete">Delete your data</sys:String>
     <sys:String x:Key="LOCGsPluginHubAccountLayoutHome">Choose what Home shows</sys:String>
     <sys:String x:Key="LOCGsPluginHubFindText">Go to a page, list or game</sys:String>
@@ -1320,14 +1308,6 @@ Do you want to switch it to a different account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyHtml">Copy HTML</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyBbcode">Copy BBCode for forums</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyJson">Copy JSON link</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUsed">Last used: {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUnused">Not used yet</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsStay">Stay connected: yes</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsLeave">Stay connected: no</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsVerified">Verified</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsNone">No apps have access to your account.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsFailed">Apps could not be loaded.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsEnd">You can end an app's access on the website, which stops it right away. Anything it already wrote to your account stays.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricHidden">Games you have hidden are not counted.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricAllTime">This figure is always for all time, whatever period is selected.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricInPeriod">Only what happened in the selected period counts.</sys:String>

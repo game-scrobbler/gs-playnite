@@ -27,7 +27,6 @@ namespace GsPlugin.View {
     internal static partial class GsHubPages {
         private const string ViewsSection = "saved-views";
         private const string SelectKey = "select";
-        private const int MaxViews = 20;
         private const int MaxPicked = 200;
         private const int ChangesAtOnce = 4;
 
@@ -64,14 +63,15 @@ namespace GsPlugin.View {
                 ("maxHours", query.Get(HoursKey)),
                 ("inactiveDays", query.Get(IdleKey)),
                 ("gameIds", query.Get(GamesKey)),
-                ("platformMergeMode", StoreDisplay == StoresMerged ? null : "separate"),
+                ("platformMergeMode", StoreDisplay == StoresMerged || (selects && StoreDisplay != StoresDirect) ? null : StoreDisplay),
+                ("cardPerCopy", HasCardPerStore && !selects ? "true" : null),
                 ("streamingService", isCloud ? "geforce_now" : null),
                 ("streamingCountry", isCloud ? CloudCountry : null),
                 ("search", query.Search),
                 ("limit", Text(PageSize)),
                 ("offset", Text(query.Offset))), ct);
             var sourceTask = SourceFilterAsync(hub, query, "platform", ct);
-            var listsTask = selects ? TryGetAsync(hub, "hub/lists", ct) : Task.FromResult<JsonElement>(default);
+            var listsTask = selects ? TryGetAsync(hub, "lists", ct) : Task.FromResult<JsonElement>(default);
             await Task.WhenAll(bodyTask, sourceTask, listsTask);
             var body = bodyTask.Result;
 
@@ -123,8 +123,7 @@ namespace GsPlugin.View {
                 Go(query, Loc.hub_deals(), Loc.hub_deals(), LoadDealsAsync)
             ]));
 
-            // Changes apply to a game, not to one of its copies.
-            var items = body.Items("games").SelectMany(g => Cards(g, StoreDisplay, HasCardPerStore, splits: !selects)).ToList();
+            var items = body.Items("games").SelectMany(Cards).ToList();
             var isFiltered = extras > 0 || filter != "all" || query.Search.Length > 0 || query.Get("status").Length > 0 || query.Get("platform").Length > 0;
             var empty = isFiltered ? Loc.hub_library_empty() : Loc.hub_library_nothing();
             if (selects) {
@@ -153,41 +152,18 @@ namespace GsPlugin.View {
         /// <summary>Playnite and similar apps report copies from other stores.</summary>
         private static bool IsFromAggregator(JsonElement copy) => copy.Str("source") == "playnite" || copy.Str("subSource") != null;
 
-        /// <summary>The entries to show for one game: one, or one for each of its copies, with the figures of that copy.</summary>
-        private static IEnumerable<JsonElement> Cards(JsonElement game, string display, bool perStore, bool splits) {
-            var copies = Copies(game);
-            if (display == StoresDirect) {
-                var direct = copies.Where(c => c.Str("subSource") == null).Select(c => c.Str("source")).ToHashSet();
-                var kept = copies.Where(c => c.Str("subSource") is not { } store || (c.Str("source") == "playnite" && !direct.Contains(store))).ToList();
-                if (kept.Count < copies.Count) {
-                    copies = kept;
-                    game = WithCopies(game, copies);
+        /// <summary>The entries to show for one game: usually itself, or one for some of its copies with their own figures.</summary>
+        private static IEnumerable<JsonElement> Cards(JsonElement game) {
+            var cards = game.Items("cards").ToList();
+            return cards.Count == 0 ? [game] : cards.Select(c => {
+                var card = JsonObject.Create(game)!;
+                foreach (var own in c.EnumerateObject()) {
+                    card[own.Name] = JsonSerializer.SerializeToNode(own.Value);
                 }
-            }
 
-            if (!splits || copies.Count < 2) {
-                return [game];
-            }
-
-            if (perStore) {
-                return copies.Select(c => WithFigures(game, [c]));
-            }
-
-            var groups = copies.GroupBy(IsFromAggregator).OrderBy(g => g.Key).ToList();
-            return display == StoresSeparate && groups.Count > 1 ? groups.Select(g => WithFigures(game, g.ToList())) : [game];
+                return JsonSerializer.SerializeToElement(card);
+            });
         }
-
-        private static JsonElement WithCopies(JsonElement game, IEnumerable<JsonElement> copies, Action<JsonObject>? change = null) {
-            var card = JsonObject.Create(game)!;
-            card["platformOwnership"] = new JsonArray(copies.Select(c => (JsonNode?)JsonObject.Create(c)).ToArray());
-            change?.Invoke(card);
-            return JsonSerializer.SerializeToElement(card);
-        }
-
-        private static JsonElement WithFigures(JsonElement game, IReadOnlyList<JsonElement> copies) => WithCopies(game, copies, card => {
-            card["totalPlaytime"] = copies.Sum(c => Math.Max(0, c.Num("platformPlaytime") ?? 0));
-            card["lastPlayedAt"] = copies.Where(c => c.Date("platformLastPlayed") != null).OrderByDescending(c => c.Date("platformLastPlayed")).FirstOrDefault().Str("platformLastPlayed");
-        });
 
         /// <summary>Whether to say which connection a copy came through, because otherwise two entries would look the same.</summary>
         private static bool ShowsSources => StoreDisplay != StoresMerged || HasCardPerStore;
@@ -266,10 +242,10 @@ namespace GsPlugin.View {
             var unlocked = game.Num("achievementsUnlocked") ?? 0;
             var total = game.Num("achievementsTotal") ?? 0;
 
-            // The server cannot change a game it has not matched to its catalog.
+            // Only a game that was matched to the catalog can be changed.
             var actions = id == null ? null : GsHubShell.Actions(
-                Change(hub, isFavorite ? Loc.hub_action_unfavorite() : Loc.hub_action_favorite(), GsNetPolyfills.Patch, $"hub/library/{id}/favorite", new { isFavorite = !isFavorite }),
-                Change(hub, isHidden ? Loc.hub_action_unhide() : Loc.hub_action_hide(), GsNetPolyfills.Patch, $"hub/library/{id}/hidden", new { isHidden = !isHidden }),
+                Change(hub, isFavorite ? Loc.hub_action_unfavorite() : Loc.hub_action_favorite(), GsNetPolyfills.Patch, $"library/{id}/favorite", new { isFavorite = !isFavorite }),
+                Change(hub, isHidden ? Loc.hub_action_unhide() : Loc.hub_action_hide(), GsNetPolyfills.Patch, $"library/{id}/hidden", new { isHidden = !isHidden }),
                 QueueGame(hub, id, title, game.Str("slug")),
                 SetStatus(query, id, title, game.Str("completionStatus")),
                 Go(query, Loc.hub_action_lists(), title, async (_, _, ct) => new HubContent { Blocks = { new HubRows(Loc.hub_tab_lists(), await ListRowsAsync(hub, id, ct), Loc.hub_lists_none()) } }));
@@ -328,14 +304,14 @@ namespace GsPlugin.View {
                     new HubRows(Loc.hub_filter_status(), StatusOptions().Select(s => new HubRow(
                         s.Label,
                         s.Value == current ? Loc.hub_status_current() : null,
-                        Actions: s.Value == current ? null : [Change(hub, Loc.hub_rate_choose(), GsNetPolyfills.Patch, $"/api/games/by-id/{id}/user-state", new { completionStatus = s.Value }, then: detail.Close)])).ToList(), string.Empty)
+                        Actions: s.Value == current ? null : [Change(hub, Loc.hub_rate_choose(), GsNetPolyfills.Patch, $"game/{id}/state", new { completionStatus = s.Value }, then: detail.Close)])).ToList(), string.Empty)
                 }
             }));
 
         /// <summary>The user's lists, to add a game to or remove it from.</summary>
         private static async Task<List<HubRow>> ListRowsAsync(IGsHubClient hub, string id, CancellationToken ct) {
-            var listsTask = TryGetAsync(hub, "hub/lists", ct);
-            var membershipTask = TryGetAsync(hub, Url("hub/lists/membership", ("gameIds", id)), ct);
+            var listsTask = TryGetAsync(hub, "lists", ct);
+            var membershipTask = TryGetAsync(hub, Url("lists/membership", ("gameIds", id)), ct);
             await Task.WhenAll(listsTask, membershipTask);
             var member = membershipTask.Result.At("membership").At(id);
             var inLists = member.ValueKind == JsonValueKind.Array
@@ -428,7 +404,7 @@ namespace GsPlugin.View {
                 };
                 var changed = 0;
                 foreach (var some in ids.Chunk(ChangesAtOnce)) {
-                    var responses = await Task.WhenAll(some.Select(async id => (id, response: await hub.SendAsync(GsNetPolyfills.Patch, $"/api/games/by-id/{id}/user-state", patch, ct))));
+                    var responses = await Task.WhenAll(some.Select(async id => (id, response: await hub.SendAsync(GsNetPolyfills.Patch, $"game/{id}/state", patch, ct))));
                     foreach (var (id, _) in responses.Where(r => r.response.IsSuccess)) {
                         Mark(id, false);
                         changed++;
@@ -503,28 +479,10 @@ namespace GsPlugin.View {
                                 detail.Close();
                                 return Task.FromResult<string?>(null);
                             }) { IsPrimary = true },
-                            Plan(hub, Loc.hub_delete(), ViewsSection, value => {
-                                var list = List(value, "views");
-                                if (IndexOf(list, "id", v.Str("id")!) is >= 0 and var index) {
-                                    list.RemoveAt(index);
-                                }
-
-                                return null;
-                            }, confirm: Loc.hub_views_delete_confirm(v.Str("name") ?? string.Empty))
+                            Edit(hub, Loc.hub_delete(), () => new { type = "view.remove", id = v.Str("id") }, confirm: Loc.hub_views_delete_confirm(v.Str("name") ?? string.Empty))
                         ])).ToList(), Loc.hub_views_none()),
-                    new HubForm(Loc.hub_views_new(), [name], Plan(hub, Loc.hub_save(), ViewsSection, value => {
-                        if (name.Text.Trim().Length == 0) {
-                            return Loc.hub_lists_name_missing();
-                        }
-
-                        var list = List(value, "views");
-                        if (list.Count >= MaxViews) {
-                            return Loc.hub_views_full(Text(MaxViews));
-                        }
-
-                        list.Add(new JsonObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = name.Text.Trim(), ["criteria"] = Criteria(query) });
-                        return null;
-                    })),
+                    new HubForm(Loc.hub_views_new(), [name], Edit(hub, Loc.hub_save(), () => new { type = "view.save", view = new { name = name.Text.Trim(), criteria = Criteria(query) } },
+                        invalid: Loc.hub_lists_name_missing(), full: Loc.hub_views_full)),
                     new HubText(null, Loc.hub_views_hint())
                 }
             };

@@ -6,10 +6,8 @@ using Xunit;
 namespace GsPlugin.Tests {
     /// <summary>
     /// Tests for <see cref="GsAccountLinkingService.IsLinkedUserId"/> — the guard that prevents a
-    /// verify response which succeeds but resolves to the "not_linked" sentinel (or an empty user id)
-    /// from being reported as a successful link. Without it the settings UI showed
-    /// "Successfully linked!" while the connection status stayed "Disconnected" and the website's
-    /// linking page kept polling "not linked" (issue #54).
+    /// verify response with the "not_linked" sentinel (or an empty user id) from being reported as a
+    /// successful link (issue #54).
     /// </summary>
     public class AccountLinkingResponseTests {
         [Fact]
@@ -24,7 +22,7 @@ namespace GsPlugin.Tests {
 
         [Fact]
         public void LiteralNotLinkedString_IsNotLinked() {
-            // Guards against the sentinel value drifting away from the literal the server sends.
+            // Guards against the sentinel value changing.
             Assert.False(GsAccountLinkingService.IsLinkedUserId("not_linked"));
         }
 
@@ -47,8 +45,6 @@ namespace GsPlugin.Tests {
     /// <summary>
     /// Tests for <see cref="GsAccountLinkingService.IsExpectedLinkingRejection"/> — the guard that
     /// keeps "this Playnite installation is already linked to another account" out of Sentry.
-    /// The server answers that with a 409 and a human message but no errorCode, so it was captured
-    /// as a warning and its wording became the issue title (GS-PLAYNITE-P7).
     /// </summary>
     public class ExpectedLinkingRejectionTests {
         [Fact]
@@ -57,7 +53,7 @@ namespace GsPlugin.Tests {
                 new TokenVerificationRes { success = false, statusCode = 409 }));
         }
 
-        // Only the conflict. A 500 is the server actually failing and still deserves an issue.
+        // Only the conflict. A 500 still deserves an issue.
         [Theory]
         [InlineData(0)]
         [InlineData(400)]
@@ -77,7 +73,7 @@ namespace GsPlugin.Tests {
             Assert.False(GsAccountLinkingService.IsExpectedLinkingRejection(null));
         }
 
-        // Server wording must never reach the issue title again.
+        // Server wording must never reach the issue title.
         [Fact]
         public void FailureMessage_CarriesNoServerWordingOrContext() {
             Assert.Equal("Account linking failed", GsAccountLinkingService.LinkingFailureMessage);
@@ -85,7 +81,7 @@ namespace GsPlugin.Tests {
             Assert.NotEmpty(GsAccountLinkingService.LinkingFailureFingerprint);
         }
 
-        // statusCode is ours, not the server's: it must never be read off the wire.
+        // statusCode is set by the client and never read from the body.
         [Fact]
         public void StatusCode_IsNotDeserializedFromTheBody() {
             var parsed = System.Text.Json.JsonSerializer.Deserialize<TokenVerificationRes>(

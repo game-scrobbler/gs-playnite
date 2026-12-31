@@ -100,9 +100,8 @@ namespace GsPlugin.Api {
         #region Request Preconditions
 
         /// <summary>
-        /// A v2/v3 write identifies the install by the x-playnite-token header or the body user_id,
-        /// so a request is sendable when at least one of them is present.
-        /// v4 requests always need the token, see <see cref="HasInstallToken"/>.
+        /// A request can be sent when it has an install token or a user_id.
+        /// Chunked uploads always need the token, see <see cref="HasInstallToken"/>.
         /// </summary>
         private static bool HasIdentity(string userId) =>
             !string.IsNullOrEmpty(userId) || !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
@@ -184,7 +183,6 @@ namespace GsPlugin.Api {
                 case ApiOutcome.Fail when ScrobbleStartFailure.IsExpectedRejection(envelope.code):
                     // Consent, auth, allow-list and throttle answers are the user's own
                     // state (or an explicit retry invitation), not a plugin defect.
-                    // Reporting them as GS-PLAYNITE-PT hid the real start-failure rate.
                     _logger.Info($"Scrobble start skipped: [{envelope.code}] {envelope.message}");
                     if (flush == null) {
                         AddExpectedRejectionBreadcrumb("start", envelope.code, diagnostics.StatusCode);
@@ -336,7 +334,12 @@ namespace GsPlugin.Api {
             /// </summary>
             public bool IsRejected { get; private set; }
 
+            /// <summary>The request itself is not valid, so there is no reason to try again.</summary>
+            public bool IsInvalid { get; private set; }
+
             public void Record<T>(ApiResponse<T> envelope, HttpCallDiagnostics diagnostics) where T : class {
+                IsInvalid = Attempted && envelope?.Outcome == ApiOutcome.Fail && envelope.code == "INVALID_REQUEST";
+
                 // A 408, 429 or 5xx never has an envelope here: PostJsonAsync returns null for them.
                 IsRejected = Attempted && (envelope != null
                     ? envelope.Outcome == ApiOutcome.Fail
@@ -353,7 +356,7 @@ namespace GsPlugin.Api {
 
         /// <summary>
         /// Games whose send failed since every waiting game last had a turn. They go last, so one
-        /// game the server cannot process does not open the circuit before the others are tried.
+        /// failing game does not open the circuit before the others are tried.
         /// Only touched while <see cref="_flushInFlight"/> is held.
         /// </summary>
         private readonly HashSet<string> _failedGames = new HashSet<string>();
@@ -474,11 +477,11 @@ namespace GsPlugin.Api {
                         // with every other queue mutation (see RemovePendingScrobble) instead of
                         // racing a concurrent RotateInstallId()/PerformOptOut() that clears the queue.
                         GsDataManager.IncrementPendingScrobbleFlushAttempts(item);
-                        if (item.FlushAttempts >= MaxFlushAttempts) {
+                        if (flush.IsInvalid || item.FlushAttempts >= MaxFlushAttempts) {
                             _logger.Warn($"Dropping pending scrobble after {item.FlushAttempts} failed flush attempts (type={item.Type}, queued={item.QueuedAt:O})");
                             GsDataManager.DropPendingScrobble(item);
                             GsSentry.AddBreadcrumb(
-                                message: $"Dropped pending scrobble after {MaxFlushAttempts} attempts",
+                                message: $"Dropped pending scrobble after {item.FlushAttempts} attempts",
                                 category: "flush",
                                 data: new System.Collections.Generic.Dictionary<string, string> {
                                     { "type", item.Type },
@@ -597,18 +600,17 @@ namespace GsPlugin.Api {
         }
 
         /// <summary>
-        /// v4 is token-authenticated by contract. Do not start a session that its chunk/commit
-        /// calls cannot authenticate.
+        /// Whether there is a token. A chunked upload is not started without one.
         /// </summary>
         private static bool HasInstallToken() =>
             !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
 
         /// <summary>
-        /// Posts a diff upload. Null means the server may have admitted the upload, which the caller
-        /// can only repair with a full sync, so two failures that prove otherwise are told apart:
-        /// one the circuit breaker produced without sending anything comes back as
+        /// Posts a diff upload. Null means the upload may have arrived, which the caller can only
+        /// repair with a full sync, so two failures that prove otherwise are told apart: one the
+        /// circuit breaker produced without sending anything comes back as
         /// <see cref="AsyncQueuedResponse.NotSent"/>, and a permanent 4xx rejection that names no
-        /// status comes back as status <c>fail</c>, the same as a rejection the server explained.
+        /// status comes back as status <c>fail</c>.
         /// </summary>
         private async Task<AsyncQueuedResponse> PostQueuedDiffAsync(string url, object req, string logName) {
             var attemptStatuses = new List<int>(2);
@@ -637,7 +639,7 @@ namespace GsPlugin.Api {
 
         /// <summary>
         /// Shared diff and v4 begin/chunk/commit POST. Business rejections (success=false) are NOT circuit
-        /// failures — only transport failures (null) are, so a server rejecting a stale sync session
+        /// failures, only transport failures (null) are, so a rejected sync session
         /// cannot trip the shared breaker and starve unrelated scrobble/diff calls. The service layer
         /// inspects success/status itself. <paramref name="onAttempt"/> receives each attempt's HTTP
         /// status after it completes, 0 when no response arrived.
@@ -698,9 +700,8 @@ namespace GsPlugin.Api {
         /// Registers the install with the server and retrieves a per-install auth token.
         /// Call once on first boot (or when InstallToken is missing from persistent storage).
         /// Returns the response body so the caller can inspect error_code.
-        /// HTTP 409 (error_code PLAYNITE_TOKEN_ALREADY_REGISTERED) means the server already has
-        /// a token for this install ID — the local copy was lost. Recovery rotates to a fresh
-        /// InstallID (see GsDataManager.RotateInstallId) and re-registers under the new identity.
+        /// With error_code PLAYNITE_TOKEN_ALREADY_REGISTERED the local token was lost. The caller
+        /// then switches to a fresh InstallID, see GsDataManager.RotateInstallId.
         /// </summary>
         public async Task<RegisterInstallTokenRes> RegisterInstallToken(string installId) {
             if (string.IsNullOrEmpty(installId)) {
@@ -709,9 +710,7 @@ namespace GsPlugin.Api {
             }
 
             // No onNonSuccess mapping: the body is parsed on every status code so the caller can
-            // read error_code (HTTP 409 carries PLAYNITE_TOKEN_ALREADY_REGISTERED).
-            // attachToken is false because this call mints the token, and during lost-token
-            // recovery a stale local token must not travel with the new install id.
+            // read error_code. No token is attached, because this call is made to get one.
             return await SendAndParseAsync<RegisterInstallTokenRes>(
                 HttpMethod.Post,
                 $"{_apiBaseUrl}/api/playnite/v2/register",
@@ -719,7 +718,7 @@ namespace GsPlugin.Api {
                 attachToken: false,
                 logName: nameof(RegisterInstallToken),
 
-                // An unreadable body still means the server answered: returning an empty failure
+                // An unreadable body is still an answer: returning an empty failure
                 // rather than null tells EnsureInstallTokenAsync to stop retrying. Only a
                 // transport exception (null from the helper) keeps the retry loop going.
                 onParsed: (response, res) => res ?? new RegisterInstallTokenRes { success = false });
@@ -978,8 +977,6 @@ namespace GsPlugin.Api {
                 playniteId = playniteId,
             };
 
-            // Targets _nextApiBaseUrl (the web app), not the plugin API, and stays anonymous:
-            // the token being verified is the credential here.
             // No onNonSuccess mapping, so the body is parsed even on non-2xx status codes and the
             // caller receives the actual server error message (e.g. "Token expired") instead of a
             // generic "network error". An unusable body yields null, as does a transport error.
@@ -1022,8 +1019,7 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            // The install is identified by the token header alone, so the body is an empty JSON
-            // object. No onNonSuccess mapping: the body is parsed on every status so the server's
+            // No onNonSuccess mapping: the body is parsed on every status so the server's
             // error text survives. An unusable body yields null, as does a transport error.
             return await SendAndParseAsync<UnlinkRes>(
                 HttpMethod.Post,
@@ -1077,8 +1073,8 @@ namespace GsPlugin.Api {
                             _logger.Warn("RequestDeleteMyData: install already opted out (403)");
                             return new DeleteDataRes { success = false, alreadyOptedOut = true };
 
-                        // 401 = stored token does not resolve to an install. Retrying with the
-                        // same token is futile, so surface a distinct "reconnect" signal.
+                        // Retrying with the same token is futile, so surface a distinct
+                        // "reconnect" signal.
                         case 401:
                             _logger.Warn("RequestDeleteMyData: install token rejected (401)");
                             return new DeleteDataRes { success = false, authFailed = true };
@@ -1100,13 +1096,12 @@ namespace GsPlugin.Api {
 
             req.user_id = installId;
 
-            // Sent without a token: opt-in runs while the install is opted out, when the local
-            // token has been cleared.
             return await SendAndParseAsync<OptInRes>(
                 HttpMethod.Post,
                 $"{_apiBaseUrl}/api/playnite/v2/opt-in",
                 req,
                 attachToken: false,
+                optInToken: GsDataManager.DataOrNull?.OptInToken,
                 logName: nameof(RequestOptIn),
                 onNonSuccess: (response, responseBody) => {
                     if ((int)response.StatusCode == 429) {
@@ -1115,7 +1110,9 @@ namespace GsPlugin.Api {
                     }
 
                     _logger.Warn($"RequestOptIn returned {(int)response.StatusCode}");
-                    return new OptInRes { success = false };
+
+                    // An install that is not known is registered like a new one.
+                    return new OptInRes { success = response.StatusCode == HttpStatusCode.NotFound };
                 },
                 onParsed: (response, res) => res ?? new OptInRes { success = false });
         }
@@ -1145,8 +1142,7 @@ namespace GsPlugin.Api {
         /// <summary>
         /// Logs a null-envelope scrobble start and, on the live path only, reports one
         /// Sentry event with a stable fingerprint unless the failure is transient (the
-        /// queue replays those). Game/user identity stays in extras and breadcrumbs so
-        /// Sentry cannot split GS-PLAYNITE-M5-style issues per title.
+        /// queue replays those). Game/user identity stays in extras and breadcrumbs.
         /// </summary>
         private static void ReportNullEnvelopeStartFailure(
             ScrobbleStartReq startData, bool isFlushRetry, int attempts, HttpCallDiagnostics diagnostics) {
@@ -1321,15 +1317,11 @@ namespace GsPlugin.Api {
         /// <param name="parseErrorBody">
         /// When true, a permanent 4xx whose body deserializes into <typeparamref name="TResponse"/>
         /// is returned instead of null. Transient HTTP errors always stay retryable failures.
-        /// Some rejections are business outcomes rather than failures:
-        /// the v4 commit answers a snapshot-hash mismatch with HTTP 400 and
-        /// {status:"force-full-sync", reason:"hash_mismatch"}. Collapsing that to null makes it
-        /// indistinguishable from a dropped connection, leaves the caller's recovery branch
-        /// unreachable, and lets a deterministic rejection count against the shared circuit breaker.
-        /// Opt-in, and additionally gated on the response carrying a server-set
-        /// <see cref="IStatusCarryingResponse.status"/>: every v4 route shares one helper, so this
-        /// applies to begin and chunk as well as commit, and a caller that tests only for null must
-        /// still never see an unrelated error body as a successful response.
+        /// Some rejections are outcomes the caller acts on, such as status "force-full-sync".
+        /// Collapsing those to null would make them look like a dropped connection and count them
+        /// against the shared circuit breaker. Also requires the response to carry an
+        /// <see cref="IStatusCarryingResponse.status"/>, so that a caller that tests only for null
+        /// never sees an unrelated error body as a successful response.
         /// </param>
         private async Task<TResponse> PostJsonAsync<TResponse>(string url, object payload, bool ensureSuccess = false,
             Action<int> onStatus = null, bool parseErrorBody = false,
@@ -1405,12 +1397,9 @@ namespace GsPlugin.Api {
                                         JsonSerializer.Deserialize<TResponse>(responseBody, _jsonOptions);
 
                                     // Deserializing without throwing proves nothing: System.Text.Json
-                                    // fills a body it does not recognize with defaults, so a generic
-                                    // 401 {"error":"invalid_token"} would come back as a non-null
-                                    // object, satisfy the caller's r == null failure test, and be
-                                    // recorded by the circuit breaker as a healthy response, leaving a
-                                    // permanently rejected install retrying every cycle with no backoff.
-                                    // Require the server-set discriminator before trusting the parse.
+                                    // fills a body it does not recognize with defaults, and the circuit
+                                    // breaker would count that as a healthy response. Require a status
+                                    // before trusting the parse.
                                     if (errorResponse is IStatusCarryingResponse recognized
                                         && !string.IsNullOrEmpty(recognized.status)) {
                                         return errorResponse;
@@ -1485,10 +1474,10 @@ namespace GsPlugin.Api {
         /// <param name="body">Request payload. Null sends no content (e.g. a GET).</param>
         /// <param name="attachToken">
         /// Attaches x-playnite-token when a token is available. Endpoints that must stay anonymous
-        /// (registration, token verification, opt-in) pass false so a stale local token is never
-        /// sent to a route that would reject it.
+        /// (registration, token verification) pass false so a stale local token is never sent.
         /// </param>
         /// <param name="logName">Endpoint name used in every log and Sentry message.</param>
+        /// <param name="optInToken">Sent in place of the install token to opt back in.</param>
         /// <param name="onNonSuccess">
         /// Maps a non-2xx response to a result, and its return value is final. When null, the body
         /// is parsed regardless of status so the caller can read the server's error payload.
@@ -1507,6 +1496,7 @@ namespace GsPlugin.Api {
             object body,
             bool attachToken,
             string logName,
+            string optInToken = null,
             Func<HttpResponseMessage, string, TRes> onNonSuccess = null,
             Func<HttpResponseMessage, TRes, TRes> onParsed = null,
             bool captureExceptions = true) where TRes : class {
@@ -1524,11 +1514,9 @@ namespace GsPlugin.Api {
                         request.Content = CreateJsonContent(jsonData);
                     }
 
-                    if (attachToken) {
-                        var installToken = GsDataManager.DataOrNull?.InstallToken;
-                        if (!string.IsNullOrEmpty(installToken)) {
-                            request.Headers.Add("x-playnite-token", installToken);
-                        }
+                    var token = attachToken ? GsDataManager.DataOrNull?.InstallToken : optInToken;
+                    if (!string.IsNullOrEmpty(token)) {
+                        request.Headers.Add("x-playnite-token", token);
                     }
 
                     response = await _httpClient.SendAsync(request).ConfigureAwait(false);
@@ -1641,8 +1629,8 @@ namespace GsPlugin.Api {
     }
 
     /// <summary>
-    /// Stable identity for the null-envelope scrobble-start path (GS-PLAYNITE-M5
-    /// and siblings). Game titles never enter the message or fingerprint.
+    /// Stable identity for the null-envelope scrobble-start path. Game titles never
+    /// enter the message or fingerprint.
     /// </summary>
     internal static class ScrobbleStartFailure {
         public const string Message = "Failed to start scrobble session";
@@ -1650,8 +1638,8 @@ namespace GsPlugin.Api {
         public static readonly string[] Fingerprint = { "gs-playnite", "scrobble-start-failed" };
 
         /// <summary>
-        /// Consent, auth, allow-list and throttle answers the server will not change
-        /// on retry. They belong in a breadcrumb, not a Sentry issue (same rule as
+        /// Consent, auth, allow-list and throttle answers, which a retry does not
+        /// change. They belong in a breadcrumb, not a Sentry issue (same rule as
         /// <c>GsAccountLinkingService.IsExpectedLinkingRejection</c>).
         /// </summary>
         public static bool IsExpectedRejection(string code) {
@@ -1670,8 +1658,7 @@ namespace GsPlugin.Api {
         /// <summary>
         /// A failure the next try can answer differently: no response at all (transport,
         /// timeout) or a status that invites a retry (408, 429, 5xx). The start was persisted
-        /// before the request, so the pending-queue flush replays it. Capturing each blip
-        /// filed recovered sessions under GS-PLAYNITE-PT and regressed the issue for nothing.
+        /// before the request, so the pending-queue flush replays it.
         /// An error status wins over the failure kind: the POST helper records the status
         /// before reading the body, so a 403 whose body read then throws arrives as
         /// "transport", and the server's answer is still a permanent rejection.
