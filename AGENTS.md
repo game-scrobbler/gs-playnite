@@ -26,5 +26,6 @@ The working rules for every agent and tool in this repository. [CLAUDE.md](CLAUD
 ## Commits and hooks
 
 - [Conventional Commits](https://www.conventionalcommits.org/), a header of at most 72 characters, no em or en dashes.
+- Before you push or build a branch with an outside contributor's commits, read its build files (`*.csproj`, `*.props`, `*.targets`, `GsPlugin.sln`, `global.json`, `NuGet.config`, `packages.config`) and any new package: the `pre-push` hook builds the branch on your machine. If something looks wrong, stop and ask.
 - Never bypass a hook (`--no-verify`, `core.hooksPath`, editing the hook files). If a hook fails, fix the cause or ask.
 - Never run `git stash` without a human's confirmation.
