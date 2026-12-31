@@ -44,6 +44,23 @@ namespace GsPlugin.Tests {
         }
 
         [Theory]
+        [InlineData("PC", null)]
+        [InlineData(null, "PC")]
+        public async Task Linking_LeavesTheDeviceNameToBeSentAgain(string? name, string? expectedLastSynced) {
+            using (TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                GsDataManager.MutateAndSave(d => {
+                    d.DeviceLabel = name;
+                    d.LastSyncedDeviceLabel = "PC";
+                });
+                var handler = new DelayedHttpHandler();
+                handler.CompleteFirst("{\"success\":true,\"userId\":\"account\"}");
+
+                Assert.True((await CreateService(handler).LinkAccountAsync("valid-token", LinkingContext.AutomaticUri)).Success);
+                Assert.Equal(expectedLastSynced, GsDataManager.Data.LastSyncedDeviceLabel);
+            }
+        }
+
+        [Theory]
         [InlineData("old-account")]
         [InlineData("not_linked")]
         public async Task LinkResponseAfterIdentityRotation_CannotSetOrClearReplacementAccount(string returnedUser) {

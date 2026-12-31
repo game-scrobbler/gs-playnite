@@ -27,6 +27,7 @@ namespace GsPlugin.View {
             var view = query.Get("view", "friends");
             var content = view switch {
                 "discovery" => await LoadDiscoveryAsync(hub, query, ct),
+                "leaderboard" => await LoadLeaderboardAsync(hub, query, ct),
                 "coop" => await LoadCoopAsync(hub, query, ct),
                 "servers" => await LoadServersAsync(hub, query, ct),
                 "accounts" => await LoadConnectionsAsync(hub, query, ct),
@@ -35,6 +36,7 @@ namespace GsPlugin.View {
             content.Filters.Insert(0, new HubFilter("view", Loc.hub_filter_show(), view, [
                 new("friends", Loc.hub_social_friends()),
                 new("discovery", Loc.hub_social_discovery()),
+                new("leaderboard", Loc.hub_social_leaderboard()),
                 new("coop", Loc.hub_social_coop()),
                 new("servers", Loc.hub_social_servers()),
                 new("accounts", Loc.hub_social_accounts())
@@ -220,6 +222,26 @@ namespace GsPlugin.View {
                 IsGame: true) {
                 Badges = g.Num("friendCount") is { } count ? [new HubBadge("\uE716", HubFormat.Number(count), HubFormat.Count(count, Loc.hub_social_friend_one, Loc.hub_social_friend_count))] : []
             }).ToList(), Loc.hub_social_discovery_none()));
+            return content;
+        }
+
+        private static async Task<HubContent> LoadLeaderboardAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
+            var entries = (await GetAsync(hub, "hub/social/leaderboard", ct)).Items("entries").ToList();
+            if (entries.All(e => e.Flag("isCurrentUser"))) {
+                return new HubContent { HidesSearch = true, Blocks = { ConnectFirst("\uE716", Loc.hub_social_leaderboard_none(), Loc.hub_social_leaderboard_none_hint()) } };
+            }
+
+            // The rank is the place among everyone, also while searching.
+            var found = entries.Select((e, i) => (entry: e, rank: i + 1)).Where(r => Matches(r.entry.Str("displayName"), query)).ToList();
+            var content = PageOf(found, query, out var page, Loc.hub_search_name());
+            content.Blocks.Add(new HubText(null, Loc.hub_social_leaderboard_intro()));
+            content.Blocks.Add(new HubRows(null, page.Select(r => new HubRow(
+                $"{HubFormat.Number(r.rank)}. {r.entry.Str("displayName")}",
+                r.entry.Str("platform") is { } platform ? HubFormat.Platform(platform) : null,
+                HubFormat.ShortDuration(r.entry.Num("totalPlaytimeSec")),
+                r.entry.Str("avatarUrl")) {
+                Badges = r.entry.Flag("isCurrentUser") ? [new HubBadge(null, Loc.hub_social_leaderboard_you(), Loc.hub_social_leaderboard_you())] : []
+            }).ToList(), Loc.hub_empty()));
             return content;
         }
 

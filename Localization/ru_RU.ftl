@@ -1173,3 +1173,40 @@ dashboard_webview_missing = Не удалось загрузить панель 
 theme_dark = Тёмная
 theme_light = Светлая
 theme_system = Системная
+
+history_import_title = История игр Playnite
+history_import_hint = Добавляет сеансы из истории игр самого Playnite, в том числе сыгранные до установки Game Scrobbler. Уже имеющиеся сеансы не добавляются повторно.
+history_import_button = Импортировать сеансы
+history_import_remove_button = Удалить импортированные сеансы
+history_import_reading = Чтение истории игр...
+history_import_confirm_body =
+    Импортировать историю игр в Game Scrobbler?
+
+    Игровые сеансы: { $sessions }
+    Игры: { $games }
+
+    Для каждого сеанса отправляются игра, время начала и длительность. Импортированные сеансы можно удалить в любой момент.
+history_import_progress = Отправлено сеансов: { $sent } из { $total }...
+history_import_done = Отправлено сеансов: { $count }. Те, которых у вас ещё не было, скоро появятся на панели.
+history_import_nothing = Нет сеансов для импорта.
+history_import_stopped = Импорт остановился. Отправлено сеансов: { $sent } из { $total }. Запустите импорт ещё раз, чтобы отправить остальные. Повторно ничего не добавляется.
+history_import_rate_limited = Отправлено сеансов: { $sent } из { $total }. Это предел на данный момент. Запустите импорт ещё раз через час, чтобы отправить остальные.
+history_import_already = Уже импортированы ранее: { $count }.
+history_import_rejected = Пропущены, потому что время или длительность не могут быть верными: { $count }.
+history_import_skipped = Пропущено, так как игры больше нет в Playnite или её библиотека не поддерживается: { $count }.
+history_import_hand_entered = Сеансы, введённые вручную, не показываются: { $count }.
+history_import_no_token = Не удалось связаться с GameScrobbler. Проверьте подключение к интернету и попробуйте снова.
+history_import_remove_confirm_body = Удалить все сеансы, импортированные из истории игр Playnite? Сеансы, записанные Game Scrobbler, останутся. Позже их можно импортировать снова.
+history_import_removing = Удаление...
+history_import_removed = Удалено импортированных сеансов: { $count }.
+history_import_remove_failed = Не удалось удалить импортированные сеансы. Попробуйте позже.
+device_label_title = Имя ПК / устройства (необязательно)
+device_label_description = Задайте понятное имя для этой установки Playnite, чтобы отличать её на gamescrobbler.com (например: Игровой ПК, Гостиная, Steam Deck). Оставьте пустым, чтобы не указывать.
+device_label_tooltip = Необязательное имя для этого ПК или устройства (не более 50 символов)
+device_label_too_long = Имя устройства должно содержать не более { $count } символов.
+first_run_link_prompt = Уже пользуетесь GameScrobbler? Привяжите этот ПК в браузере, чтобы синхронизироваться с вашей учётной записью.
+hub_social_leaderboard = Таблица лидеров
+hub_social_leaderboard_intro = Вы и ваши друзья по общему игровому времени. Друзья с открытым профилем Steam показаны независимо от того, пользуются ли они GameScrobbler. В вашем времени учитывается только Steam, а если в списке есть друзья из Xbox, то и Xbox.
+hub_social_leaderboard_none = Пока некого сравнивать
+hub_social_leaderboard_none_hint = Друзья с открытым профилем Steam появятся здесь после синхронизации их библиотек.
+hub_social_leaderboard_you = Вы

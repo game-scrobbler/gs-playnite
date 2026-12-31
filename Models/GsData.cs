@@ -118,6 +118,18 @@ namespace GsPlugin.Models {
         /// <summary>Whether to send the achievements Playnite has stored for synced games.</summary>
         public bool SyncAchievements { get; set; } = true;
 
+        /// <summary>The user's name for this PC, or null. Kept when the install identity changes.</summary>
+        public string? DeviceLabel { get; set; }
+
+        /// <summary>The name the server has for the current identity.</summary>
+        public string? LastSyncedDeviceLabel { get; set; }
+
+        /// <summary>The offer to link an account is made once, whatever happens to it.</summary>
+        public bool LinkPromptShown { get; set; }
+
+        /// <summary>A first run started and the offer is still to be made, also after a restart.</summary>
+        public bool LinkPromptPending { get; set; }
+
         // UTC time until which the server has asked us not to send library diffs.
         public DateTime? LibraryDiffSyncCooldownExpiresAt { get; set; } = null;
 
@@ -257,6 +269,7 @@ namespace GsPlugin.Models {
             LibraryDiffSyncCooldownExpiresAt = null;
             AchievementSyncCooldownExpiresAt = null;
             LastIntegrationAccountsHash = null;
+            LastSyncedDeviceLabel = null;
 
             if ((scope & IdentityClearScope.InstallToken) != 0) {
                 InstallToken = null;

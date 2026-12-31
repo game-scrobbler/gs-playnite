@@ -172,6 +172,19 @@ namespace GsPlugin.Api {
         public string source_name { get; set; }
         [JsonConverter(typeof(CanonicalDateTimeConverter))]
         public DateTime? modified { get; set; }
+
+        /// <summary>
+        /// IDs the game has at stores and databases. Not part of any server hash. Null leaves what
+        /// was sent before, an empty list clears it.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<GameExternalIdDto>? external_ids { get; set; }
+    }
+
+    /// <summary>One ID of a game. <c>type</c> says whose ID it is, for example "steam".</summary>
+    public class GameExternalIdDto {
+        public string type { get; set; }
+        public string id { get; set; }
     }
 
     public class LibraryFullSyncReq {
@@ -491,5 +504,51 @@ namespace GsPlugin.Api {
         public string playnite_id { get; set; }
         public long game_id { get; set; }
         public long canonical_game_id { get; set; }
+    }
+
+    /// <summary>Request for POST /api/playnite/v2/device-label. A null label removes the name.</summary>
+    public class DeviceLabelReq {
+        public string? label { get; set; }
+    }
+
+    public class DeviceLabelRes {
+        public bool success { get; set; }
+    }
+
+    /// <summary>One finished session for POST /api/playnite/v2/session-import.</summary>
+    public class SessionImportItem {
+        public string library_item_id { get; set; }
+        public string plugin_id { get; set; }
+        public string external_game_id { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? source_name { get; set; }
+        public string started_at { get; set; }
+        public long duration_sec { get; set; }
+        public bool hand_entered { get; set; }
+    }
+
+    public class SessionImportReq {
+        public string tool { get; set; }
+        public string batch_id { get; set; }
+        public List<SessionImportItem> sessions { get; set; }
+    }
+
+    public class SessionImportRes {
+        public bool success { get; set; }
+        public int updated { get; set; }
+        public int unchanged { get; set; }
+        public int rejected { get; set; }
+
+        [JsonIgnore]
+        public bool rateLimited { get; set; }
+    }
+
+    public class SessionImportRemoveReq {
+        public string tool { get; set; }
+    }
+
+    public class SessionImportRemoveRes {
+        public bool success { get; set; }
+        public int removed { get; set; }
     }
 }

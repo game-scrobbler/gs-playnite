@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -149,6 +150,7 @@ namespace GsPlugin.Models {
                 d.SyncAchievements = savedSettings.SyncAchievements;
                 d.ShowUpdateNotifications = savedSettings.ShowUpdateNotifications;
                 d.ShowImportantNotifications = savedSettings.ShowImportantNotifications;
+                d.DeviceLabel = NormalizeDeviceLabel(savedSettings.DeviceLabel);
             });
 
             // Log successful load for debugging
@@ -197,7 +199,13 @@ namespace GsPlugin.Models {
         /// Cancels the editing process and reverts to the original settings.
         /// </summary>
         public void CancelEdit() {
+            var importStatus = Settings.ImportStatusMessage;
             Settings = _editingClone;
+
+            // An import or a deletion goes on when the settings close.
+            Settings.IsImporting = _importRun != null;
+            Settings.ImportStatusMessage = importStatus;
+            Settings.IsDeleting = _isDeletionRunning;
             GsLogger.ShowDebugInfoBox($"Edit Cancelled - Reverted to:\nTheme: {Settings.Theme}", "Debug - Edit Cancelled");
         }
 
@@ -205,6 +213,8 @@ namespace GsPlugin.Models {
         /// Commits the changes and saves settings to storage.
         /// </summary>
         public void EndEdit() {
+            Settings.DeviceLabel = NormalizeDeviceLabel(Settings.DeviceLabel) ?? "";
+
             // Save settings to disk
             try {
                 File.WriteAllText(_settingsFilePath, JsonSerializer.Serialize(Settings));
@@ -224,7 +234,10 @@ namespace GsPlugin.Models {
                 d.SyncAchievements = s.SyncAchievements;
                 d.ShowUpdateNotifications = s.ShowUpdateNotifications;
                 d.ShowImportantNotifications = s.ShowImportantNotifications;
+                d.DeviceLabel = NormalizeDeviceLabel(s.DeviceLabel);
             });
+
+            _ = SyncDeviceLabelAsync(_apiClient).LogFaults("Failed to update the device name");
 
             GsSentry.ApplyPreferences();
             GsPostHog.ApplyPreferences();
@@ -243,7 +256,51 @@ namespace GsPlugin.Models {
                 errors.Add($"Invalid theme. Valid options: {string.Join(", ", AvailableThemes)}");
             }
 
+            if (NormalizeDeviceLabel(Settings.DeviceLabel)?.Length > MaxDeviceLabelLength) {
+                errors.Add(Loc.device_label_too_long(MaxDeviceLabelLength));
+            }
+
             return errors.Count == 0;
+        }
+
+        #endregion
+
+        #region Device Name
+
+        internal const int MaxDeviceLabelLength = 50;
+
+        // Two changes in a row must reach the server in their order.
+        private static readonly SemaphoreSlim _deviceLabelGate = new SemaphoreSlim(1, 1);
+
+        internal static string? NormalizeDeviceLabel(string? label) =>
+            string.IsNullOrWhiteSpace(label) ? null : label.Trim();
+
+        /// <summary>
+        /// Sends the name of this PC when the server has another one. A failed attempt is made up
+        /// for by the next call.
+        /// </summary>
+        internal static async Task SyncDeviceLabelAsync(IGsApiClient apiClient) {
+            await _deviceLabelGate.WaitAsync();
+            try {
+                var data = GsDataManager.DataOrNull;
+                if (data == null || GsDataManager.IsTrackingPaused || string.IsNullOrEmpty(data.InstallToken)) {
+                    return;
+                }
+
+                var label = data.DeviceLabel;
+                if (label == data.LastSyncedDeviceLabel) {
+                    return;
+                }
+
+                var installId = data.InstallID;
+                var generation = data.IdentityGeneration;
+                if (await apiClient.UpdateDeviceLabel(label) is { success: true }) {
+                    GsDataManager.TryMutateIfActiveIdentity(installId, generation, d => d.LastSyncedDeviceLabel = label);
+                }
+            }
+            finally {
+                _deviceLabelGate.Release();
+            }
         }
 
         #endregion
@@ -383,15 +440,117 @@ namespace GsPlugin.Models {
 
         #endregion
 
+        #region Play History Import
+
+        /// <summary>Null when Playnite's play history is not available, which leaves the import disabled.</summary>
+        internal GsPlayHistoryImporter? HistoryImporter { get; set; }
+
+        // Kept here and not in Settings, because Playnite's Cancel replaces that object.
+        private TaskCompletionSource? _importRun;
+        private bool _isDeletionRunning;
+
+        /// <summary>Sends the sessions in Playnite's play history, once the user has seen what that is.</summary>
+        /// <param name="confirm">Shows the text and returns whether to go on.</param>
+        internal Task ImportHistory(Func<string, bool> confirm) => RunImportAsync(async (importer) => {
+            Settings.ImportStatusMessage = Loc.history_import_reading();
+            var history = await importer.ReadAsync();
+            if (history.Sessions.Count > 0
+                && !confirm(Loc.history_import_confirm_body(history.Sessions.Count.ToString("N0"), history.Games.ToString("N0")))) {
+                Settings.ImportStatusMessage = "";
+                return;
+            }
+
+            void ShowProgress(int sent, int total) =>
+                Settings.ImportStatusMessage = Loc.history_import_progress(sent.ToString("N0"), total.ToString("N0"));
+
+            ShowProgress(0, history.Sessions.Count);
+            Settings.ImportStatusMessage = DescribeImport(await importer.SendAsync(history, ShowProgress, () => _isDeletionRunning));
+        });
+
+        /// <summary>Takes back every session this install imported from Playnite's play history.</summary>
+        internal Task RemoveHistoryImport() => RunImportAsync(async (importer) => {
+            Settings.ImportStatusMessage = Loc.history_import_removing();
+            Settings.ImportStatusMessage = await importer.RemoveAsync() is { success: true } removed
+                ? Loc.history_import_removed(removed.removed.ToString("N0"))
+                : Loc.history_import_remove_failed();
+        });
+
+        private async Task RunImportAsync(Func<GsPlayHistoryImporter, Task> action) {
+            if (HistoryImporter is not { } importer || _importRun != null || _isDeletionRunning || GsDataManager.IsTrackingPaused) {
+                return;
+            }
+
+            var run = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _importRun = run;
+            Settings.IsImporting = true;
+            try {
+                if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken) && _plugin != null) {
+                    await _plugin.EnsureInstallTokenReadyAsync();
+                }
+
+                if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
+                    Settings.ImportStatusMessage = Loc.history_import_no_token();
+                    return;
+                }
+
+                await action(importer);
+            }
+            catch (Exception ex) {
+                Settings.ImportStatusMessage = Loc.delete_error();
+                GsLogger.Error("Play history import failed", ex);
+                GsSentry.CaptureException(ex, "Play history import failed");
+            }
+            finally {
+                _importRun = null;
+                Settings.IsImporting = false;
+                run.SetResult();
+            }
+        }
+
+        internal static string DescribeImport(PlayHistoryImportResult result) {
+            var sent = result.Sent.ToString("N0");
+            var total = result.Total.ToString("N0");
+            var parts = new List<string> {
+                result.RateLimited ? Loc.history_import_rate_limited(sent, total)
+                    : !result.Complete ? Loc.history_import_stopped(sent, total)
+                    : result.Total == 0 ? Loc.history_import_nothing()
+                    : Loc.history_import_done((result.Sent - result.Rejected).ToString("N0"))
+            };
+
+            void Add(int count, Func<object, string> text) {
+                if (count > 0) {
+                    parts.Add(text(count.ToString("N0")));
+                }
+            }
+
+            Add(result.AlreadyImported, Loc.history_import_already);
+            Add(result.HandEntered, Loc.history_import_hand_entered);
+            Add(result.Rejected, Loc.history_import_rejected);
+            Add(result.Skipped, Loc.history_import_skipped);
+            return string.Join(" ", parts);
+        }
+
+        #endregion
+
         #region Data Deletion
 
         /// <summary>
         /// Requests data deletion from the server and transitions the plugin to opted-out state.
         /// </summary>
         public async Task DeleteMyData() {
+            if (_isDeletionRunning) {
+                return;
+            }
+
+            // An import that is still sending would put sessions back after the deletion. It stops
+            // before its next request, and the deletion waits for that.
+            _isDeletionRunning = true;
             try {
                 Settings.IsDeleting = true;
                 Settings.DeleteStatusMessage = Loc.deleting_requesting();
+                if (_importRun is { } import) {
+                    await import.Task;
+                }
 
                 // Deletion is strictly token-authenticated. If startup registration failed
                 // (e.g. transient network error), the local token stays empty for the whole
@@ -447,6 +606,7 @@ namespace GsPlugin.Models {
                 GsSentry.CaptureException(ex, "Error requesting data deletion");
             }
             finally {
+                _isDeletionRunning = false;
                 Settings.IsDeleting = false;
             }
         }

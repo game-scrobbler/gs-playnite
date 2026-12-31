@@ -535,6 +535,9 @@ namespace GsPlugin.Tests {
                 Task.FromResult(new PlayniteNotificationsRes());
             public Task<GameIdsRes> GetGameIds() => Task.FromResult<GameIdsRes>(null);
             public Task<GameDataRes> GetGameData(string playniteGameId) => Task.FromResult<GameDataRes>(null);
+            public Task<DeviceLabelRes?> UpdateDeviceLabel(string? label) => Task.FromResult<DeviceLabelRes?>(null);
+            public Task<SessionImportRes?> ImportSessions(SessionImportReq req) => Task.FromResult<SessionImportRes?>(null);
+            public Task<SessionImportRemoveRes?> RemoveImportedSessions(SessionImportRemoveReq req) => Task.FromResult<SessionImportRemoveRes?>(null);
             public Task<QueueStatusRes> GetQueueStatus(string queueId) =>
                 Task.FromResult(new QueueStatusRes {
                     success = true,

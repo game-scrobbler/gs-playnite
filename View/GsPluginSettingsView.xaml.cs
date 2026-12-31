@@ -143,6 +143,7 @@ namespace GsPlugin.View {
                 UpdateConnectionStatus();
                 UpdateLinkingState();
                 UpdateOptOutState();
+                UpdateImportState();
             }
         }
         #endregion
@@ -155,6 +156,7 @@ namespace GsPlugin.View {
             Dispatcher.Invoke(() => {
                 UpdateConnectionStatus();
                 UpdateOptOutState();
+                UpdateImportState();
             });
         }
 
@@ -185,6 +187,7 @@ namespace GsPlugin.View {
                 }
 
                 _subscribedSettings = settings;
+                UpdateImportState();
             }
         }
 
@@ -207,6 +210,11 @@ namespace GsPlugin.View {
 
                 case nameof(GsPluginSettings.IsDeleting):
                     UpdateDeletingState();
+                    UpdateImportState();
+                    break;
+
+                case nameof(GsPluginSettings.IsImporting):
+                    UpdateImportState();
                     break;
             }
         }
@@ -367,6 +375,30 @@ namespace GsPlugin.View {
             if (confirmResult != System.Windows.MessageBoxResult.Yes) return;
 
             _ = _viewModel?.DeleteMyData().LogFaults("Unhandled exception in DeleteMyData", asError: true);
+        }
+
+        /// <summary>Shows what would be sent, then sends it.</summary>
+        private void ImportHistory_Click(object sender, RoutedEventArgs e) {
+            _ = _viewModel?.ImportHistory((text) => Ask(text, Loc.history_import_title(), MessageBoxImage.Question))
+                .LogFaults("Unhandled exception in ImportHistory", asError: true);
+        }
+
+        private void RemoveHistoryImport_Click(object sender, RoutedEventArgs e) {
+            if (!Ask(Loc.history_import_remove_confirm_body(), Loc.history_import_remove_button(), MessageBoxImage.Warning)) return;
+
+            _ = _viewModel?.RemoveHistoryImport().LogFaults("Unhandled exception in RemoveHistoryImport", asError: true);
+        }
+
+        private static bool Ask(string text, string title, MessageBoxImage image) =>
+            MessageBox.Show(text, title, MessageBoxButton.YesNo, image) == System.Windows.MessageBoxResult.Yes;
+
+        private void UpdateImportState() {
+            if (_viewModel?.Settings is not { } settings) return;
+
+            var canRun = _viewModel.HistoryImporter != null
+                && !settings.IsImporting && !settings.IsDeleting && !GsDataManager.IsTrackingPaused;
+            ImportHistoryButton.IsEnabled = canRun;
+            RemoveHistoryImportButton.IsEnabled = canRun;
         }
 
         /// <summary>

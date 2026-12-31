@@ -663,6 +663,46 @@ namespace GsPlugin.Api {
 
         #endregion
 
+        #region Device Name and Session Import
+
+        /// <summary>Names this install on the website. Null removes the name.</summary>
+        public Task<DeviceLabelRes?> UpdateDeviceLabel(string? label) =>
+            PostForInstallAsync<DeviceLabelRes>("device-label", new DeviceLabelReq { label = label }, nameof(UpdateDeviceLabel));
+
+        /// <summary>Sends up to 1,000 finished sessions. Sending one again changes nothing.</summary>
+        public Task<SessionImportRes?> ImportSessions(SessionImportReq req) =>
+            PostForInstallAsync("session-import", req, nameof(ImportSessions),
+                (status) => new SessionImportRes { success = false, rateLimited = status == 429 });
+
+        public Task<SessionImportRemoveRes?> RemoveImportedSessions(SessionImportRemoveReq req) =>
+            PostForInstallAsync<SessionImportRemoveRes>("session-import/remove", req, nameof(RemoveImportedSessions));
+
+        /// <summary>
+        /// A write the user asked for in settings. Null when it failed, unless
+        /// <paramref name="onRejected"/> maps the status. Bypasses the circuit breaker, so that a
+        /// failure here cannot hold back scrobbles.
+        /// </summary>
+        private async Task<T?> PostForInstallAsync<T>(string path, object body, string name, Func<int, T>? onRejected = null) where T : class {
+            if (body == null || !HasInstallToken()) {
+                _logger.Warn($"{name} called with no request or no install token");
+                return null;
+            }
+
+            return await SendAndParseAsync<T>(
+                HttpMethod.Post,
+                $"{_apiBaseUrl}/api/playnite/v2/{path}",
+                body,
+                attachToken: true,
+                logName: name,
+                onNonSuccess: (response, responseBody) => {
+                    _logger.Warn($"{name} returned {(int)response.StatusCode}");
+                    return onRejected?.Invoke((int)response.StatusCode);
+                },
+                captureExceptions: false);
+        }
+
+        #endregion
+
         #region Notifications
 
         /// <summary>

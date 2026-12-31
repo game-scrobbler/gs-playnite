@@ -223,7 +223,15 @@ namespace GsPlugin.Services {
                     }
 
                     if (!GsDataManager.TryMutateIfActiveIdentity(expectedInstallId, expectedGeneration,
-                        d => d.LinkedUserId = response.userId)) {
+                        d => {
+                            d.LinkedUserId = response.userId;
+
+                            // Disconnecting on the website removes the name there, so send it again.
+                            // Without a name, keep the old one: its removal may still have to be sent.
+                            if (d.DeviceLabel != null) {
+                                d.LastSyncedDeviceLabel = null;
+                            }
+                        })) {
                         return IdentityChangedResult(context);
                     }
 

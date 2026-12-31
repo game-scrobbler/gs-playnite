@@ -1173,3 +1173,40 @@ dashboard_webview_missing = Game Scrobbler डैशबोर्ड लोड �
 theme_dark = गहरा
 theme_light = हल्का
 theme_system = सिस्टम
+
+history_import_title = Playnite का खेल इतिहास
+history_import_hint = Playnite के अपने खेल इतिहास के सत्र जोड़ता है, Game Scrobbler इंस्टॉल करने से पहले के सत्र भी। जो सत्र पहले से मौजूद हैं वे दोबारा नहीं जोड़े जाते।
+history_import_button = सत्र आयात करें
+history_import_remove_button = आयात किए गए सत्र हटाएँ
+history_import_reading = आपका खेल इतिहास पढ़ा जा रहा है...
+history_import_confirm_body =
+    अपना खेल इतिहास Game Scrobbler में आयात करें?
+
+    खेल सत्र: { $sessions }
+    गेम: { $games }
+
+    हर सत्र का गेम, शुरू होने का समय और अवधि भेजी जाती है। आप आयात किए गए सत्र कभी भी हटा सकते हैं।
+history_import_progress = भेजे गए सत्र: { $total } में से { $sent }...
+history_import_done = भेजे गए सत्र: { $count }। जो आपके पास अभी नहीं थे वे जल्द ही आपके डैशबोर्ड पर दिखेंगे।
+history_import_nothing = आयात करने के लिए कोई सत्र नहीं था।
+history_import_stopped = आयात रुक गया। भेजे गए सत्र: { $total } में से { $sent }। बाकी भेजने के लिए फिर से आयात करें। कुछ भी दोबारा नहीं जोड़ा जाता।
+history_import_rate_limited = भेजे गए सत्र: { $total } में से { $sent }। यह अभी की सीमा है। बाकी भेजने के लिए एक घंटे बाद फिर से आयात करें।
+history_import_already = पहले से आयातित: { $count }।
+history_import_rejected = छोड़े गए, क्योंकि समय या अवधि सही नहीं हो सकती: { $count }।
+history_import_skipped = छोड़े गए, क्योंकि गेम अब Playnite में नहीं है या उसकी लाइब्रेरी समर्थित नहीं है: { $count }।
+history_import_hand_entered = हाथ से दर्ज किए गए सत्र नहीं दिखाए जाते: { $count }।
+history_import_no_token = GameScrobbler तक पहुँचा नहीं जा सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।
+history_import_remove_confirm_body = Playnite के खेल इतिहास से आयात किए गए सभी सत्र हटाएँ? Game Scrobbler के रिकॉर्ड किए गए सत्र बने रहेंगे। आप बाद में फिर से आयात कर सकते हैं।
+history_import_removing = हटाया जा रहा है...
+history_import_removed = हटाए गए आयातित सत्र: { $count }।
+history_import_remove_failed = आयात किए गए सत्र हटाए नहीं जा सके। कृपया बाद में फिर से कोशिश करें।
+device_label_title = PC / डिवाइस का नाम (वैकल्पिक)
+device_label_description = gamescrobbler.com पर इसे पहचानने के लिए इस Playnite इंस्टॉलेशन को एक आसान नाम दें (जैसे, Gaming PC, Living Room, Steam Deck)। इसे छोड़ने के लिए खाली रखें।
+device_label_tooltip = इस PC या डिवाइस के लिए वैकल्पिक नाम (अधिकतम 50 अक्षर)
+device_label_too_long = डिवाइस का नाम { $count } अक्षरों या उससे कम होना चाहिए।
+first_run_link_prompt = क्या आप पहले से GameScrobbler उपयोग करते हैं? अपने मौजूदा खाते के साथ सिंक करने के लिए अपने ब्राउज़र में इस PC को लिंक करें।
+hub_social_leaderboard = लीडरबोर्ड
+hub_social_leaderboard_intro = आप और आपके मित्र, कुल खेल समय के क्रम में। सार्वजनिक Steam प्रोफ़ाइल वाले मित्र दिखाए जाते हैं, चाहे वे GameScrobbler का उपयोग करते हों या नहीं। आपके कुल समय में केवल Steam गिना जाता है, और Xbox मित्र सूची में हों तो Xbox भी।
+hub_social_leaderboard_none = रैंक करने के लिए अभी कोई मित्र नहीं
+hub_social_leaderboard_none_hint = सार्वजनिक Steam प्रोफ़ाइल वाले मित्र अपनी लाइब्रेरी सिंक होने के बाद यहाँ दिखेंगे।
+hub_social_leaderboard_you = आप
