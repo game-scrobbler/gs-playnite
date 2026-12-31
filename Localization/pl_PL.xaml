@@ -114,7 +114,10 @@ Czy chcesz spróbować ponownie?</sys:String>
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Zaimportowane już wcześniej: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">Pominięte, ponieważ czas lub długość nie mogą być prawidłowe: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Sesje wpisane ręcznie nie są pokazywane: {0}.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Pominięte, ponieważ gry nie ma już w Playnite lub jej biblioteka nie jest obsługiwana: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">Sesje pominięte, ponieważ biblioteka gry nie jest obsługiwana, na przykład gry emulowane lub dodane ręcznie: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">Sesje pominięte, ponieważ gry nie ma już w Playnite: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">Pominięte gry (liczba sesji)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">Gra bez nazwy</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Pliki, których nie udało się odczytać: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">Nie udało się połączyć z GameScrobbler. Sprawdź połączenie z internetem i spróbuj ponownie.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Usunąć wszystkie sesje zaimportowane z GameActivity? Sesje zapisane przez Game Scrobbler zostaną. Możesz później zaimportować je ponownie.</sys:String>

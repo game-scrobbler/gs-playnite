@@ -16,12 +16,14 @@
         <!-- Brand accent color — intentionally fixed, not theme-driven -->
         <SolidColorBrush x:Key="AccentBrush" Color="#5B9CF6"/>
 
-        <!-- Severity palette shared by every status row, badge and warning strip -->
+        <!--
+            Severity palette for icons, borders and bars. Text is always TextBrush: a theme's
+            background can be any color, and only its own text color is sure to be readable on it.
+        -->
         <SolidColorBrush x:Key="SuccessBrush" Color="#4CAF50"/>
         <SolidColorBrush x:Key="WarningBrush" Color="#FFA500"/>
         <SolidColorBrush x:Key="DangerBrush" Color="#E53935"/>
         <SolidColorBrush x:Key="DangerAccentBrush" Color="#E53E3E"/>
-        <SolidColorBrush x:Key="DangerHoverBrush" Color="#FC5656"/>
 
         <!-- Section header label -->
         <Style x:Key="SectionTitleStyle" TargetType="TextBlock">
@@ -83,7 +85,6 @@
         <!-- Danger zone variant: identical chrome, red border, accent bar and title -->
         <Style x:Key="DangerCardSectionStyle" TargetType="HeaderedContentControl" BasedOn="{StaticResource CardSectionStyle}">
             <Setter Property="BorderBrush" Value="{StaticResource DangerAccentBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource DangerAccentBrush}"/>
             <Setter Property="Tag" Value="{StaticResource DangerAccentBrush}"/>
         </Style>
 
@@ -108,10 +109,10 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <!-- Muted helper text -->
+        <!-- Small helper text -->
         <Style x:Key="MutedTextStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextBrushDarker}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
 
@@ -129,9 +130,27 @@
             <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}"/>
         </Style>
 
-        <!-- Primary accent button — brand color is intentional -->
+        <!--
+            Button chrome. The standard Windows template paints its own light blue on hover,
+            whatever colors the button has, so the page brings its own.
+        -->
+        <ControlTemplate x:Key="ButtonTemplate" TargetType="Button">
+            <Border Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="4"
+                    Padding="{TemplateBinding Padding}"
+                    SnapsToDevicePixels="True">
+                <ContentPresenter HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  RecognizesAccessKey="True"/>
+            </Border>
+        </ControlTemplate>
+
+        <!-- Primary button: fixed colors on both sides, so it reads the same on every theme -->
         <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Template" Value="{StaticResource ButtonTemplate}"/>
+            <Setter Property="Background" Value="#2563EB"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="14,7"/>
@@ -141,40 +160,35 @@
             <Setter Property="MinWidth" Value="110"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#7DB3F8"/>
+                    <Setter Property="Background" Value="#1D4ED8"/>
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Background" Value="{DynamicResource NormalBorderBrush}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource TextBrushDarker}"/>
+                    <Setter Property="Opacity" Value="0.5"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
         <!-- Destructive action button: same shape as primary, red palette -->
         <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
-            <Setter Property="Background" Value="{StaticResource DangerAccentBrush}"/>
+            <Setter Property="Background" Value="#DC2626"/>
             <Setter Property="MinWidth" Value="160"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{StaticResource DangerHoverBrush}"/>
+                    <Setter Property="Background" Value="#B91C1C"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
-        <!-- Secondary outline button -->
-        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+        <!-- Secondary outline button: the theme's text color, readable wherever the text is -->
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource PrimaryButtonStyle}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource TextBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="14,7"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="MinWidth" Value="160"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource GridItemBackgroundBrush}"/>
+                    <Setter Property="Background" Value="{DynamicResource NormalBorderBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -245,6 +259,7 @@
                     <!-- Install token status indicator -->
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="InstallTokenStatusTextBlock"
+                                   Foreground="{DynamicResource TextBrush}"
                                    FontSize="11"
                                    VerticalAlignment="Center"/>
                     </StackPanel>
@@ -337,13 +352,13 @@
 
                     <!-- Hint with hyperlink -->
                     <TextBlock FontSize="12"
-                               Foreground="{DynamicResource TextBrushDarker}"
+                               Foreground="{DynamicResource TextBrush}"
                                Margin="0,0,0,12"
                                TextWrapping="Wrap">
                         <Run Text="{DynamicResource LOCGsPluginAccountLinkingHintPrefix}"/>
                         <Hyperlink NavigateUri="https://gamescrobbler.com?utm_source=playnite_plugin&amp;utm_medium=settings_page&amp;utm_campaign=account_linking&amp;utm_content=hint_text"
                                    RequestNavigate="Hyperlink_RequestNavigate"
-                                   Foreground="{StaticResource AccentBrush}">
+                                   Foreground="{DynamicResource TextBrush}">
                             <Run Text="gamescrobbler.com"/>
                         </Hyperlink>
                         <Run Text="{DynamicResource LOCGsPluginAccountLinkingHintSuffix}"/>
@@ -355,13 +370,15 @@
                                 VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource LOCGsPluginStatusLabel}"
                                    FontSize="12"
-                                   Foreground="{DynamicResource TextBrushDarker}"
+                                   Foreground="{DynamicResource TextBrush}"
                                    VerticalAlignment="Center"
                                    Margin="0,0,8,0"/>
-                        <Border Style="{StaticResource InsetBoxStyle}"
+                        <Border x:Name="ConnectionStatusBorder"
+                                Style="{StaticResource InsetBoxStyle}"
                                 CornerRadius="10"
                                 Padding="10,4">
                             <TextBlock x:Name="ConnectionStatusTextBlock"
+                                       Foreground="{DynamicResource TextBrush}"
                                        FontWeight="SemiBold"
                                        FontSize="12"
                                        VerticalAlignment="Center"/>
@@ -402,7 +419,7 @@
                         <TextBlock x:Name="ManualTokenSeparator"
                                    Grid.Column="1"
                                    FontSize="11"
-                                   Foreground="{DynamicResource TextBrushDarker}"
+                                   Foreground="{DynamicResource TextBrush}"
                                    VerticalAlignment="Center"
                                    Text="{DynamicResource LOCGsPluginManualTokenSeparator}"/>
                         <Border Grid.Column="2"
@@ -434,14 +451,14 @@
                     </Grid>
 
                     <!-- Token expiry countdown, hidden while there is nothing to say -->
-                    <TextBlock Foreground="{DynamicResource TextBrushDarker}"
+                    <TextBlock Foreground="{DynamicResource TextBrush}"
                                FontSize="11"
                                Margin="0,0,0,4"
                                Text="{Binding Settings.TokenCountdown}"
                                Visibility="{Binding Settings.TokenCountdown, Converter={StaticResource StringToVisibilityConverter}, FallbackValue=Collapsed}"/>
 
                     <!-- Link status message, hidden while there is nothing to say -->
-                    <TextBlock Foreground="{StaticResource WarningBrush}"
+                    <TextBlock Foreground="{DynamicResource TextBrush}"
                                FontSize="12"
                                TextWrapping="Wrap"
                                Text="{Binding Settings.LinkStatusMessage}"
@@ -474,7 +491,7 @@
                                        Foreground="{StaticResource SuccessBrush}"
                                        Text="&#10003;"/>
                             <TextBlock Style="{StaticResource StatusTextStyle}"
-                                       Foreground="{StaticResource SuccessBrush}"
+                                       Foreground="{DynamicResource TextBrush}"
                                        Text="{Binding AchievementProviderStatusText}"/>
                         </StackPanel>
 
@@ -487,13 +504,13 @@
                                        Foreground="{StaticResource WarningBrush}"
                                        Text="&#9888;"/>
                             <TextBlock Style="{StaticResource StatusTextStyle}"
-                                       Foreground="{StaticResource WarningBrush}"
+                                       Foreground="{DynamicResource TextBrush}"
                                        TextWrapping="Wrap">
                                 <Run Text="{DynamicResource LOCGsPluginAchievementProviderMissingWarning}"/>
                                 <Run Text=" "/>
                                 <Hyperlink NavigateUri="https://playnite.link/addons.html"
                                            RequestNavigate="Hyperlink_RequestNavigate"
-                                           Foreground="{StaticResource AccentBrush}">
+                                           Foreground="{DynamicResource TextBrush}">
                                     <Run Text="{DynamicResource LOCGsPluginAchievementProviderInstallLink}"/>
                                 </Hyperlink>
                             </TextBlock>
@@ -507,7 +524,7 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{DynamicResource LOCGsPluginLibrarySyncLabel}"
                                        FontSize="11"
-                                       Foreground="{DynamicResource TextBrushDarker}"
+                                       Foreground="{DynamicResource TextBrush}"
                                        Margin="0,0,6,0"
                                        VerticalAlignment="Center"/>
                             <TextBlock x:Name="LastSyncStatusTextBlock"
@@ -529,7 +546,7 @@
                                        Text="&#9888;"/>
                             <TextBlock x:Name="PendingScrobblesTextBlock"
                                        Style="{StaticResource StatusTextStyle}"
-                                       Foreground="{StaticResource WarningBrush}"/>
+                                       Foreground="{DynamicResource TextBrush}"/>
                         </StackPanel>
                     </Border>
 
@@ -546,7 +563,7 @@
                                        Text="&#9888;"/>
                             <TextBlock x:Name="DroppedScrobblesTextBlock"
                                        Style="{StaticResource StatusTextStyle}"
-                                       Foreground="{StaticResource DangerBrush}"/>
+                                       Foreground="{DynamicResource TextBrush}"/>
                         </StackPanel>
                     </Border>
 
@@ -556,12 +573,12 @@
                                    FontWeight="SemiBold"
                                    Margin="0,0,0,4"
                                    Text="{DynamicResource LOCGsPluginImportTitle}"/>
-                        <TextBlock Foreground="{DynamicResource TextBrushDarker}"
+                        <TextBlock Foreground="{DynamicResource TextBrush}"
                                    FontSize="11"
                                    TextWrapping="Wrap"
                                    Margin="0,0,0,8"
                                    Text="{DynamicResource LOCGsPluginImportHint}"/>
-                        <TextBlock Foreground="{DynamicResource TextBrushDarker}"
+                        <TextBlock Foreground="{DynamicResource TextBrush}"
                                    FontSize="11"
                                    TextWrapping="Wrap"
                                    Margin="0,0,0,8"
@@ -570,7 +587,8 @@
                                        Converter={StaticResource BooleanToVisibilityConverter}}"/>
                         <WrapPanel>
                             <Button x:Name="ImportGameActivityButton"
-                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    MinWidth="160"
                                     Content="{DynamicResource LOCGsPluginImportButton}"
                                     Margin="0,0,8,8"
                                     Click="ImportGameActivity_Click"/>
@@ -585,6 +603,21 @@
                                    TextWrapping="Wrap"
                                    Text="{Binding Settings.ImportStatusMessage}"
                                    Visibility="{Binding Settings.ImportStatusMessage, Converter={StaticResource StringToVisibilityConverter}, FallbackValue=Collapsed}"/>
+                        <!-- A text box, so the list can be selected and copied -->
+                        <Expander Margin="0,8,0,0"
+                                  Foreground="{DynamicResource TextBrush}"
+                                  Header="{DynamicResource LOCGsPluginImportSkippedList}"
+                                  Visibility="{Binding Settings.ImportSkippedGames, Converter={StaticResource StringToVisibilityConverter}, FallbackValue=Collapsed}">
+                            <TextBox Style="{StaticResource DarkTextBoxStyle}"
+                                     AutomationProperties.Name="{DynamicResource LOCGsPluginImportSkippedList}"
+                                     IsReadOnly="True"
+                                     MaxHeight="220"
+                                     Margin="0,6,0,0"
+                                     TextWrapping="Wrap"
+                                     VerticalContentAlignment="Top"
+                                     VerticalScrollBarVisibility="Auto"
+                                     Text="{Binding Settings.ImportSkippedGames, Mode=OneWay}"/>
+                        </Expander>
                     </StackPanel>
 
                 </StackPanel>
@@ -645,7 +678,7 @@
                                    Margin="0,0,8,0"
                                    Text="&#9888;"/>
                         <TextBlock Style="{StaticResource StatusTextStyle}"
-                                   Foreground="{StaticResource WarningBrush}"
+                                   Foreground="{DynamicResource TextBrush}"
                                    FontStyle="Italic"
                                    TextWrapping="Wrap"
                                    Text="{DynamicResource LOCGsPluginScrobblingDisabledWarning}"/>
@@ -661,7 +694,7 @@
                                     Header="{DynamicResource LOCGsPluginDangerZoneSectionTitle}">
                 <StackPanel>
 
-                    <TextBlock Foreground="{StaticResource WarningBrush}"
+                    <TextBlock Foreground="{DynamicResource TextBrush}"
                                FontSize="11"
                                TextWrapping="Wrap"
                                Margin="0,0,0,12"
@@ -684,7 +717,7 @@
                             ToolTip="{DynamicResource LOCGsPluginOptBackInTooltip}"/>
 
                     <!-- Deletion status message, hidden while there is nothing to say -->
-                    <TextBlock Foreground="{StaticResource WarningBrush}"
+                    <TextBlock Foreground="{DynamicResource TextBrush}"
                                FontSize="12"
                                TextWrapping="Wrap"
                                Text="{Binding Settings.DeleteStatusMessage}"

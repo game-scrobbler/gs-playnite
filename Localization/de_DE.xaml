@@ -113,7 +113,10 @@ Möchten Sie es erneut versuchen?</sys:String>
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Bereits früher importiert: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">Ausgelassen, weil Zeitpunkt oder Dauer nicht stimmen können: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Von Hand eingetragene Sitzungen werden nicht angezeigt: {0}.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Übersprungen, weil das Spiel nicht mehr in Playnite ist oder seine Bibliothek nicht unterstützt wird: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">Sitzungen übersprungen, weil die Bibliothek des Spiels nicht unterstützt wird, zum Beispiel bei emulierten oder selbst hinzugefügten Spielen: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">Sitzungen übersprungen, weil das Spiel nicht mehr in Playnite ist: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">Übersprungene Spiele (Anzahl der Sitzungen)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">Spiel ohne Namen</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Dateien, die nicht gelesen werden konnten: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">GameScrobbler ist nicht erreichbar. Überprüfe deine Internetverbindung und versuche es erneut.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Alle aus GameActivity importierten Sitzungen entfernen? Von Game Scrobbler aufgezeichnete Sitzungen bleiben erhalten. Du kannst sie später erneut importieren.</sys:String>

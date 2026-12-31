@@ -113,7 +113,10 @@
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">पहले से आयातित: {0}।</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">छोड़े गए, क्योंकि समय या अवधि सही नहीं हो सकती: {0}।</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">हाथ से दर्ज किए गए सत्र नहीं दिखाए जाते: {0}।</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">छोड़े गए, क्योंकि गेम अब Playnite में नहीं है या उसकी लाइब्रेरी समर्थित नहीं है: {0}।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">छोड़े गए सत्र, क्योंकि गेम की लाइब्रेरी समर्थित नहीं है, जैसे एमुलेटेड गेम या आपके खुद जोड़े गए गेम: {0}।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">छोड़े गए सत्र, क्योंकि गेम अब Playnite में नहीं है: {0}।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">छोड़े गए गेम (सत्रों की संख्या)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">बिना नाम का गेम</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">जो फ़ाइलें पढ़ी नहीं जा सकीं: {0}।</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">GameScrobbler तक पहुँचा नहीं जा सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">GameActivity से आयात किए गए सभी सत्र हटाएँ? Game Scrobbler के रिकॉर्ड किए गए सत्र बने रहेंगे। आप बाद में फिर से आयात कर सकते हैं।</sys:String>

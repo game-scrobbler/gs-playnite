@@ -72,9 +72,10 @@ namespace GsPlugin.Services {
         /// <param name="shouldStop">Asked before each request. Pausing tracking stops it as well.</param>
         public async Task<GameActivityImportResult> ImportAsync(
             IEnumerable<Game> games, Action<int, int> onProgress = null, Func<bool> shouldStop = null) {
-            var library = IndexLibrary(games);
+            var names = new Dictionary<Guid, string>();
+            var library = IndexLibrary(games, names);
             var result = new GameActivityImportResult();
-            var sessions = await Task.Run(() => ReadSessions(library, result));
+            var sessions = await Task.Run(() => ReadSessions(library, names, result));
             result.Total = sessions.Count;
 
             var token = GsDataManager.DataOrNull?.InstallToken;
@@ -137,11 +138,13 @@ namespace GsPlugin.Services {
 
         /// <summary>
         /// Playnite's game id to the store ids the server matches on. Games from a library
-        /// GameScrobbler does not track are left out.
+        /// GameScrobbler does not track are left out. <paramref name="names"/> gets every game.
         /// </summary>
-        private static Dictionary<Guid, SessionImportItem> IndexLibrary(IEnumerable<Game> games) {
+        private static Dictionary<Guid, SessionImportItem> IndexLibrary(
+            IEnumerable<Game> games, Dictionary<Guid, string> names) {
             var library = new Dictionary<Guid, SessionImportItem>();
             foreach (var game in games ?? Enumerable.Empty<Game>()) {
+                names[game.Id] = game.Name;
                 if (!GsAllowedPlugins.IsAllowed(game) || string.IsNullOrEmpty(game.GameId)) {
                     continue;
                 }
@@ -157,7 +160,8 @@ namespace GsPlugin.Services {
         }
 
         private List<SessionImportItem> ReadSessions(
-            Dictionary<Guid, SessionImportItem> library, GameActivityImportResult result) {
+            Dictionary<Guid, SessionImportItem> library, Dictionary<Guid, string> names,
+            GameActivityImportResult result) {
             var sessions = new List<SessionImportItem>();
             if (!HasData) {
                 return sessions;
@@ -169,10 +173,18 @@ namespace GsPlugin.Services {
                 }
 
                 try {
-                    var recorded = ReadFile(file, out var malformed);
+                    var recorded = ReadFile(file, out var malformed, out var recordedName);
                     result.Malformed += malformed;
                     if (!library.TryGetValue(gameId, out var game)) {
-                        result.SkippedSessions += recorded.Count;
+                        if (recorded.Count > 0) {
+                            bool inPlaynite = names.TryGetValue(gameId, out var name);
+                            result.SkippedGames.Add(new SkippedImportGame {
+                                Name = inPlaynite ? name : recordedName,
+                                Sessions = recorded.Count,
+                                InPlaynite = inPlaynite
+                            });
+                        }
+
                         continue;
                     }
 
@@ -202,8 +214,10 @@ namespace GsPlugin.Services {
             return sessions;
         }
 
-        private static List<(DateTime start, long seconds)> ReadFile(string filePath, out int malformed) {
+        private static List<(DateTime start, long seconds)> ReadFile(
+            string filePath, out int malformed, out string name) {
             malformed = 0;
+            name = null;
 
             // Parse(string) only: the byte overloads are missing from older System.Text.Json
             // builds another extension may have loaded (see GsSuccessStoryHelper).
@@ -216,6 +230,11 @@ namespace GsPlugin.Services {
 
             var sessions = new List<(DateTime start, long seconds)>();
             using (var doc = JsonDocument.Parse(json)) {
+                if (doc.RootElement.TryGetProperty("Name", out var recordedName)
+                    && recordedName.ValueKind == JsonValueKind.String) {
+                    name = recordedName.GetString();
+                }
+
                 if (!doc.RootElement.TryGetProperty("Items", out var items)
                     || items.ValueKind != JsonValueKind.Array) {
                     return sessions;
@@ -268,8 +287,8 @@ namespace GsPlugin.Services {
         /// <summary>Of Total, typed in by the user.</summary>
         public int HandEntered { get; set; }
 
-        /// <summary>Sessions of games that left Playnite or come from a library that is not tracked.</summary>
-        public int SkippedSessions { get; set; }
+        /// <summary>Games that left Playnite or come from a library that is not tracked.</summary>
+        public List<SkippedImportGame> SkippedGames { get; } = new List<SkippedImportGame>();
 
         /// <summary>Of Sent, already there from an earlier import.</summary>
         public int AlreadyImported { get; set; }
@@ -286,5 +305,16 @@ namespace GsPlugin.Services {
         public bool RateLimited { get; set; }
 
         public bool Complete => Sent == Total;
+    }
+
+    /// <summary>A game whose sessions an import did not send.</summary>
+    internal sealed class SkippedImportGame {
+        /// <summary>Null when neither Playnite nor GameActivity knows it.</summary>
+        public string Name { get; set; }
+
+        public int Sessions { get; set; }
+
+        /// <summary>True: its library is not tracked. False: the game is no longer in Playnite.</summary>
+        public bool InPlaynite { get; set; }
     }
 }
