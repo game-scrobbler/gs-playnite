@@ -1,6 +1,16 @@
 AddonId: 32975fed-6915-4dd3-a230-030cdc5265ae
 
 Packages:
+  - Version: 3.0.2
+    RequiredApiVersion: 6.12.0
+    ReleaseDate: 2026-12-31
+    PackageUrl: https://github.com/game-scrobbler/gs-playnite/releases/download/GsPlugin-v3.0.2/GsPlugin-v3.0.2.pext
+    Changelog:
+      - "Import your past play history from the GameActivity add-on with one click in settings, and remove it again if you change your mind."
+      - "Your pending play sessions are no longer lost when your PC is offline or your connection drops, they\u0027ll send once you\u0027re back online."
+      - "A game that temporarily fails to sync no longer holds up your other games, they keep updating normally."
+      - "Import results now show the right word for \"1 session\" vs \"5 sessions\" in every supported language."
+      - "The GameActivity import screen is now available in Spanish, Italian, Dutch, Polish and Turkish."
   - Version: 3.0.1
     RequiredApiVersion: 6.12.0
     ReleaseDate: 2026-12-30
