@@ -148,8 +148,8 @@ Link your GameScrobbler account to connect data from other platforms (Steam, Xbo
 ### Reliable synchronization
 
 - Large libraries sync without problems, and later syncs send only what changed.
-- If your connection drops or Playnite closes, the plugin finishes the sync later.
-- Play sessions are saved on your computer first and sent when you are online again.
+- If your connection drops or Playnite closes, a later sync completes your library.
+- Play sessions that cannot be sent are saved on your computer, and the plugin tries again.
 
 ---
 

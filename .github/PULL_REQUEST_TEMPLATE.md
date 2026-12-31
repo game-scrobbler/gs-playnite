@@ -26,7 +26,7 @@ Written by: <!-- a human, or the agent's tool and model (for example: Claude Cod
 - [ ] If PowerShell scripts or hooks changed: their Pester suites pass
 - [ ] If `scripts/*.mjs` changed: `node --test` passes for their suites
 - [ ] If a localized string was added: the key exists in every `Localization/*.xaml` file
-- [ ] README.md and the team guide (see CLAUDE.md) updated where documented behavior changed
+- [ ] README.md, CLAUDE.md and AGENTS.md updated where documented behavior changed (team members: also the team guide)
 
 ## Testing
 

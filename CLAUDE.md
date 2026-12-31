@@ -30,7 +30,7 @@ If you cannot open them, you are an outside contributor: this file, AGENTS.md an
 - All tests, after a build: `dotnet test GsPlugin.Tests/GsPlugin.Tests.csproj --configuration Release --no-build`
 - One test: add `--filter "FullyQualifiedName~ClassName.MethodName"`
 - Format: `powershell -ExecutionPolicy Bypass -File scripts/format-code.ps1` (not `dotnet format` directly)
-- Git hooks, once per clone: `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`
+- Git hooks, once per clone, from the main worktree: `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`
 
 ## Constraints
 
