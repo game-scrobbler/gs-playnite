@@ -32,6 +32,12 @@ If you cannot open them, you are an outside contributor: this file, AGENTS.md an
 - Format: `powershell -ExecutionPolicy Bypass -File scripts/format-code.ps1` (not `dotnet format` directly)
 - Git hooks, once per clone: `powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1`
 
+## Constraints
+
+- Playnite ignores a plugin's binding redirects. The `AssemblyResolve` handler in `GsPlugin.cs` resolves only the DLLs the plugin ships. Do not broaden it: all extensions share one AppDomain.
+- The web dashboard uses the plugin's own WebView2 profile folder. Never fall back to the shared default profile.
+- Use a short checkout path. The build fails when a path is longer than 260 characters.
+
 ## Layout
 
 - `Api/`: HTTP client and DTOs
