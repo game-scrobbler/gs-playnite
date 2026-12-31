@@ -1194,6 +1194,7 @@ history_import_rate_limited = भेजे गए सत्र: { $total } म�
 history_import_already = पहले से आयातित: { $count }।
 history_import_rejected = छोड़े गए, क्योंकि समय या अवधि सही नहीं हो सकती: { $count }।
 history_import_skipped = छोड़े गए, क्योंकि गेम अब Playnite में नहीं है या उसकी लाइब्रेरी समर्थित नहीं है: { $count }।
+history_import_hand_entered = हाथ से दर्ज किए गए सत्र नहीं दिखाए जाते: { $count }।
 history_import_no_token = GameScrobbler तक पहुँचा नहीं जा सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।
 history_import_remove_confirm_body = Playnite के खेल इतिहास से आयात किए गए सभी सत्र हटाएँ? Game Scrobbler के रिकॉर्ड किए गए सत्र बने रहेंगे। आप बाद में फिर से आयात कर सकते हैं।
 history_import_removing = हटाया जा रहा है...

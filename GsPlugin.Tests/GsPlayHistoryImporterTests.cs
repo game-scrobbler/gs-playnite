@@ -63,6 +63,27 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public async Task TypedInSessions_AreMarked_AndTheUserIsTold() {
+            using (TempPluginDir.CreateWithDataManager("token")) {
+                var fromStore = new GameSession("steam-g1", "Crow.Steam", "store") { Date = _start, Length = 30 };
+                var game = Game("g1");
+                game.SessionIds = new HashSet<string> { fromStore.Id };
+                _games.Add(game);
+                _sessions.Add(new GameSession("g1", "Crow.Steam", "recorded") { Date = _start.AddMilliseconds(417), Length = 60 });
+                _sessions.Add(new GameSession("g1", "Crow.Steam", "typed") { Date = _start, Length = 60 });
+                _sessions.Add(fromStore);
+                _api.OnImport = _ => Task.FromResult(new SessionImportRes { success = true });
+
+                var importer = Importer();
+                var result = await importer.SendAsync(await importer.ReadAsync());
+
+                Assert.Equal([false, true, false], Assert.Single(_api.Imports).sessions.Select(s => s.hand_entered));
+                Assert.Equal(1, result.HandEntered);
+                Assert.Contains(LocId.history_import_hand_entered, GsPluginSettingsViewModel.DescribeImport(result));
+            }
+        }
+
+        [Fact]
         public async Task StoppedImport_GoesOnWhereItStopped() {
             using (TempPluginDir.CreateWithDataManager("token")) {
                 AddSessions(GsPlayHistoryImporter.MaxSessionsPerRequest + 5);

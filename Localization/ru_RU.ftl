@@ -1194,6 +1194,7 @@ history_import_rate_limited = Отправлено сеансов: { $sent } и�
 history_import_already = Уже импортированы ранее: { $count }.
 history_import_rejected = Пропущены, потому что время или длительность не могут быть верными: { $count }.
 history_import_skipped = Пропущено, так как игры больше нет в Playnite или её библиотека не поддерживается: { $count }.
+history_import_hand_entered = Сеансы, введённые вручную, не показываются: { $count }.
 history_import_no_token = Не удалось связаться с GameScrobbler. Проверьте подключение к интернету и попробуйте снова.
 history_import_remove_confirm_body = Удалить все сеансы, импортированные из истории игр Playnite? Сеансы, записанные Game Scrobbler, останутся. Позже их можно импортировать снова.
 history_import_removing = Удаление...

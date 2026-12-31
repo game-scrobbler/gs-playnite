@@ -65,6 +65,7 @@ namespace GsPlugin.Services {
             var result = new PlayHistoryImportResult {
                 Total = history.Sessions.Count,
                 Skipped = history.Skipped,
+                HandEntered = history.HandEntered,
                 Sent = history.Sessions.Count - sessions.Count,
                 Rejected = _acceptedRejected,
                 AlreadyImported = _acceptedKnown
@@ -155,12 +156,22 @@ namespace GsPlugin.Services {
                     external_game_id = game.LibraryGameId,
                     source_name = string.IsNullOrEmpty(game.SourceId) ? null : _sourceName(game.SourceId),
                     started_at = date.UtcDateTime.ToString("o", CultureInfo.InvariantCulture),
-                    duration_sec = session.Length
+                    duration_sec = session.Length,
+                    hand_entered = IsHandEntered(session, game, date)
                 });
             }
 
             return history;
         }
+
+        /// <summary>
+        /// Playnite lets the user type a session in and does not say so. A form gives whole seconds,
+        /// while a recorded start is the clock's value with its fraction. GameScrobbler shows recorded
+        /// play only, so the server keeps these apart. A session that names the game with the
+        /// library's own ID came from the store, which can round to seconds.
+        /// </summary>
+        internal static bool IsHandEntered(GameSession session, Game game, DateTimeOffset start) =>
+            session.GameId == game.Id && start.Ticks % TimeSpan.TicksPerSecond == 0;
     }
 
     /// <summary>What an import sends.</summary>
@@ -171,6 +182,9 @@ namespace GsPlugin.Services {
 
         /// <summary>Sessions of games that left Playnite or come from a library that is not tracked.</summary>
         public int Skipped { get; set; }
+
+        /// <summary>Of Sessions, typed in by the user.</summary>
+        public int HandEntered => Sessions.Count(s => s.hand_entered);
     }
 
     /// <summary>What an import did, for the message in settings.</summary>
@@ -181,6 +195,9 @@ namespace GsPlugin.Services {
         public int Sent { get; set; }
 
         public int Skipped { get; init; }
+
+        /// <summary>Of Total, typed in by the user.</summary>
+        public int HandEntered { get; init; }
 
         /// <summary>Of Sent, already there from an earlier import.</summary>
         public int AlreadyImported { get; set; }
