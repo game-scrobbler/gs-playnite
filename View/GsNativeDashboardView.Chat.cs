@@ -316,7 +316,7 @@ namespace GsPlugin.View {
 
             var request = _chatRequest = new CancellationTokenSource();
             var answer = new ChatMessage(false, "…");
-            _chat.Add(new ChatMessage(true, text) { Question = question });
+            _chat.Add(new ChatMessage(true, text) { Question = question.Length > 0 || file == null ? question : Loc.hub_chat_file_import() });
             _chat.Add(answer);
 
             // A question that is sent again can be in the box too.
