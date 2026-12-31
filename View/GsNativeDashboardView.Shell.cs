@@ -244,7 +244,7 @@ namespace GsPlugin.View {
         private async Task RefreshAdultImagesAsync() {
             var isKnown = GsAdultImages.IsKnown;
             var refresh = GsAdultImages.RefreshAsync(_hub, CancellationToken.None);
-            var wait = Task.WhenAny(refresh, Task.Delay(isKnown ? TimeSpan.Zero : _adultImagesWait));
+            var wait = Task.WhenAny(refresh, Task.Delay(isKnown ? TimeSpan.Zero : _adultImagesWait, CancellationToken.None));
             _adultImages = isKnown ? Task.CompletedTask : wait;
             var hasChanged = await refresh;
             var isInTime = !isKnown && await wait == refresh;
