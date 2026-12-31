@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
+using GsPlugin.Models;
 
 namespace GsPlugin.View {
     /// <summary>The user's achievements: by game, by rarity, by month, the rarest or all of them.</summary>
@@ -38,7 +39,10 @@ namespace GsPlugin.View {
 
             // Not one on the whole account, so there is nothing to search or sort either.
             if (source.Length == 0 && body.Num("summary.totalUnlocked") is null or 0 && body.Num("summary.totalGamesWithAchievements") is null or 0) {
-                return new HubContent { HidesSearch = true, Blocks = { new HubStart("\uE734", Loc.hub_achievements_start(), Loc.hub_achievements_start_hint(), []) } };
+                var hint = GsDataManager.DataOrNull?.SyncAchievements == false
+                    ? Loc.hub_achievements_start_off(Loc.sync_achievements_label())
+                    : Loc.hub_achievements_start_hint();
+                return new HubContent { HidesSearch = true, Blocks = { new HubStart("\uE734", Loc.hub_achievements_start(), hint, []) } };
             }
 
             var hidesSearch = view is not ("list" or "by_game");

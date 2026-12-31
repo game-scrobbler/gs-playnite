@@ -98,6 +98,29 @@
     <sys:String x:Key="LOCGsPluginPendingScrobblesFormat">{0} скробл(ов) в очереди — повтор будет автоматическим</sys:String>
     <sys:String x:Key="LOCGsPluginDroppedScrobblesFormat">{0} скробл(ов) потеряно из-за ошибок сервера</sys:String>
 
+    <!-- ── GameActivity Import ── -->
+    <sys:String x:Key="LOCGsPluginImportTitle">История игр из GameActivity</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">Добавляет сеансы, которые дополнение GameActivity записало на этом компьютере. Уже имеющиеся сеансы не добавляются повторно.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNotFound">Данные GameActivity на этом компьютере не найдены.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportButton">Импортировать сеансы</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveButton">Удалить импортированные сеансы</sys:String>
+    <sys:String x:Key="LOCGsPluginImportInProgress">Импорт...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportProgressFormat">Отправлено сеансов: {0} из {1}...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportDoneFormat">Отправлено сеансов: {0}. Те, которых у вас ещё не было, скоро появятся на панели.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNothing">Нет сеансов для импорта.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportStoppedFormat">Импорт остановился. Отправлено сеансов: {0} из {1}. Запустите импорт ещё раз, чтобы отправить остальные. Повторно ничего не добавляется.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Отправлено сеансов: {0} из {1}. Это предел на данный момент. Запустите импорт ещё раз через час, чтобы отправить остальные.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Уже импортированы ранее: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">Пропущены, потому что время или длительность не могут быть верными: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Сеансы, введённые вручную, не показываются: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Пропущено, так как игры больше нет в Playnite или её библиотека не поддерживается: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Файлы, которые не удалось прочитать: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNoToken">Не удалось связаться с GameScrobbler. Проверьте подключение к интернету и попробуйте снова.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Удалить все сеансы, импортированные из GameActivity? Сеансы, записанные Game Scrobbler, останутся. Позже их можно импортировать снова.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoving">Удаление...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemovedFormat">Удалено импортированных сеансов: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveFailed">Не удалось удалить импортированные сеансы. Попробуйте позже.</sys:String>
+
     <!-- ── Sync Status ── -->
     <sys:String x:Key="LOCGsPluginNeverSynced">Не синхронизировалось</sys:String>
     <sys:String x:Key="LOCGsPluginLastSyncedFormat">Синхронизация: {0} игр · {1}</sys:String>
@@ -443,7 +466,7 @@
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Группировать</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Жанры</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Библиотеки</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Игровые платформы</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Где вышли</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Эти группы составлены из игр, в которые вы играли. «Жанры» и «Библиотеки» показывают и те игры, в которые вы ещё не играли.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Игры по времени в игре</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Бэклог</sys:String>
@@ -1166,4 +1189,11 @@
     <sys:String x:Key="LOCGsPluginThemeDark">Тёмная</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Светлая</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Системная</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">Одну из ваших игр не удалось распознать, поэтому здесь её нет.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">Не удалось распознать игр: {0}. Поэтому здесь их нет.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Не удалось сохранить: объект не найден. Возможно, его уже удалили. Выберите «Обновить», чтобы увидеть текущее состояние.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">Не удалось добавить игру в этот список. Если список ещё существует, сначала привяжите этот ПК к своей учётной записи.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">Неопознанных игр: не менее {0}. Большинство графиков и таблиц их не учитывают.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Достижения из Playnite не отправляются, потому что в настройках плагина выключен параметр «{0}». Включите его, чтобы видеть их здесь. Подойдёт и подключённый аккаунт, например Steam.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Синхронизация: 1 игра · {0}</sys:String>
 </ResourceDictionary>

@@ -9,12 +9,14 @@ import {
   GH_API_TIMEOUT_MS,
   ghApi,
   ghApiArgs,
+  HELD_RELEASES,
   matchesWorkflowPath,
   requiredWorkflowChecks,
   parseArgs,
   REPOSITORY,
   reviewThreads,
   runGuard,
+  TARGETS,
   WORKFLOW_GATES,
 } from './merge-pr.mjs';
 
@@ -36,7 +38,8 @@ function green() {
       state: 'open',
       auto_merge: null,
       draft: false,
-      head: { sha: head },
+      head: { sha: head, ref: 'fix/something' },
+      labels: [],
       base: { sha: base, ref: 'main', repo: { full_name: REPOSITORY } },
       mergeable: true,
       mergeable_state: 'clean',
@@ -111,7 +114,7 @@ function fixture(
       writes.push({ endpoint, ...options });
       return response;
     }
-    const landed = /\/compare\/([0-9a-f]{40})\.\.\.main$/.exec(endpoint);
+    const landed = /\/compare\/([0-9a-f]{40})\.\.\.(?:main|playnite11)$/.exec(endpoint);
     if (landed) {
       const final = states[Math.min(index, states.length - 1)];
       if (final.onMain instanceof Error) throw final.onMain;
@@ -139,8 +142,11 @@ function fixture(
       return [states[Math.min(index, states.length - 1)].pull];
     }
     const state = states[Math.min(index, states.length - 1)];
-    if (endpoint.endsWith('/branches/main'))
-      return [{ name: 'main', commit: { sha: state.pull.base.sha } }];
+    // Only the PR's own target answers, so reading another branch fails.
+    if (endpoint.endsWith('/branches/' + state.pull.base.ref))
+      return [
+        { name: state.pull.base.ref, commit: { sha: state.pull.base.sha } },
+      ];
     if (endpoint.includes('/compare/')) {
       const comparison = {
         status: 'ahead',
@@ -250,6 +256,121 @@ test('default mode only checks; --merge is explicit and unknown overrides fail',
     ['--pr', '273', '--expected-head', head, '--require-cross-model'],
   ])
     assert.throws(() => parseArgs(args));
+});
+
+function greenPlaynite11() {
+  const state = green();
+  state.pull.base.ref = 'playnite11';
+  state.checks = [check('build')];
+  return state;
+}
+
+test('a playnite11 PR needs its own checks and merges into playnite11', async () => {
+  const { api, writes } = fixture([greenPlaynite11()]);
+  const read = [];
+  const result = await runGuard({
+    api: (endpoint, options) => {
+      read.push(endpoint);
+      return api(endpoint, options);
+    },
+    number: '273',
+    expectedHead: head,
+    merge: true,
+  });
+  assert.equal(result.merged, true);
+  assert.equal(result.target, 'playnite11');
+  assert.deepEqual(result.required, ['build']);
+  assert.equal(writes.length, 1);
+  assert.ok(read.some(row => row.endsWith('...playnite11')));
+  assert.ok(!read.some(row => /\bmain$/.test(row)));
+
+  for (const checks of [[], [check('build', { conclusion: 'failure' })]]) {
+    const state = { ...greenPlaynite11(), checks };
+    assert.throws(() => assertReady(state, head), /not successful: build/);
+  }
+});
+
+test('a release from playnite11 is on hold, and one from main is not', async () => {
+  assert.deepEqual([...HELD_RELEASES], ['playnite11']);
+  const release = 'release-please--branches--x--components--GsPlugin';
+  for (const mutate of [
+    pull => (pull.head.ref = release),
+    pull => (pull.labels = [{ name: 'autorelease: pending' }]),
+    // Without this evidence it could be a release.
+    pull => delete pull.head.ref,
+    pull => delete pull.labels,
+  ]) {
+    const held = greenPlaynite11();
+    mutate(held.pull);
+    const { api, writes } = fixture([held]);
+    await assert.rejects(
+      runGuard({ api, number: '273', expectedHead: head, merge: true }),
+      /Releases from playnite11 are on hold/
+    );
+    assert.equal(writes.length, 0);
+
+    const state = green();
+    mutate(state.pull);
+    assert.equal(assertReady(state, head).target, 'main');
+  }
+  const other = greenPlaynite11();
+  other.pull.labels = [{ name: 'bug' }];
+  assert.equal(assertReady(other, head).target, 'playnite11');
+});
+
+test('the checks of playnite11 are not enough for main', () => {
+  const state = { ...green(), checks: [check('build')] };
+  assert.throws(() => assertReady(state, head), /Analyze \(csharp\)/);
+  assert.equal(TARGETS.get('main'), WORKFLOW_GATES);
+});
+
+test('any other target is refused before a merge request', async () => {
+  for (const ref of ['release/11', 'constructor', undefined]) {
+    const state = green();
+    state.pull.base.ref = ref;
+    assert.throws(() => assertReady(state, head), /PR must target/);
+    const { api, writes } = fixture([state]);
+    await assert.rejects(
+      runGuard({ api, number: '273', expectedHead: head, merge: true }),
+      /PR must target .*:main or :playnite11/
+    );
+    assert.equal(writes.length, 0);
+  }
+});
+
+test('a target that changes during the check never reaches the merge API', async () => {
+  // Both branches at the same commit, so that only the name differs.
+  const all = greenPlaynite11();
+  all.checks = green().checks;
+  for (const states of [
+    [all, green()],
+    [all, all, green()],
+  ]) {
+    const { api, writes } = fixture(states);
+    await assert.rejects(
+      runGuard({ api, number: '273', expectedHead: head, merge: true }),
+      /Base changed|base or state changed/
+    );
+    assert.equal(writes.length, 0);
+  }
+});
+
+test('playnite11 moving after the final preflight refuses the merge', async () => {
+  const { api, writes } = fixture([greenPlaynite11()]);
+  let reads = 0;
+  await assert.rejects(
+    runGuard({
+      api: async (endpoint, options) =>
+        endpoint.endsWith('/branches/playnite11') && ++reads === 3
+          ? [{ name: 'playnite11', commit: { sha: '5'.repeat(40) } }]
+          : api(endpoint, options),
+      number: '273',
+      expectedHead: head,
+      merge: true,
+    }),
+    /playnite11 moved after the final merge preflight/
+  );
+  assert.equal(writes.length, 0);
 });
 
 test('a red CodeQL analysis never reaches the merge API', async () => {

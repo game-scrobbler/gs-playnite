@@ -1,6 +1,29 @@
 AddonId: 32975fed-6915-4dd3-a230-030cdc5265ae
 
 Packages:
+  - Version: 3.0.1
+    RequiredApiVersion: 6.12.0
+    ReleaseDate: 2026-12-30
+    PackageUrl: https://github.com/game-scrobbler/gs-playnite/releases/download/GsPlugin-v3.0.1/GsPlugin-v3.0.1.pext
+    Changelog:
+      - "Your gaming universe map now groups and labels small libraries more clearly, with notes when a game couldn\u0027t be identified."
+      - "Adding games to your own lists is more reliable and won\u0027t incorrectly flag them as \"new\" anymore."
+      - "Chat suggestions now better match the stats actually available for your library, and won\u0027t get overwritten by a slow response."
+      - "Error messages are clearer when a change (like a favorite or list addition) can\u0027t be saved because the game or list is gone."
+      - "Fixed a display glitch in the games-to-show slider on the universe map."
+  - Version: 3.0.0
+    RequiredApiVersion: 6.12.0
+    ReleaseDate: 2026-12-30
+    PackageUrl: https://github.com/game-scrobbler/gs-playnite/releases/download/GsPlugin-v3.0.0/GsPlugin-v3.0.0.pext
+    Changelog:
+      - "New native dashboard for Playnite 10 that matches your theme. It replaces the web view by default."
+      - "Prefer the old one? Switch to the web version anytime in settings."
+      - "Play, install or find your games straight from the dashboard."
+      - "Redesigned Wrapped story and year report."
+      - "New achievements from SuccessStory and Playnite Achievements now sync shortly after they are saved."
+      - "Open your game stats from a game\u0027s menu or Playnite\u0027s search."
+      - "Added Spanish, Italian, Dutch, Polish and Turkish, plus clearer guidance when your PC isn\u0027t linked to your account yet."
+      - "Fixed notification links that did not open."
   - Version: 2.10.0
     RequiredApiVersion: 6.12.0
     ReleaseDate: 2026-12-19

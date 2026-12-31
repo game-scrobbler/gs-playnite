@@ -99,6 +99,29 @@ Vuoi riprovare?</sys:String>
     <sys:String x:Key="LOCGsPluginPendingScrobblesFormat">{0} scrobble in coda, nuovo tentativo automatico</sys:String>
     <sys:String x:Key="LOCGsPluginDroppedScrobblesFormat">{0} scrobble persi per errori del server</sys:String>
 
+    <!-- ── GameActivity Import ── -->
+    <sys:String x:Key="LOCGsPluginImportTitle">Cronologia di gioco da GameActivity</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">Aggiunge le sessioni registrate su questo PC dal componente aggiuntivo GameActivity. Le sessioni che hai già non vengono aggiunte due volte.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNotFound">Nessun dato di GameActivity trovato su questo PC.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportButton">Importa sessioni</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveButton">Rimuovi le sessioni importate</sys:String>
+    <sys:String x:Key="LOCGsPluginImportInProgress">Importazione in corso...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportProgressFormat">Sessioni inviate: {0} su {1}...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportDoneFormat">Sessioni inviate: {0}. Quelle che non avevi ancora appariranno presto nella tua dashboard.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNothing">Non c'erano sessioni da importare.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportStoppedFormat">L'importazione si è fermata. Sessioni inviate: {0} su {1}. Importa di nuovo per inviare le altre. Nulla viene aggiunto due volte.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Sessioni inviate: {0} su {1}. È il limite per ora. Importa di nuovo tra un'ora per inviare le altre.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Già importate in precedenza: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">Escluse, perché l'orario o la durata non possono essere corretti: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Le sessioni inserite a mano non vengono mostrate: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Saltate, perché il gioco non è più in Playnite o la sua libreria non è supportata: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportUnreadableFormat">File che non è stato possibile leggere: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNoToken">Impossibile raggiungere GameScrobbler. Controlla la connessione a Internet e riprova.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Rimuovere tutte le sessioni importate da GameActivity? Le sessioni registrate da Game Scrobbler restano. Puoi importarle di nuovo in seguito.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoving">Rimozione in corso...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemovedFormat">Sessioni importate rimosse: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveFailed">Non è stato possibile rimuovere le sessioni importate. Riprova più tardi.</sys:String>
+
     <!-- ── Sync Status ── -->
     <sys:String x:Key="LOCGsPluginNeverSynced">Mai sincronizzato</sys:String>
     <sys:String x:Key="LOCGsPluginLastSyncedFormat">Ultima sincronizzazione: {0} giochi · {1}</sys:String>
@@ -444,7 +467,7 @@ Vuoi passare a un altro account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Raggruppa per</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Generi</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Librerie</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Piattaforme di gioco</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Uscito su</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Questi gruppi sono formati dai giochi a cui hai giocato. Generi e Librerie mostrano anche i giochi a cui non hai ancora giocato.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Giochi per tempo di gioco</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Arretrati</sys:String>
@@ -1167,4 +1190,11 @@ Vuoi passare a un altro account?</sys:String>
     <sys:String x:Key="LOCGsPluginThemeDark">Scuro</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Chiaro</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Sistema</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">Non è stato possibile identificare uno dei tuoi giochi, quindi non è mostrato qui.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">Non è stato possibile identificare {0} dei tuoi giochi, quindi non sono mostrati qui.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Impossibile salvare: l'elemento non è stato trovato. Forse nel frattempo è stato rimosso. Seleziona Aggiorna per vedere lo stato attuale.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">Impossibile aggiungere il gioco a questa lista. Se la lista esiste ancora, collega prima questo PC al tuo account.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">Giochi non identificati: almeno {0}. La maggior parte dei grafici e delle tabelle non li include.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Gli obiettivi di Playnite non vengono inviati perché "{0}" è disattivato nelle impostazioni del plugin. Attivalo per vederli qui. Funziona anche un account collegato, come Steam.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Ultima sincronizzazione: 1 gioco · {0}</sys:String>
 </ResourceDictionary>

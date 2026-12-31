@@ -99,6 +99,29 @@ Wil je het opnieuw proberen?</sys:String>
     <sys:String x:Key="LOCGsPluginPendingScrobblesFormat">{0} scrobbles in de wachtrij, wordt automatisch opnieuw geprobeerd</sys:String>
     <sys:String x:Key="LOCGsPluginDroppedScrobblesFormat">{0} scrobbles verloren door serverfouten</sys:String>
 
+    <!-- ── GameActivity Import ── -->
+    <sys:String x:Key="LOCGsPluginImportTitle">Speelgeschiedenis uit GameActivity</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">Voegt de sessies toe die de add-on GameActivity op deze pc heeft opgenomen. Sessies die je al hebt, worden niet dubbel toegevoegd.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNotFound">Er zijn geen GameActivity-gegevens gevonden op deze pc.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportButton">Sessies importeren</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveButton">Geïmporteerde sessies verwijderen</sys:String>
+    <sys:String x:Key="LOCGsPluginImportInProgress">Importeren...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportProgressFormat">Verzonden sessies: {0} van {1}...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportDoneFormat">Verzonden sessies: {0}. De sessies die je nog niet had, verschijnen binnenkort op je dashboard.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNothing">Er waren geen sessies om te importeren.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportStoppedFormat">Het importeren is gestopt. Verzonden sessies: {0} van {1}. Importeer opnieuw om de rest te verzenden. Niets wordt dubbel toegevoegd.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">Verzonden sessies: {0} van {1}. Dat is voorlopig de limiet. Importeer over een uur opnieuw om de rest te verzenden.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Al eerder geïmporteerd: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">Weggelaten, omdat de tijd of duur niet kan kloppen: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Handmatig ingevoerde sessies worden niet getoond: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Overgeslagen, omdat de game niet meer in Playnite staat of de bibliotheek niet wordt ondersteund: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Bestanden die niet konden worden gelezen: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNoToken">GameScrobbler is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Alle sessies verwijderen die je uit GameActivity hebt geïmporteerd? Sessies die Game Scrobbler heeft opgenomen, blijven staan. Je kunt later opnieuw importeren.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoving">Verwijderen...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemovedFormat">Verwijderde geïmporteerde sessies: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveFailed">De geïmporteerde sessies konden niet worden verwijderd. Probeer het later opnieuw.</sys:String>
+
     <!-- ── Sync Status ── -->
     <sys:String x:Key="LOCGsPluginNeverSynced">Nooit gesynchroniseerd</sys:String>
     <sys:String x:Key="LOCGsPluginLastSyncedFormat">Laatst gesynchroniseerd: {0} games · {1}</sys:String>
@@ -444,7 +467,7 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Groeperen op</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Genres</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Bibliotheken</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Gameplatforms</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Uitgebracht voor</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Deze groepen bestaan uit de games die je hebt gespeeld. Genres en Bibliotheken tonen ook de games die je nog niet hebt gespeeld.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Games naar speeltijd</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Backlog</sys:String>
@@ -1167,4 +1190,11 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginThemeDark">Donker</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Licht</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Systeem</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">Een van je games kon niet worden herkend en wordt hier daarom niet getoond.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">{0} van je games konden niet worden herkend en worden hier daarom niet getoond.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Dit kon niet worden opgeslagen, omdat het niet is gevonden. Misschien is het ondertussen verwijderd. Kies Vernieuwen om de huidige stand te zien.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">De game kon niet aan deze lijst worden toegevoegd. Als de lijst nog bestaat, koppel deze pc dan eerst aan je account.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">Niet-herkende games: minstens {0}. In de meeste grafieken en tabellen ontbreken ze.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Prestaties uit Playnite worden niet verstuurd, omdat "{0}" uitstaat in de instellingen van de plug-in. Zet het aan om ze hier te zien. Een gekoppeld account, zoals Steam, werkt ook.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Laatst gesynchroniseerd: 1 game · {0}</sys:String>
 </ResourceDictionary>

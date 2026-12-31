@@ -216,7 +216,7 @@
                     <Border CornerRadius="3" Background="{DynamicResource GlyphBrush}" Opacity="0.12"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{Binding Filled, Mode=OneTime}" MinWidth="6"/>
+                            <ColumnDefinition Width="{Binding Filled, Mode=OneTime}" MinWidth="{Binding MinFilled, Mode=OneTime}"/>
                             <ColumnDefinition Width="{Binding Rest, Mode=OneTime}"/>
                         </Grid.ColumnDefinitions>
                         <Border CornerRadius="3" Background="{DynamicResource GlyphBrush}"/>

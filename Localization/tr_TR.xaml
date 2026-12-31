@@ -99,6 +99,29 @@ Yeniden denemek ister misin?</sys:String>
     <sys:String x:Key="LOCGsPluginPendingScrobblesFormat">Kuyrukta {0} scrobble var, otomatik olarak yeniden denenecek</sys:String>
     <sys:String x:Key="LOCGsPluginDroppedScrobblesFormat">Sunucu hataları nedeniyle {0} scrobble kayboldu</sys:String>
 
+    <!-- ── GameActivity Import ── -->
+    <sys:String x:Key="LOCGsPluginImportTitle">GameActivity oyun geçmişi</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHint">GameActivity eklentisinin bu bilgisayarda kaydettiği oturumları ekler. Zaten sahip olduğun oturumlar iki kez eklenmez.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNotFound">Bu bilgisayarda GameActivity verisi bulunamadı.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportButton">Oturumları içe aktar</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveButton">İçe aktarılan oturumları kaldır</sys:String>
+    <sys:String x:Key="LOCGsPluginImportInProgress">İçe aktarılıyor...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportProgressFormat">{0}/{1} oturum gönderildi...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportDoneFormat">{0} oturum gönderildi. Henüz sende olmayanlar yakında panelinde görünecek.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNothing">İçe aktarılacak oturum yoktu.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportStoppedFormat">İçe aktarma {0}/{1} oturumdan sonra durdu. Kalanını göndermek için yeniden içe aktar. Hiçbir şey iki kez eklenmez.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRateLimitedFormat">{0}/{1} oturum gönderildi, şimdilik sınır bu. Kalanını göndermek için bir saat sonra yeniden içe aktar.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Daha önce içe aktarılmış: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRejectedFormat">Zamanı veya süresi doğru olamayacağı için atlananlar: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Elle girilen oturumlar gösterilmez: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Oyun artık Playnite'ta olmadığı veya kütüphanesi desteklenmediği için atlananlar: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Okunamayan dosyalar: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportNoToken">GameScrobbler'a ulaşılamadı. İnternet bağlantını kontrol edip yeniden dene.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">GameActivity'den içe aktardığın tüm oturumlar kaldırılsın mı? Game Scrobbler'ın kaydettiği oturumlar kalır. Daha sonra yeniden içe aktarabilirsin.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoving">Kaldırılıyor...</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemovedFormat">İçe aktarılan {0} oturum kaldırıldı.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportRemoveFailed">İçe aktarılan oturumlar kaldırılamadı. Lütfen daha sonra yeniden dene.</sys:String>
+
     <!-- ── Sync Status ── -->
     <sys:String x:Key="LOCGsPluginNeverSynced">Hiç eşitlenmedi</sys:String>
     <sys:String x:Key="LOCGsPluginLastSyncedFormat">Son eşitleme: {0} oyun · {1}</sys:String>
@@ -444,7 +467,7 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGroup">Gruplama ölçütü</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseGenres">Türler</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseLibraries">Kütüphaneler</sys:String>
-    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Oyun platformları</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseDevices">Çıktığı platformlar</sys:String>
     <sys:String x:Key="LOCGsPluginHubUniverseUnplayed">Bu gruplar oynadığın oyunlardan oluşur. Türler ve Kütüphaneler henüz oynamadığın oyunları da gösterir.</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsPlaytimeSpread">Oynama süresine göre oyunlar</sys:String>
     <sys:String x:Key="LOCGsPluginHubStatsBacklog">Bekleyenler</sys:String>
@@ -1167,4 +1190,11 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginThemeDark">Koyu</sys:String>
     <sys:String x:Key="LOCGsPluginThemeLight">Açık</sys:String>
     <sys:String x:Key="LOCGsPluginThemeSystem">Sistem</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedOne">Oyunlarından biri tanınamadı, bu yüzden burada gösterilmiyor.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubUniverseUnmatchedCount">Oyunlarından {0} tanesi tanınamadı, bu yüzden burada gösterilmiyorlar.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubErrorChangeGone">Bulunamadığı için kaydedilemedi. Bu arada kaldırılmış olabilir. Güncel durumu görmek için Yenile'yi seç.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubListsLinkFirst">Oyun bu listeye eklenemedi. Liste hâlâ duruyorsa önce bu bilgisayarı hesabına bağla.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubGamesUnidentified">En az {0} oyunun tanınamadı, bu yüzden çoğu grafik ve tabloda yer almıyor.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubAchievementsStartOff">Eklenti ayarlarında "{0}" kapalı olduğu için Playnite başarımları gönderilmiyor. Burada görmek için bu ayarı aç. Steam gibi bağlı bir hesap da işe yarar.</sys:String>
+    <sys:String x:Key="LOCGsPluginLastSyncedOne">Son eşitleme: 1 oyun · {0}</sys:String>
 </ResourceDictionary>

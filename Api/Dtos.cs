@@ -363,6 +363,43 @@ namespace GsPlugin.Api {
         public string error { get; set; }
     }
 
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // Session Import DTOs
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    public class SessionImportItem {
+        public string library_item_id { get; set; }
+        public string plugin_id { get; set; }
+        public string external_game_id { get; set; }
+        public string started_at { get; set; }
+        public long duration_sec { get; set; }
+        public bool hand_entered { get; set; }
+    }
+
+    public class SessionImportReq {
+        public string tool { get; set; }
+        public string batch_id { get; set; }
+        public List<SessionImportItem> sessions { get; set; }
+    }
+
+    public class SessionImportRes {
+        public bool success { get; set; }
+        public int updated { get; set; }
+        public int unchanged { get; set; }
+        public int rejected { get; set; }
+
+        /// <summary>Set locally from HTTP 429.</summary>
+        public bool rateLimited { get; set; }
+    }
+
+    public class SessionImportRemoveReq {
+        public string tool { get; set; }
+    }
+
+    public class SessionImportRemoveRes {
+        public bool success { get; set; }
+        public int removed { get; set; }
+    }
+
     // ──────────────────────────────────────────────────────────
     // Allowed Plugins DTOs
     // ──────────────────────────────────────────────────────────

@@ -206,6 +206,7 @@
     <Compile Include="Services\AchievementProviderBase.cs" />
     <Compile Include="Services\GsSuccessStoryHelper.cs" />
     <Compile Include="Services\GsPlayniteAchievementsHelper.cs" />
+    <Compile Include="Services\GsGameActivityImporter.cs" />
     <Compile Include="Services\GsAchievementAggregator.cs" />
     <Compile Include="Services\GsIntegrationAccountReader.cs" />
     <Compile Include="Services\GsNotificationService.cs" />
@@ -251,6 +252,7 @@
     <Compile Include="View\GsLocalGames.cs" />
     <Compile Include="View\GsPlaynite.cs" />
     <Compile Include="View\GsWebCovers.cs" />
+    <Compile Include="View\GsWebImages.cs" />
     <Compile Include="View\GsPlatformIcons.cs" />
     <Compile Include="View\GsGameStats.cs" />
     <Compile Include="View\GsNativeDashboardView.xaml.cs">

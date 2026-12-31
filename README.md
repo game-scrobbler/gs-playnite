@@ -74,6 +74,8 @@ Interactive graph visualizations of your gaming library. Games, genres, platform
 
 Track your gaming sessions over time. See when you were most active, which games dominated specific periods, and how your habits evolve.
 
+If you used the [GameActivity](https://github.com/Lacro59/playnite-gameactivity-plugin) add-on before, you can import the sessions it recorded. Sessions you already have are not added twice, and you can remove the import again.
+
 ### Dossier
 
 AI-generated gaming personality profile. GameScrobbler analyzes your play history and produces an archetype, playstyle breakdown, and personality insights.
@@ -308,7 +310,7 @@ gs-playnite/
 ├── View/               # settings screen, native and web dashboards, opted-out panel
 ├── Localization/       # one XAML file per language (12), en_US is the source
 ├── scripts/            # formatting, hook setup, release automation
-├── hooks/              # pre-commit and commit-msg hooks
+├── hooks/              # pre-commit, commit-msg and pre-push hooks
 └── GsPlugin.Tests/     # xUnit tests
 ```
 
@@ -338,7 +340,7 @@ Release Please automatically updates version files, generates changelogs, and pu
 powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1
 ```
 
-4. All commits must follow [Conventional Commits](https://www.conventionalcommits.org/), with a header of at most 72 characters and no em or en dashes (enforced by the `commit-msg` hook). The `pre-commit` hook checks that staged C# files are formatted.
+4. All commits must follow [Conventional Commits](https://www.conventionalcommits.org/), with a header of at most 72 characters and no em or en dashes (enforced by the `commit-msg` hook). The `pre-commit` hook checks that staged C# files are formatted, and the `pre-push` hook builds the plugin when its sources changed.
 5. Give your pull request a plain-English title, without a `fix:`-style prefix. Pull requests land as merge commits, and a prefixed title would add a duplicate entry to the changelog.
 6. Fill in the pull request template, including `Fixes #<issue>`. Team members and AI agents follow the working agreement in [AGENTS.md](AGENTS.md): issues, labels, status comments and the guarded merge.
 
