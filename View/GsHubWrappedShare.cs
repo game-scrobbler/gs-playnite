@@ -115,7 +115,7 @@ namespace GsPlugin.View {
             yield return new(Loc.hub_picture_year(), "outro", new HubSlide(Loc.hub_picture_year(), year) {
                 Scene = HubScene.Outro,
                 Cards = [
-                    new(Loc.native_dashboard_total_playtime(), Value: HubFormat.Hours(Math.Round(hours))) { Mark = new("\uE916", 0) },
+                    new(Loc.native_dashboard_total_playtime(), Value: HubFormat.Hours(hours)) { Mark = new("\uE916", 0) },
                     new(Loc.native_dashboard_games_played(), Value: HubFormat.Number(data.Num("uniqueGamesPlayed"))) { Mark = new("\uE7FC", 2) },
                     new(Loc.native_dashboard_sessions(), Value: HubFormat.Number(data.Num("totalSessions"))) { Mark = new("\uE768", 1) },
                     new(Loc.hub_picture_personality(), Value: WrappedPersona(data, year).name) { Mark = new(PersonaGlyph(data), 4) }

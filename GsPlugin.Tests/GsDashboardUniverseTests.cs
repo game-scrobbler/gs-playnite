@@ -306,6 +306,7 @@ namespace GsPlugin.Tests {
             var sent = JsonDocument.Parse(LastQuestion(hub)).RootElement;
             Assert.Equal(id, sent.GetProperty("attachedFile").GetString());
             Assert.Equal($"{nameof(Loc.hub_chat_file_import)}\n\n[{nameof(Loc.hub_chat_file_attached)}]", sent.GetProperty("message").GetString());
+            Assert.Equal(nameof(Loc.hub_chat_file_import), view.ChatList.Items.Cast<GsNativeDashboardView.ChatMessage>().Last(m => m.IsUser).Question);
             Assert.Equal(Visibility.Collapsed, view.ChatFileCard.Visibility);
             Assert.Equal(3, hub.Requests.Count(r => r.request == $"POST {PreviewPath}"));
         }));
