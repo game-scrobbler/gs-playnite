@@ -1202,14 +1202,14 @@ Tendrás que reiniciar Playnite para que se reanuden todas las funciones.</sys:S
     <sys:String x:Key="LOCGsPluginHubChatFileReading">Leyendo el archivo...</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReady">{0} juegos reconocidos, {1} omitidos</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReadyOne">1 juego reconocido, {0} omitidos</sys:String>
-    <sys:String x:Key="LOCGsPluginHubChatFileFailed">No se pudo leer este archivo. Adjunta una exportación CSV o JSON de Grouvee de hasta 1 MB.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubChatFileFailed">No se pudo leer este archivo. Adjunta un archivo CSV o una exportación JSON de Grouvee de hasta 1 MB.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileEmpty">No se reconoció ningún juego en este archivo.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileImport">Importa este archivo.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileAttached">Archivo adjunto</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFilePrivacy">El chat solo recibe las cifras, no el contenido del archivo.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileTooLong">Acorta un poco la pregunta para poder enviarla con el archivo.</sys:String>
     <sys:String x:Key="LOCGsPluginHubScopeAsk">Preguntar sobre esto</sys:String>
-    <sys:String x:Key="LOCGsPluginHubScopeUnplayed">Buscar sin jugar</sys:String>
+    <sys:String x:Key="LOCGsPluginHubScopeUnplayed">Buscar juegos sin jugar</sys:String>
     <sys:String x:Key="LOCGsPluginHubScopeSave">Guardar en una lista</sys:String>
     <sys:String x:Key="LOCGsPluginHubScopeListName">Nombre de la nueva lista</sys:String>
     <sys:String x:Key="LOCGsPluginHubScopeSaveRetry">La lista se creó, pero sus juegos no se guardaron. Inténtalo de nuevo para añadirlos a la misma lista.</sys:String>

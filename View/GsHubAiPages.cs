@@ -183,10 +183,10 @@ namespace GsPlugin.View {
             return content.WithoutEmptyBlocks();
         }
 
-        private static async Task<HashSet<string>> ShareableNotesAsync(IGsHubClient hub, JsonElement board, CancellationToken ct) {
+        private static async Task<Dictionary<string, string>> ShareableNotesAsync(IGsHubClient hub, JsonElement board, CancellationToken ct) {
             var notes = board.Items("notes").Where(n => n.Str("id") != null).ToList();
             var covers = await GsWebCovers.ForOthersAsync(hub, notes.Select(n => (SharedId(n), n.Str("gameTitle") ?? n.Str("title") ?? string.Empty)), ct);
-            return notes.GroupBy(n => n.Str("id")!).Where(g => g.All(n => covers.ContainsKey(SharedId(n)))).Select(g => g.Key).ToHashSet();
+            return notes.GroupBy(n => n.Str("id")!).Where(g => g.All(n => covers.ContainsKey(SharedId(n)))).ToDictionary(g => g.Key, g => covers[SharedId(g.First())]);
         }
 
         private static IEnumerable<HubBoardNote> BoardNotes(HubQuery query, JsonElement board) {

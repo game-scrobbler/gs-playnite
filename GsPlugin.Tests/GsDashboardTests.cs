@@ -30,7 +30,10 @@ namespace GsPlugin.Tests {
     public partial class GsDashboardTests : IDisposable {
         private readonly PlayniteLanguage _names = PlayniteLanguage.UseNames();
 
-        public void Dispose() => _names.Dispose();
+        public void Dispose() {
+            _names.Dispose();
+            GsAdultImages.Forget();
+        }
 
         private sealed class FakeContent : FrameworkElement, IGsDashboardContent, IDisposable {
             public GsDashboardKind Kind { get; init; }

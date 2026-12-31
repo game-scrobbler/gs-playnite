@@ -1201,7 +1201,7 @@
     <sys:String x:Key="LOCGsPluginHubChatFileReading">Чтение файла...</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReady">Распознано игр: {0}, пропущено: {1}</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReadyOne">Распознано игр: 1, пропущено: {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubChatFileFailed">Не удалось прочитать этот файл. Прикрепите экспорт CSV или JSON из Grouvee размером до 1 МБ.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubChatFileFailed">Не удалось прочитать этот файл. Прикрепите файл CSV или экспорт JSON из Grouvee размером до 1 МБ.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileEmpty">В этом файле не распознано ни одной игры.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileImport">Импортируй этот файл.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileAttached">Файл прикреплён</sys:String>

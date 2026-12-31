@@ -1201,7 +1201,7 @@ Voulez-vous passer à un autre compte ?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReading">Lecture du fichier...</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReady">{0} jeux reconnus, {1} ignorés</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReadyOne">1 jeu reconnu, {0} ignorés</sys:String>
-    <sys:String x:Key="LOCGsPluginHubChatFileFailed">Impossible de lire ce fichier. Joignez un export CSV ou JSON Grouvee de 1 Mo maximum.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubChatFileFailed">Impossible de lire ce fichier. Joignez un fichier CSV ou un export JSON Grouvee de 1 Mo maximum.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileEmpty">Aucun jeu de ce fichier n'a été reconnu.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileImport">Importe ce fichier.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileAttached">Fichier joint</sys:String>

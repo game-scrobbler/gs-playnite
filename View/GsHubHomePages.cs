@@ -165,7 +165,7 @@ namespace GsPlugin.View {
                     g.Str("gameTitle") ?? string.Empty,
                     Value: HubFormat.Duration(g.Num("playtime")),
                     ImageUrl: cover,
-                    IsGame: cover != null) { GameId = long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null };
+                    IsGame: cover != null) { IsForOthers = true, GameId = long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null };
             }).ToList());
         }
 

@@ -1202,7 +1202,7 @@ Vuoi passare a un altro account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReading">Lettura del file...</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReady">{0} giochi riconosciuti, {1} esclusi</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReadyOne">1 gioco riconosciuto, {0} esclusi</sys:String>
-    <sys:String x:Key="LOCGsPluginHubChatFileFailed">Impossibile leggere questo file. Allega un'esportazione CSV o JSON di Grouvee fino a 1 MB.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubChatFileFailed">Impossibile leggere questo file. Allega un file CSV o un'esportazione JSON di Grouvee fino a 1 MB.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileEmpty">Nessun gioco riconosciuto in questo file.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileImport">Importa questo file.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileAttached">File allegato</sys:String>
@@ -1240,7 +1240,7 @@ Vuoi passare a un altro account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubShareDiscord">Copia testo per Discord</sys:String>
     <sys:String x:Key="LOCGsPluginHubShareDiscordText">Il mio GS Play Report {0}: {1}, {2}, n. 1 {3}. Crea il tuo: {4}</sys:String>
     <sys:String x:Key="LOCGsPluginHubShareDiscordQuick">Il mio GS Play Report finora: {0} di gioco in totale, n. 1 {1}. Crea il tuo: {2}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubShareChallenge">Sfida un'amicizia</sys:String>
+    <sys:String x:Key="LOCGsPluginHubShareChallenge">Sfida un amico</sys:String>
     <sys:String x:Key="LOCGsPluginHubShareChallengeText">Indovini qual è stato il mio gioco numero 1 del {0}? {1}</sys:String>
     <sys:String x:Key="LOCGsPluginHubFullscreen">Schermo intero</sys:String>
     <sys:String x:Key="LOCGsPluginHubFullscreenExit">Esci dallo schermo intero</sys:String>

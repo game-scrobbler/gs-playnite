@@ -100,7 +100,7 @@ namespace GsPlugin.View {
         /// <summary>Without links, and without covers that may not be fit for others.</summary>
         private static HubSlide ForEveryone(HubSlide slide, Dictionary<string, string> covers) {
             List<HubRow> Rows(IEnumerable<HubRow> rows) => rows.Select(r => r.IsGame && covers.TryGetValue(r.Game, out var cover)
-                ? r with { Open = null, ImageUrl = cover, GameId = r.GameId ?? r.Open?.GameId }
+                ? r with { Open = null, ImageUrl = cover, IsForOthers = true, GameId = r.GameId ?? r.Open?.GameId }
                 : r with { Open = null, ImageUrl = null, IsGame = false }).ToList();
             return slide with { Pictures = Rows(slide.Pictures), Cards = Rows(slide.Cards) };
         }

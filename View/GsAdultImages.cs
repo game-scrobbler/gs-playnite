@@ -32,6 +32,9 @@ namespace GsPlugin.View {
         public static bool IsKnown => _account != null && _account == HubAccount.Current;
         public static bool Shows => _isOn && IsKnown;
 
+        /// <summary>The choice has to be read again before anything is shown.</summary>
+        internal static void Forget() => (_account, _isOn) = (null, false);
+
         internal static bool IsOn(JsonElement preferences) => preferences.Flag(Setting);
 
         /// <summary>Reads the saved choice. A failure leaves it as it is.</summary>

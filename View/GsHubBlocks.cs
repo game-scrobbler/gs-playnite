@@ -336,6 +336,11 @@ namespace GsPlugin.View {
         /// <summary>The cover file Playnite already has. Preferred over <see cref="ImageUrl"/>.</summary>
         public string? LocalCover { get; set; }
 
+        /// <summary>
+        /// For an image to share, whose cover was checked for that. The one in Playnite was not, because the user can have chosen any.
+        /// </summary>
+        public bool IsForOthers { get; init; }
+
         /// <summary>Cancelled once the row is no longer on screen, so that its image does not hold up those that are.</summary>
         public CancellationToken Shown { get; set; }
 

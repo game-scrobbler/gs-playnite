@@ -1201,7 +1201,7 @@ Deseja trocar para uma conta diferente?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReading">Lendo o arquivo...</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReady">{0} jogos reconhecidos, {1} ignorados</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileReadyOne">1 jogo reconhecido, {0} ignorados</sys:String>
-    <sys:String x:Key="LOCGsPluginHubChatFileFailed">Não foi possível ler este arquivo. Anexe uma exportação CSV ou JSON do Grouvee de até 1 MB.</sys:String>
+    <sys:String x:Key="LOCGsPluginHubChatFileFailed">Não foi possível ler este arquivo. Anexe um arquivo CSV ou uma exportação JSON do Grouvee de até 1 MB.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileEmpty">Nenhum jogo deste arquivo foi reconhecido.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileImport">Importe este arquivo.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatFileAttached">Arquivo anexado</sys:String>
