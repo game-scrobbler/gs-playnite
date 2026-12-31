@@ -8,6 +8,7 @@ using GsPlugin.Infrastructure;
 using GsPlugin.Services;
 using Playnite.SDK;
 using Playnite.SDK.Data;
+using Playnite.SDK.Models;
 using Sentry;
 using PluginClass = GsPlugin.GsPlugin;
 
@@ -161,7 +162,7 @@ namespace GsPlugin.Models {
         /// Loads and validates existing settings from storage.
         /// </summary>
         private void LoadExistingSettings(GsPluginSettings savedSettings) {
-            ResolveUndecidedTelemetry(savedSettings);
+            OfferedTelemetry = ResolveUndecidedTelemetry(savedSettings);
             Settings = savedSettings;
             ApplySettingsToData(savedSettings);
 
@@ -185,7 +186,7 @@ namespace GsPlugin.Models {
             Settings = new GsPluginSettings {
                 Theme = AvailableThemes[0]
             };
-            ResolveUndecidedTelemetry(Settings);
+            OfferedTelemetry = ResolveUndecidedTelemetry(Settings);
 
             // Log creation for debugging
             GsSentry.AddBreadcrumb(
@@ -212,6 +213,8 @@ namespace GsPlugin.Models {
         /// </summary>
         public void CancelEdit() {
             Settings = _editingClone;
+            Settings.IsImporting = _importRun != null;
+            Settings.IsDeleting = _isDeletionRunning;
             GsLogger.ShowDebugInfoBox($"Edit Cancelled - Reverted to:\nTheme: {Settings.Theme}", "Debug - Edit Cancelled");
         }
 
@@ -227,7 +230,12 @@ namespace GsPlugin.Models {
 
             // Update global data manager. The page shows both telemetry switches, so saving
             // it is an answer to the telemetry question.
+            var dashboardChanged = GsDataManager.Data.UseNativeDashboard != Settings.UseNativeDashboard;
             ApplySettingsToData(Settings, isTelemetryChoice: true);
+            if (dashboardChanged) {
+                View.GsDashboardSurface.NotifyPreferenceChanged();
+            }
+
             _ = SyncDeviceLabelAsync(_apiClient).LogFaults("Failed to update device label");
 
             GsSentry.ApplyPreferences();
@@ -240,34 +248,39 @@ namespace GsPlugin.Models {
         /// Until the user answered the telemetry question, both switches show what really
         /// happens: nothing is sent. Someone who had already disabled both has answered.
         /// </summary>
-        internal static void ResolveUndecidedTelemetry(GsPluginSettings settings) {
+        /// <returns>The choices to ask about. One that was disabled before stays off.</returns>
+        internal static GsTelemetryAnswer ResolveUndecidedTelemetry(GsPluginSettings settings) {
             if (GsDataManager.Data.TelemetryChoiceMade) {
-                return;
+                return default;
             }
 
             if (settings.DisableSentry && settings.DisablePostHog) {
                 GsDataManager.MutateAndSave(d => d.TelemetryChoiceMade = true);
-                return;
+                return default;
             }
 
+            var offered = new GsTelemetryAnswer(!settings.DisableSentry, !settings.DisablePostHog);
             settings.DisableSentry = true;
             settings.DisablePostHog = true;
+            return offered;
         }
+
+        /// <summary>The choices the telemetry question still has to ask about.</summary>
+        internal GsTelemetryAnswer OfferedTelemetry { get; private set; }
 
         /// <summary>
         /// Stores the user's answer to the telemetry question and starts or stops the SDKs.
         /// </summary>
-        public void SaveTelemetryChoice(bool allowErrorReports, bool allowUsageData) =>
-            SaveTelemetryChoice(Settings, allowErrorReports, allowUsageData, s => _plugin.SavePluginSettings(s));
+        internal void SaveTelemetryChoice(GsTelemetryAnswer allowed) =>
+            SaveTelemetryChoice(Settings, allowed, s => _plugin.SavePluginSettings(s));
 
         internal static void SaveTelemetryChoice(
             GsPluginSettings settings,
-            bool allowErrorReports,
-            bool allowUsageData,
+            GsTelemetryAnswer allowed,
             Action<GsPluginSettings> persist
         ) {
-            settings.DisableSentry = !allowErrorReports;
-            settings.DisablePostHog = !allowUsageData;
+            settings.DisableSentry = !allowed.ErrorReports;
+            settings.DisablePostHog = !allowed.UsageData;
             persist(settings);
             ApplySettingsToData(settings, isTelemetryChoice: true);
 
@@ -280,8 +293,13 @@ namespace GsPlugin.Models {
             GsDataManager.MutateAndSave(d => {
                 d.Theme = settings.Theme;
                 d.UpdateFlags(settings.DisableSentry, settings.DisableScrobbling, settings.DisablePostHog);
-                d.TelemetryChoiceMade |= isTelemetryChoice;
+                if (isTelemetryChoice) {
+                    d.TelemetryChoiceMade = true;
+                    d.TelemetryTextVersion = GsTelemetryQuestion.TextVersion;
+                }
+
                 d.NewDashboardExperience = settings.NewDashboardExperience;
+                d.UseNativeDashboard = settings.UseNativeDashboard;
                 d.SyncAchievements = settings.SyncAchievements;
                 d.ShowUpdateNotifications = settings.ShowUpdateNotifications;
                 d.ShowImportantNotifications = settings.ShowImportantNotifications;
@@ -518,15 +536,155 @@ namespace GsPlugin.Models {
 
         #endregion
 
+        #region GameActivity Import
+
+        private GsGameActivityImporter _gameActivityImporter;
+        internal GsGameActivityImporter GameActivityImporter {
+            get => _gameActivityImporter ?? (_gameActivityImporter = new GsGameActivityImporter(
+                GsGameActivityImporter.ResolveDataPath(_plugin.PlayniteApi.Paths.ExtensionsDataPath), _apiClient));
+            set => _gameActivityImporter = value;
+        }
+
+        public bool HasGameActivityData => GameActivityImporter.HasData;
+
+        public bool IsGameActivityDataMissing => !HasGameActivityData;
+
+        /// <summary>
+        /// Sends the sessions GameActivity recorded. Runs only from the button in settings.
+        /// </summary>
+        public Task ImportGameActivity() => ImportGameActivity(_plugin.PlayniteApi.Database.Games);
+
+        internal Task ImportGameActivity(IEnumerable<Game> games) => RunImportAsync(async () => {
+            Settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportInProgress", "Importing...");
+            var result = await GameActivityImporter.ImportAsync(
+                games,
+                (sent, total) => Settings.ImportStatusMessage = GsLocalization.Format(
+                    "LOCGsPluginImportProgressFormat", "Sessions sent: {0} of {1}...", sent, total),
+                () => _isDeletionRunning);
+            Settings.ImportStatusMessage = DescribeImport(result);
+        });
+
+        /// <summary>Takes back every session this install imported from GameActivity.</summary>
+        public Task RemoveGameActivityImport() => RunImportAsync(async () => {
+            Settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportRemoving", "Removing...");
+            var res = await GameActivityImporter.RemoveAsync();
+            Settings.ImportStatusMessage = res != null && res.success
+                ? GsLocalization.Format("LOCGsPluginImportRemovedFormat", "Imported sessions removed: {0}.", res.removed)
+                : GsLocalization.Get("LOCGsPluginImportRemoveFailed",
+                    "The imported sessions could not be removed. Please try again later.");
+        });
+
+        // Set while an import or its removal runs. Kept here and not in Settings, because Playnite
+        // replaces that object when the user cancels.
+        private TaskCompletionSource<bool> _importRun;
+        private bool _isDeletionRunning;
+
+        private async Task RunImportAsync(Func<Task> action) {
+            if (_importRun != null || _isDeletionRunning || GsDataManager.IsTrackingPaused) {
+                return;
+            }
+
+            var run = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _importRun = run;
+            Settings.IsImporting = true;
+            try {
+                if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
+                    await _plugin.EnsureInstallTokenReadyAsync();
+                }
+
+                if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
+                    Settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportNoToken",
+                        "Couldn't reach GameScrobbler. Check your internet connection and try again.");
+                    return;
+                }
+
+                await action();
+            }
+            catch (Exception ex) {
+                Settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginDeleteError",
+                    "An error occurred. Please try again later.");
+                GsLogger.Error("GameActivity import failed", ex);
+                GsSentry.CaptureException(ex, "GameActivity import failed");
+            }
+            finally {
+                _importRun = null;
+                Settings.IsImporting = false;
+                run.SetResult(true);
+            }
+        }
+
+        internal static string DescribeImport(GameActivityImportResult result) {
+            var parts = new List<string>();
+            if (!result.Complete) {
+                parts.Add(result.RateLimited
+                    ? GsLocalization.Format("LOCGsPluginImportRateLimitedFormat",
+                        "Sessions sent: {0} of {1}. That is the limit for now. Import again in an hour to send the rest.",
+                        result.Sent, result.Total)
+                    : GsLocalization.Format("LOCGsPluginImportStoppedFormat",
+                        "The import stopped. Sessions sent: {0} of {1}. Import again to send the rest. Nothing is added twice.",
+                        result.Sent, result.Total));
+            }
+            else if (result.Total == 0) {
+                parts.Add(GsLocalization.Get("LOCGsPluginImportNothing", "There were no sessions to import."));
+            }
+            else {
+                parts.Add(GsLocalization.Format("LOCGsPluginImportDoneFormat",
+                    "Sessions sent: {0}. The ones you did not have yet will appear on your dashboard soon.",
+                    result.Sent - result.Rejected));
+            }
+
+            if (result.AlreadyImported > 0) {
+                parts.Add(GsLocalization.Format("LOCGsPluginImportAlreadyFormat",
+                    "Already imported before: {0}.", result.AlreadyImported));
+            }
+
+            int leftOut = result.Rejected + result.Malformed;
+            if (leftOut > 0) {
+                parts.Add(GsLocalization.Format("LOCGsPluginImportRejectedFormat",
+                    "Left out, because the time or length cannot be right: {0}.", leftOut));
+            }
+
+            if (result.HandEntered > 0) {
+                parts.Add(GsLocalization.Format("LOCGsPluginImportHandEnteredFormat",
+                    "Sessions typed in by hand are not shown: {0}.", result.HandEntered));
+            }
+
+            if (result.SkippedSessions > 0) {
+                parts.Add(GsLocalization.Format("LOCGsPluginImportSkippedFormat",
+                    "Skipped, because the game is no longer in Playnite or its library is not supported: {0}.",
+                    result.SkippedSessions));
+            }
+
+            if (result.UnreadableFiles > 0) {
+                parts.Add(GsLocalization.Format("LOCGsPluginImportUnreadableFormat",
+                    "Files that could not be read: {0}.", result.UnreadableFiles));
+            }
+
+            return string.Join(" ", parts);
+        }
+
+        #endregion
+
         #region Data Deletion
 
         /// <summary>
         /// Requests data deletion from the server and transitions the plugin to opted-out state.
         /// </summary>
         public async Task DeleteMyData() {
+            if (_isDeletionRunning) {
+                return;
+            }
+
+            // An import that is still sending would put sessions back after the deletion. It stops
+            // before its next request, and the deletion waits for that.
+            _isDeletionRunning = true;
             try {
                 Settings.IsDeleting = true;
                 Settings.DeleteStatusMessage = GsLocalization.Get("LOCGsPluginDeletingRequesting", "Requesting data deletion...");
+
+                if (_importRun != null) {
+                    await _importRun.Task;
+                }
 
                 // Deletion is strictly token-authenticated. If startup registration failed
                 // (e.g. transient network error), the local token stays empty for the whole
@@ -591,6 +749,7 @@ namespace GsPlugin.Models {
                 GsSentry.CaptureException(ex, "Error requesting data deletion");
             }
             finally {
+                _isDeletionRunning = false;
                 Settings.IsDeleting = false;
             }
         }

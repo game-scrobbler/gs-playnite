@@ -179,7 +179,7 @@ namespace GsPlugin.Tests {
             Assert.Null(ex);
         }
 
-        // --- GameSyncDto DTO tests (slim v3 shape — see backend ADR-011) ---
+        // --- GameSyncDto DTO tests (slim v3 shape) ---
 
         [Fact]
         public void GameSyncDto_AchievementFields_DefaultToNull() {
@@ -461,11 +461,19 @@ namespace GsPlugin.Tests {
         public Task<string> GetDashboardToken() =>
             Task.FromResult("mock-dashboard-token");
 
+        public Task<SessionImportRes> ImportSessions(SessionImportReq req) => throw new NotSupportedException();
+
+        public Task<SessionImportRemoveRes> RemoveImportedSessions(SessionImportRemoveReq req) => throw new NotSupportedException();
+
         public Task<DeviceLabelRes> UpdateDeviceLabel(string label) =>
             Task.FromResult(new DeviceLabelRes { success = true, label = label });
 
         public Task<PlayniteNotificationsRes> GetNotifications() =>
             Task.FromResult(new PlayniteNotificationsRes());
+
+        public Task<GameIdsRes> GetGameIds() => Task.FromResult<GameIdsRes>(null);
+        public Task<GameDataRes> GetGameData(string playniteGameId) =>
+            Task.FromResult<GameDataRes>(null);
 
         public Task<QueueStatusRes> GetQueueStatus(string queueId) =>
             Task.FromResult(new QueueStatusRes {

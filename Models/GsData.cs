@@ -20,7 +20,8 @@ namespace GsPlugin.Models {
         public DateTime QueuedAt { get; set; }
 
         /// <summary>
-        /// Number of times this item has been through FlushPendingScrobblesAsync without success.
+        /// Number of times the server rejected this item in FlushPendingScrobblesAsync. Being
+        /// offline does not count.
         /// Items are permanently dropped once this reaches the max flush attempts threshold.
         /// </summary>
         public int FlushAttempts { get; set; }
@@ -133,6 +134,9 @@ namespace GsPlugin.Models {
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string LastSyncedDeviceLabel { get; set; } = null;
         public bool NewDashboardExperience { get; set; } = false;
+
+        /// <summary>Show the native WPF dashboard instead of the web hub. Local only, never sent.</summary>
+        public bool UseNativeDashboard { get; set; } = true;
         public bool SyncAchievements { get; set; } = true;
         public List<string> AllowedPlugins { get; set; } = new List<string>();
         public DateTime? AllowedPluginsLastFetched { get; set; }
@@ -189,6 +193,12 @@ namespace GsPlugin.Models {
         /// an absent "no-sentry" or "no-posthog" flag only means the user never disabled it.
         /// </summary>
         public bool TelemetryChoiceMade { get; set; } = false;
+
+        /// <summary>
+        /// The version of the question's text the user last answered, 0 when they never saw it
+        /// (they had disabled both before it existed).
+        /// </summary>
+        public int TelemetryTextVersion { get; set; } = 0;
 
         /// <summary>
         /// Monotonically increasing counter incremented each time the install identity is rotated.
@@ -1068,8 +1078,8 @@ namespace GsPlugin.Models {
 
         /// <summary>
         /// Returns the install ID to include in new outbound request bodies, or null when a token
-        /// is present. When x-playnite-token is sent the server resolves identity from the token,
-        /// so including the UUID in the body is redundant and re-exposes it in request payloads.
+        /// is present. The x-playnite-token header already identifies the install, so including the
+        /// UUID in the body is redundant and re-exposes it in request payloads.
         /// Note: pending scrobble DTOs already have user_id baked in at queue time, so omitting it
         /// here does not affect replay of previously serialized work.
         /// </summary>
@@ -1126,8 +1136,17 @@ namespace GsPlugin.Models {
             }
         }
 
+        /// <summary>
+        /// False once an item left the queue, for example because unlinking cleared it. Thread-safe.
+        /// </summary>
+        public static bool IsScrobblePending(PendingScrobble item) {
+            lock (_lock) {
+                return _data != null && _data.PendingScrobbles.Contains(item);
+            }
+        }
+
         /// <summary>Identity a pending item's ordering is scoped to: one launch target.</summary>
-        private static string GameKeyOf(PendingScrobble item) {
+        internal static string GameKeyOf(PendingScrobble item) {
             var gameId = item.StartData?.game_id ?? item.FinishData?.game_id;
             var pluginId = item.StartData?.plugin_id ?? item.FinishData?.plugin_id;
             return $"{gameId}|{pluginId}";

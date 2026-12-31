@@ -88,6 +88,30 @@ namespace GsPlugin.Services {
             && IsLibrarySettled(null);
 
         /// <summary>
+        /// Syncs after an addon updated achievements. The library goes first because its games
+        /// carry the achievement counts.
+        /// </summary>
+        /// <param name="syncAchievements">Returns false when it has to be repeated.</param>
+        /// <returns>False when this has to be repeated, because nothing is saved that will do it.</returns>
+        public async Task<bool> SyncChangedAchievementsAsync(Func<Task<bool>> syncAchievements) {
+            var result = await SyncLibraryAsync();
+            if (result == SyncLibraryResult.InFlight) {
+                return false;
+            }
+
+            // The retry of a library sync that is still owed or unconfirmed covers achievements.
+            return CanSyncAchievements(result) ? await syncAchievements() : HasPendingLibrarySync();
+        }
+
+        /// <summary>
+        /// Whether nothing more has to be done for this achievement sync: it succeeded, or the
+        /// saved pending record makes the five-minute timer repeat it.
+        /// </summary>
+        public static bool IsAchievementSyncDoneOrSaved(SyncLibraryResult result) =>
+            result == SyncLibraryResult.Success || result == SyncLibraryResult.Skipped || result == SyncLibraryResult.Pending
+            || GsDataManager.DataOrNull?.PendingAchievementSync != null;
+
+        /// <summary>
         /// Called when an achievement scan starts. The returned check, made just before the upload,
         /// is true only if no library sync has started since, none is running, and no library
         /// upload is unconfirmed or still owed. A library sync that starts mid-scan can be adding

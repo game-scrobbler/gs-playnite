@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -54,10 +55,8 @@ namespace GsPlugin.Api {
                 };
             }
 
-            // The server reads this on every token-authenticated request to populate
-            // playnite_users.plugin_version. Setting it as a default header covers registration,
-            // all v3/v4 writes, notifications and the dashboard token in one place; without it,
-            // version telemetry only exists for users who happen to open the sidebar.
+            // Report the plugin version on every request. Setting it as a default header covers
+            // registration, all v3/v4 writes, notifications and the dashboard token in one place.
             // Guarded because a throw in a static constructor is unrecoverable: it would surface as
             // TypeInitializationException on every later access to this type.
             try {
@@ -101,9 +100,9 @@ namespace GsPlugin.Api {
         #region Request Preconditions
 
         /// <summary>
-        /// Legacy v2/v3 write routes resolve the install from either the x-playnite-token header
-        /// or the body user_id, so a request is sendable when at least one of them is present.
-        /// v4 routes are strictly token-authenticated, see <see cref="HasInstallToken"/>.
+        /// A v2/v3 write identifies the install by the x-playnite-token header or the body user_id,
+        /// so a request is sendable when at least one of them is present.
+        /// v4 requests always need the token, see <see cref="HasInstallToken"/>.
         /// </summary>
         private static bool HasIdentity(string userId) =>
             !string.IsNullOrEmpty(userId) || !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
@@ -142,7 +141,7 @@ namespace GsPlugin.Api {
         public Task<ScrobbleStartRes> StartGameSession(ScrobbleStartReq startData) =>
             StartGameSession(startData, null);
 
-        private async Task<ScrobbleStartRes> StartGameSession(ScrobbleStartReq startData, Action onAttempt) {
+        private async Task<ScrobbleStartRes> StartGameSession(ScrobbleStartReq startData, FlushResult flush) {
             // Validate input before making API call
             if (!RequireRequest(startData, nameof(StartGameSession), "startData") ||
                 !RequireIdentity(startData.user_id, nameof(StartGameSession))) {
@@ -160,7 +159,7 @@ namespace GsPlugin.Api {
             var envelope = await _circuitBreaker.ExecuteAsync(async () => {
                 attempts++;
                 diagnostics.Reset();
-                onAttempt?.Invoke();
+                if (flush != null) flush.Attempted = true;
                 return await PostJsonAsync<ApiResponse<ScrobbleStartData>>(
                     url, startData,
                     onStatus: status => diagnostics.StatusCode = status,
@@ -169,6 +168,8 @@ namespace GsPlugin.Api {
                     captureExceptions: false);
             }, maxRetries: 2, isFailure: r => r == null,
                 isPermanent: () => IsPermanentRejection(diagnostics.StatusCode));
+
+            flush?.Record(envelope, diagnostics);
 
             switch (envelope?.Outcome) {
                 case ApiOutcome.Success when envelope.data?.session_id != null:
@@ -185,7 +186,7 @@ namespace GsPlugin.Api {
                     // state (or an explicit retry invitation), not a plugin defect.
                     // Reporting them as GS-PLAYNITE-PT hid the real start-failure rate.
                     _logger.Info($"Scrobble start skipped: [{envelope.code}] {envelope.message}");
-                    if (onAttempt == null) {
+                    if (flush == null) {
                         AddExpectedRejectionBreadcrumb("start", envelope.code, diagnostics.StatusCode);
                     }
 
@@ -197,7 +198,7 @@ namespace GsPlugin.Api {
 
                     // Flush retries already reported the live failure; do not open a new
                     // issue every 5 minutes for the same queued start.
-                    if (onAttempt == null) {
+                    if (flush == null) {
                         CaptureSentryMessage(
                             $"Scrobble start fail: {envelope.code ?? "unknown"}",
                             SentryLevel.Warning,
@@ -211,7 +212,7 @@ namespace GsPlugin.Api {
                     return null;
 
                 default:
-                    ReportNullEnvelopeStartFailure(startData, onAttempt != null, attempts, diagnostics);
+                    ReportNullEnvelopeStartFailure(startData, flush != null, attempts, diagnostics);
                     return null;
             }
         }
@@ -219,7 +220,7 @@ namespace GsPlugin.Api {
         public Task<ScrobbleFinishRes> FinishGameSession(ScrobbleFinishReq endData) =>
             FinishGameSession(endData, null);
 
-        private async Task<ScrobbleFinishRes> FinishGameSession(ScrobbleFinishReq endData, Action onAttempt) {
+        private async Task<ScrobbleFinishRes> FinishGameSession(ScrobbleFinishReq endData, FlushResult flush) {
             // Validate input before making API call
             if (!RequireRequest(endData, nameof(FinishGameSession), "endData")) {
                 return null;
@@ -243,13 +244,15 @@ namespace GsPlugin.Api {
             var hasStartInstant = !string.IsNullOrEmpty(sendData.started_at);
 
             if (string.IsNullOrEmpty(sendData.session_id) || !Guid.TryParse(sendData.session_id, out _)) {
-                var fallback = hasStartInstant
-                    ? "backend will match on the session start instant"
-                    : "backend will use name-based matching";
+                var hasGameName = !string.IsNullOrEmpty(sendData.game_name);
+                var hasGameId = !string.IsNullOrEmpty(sendData.game_id);
+                var fallback = hasStartInstant && (hasGameId || hasGameName)
+                    ? "using the session start instant"
+                    : hasGameName ? "using the game name" : "no other identifier available";
                 if (!string.IsNullOrEmpty(sendData.session_id)) {
                     // Non-null but non-UUID: likely a stale "queued" placeholder from an older
-                    // plugin version in the pending-scrobble queue. Cleared so the backend falls
-                    // back to another matching strategy instead of rejecting the request.
+                    // plugin version in the pending-scrobble queue. Cleared so the request
+                    // is not rejected and the other identifiers are used.
                     GsLogger.Warn($"Clearing non-UUID session_id '{sendData.session_id}' before finish, {fallback} (game: {sendData.game_name ?? "unknown"})");
                 }
                 else {
@@ -259,13 +262,11 @@ namespace GsPlugin.Api {
                 sendData.session_id = null;
             }
 
-            // Without a session_id the backend needs something exact to match on. A start
-            // instant plus either identifier is exact; a bare game_name is the legacy
-            // "most recent open session" guess, and nothing at all would let that guess
-            // land on an arbitrary session.
+            // Without a session_id the request must still identify its session: a start instant
+            // plus either identifier, or at least the game name. Send nothing otherwise.
             if (sendData.session_id == null && string.IsNullOrEmpty(sendData.game_name)
                 && !(hasStartInstant && !string.IsNullOrEmpty(sendData.game_id))) {
-                GsLogger.Error("FinishGameSession aborted: no session_id, no game_name, and no (started_at + game_id); the backend would match an arbitrary open session");
+                GsLogger.Error("FinishGameSession aborted: no session_id, no game_name, and no (started_at + game_id); nothing identifies the session");
                 return null;
             }
 
@@ -280,7 +281,7 @@ namespace GsPlugin.Api {
             var envelope = await _circuitBreaker.ExecuteAsync(async () => {
                 attempts++;
                 diagnostics.Reset();
-                onAttempt?.Invoke();
+                if (flush != null) flush.Attempted = true;
                 return await PostJsonAsync<ApiResponse<ScrobbleFinishData>>(
                     url, sendData,
                     onStatus: status => diagnostics.StatusCode = status,
@@ -290,6 +291,8 @@ namespace GsPlugin.Api {
             }, maxRetries: 2, isFailure: r => r == null,
                 isPermanent: () => IsPermanentRejection(diagnostics.StatusCode));
 
+            flush?.Record(envelope, diagnostics);
+
             switch (envelope?.Outcome) {
                 case ApiOutcome.Success:
                     _logger.Info($"Scrobble finish complete ({envelope.data?.duration_seconds}s)");
@@ -297,7 +300,7 @@ namespace GsPlugin.Api {
 
                 case ApiOutcome.Fail when ScrobbleStartFailure.IsExpectedRejection(envelope.code):
                     _logger.Info($"Scrobble finish skipped: [{envelope.code}] {envelope.message}");
-                    if (onAttempt == null) {
+                    if (flush == null) {
                         AddExpectedRejectionBreadcrumb("finish", envelope.code, diagnostics.StatusCode);
                     }
 
@@ -309,22 +312,51 @@ namespace GsPlugin.Api {
 
                 default:
                     ReportNullEnvelopeFinishFailure(
-                        sendData, onAttempt != null, attempts, diagnostics);
+                        sendData, flush != null, attempts, diagnostics);
                     return null;
             }
         }
 
         /// <summary>
-        /// Maximum number of flush attempts before a pending scrobble is permanently dropped.
-        /// Prevents infinite re-queue loops when the server consistently rejects a request.
+        /// How often the server may reject a pending scrobble before it is permanently dropped.
+        /// Only rejections count, see <see cref="FlushResult.IsRejected"/>: a session cannot be
+        /// recorded again, so it waits for as long as the server is unreachable or failing.
         /// </summary>
         private const int MaxFlushAttempts = 5;
+
+        /// <summary>What one flush send learned, so the flush can tell a rejection from an outage.</summary>
+        private sealed class FlushResult {
+            /// <summary>A request was sent. False when the breaker or the request's own checks stopped it.</summary>
+            public bool Attempted { get; set; }
+
+            /// <summary>
+            /// Another try would fail the same way: the API answered with a "fail" envelope, or the
+            /// request could not be built. Everything else stays queued, including an unreadable
+            /// answer of any status, because a proxy or a Wi-Fi login page sends those, not the API.
+            /// </summary>
+            public bool IsRejected { get; private set; }
+
+            public void Record<T>(ApiResponse<T> envelope, HttpCallDiagnostics diagnostics) where T : class {
+                // A 408, 429 or 5xx never has an envelope here: PostJsonAsync returns null for them.
+                IsRejected = Attempted && (envelope != null
+                    ? envelope.Outcome == ApiOutcome.Fail
+                    : diagnostics.StatusCode == 0
+                        && !ScrobbleStartFailure.IsTransient(diagnostics.StatusCode, diagnostics.FailureKind));
+            }
+        }
 
         /// <summary>
         /// Guards against concurrent flush invocations (circuit recovery + periodic timer + startup).
         /// 0 = idle, 1 = in flight.
         /// </summary>
         private int _flushInFlight;
+
+        /// <summary>
+        /// Games whose send failed since every waiting game last had a turn. They go last, so one
+        /// game the server cannot process does not open the circuit before the others are tried.
+        /// Only touched while <see cref="_flushInFlight"/> is held.
+        /// </summary>
+        private readonly HashSet<string> _failedGames = new HashSet<string>();
 
         /// <summary>
         /// Flushes all pending scrobbles that were queued when the API was unavailable.
@@ -343,12 +375,9 @@ namespace GsPlugin.Api {
             }
 
             try {
-                // An open circuit fast-fails every send without touching the network, but the loop
-                // below cannot tell that from a real rejection and would still increment
-                // FlushAttempts. Five such passes (~25 minutes offline, or five launches) would
-                // drop the entire queue for data that would have synced fine once connectivity
-                // returned. Skip only while the cooldown is active; after it expires this flush
-                // must itself be able to probe the server, even when no other API calls occur.
+                // An open circuit fast-fails every send without touching the network. Skip only
+                // while the cooldown is active; after it expires this flush must itself be able to
+                // probe the server, even when no other API calls occur.
                 if (_circuitBreaker.IsBlocking) {
                     _logger.Info("Skipping pending-scrobble flush: circuit breaker is open");
                     return;
@@ -362,9 +391,24 @@ namespace GsPlugin.Api {
 
                 _logger.Info($"Flushing {pending.Count} pending scrobble(s)");
 
-                foreach (var item in pending) {
+                // Games whose item failed in this pass. A finish must never overtake its start, but
+                // other games do not have to wait: an item can now stay queued for a long time.
+                var blockedGames = new HashSet<string>();
+
+                if (pending.All(p => _failedGames.Contains(GsDataManager.GameKeyOf(p)))) {
+                    _failedGames.Clear();
+                }
+
+                // OrderBy is stable, so each game's own events keep their order.
+                foreach (var item in pending.OrderBy(p => _failedGames.Contains(GsDataManager.GameKeyOf(p))).ToList()) {
+                    if (blockedGames.Contains(GsDataManager.GameKeyOf(item))) continue;
+
                     // Re-check opt-out before each send (user may have opted out mid-flush)
                     if (GsDataManager.IsTrackingPaused) break;
+
+                    // This pass works on a snapshot. Unlinking can clear the queue during an earlier
+                    // send, and a removed session must not be sent afterwards.
+                    if (!GsDataManager.IsScrobblePending(item)) continue;
 
                     // The breaker can trip partway through a pass: the first real send fails and
                     // opens it, then every remaining item fast-fails with no network call. Stop
@@ -375,16 +419,16 @@ namespace GsPlugin.Api {
                     }
 
                     bool success = false;
-                    bool attempted = false;
+                    var flush = new FlushResult();
                     string startedSessionId = null;
                     try {
                         if (item.Type == "start" && item.StartData != null) {
-                            var res = await StartGameSession(item.StartData, () => attempted = true);
+                            var res = await StartGameSession(item.StartData, flush);
                             success = res != null;
                             startedSessionId = res?.session_id;
                         }
                         else if (item.Type == "finish" && item.FinishData != null) {
-                            var res = await FinishGameSession(item.FinishData, () => attempted = true);
+                            var res = await FinishGameSession(item.FinishData, flush);
                             success = res != null;
                         }
                         else {
@@ -411,8 +455,18 @@ namespace GsPlugin.Api {
                     else {
                         // Another request may open the circuit after our entry check. A fast-fail
                         // in that window is not a failed send and must not consume the retry budget.
-                        if (!attempted && _circuitBreaker.IsBlocking) {
+                        if (!flush.Attempted && _circuitBreaker.IsBlocking) {
                             break;
+                        }
+
+                        // Keep FIFO order within the game, even when the circuit did not open.
+                        blockedGames.Add(GsDataManager.GameKeyOf(item));
+                        _failedGames.Add(GsDataManager.GameKeyOf(item));
+
+                        // Offline, timeout, throttling or a server error: keep the session and try
+                        // again later. Counting these dropped sessions after 25 minutes offline.
+                        if (flush.Attempted && !flush.IsRejected) {
+                            continue;
                         }
 
                         // Mutate-then-save under GsDataManager's lock, rather than incrementing
@@ -434,10 +488,8 @@ namespace GsPlugin.Api {
 
                         // else: item stays in the queue with its incremented FlushAttempts counter,
                         // already persisted by IncrementPendingScrobbleFlushAttempts above.
-                        // Keep FIFO order: a finish must never overtake its failed start, even if
-                        // that start failed permanently without opening the circuit. Terminally
-                        // dropped starts also drop their dependent finish in the same persisted edit.
-                        break;
+                        // Terminally dropped starts also drop their dependent finish in the same
+                        // persisted edit.
                     }
                 }
             }
@@ -545,8 +597,8 @@ namespace GsPlugin.Api {
         }
 
         /// <summary>
-        /// v4 is token-authenticated by contract; unlike legacy routes, the server never trusts
-        /// a body identity. Do not start a session that its chunk/commit calls cannot authenticate.
+        /// v4 is token-authenticated by contract. Do not start a session that its chunk/commit
+        /// calls cannot authenticate.
         /// </summary>
         private static bool HasInstallToken() =>
             !string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken);
@@ -677,9 +729,8 @@ namespace GsPlugin.Api {
         /// Requests a short-lived (10-minute) dashboard read token from the server.
         /// The plugin embeds this token in the WebView2 URL as ?access_token=...
         /// instead of the raw install UUID, keeping the UUID out of browser history.
-        /// Sends a dashboard context object in the POST body so the server can store
-        /// it alongside the token and return it (tamper-proof) when the frontend resolves
-        /// the token — eliminating the need for client-side URL query params.
+        /// Sends the dashboard context object in the POST body, so it does not have to travel
+        /// in URL query params.
         /// Requires a valid InstallToken (x-playnite-token header).
         /// Returns the raw token string on success, or null on failure.
         /// </summary>
@@ -716,7 +767,7 @@ namespace GsPlugin.Api {
 
         /// <summary>
         /// Syncs the optional user-defined PC / device label to the server.
-        /// Passing null clears the stored label server-side.
+        /// Passing null clears the label.
         /// Requires a valid InstallToken (x-playnite-token header); returns null when no token is available.
         /// </summary>
         public async Task<DeviceLabelRes> UpdateDeviceLabel(string label) {
@@ -734,6 +785,53 @@ namespace GsPlugin.Api {
                 logName: nameof(UpdateDeviceLabel),
                 onNonSuccess: (response, responseBody) => {
                     _logger.Warn($"UpdateDeviceLabel returned {(int)response.StatusCode}");
+                    return null;
+                },
+                captureExceptions: false);
+        }
+
+        /// <summary>
+        /// Sends sessions another add-on recorded. Sending the same ones again changes nothing
+        /// on the server. Returns null when no token is available or no answer came back, and a
+        /// result with success false when the server refused.
+        /// </summary>
+        public async Task<SessionImportRes> ImportSessions(SessionImportReq req) {
+            if (req == null || string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
+                _logger.Warn("ImportSessions: no install token available");
+                return null;
+            }
+
+            return await SendAndParseAsync<SessionImportRes>(
+                HttpMethod.Post,
+                $"{_apiBaseUrl}/api/playnite/v2/session-import",
+                req,
+                attachToken: true,
+                logName: nameof(ImportSessions),
+                onNonSuccess: (response, responseBody) => {
+                    _logger.Warn($"ImportSessions returned {(int)response.StatusCode}");
+                    return new SessionImportRes { success = false, rateLimited = (int)response.StatusCode == 429 };
+                },
+                captureExceptions: false);
+        }
+
+        /// <summary>
+        /// Removes the sessions this install imported from an add-on. Returns null when no
+        /// token is available or the request failed.
+        /// </summary>
+        public async Task<SessionImportRemoveRes> RemoveImportedSessions(SessionImportRemoveReq req) {
+            if (req == null || string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
+                _logger.Warn("RemoveImportedSessions: no install token available");
+                return null;
+            }
+
+            return await SendAndParseAsync<SessionImportRemoveRes>(
+                HttpMethod.Post,
+                $"{_apiBaseUrl}/api/playnite/v2/session-import/remove",
+                req,
+                attachToken: true,
+                logName: nameof(RemoveImportedSessions),
+                onNonSuccess: (response, responseBody) => {
+                    _logger.Warn($"RemoveImportedSessions returned {(int)response.StatusCode}");
                     return null;
                 },
                 captureExceptions: false);
@@ -772,11 +870,56 @@ namespace GsPlugin.Api {
         }
 
         /// <summary>
-        /// Polls the terminal status of a previously queued sync job. Unauthenticated on the
-        /// server (keyed by the opaque queueId returned at enqueue time) and intentionally
-        /// bypasses the shared circuit breaker — a poll loop can call this several times per
-        /// sync attempt, and transient failures here must not burn the failure budget shared
-        /// with core sync/scrobble calls.
+        /// Fetches this install's synced data for a single game, keyed by the raw
+        /// Playnite game id. Returns null on any failure, and a response whose
+        /// <c>game</c> is null when the game has never been synced.
+        ///
+        /// Like GetNotifications, this deliberately bypasses the shared circuit
+        /// breaker: it only feeds a message the user asked for, so a failure here must not
+        /// affect scrobbling or sync.
+        /// </summary>
+        public async Task<GameDataRes> GetGameData(string playniteGameId) =>
+            string.IsNullOrEmpty(playniteGameId)
+                ? null
+                : await GetForInstallAsync<GameDataRes>($"game-data?playnite_id={Uri.EscapeDataString(playniteGameId)}", nameof(GetGameData));
+
+        /// <summary>
+        /// Fetches which local games are which games of the server. Null on any failure. It only
+        /// adds buttons to the dashboard, so it bypasses the circuit breaker as well.
+        /// </summary>
+        public async Task<GameIdsRes> GetGameIds() => await GetForInstallAsync<GameIdsRes>("game-ids", nameof(GetGameIds));
+
+        private async Task<T> GetForInstallAsync<T>(string path, string name) where T : class {
+            var installToken = GsDataManager.DataOrNull?.InstallToken;
+            if (string.IsNullOrEmpty(installToken)) {
+                return null;
+            }
+
+            try {
+                using (var request = new HttpRequestMessage(HttpMethod.Get, $"{_apiBaseUrl}/api/playnite/v2/{path}")) {
+                    request.Headers.Add("x-playnite-token", installToken);
+                    using var response = await _httpClient.SendAsync(request).ConfigureAwait(false);
+                    string responseBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+
+                    if (!response.IsSuccessStatusCode) {
+                        _logger.Warn($"{name} returned {(int)response.StatusCode}");
+                        return null;
+                    }
+
+                    return JsonSerializer.Deserialize<T>(responseBody, _jsonOptions);
+                }
+            }
+            catch (Exception ex) when (ex is JsonException || GsHubClient.IsTransportFailure(ex)) {
+                _logger.Warn(ex, $"{name} HTTP error");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Polls the terminal status of a previously queued sync job, by the queueId returned at
+        /// enqueue time. Intentionally bypasses the shared circuit breaker: a poll loop can call
+        /// this several times per sync attempt, and transient failures here must not burn the
+        /// failure budget shared with core sync/scrobble calls.
         /// </summary>
         public async Task<QueueStatusRes> GetQueueStatus(string queueId) {
             if (string.IsNullOrEmpty(queueId)) {
@@ -784,8 +927,8 @@ namespace GsPlugin.Api {
             }
 
             // Abandoning a job schedules a full re-upload, so only a 404 that says the job is gone
-            // counts. The server also answers 404 when the queue lookup itself failed;
-            // reading that as absence would upload again while the original job is still queued.
+            // counts. Reading any other 404 as absence could upload again while the original job is
+            // still queued.
             return await GetJsonAsync(
                 $"{_apiBaseUrl}/api/playnite/queue/status/{Uri.EscapeDataString(queueId)}",
                 notFoundBody => IsConfirmedMissingJob(notFoundBody) ? new QueueStatusRes { JobNotFound = true } : null);
@@ -913,8 +1056,8 @@ namespace GsPlugin.Api {
                 return null;
             }
 
-            // The request DTO carries no identity: the server resolves the install from the
-            // x-playnite-token header alone. Only a transport error returns null.
+            // The request DTO carries no identity: the x-playnite-token header identifies the
+            // install. Only a transport error returns null.
             return await SendAndParseAsync<DeleteDataRes>(
                 HttpMethod.Post,
                 $"{_apiBaseUrl}/api/playnite/v2/delete-data",
@@ -927,8 +1070,7 @@ namespace GsPlugin.Api {
                             _logger.Warn("RequestDeleteMyData rate limited by server");
                             return new DeleteDataRes { success = false, rateLimited = true };
 
-                        // 403 = install already opted out server-side (data already deleted, or
-                        // removed via a linked web-account deletion). Retrying can never succeed;
+                        // 403 = install already opted out. Retrying can never succeed;
                         // signal the caller to sync local opt-out state instead of looping on a
                         // generic "failed" message.
                         case 403:
@@ -958,8 +1100,8 @@ namespace GsPlugin.Api {
 
             req.user_id = installId;
 
-            // Stays unauthenticated: opt-in runs while the install is opted out, when the local
-            // token has been cleared, so the server keys off the body user_id instead.
+            // Sent without a token: opt-in runs while the install is opted out, when the local
+            // token has been cleared.
             return await SendAndParseAsync<OptInRes>(
                 HttpMethod.Post,
                 $"{_apiBaseUrl}/api/playnite/v2/opt-in",
@@ -1200,9 +1342,7 @@ namespace GsPlugin.Api {
                 string responseBody = null;
 
                 try {
-                    // Attach the per-install auth token when available. The server resolves the
-                    // install identity from the token, so the route handler does not need to trust
-                    // the user_id field in the request body.
+                    // Attach the per-install auth token when available.
                     var installToken = GsDataManager.DataOrNull?.InstallToken;
 
                     HttpRequestMessage requestMessage = null;

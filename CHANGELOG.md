@@ -1,17 +1,96 @@
 # Changelog
 
-## [2.10.1](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.10.0...GsPlugin-v2.10.1) (2026-12-21)
+## [3.0.2](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v3.0.1...GsPlugin-v3.0.2) (2026-12-31)
 
 
 ### Highlights
 
-* Fixed notification links so tapping them takes you to the right page on gamescrobbler.com instead of a broken link.
+* Import your past play history from the GameActivity add-on with one click in settings, and remove it again if you change your mind.
+* Your pending play sessions are no longer lost when your PC is offline or your connection drops, they'll send once you're back online.
+* A game that temporarily fails to sync no longer holds up your other games, they keep updating normally.
+* Import results now show the right word for "1 session" vs "5 sessions" in every supported language.
+* The GameActivity import screen is now available in Spanish, Italian, Dutch, Polish and Turkish.
 
 
 ### Bug Fixes
 
+* **scrobble:** keep queued sessions until the server answers ([ba66c13](https://github.com/game-scrobbler/gs-playnite/commit/ba66c137290d20b64ff5450def8248d5be1c92ba))
+* **scrobble:** skip sessions that left the queue during a pass ([d86166a](https://github.com/game-scrobbler/gs-playnite/commit/d86166a37927a1e3e302fd834382b3cab21f058f))
+
+## [3.0.1](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v3.0.0...GsPlugin-v3.0.1) (2026-12-30)
+
+
+### Highlights
+
+* Your gaming universe map now groups and labels small libraries more clearly, with notes when a game couldn't be identified.
+* Adding games to your own lists is more reliable and won't incorrectly flag them as "new" anymore.
+* Chat suggestions now better match the stats actually available for your library, and won't get overwritten by a slow response.
+* Error messages are clearer when a change (like a favorite or list addition) can't be saved because the game or list is gone.
+* Fixed a display glitch in the games-to-show slider on the universe map.
+
+
+### Bug Fixes
+
+* **dashboard:** compare stepper values with a tolerance ([674a6c2](https://github.com/game-scrobbler/gs-playnite/commit/674a6c2aaa8523a43142d68203fa4ae35c953b33))
+* **dashboard:** keep own list additions and late chat data in order ([509aa3f](https://github.com/game-scrobbler/gs-playnite/commit/509aa3fed4e53ff38685a278d4051184c2f62fe2))
+
+## [3.0.0](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.10.0...GsPlugin-v3.0.0) (2026-12-30)
+
+
+### Highlights
+
+* New native dashboard for Playnite 10 that matches your theme. It replaces the web view by default.
+* Prefer the old one? Switch to the web version anytime in settings.
+* Play, install or find your games straight from the dashboard.
+* Redesigned Wrapped story and year report.
+* New achievements from SuccessStory and Playnite Achievements now sync shortly after they are saved.
+* Open your game stats from a game's menu or Playnite's search.
+* Added Spanish, Italian, Dutch, Polish and Turkish, plus clearer guidance when your PC isn't linked to your account yet.
+* Fixed notification links that did not open.
+
+
+### Features
+
+* **achievements:** sync when an addon updates achievements ([4e62c90](https://github.com/game-scrobbler/gs-playnite/commit/4e62c9033bdef1bce3dc967168d5ca00558927e8)), closes [#178](https://github.com/game-scrobbler/gs-playnite/issues/178)
+* **dashboard:** add a native dashboard for Playnite 10 ([0ae7c4d](https://github.com/game-scrobbler/gs-playnite/commit/0ae7c4d9ddfb73b502055962b9c57e470b2447c7)), closes [#160](https://github.com/game-scrobbler/gs-playnite/issues/160)
+* **dashboard:** find covers by Playnite ID ([56a78d0](https://github.com/game-scrobbler/gs-playnite/commit/56a78d096e1c593820c0a21a4ec92f92a649840f)), closes [#174](https://github.com/game-scrobbler/gs-playnite/issues/174)
+* **dashboard:** guide people whose PC is not linked yet ([7457b37](https://github.com/game-scrobbler/gs-playnite/commit/7457b37aed2c4ba21742efbb7c9ab672b7335d89))
+* **dashboard:** let the server ask for a click before AI runs ([181653c](https://github.com/game-scrobbler/gs-playnite/commit/181653c5a70450d0a8846b009234d200d4ba96c6))
+* **dashboard:** play, install and show games in Playnite ([4b090be](https://github.com/game-scrobbler/gs-playnite/commit/4b090be1917bdceba88cea10191919ede12b0aa3)), closes [#175](https://github.com/game-scrobbler/gs-playnite/issues/175)
+* **dashboard:** redesign Wrapped story and year report ([ea42796](https://github.com/game-scrobbler/gs-playnite/commit/ea42796cc297878ec45ca89b2c2472870cd14d22)), closes [#180](https://github.com/game-scrobbler/gs-playnite/issues/180)
+
+
+### Bug Fixes
+
+* **achievements:** repeat a change sync that failed ([4e1ad9f](https://github.com/game-scrobbler/gs-playnite/commit/4e1ad9fdbdc7670ccad3ec0ac5e4101216d79c8c)), closes [#178](https://github.com/game-scrobbler/gs-playnite/issues/178)
+* **api:** dispose the game data response and narrow its catch ([fdf08ee](https://github.com/game-scrobbler/gs-playnite/commit/fdf08ee0ec5190e375d52dea6a1022f450ae3dce))
+* **dashboard:** correct covers in three missed cases ([788d5ee](https://github.com/game-scrobbler/gs-playnite/commit/788d5ee74cf66e0e0a923ab6021998b23f9c7fc1))
+* **dashboard:** do not send a change without a known account ([5279392](https://github.com/game-scrobbler/gs-playnite/commit/5279392d4a179d0fdfc204ce8cdc923be6a14c3e))
+* **dashboard:** find covers in more cases and ask less often ([905013e](https://github.com/game-scrobbler/gs-playnite/commit/905013efcbbae96752fba8777b9f54e65d4d93c0))
+* **dashboard:** handle late, failed and unusual answers ([7e49733](https://github.com/game-scrobbler/gs-playnite/commit/7e49733e1f20ef1822499603e2591d6245ecd3a5))
+* **dashboard:** hide the link button in the web version ([3154416](https://github.com/game-scrobbler/gs-playnite/commit/315441659f85bd2af1658d6fd8bc73499ec872e1))
+* **dashboard:** keep covers right in rare cases ([4483922](https://github.com/game-scrobbler/gs-playnite/commit/44839225990e9cd74ab66857bdea60ce5b1f7f60))
+* **dashboard:** load web images without the UI thread ([ba8a79d](https://github.com/game-scrobbler/gs-playnite/commit/ba8a79d1372e215a8690db697da6413396f0cdd4)), closes [#185](https://github.com/game-scrobbler/gs-playnite/issues/185)
+* **dashboard:** release finished requests and bound text patterns ([496946c](https://github.com/game-scrobbler/gs-playnite/commit/496946c523fd03127bbd2ac4ffc23c3d18a98d23))
+* **dashboard:** release what stops the image downloads ([cea1fff](https://github.com/game-scrobbler/gs-playnite/commit/cea1fffbc52ec9beb28107af5281f618e1bb3530)), closes [#185](https://github.com/game-scrobbler/gs-playnite/issues/185)
+* **dashboard:** show covers of games that are not in Playnite ([dbd4f12](https://github.com/game-scrobbler/gs-playnite/commit/dbd4f127dde31a0a5eb55088f14c64844eb6972e)), closes [#170](https://github.com/game-scrobbler/gs-playnite/issues/170)
+* **dashboard:** show one menu and the right title in web version ([1bbaf4d](https://github.com/game-scrobbler/gs-playnite/commit/1bbaf4d00dbd9af39be0de1003db077539727382))
+* **dashboard:** show the link message once in web version ([690d6d0](https://github.com/game-scrobbler/gs-playnite/commit/690d6d0d5367639352c020a0ffd7828e4f6bd62b))
+* **dashboard:** show the months of a year with one played month ([dfc5879](https://github.com/game-scrobbler/gs-playnite/commit/dfc5879486ddd701c7bd52683784d00a795661ef))
+* **dashboard:** stop a stale button from installing a game twice ([f81ebcd](https://github.com/game-scrobbler/gs-playnite/commit/f81ebcdbadcff4f9324b41e55d29314a1e0dd7f3))
+* **dashboard:** stop image downloads nobody needs ([3b7ceed](https://github.com/game-scrobbler/gs-playnite/commit/3b7ceeddfd2cc33b3f31c8d1582b97c1f9e2976f)), closes [#185](https://github.com/game-scrobbler/gs-playnite/issues/185)
+* **hooks:** fail the pre-push check when dotnet is missing ([5a77fe8](https://github.com/game-scrobbler/gs-playnite/commit/5a77fe8b7f5e9512adee3c8b6d0b50bd2c5ecf38))
+* **hooks:** find moved sources and new commits before a push ([55003d0](https://github.com/game-scrobbler/gs-playnite/commit/55003d0a58691f3b9a975448573f74c44bf237bd))
+* name the identifier really used in the finish log ([d82914b](https://github.com/game-scrobbler/gs-playnite/commit/d82914bd2be51e7c89b49a0339529bd5cc0d3086))
 * **notifications:** address PR review findings ([233ea44](https://github.com/game-scrobbler/gs-playnite/commit/233ea44dcc3e72a3e803a1c5f806661dbb2284d5))
 * **notifications:** resolve relative action URLs and warn on unsupported URLs ([b5c71d2](https://github.com/game-scrobbler/gs-playnite/commit/b5c71d281f59033a20bd0d90089f64db49a69086))
+* **release:** run the Sentry release after the manifest update ([3ad7c03](https://github.com/game-scrobbler/gs-playnite/commit/3ad7c036cbefb72390496f8eaa8d220f01c0bc09)), closes [#169](https://github.com/game-scrobbler/gs-playnite/issues/169)
+* **release:** upload a missing pext when a build is re-run ([f5ef3aa](https://github.com/game-scrobbler/gs-playnite/commit/f5ef3aa0cbd0d7677b2b5c5ac2e21310f785e4a6)), closes [#169](https://github.com/game-scrobbler/gs-playnite/issues/169)
+
+
+### Miscellaneous Chores
+
+* **release:** make the next version 3.0.0 ([f98fdf3](https://github.com/game-scrobbler/gs-playnite/commit/f98fdf3fc894dc9b10640db3197b31908fb85886))
 
 ## [2.10.0](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v2.9.3...GsPlugin-v2.10.0) (2026-12-17)
 

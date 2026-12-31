@@ -3,15 +3,16 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
-using System.Runtime.Remoting.Messaging;
-using System.Runtime.Remoting.Proxies;
+using System.Runtime.ExceptionServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls.Primitives;
 using GsPlugin.Infrastructure;
 using GsPlugin.Models;
 using GsPlugin.Services;
-using Playnite.SDK;
+using GsPlugin.View;
 using Sentry;
 using Xunit;
 
@@ -240,38 +241,73 @@ namespace GsPlugin.Tests {
             }
         }
 
-        [Theory]
-        [InlineData(0, true, true)]
-        [InlineData(1, true, false)]
-        [InlineData(2, false, false)]
-        [InlineData(-1, false, false)] // closed without an option
-        public void Question_StoresTheChosenAnswerAndIsNotAskedAgain(int option, bool errors, bool usage) {
+        [Fact]
+        public void Question_IsAskedOnceAndStoresTheAnswer() {
             using (var temp = TempPluginDir.CreateWithDataManager()) {
-                var proxy = new AnsweringDialogsProxy(option);
-                var dialogs = (IDialogsFactory)proxy.GetTransparentProxy();
-                var answers = new List<Tuple<bool, bool>>();
-                Action<bool, bool> save = (allowErrors, allowUsage) => {
-                    answers.Add(Tuple.Create(allowErrors, allowUsage));
+                int shown = 0;
+                var answers = new List<GsTelemetryAnswer>();
+                Func<GsTelemetryAnswer> show = () => {
+                    shown++;
+                    return new GsTelemetryAnswer(errorReports: true, usageData: false);
+                };
+                Action<GsTelemetryAnswer> save = answer => {
+                    answers.Add(answer);
                     GsDataManager.MutateAndSave(d => d.TelemetryChoiceMade = true);
                 };
 
-                Assert.True(GsTelemetryQuestion.Ask(dialogs, () => false, save, isFirstRun: false));
-                Assert.False(GsTelemetryQuestion.Ask(dialogs, () => false, save, isFirstRun: false));
+                Assert.True(GsTelemetryQuestion.Ask(show, () => false, save, isFirstRun: false));
+                Assert.False(GsTelemetryQuestion.Ask(show, () => false, save, isFirstRun: false));
 
-                Assert.Equal(1, proxy.Calls);
-                Assert.Equal(Tuple.Create(errors, usage), Assert.Single(answers));
+                Assert.Equal(1, shown);
+                Assert.Equal(new GsTelemetryAnswer(true, false), Assert.Single(answers));
             }
         }
 
         [Fact]
         public void Question_StoresNothingWhenPlayniteStopsWhileItIsOpen() {
             using (var temp = TempPluginDir.CreateWithDataManager()) {
-                var proxy = new AnsweringDialogsProxy(0);
+                int shown = 0;
                 bool saved = false;
                 Assert.False(GsTelemetryQuestion.Ask(
-                    (IDialogsFactory)proxy.GetTransparentProxy(), () => proxy.Calls > 0, (e, u) => saved = true, false));
-                Assert.Equal(1, proxy.Calls);
+                    () => { shown++; return new GsTelemetryAnswer(true, true); },
+                    () => shown > 0, answer => saved = true, false));
+                Assert.Equal(1, shown);
                 Assert.False(saved);
+            }
+        }
+
+        [Fact]
+        public void Window_StartsEmptyAndAllowsNothingUntilSaved() {
+            RunOnSta(() => {
+                var view = new GsTelemetryQuestionView(new GsTelemetryAnswer(true, true));
+                Assert.False(view.ErrorReportsBox.IsChecked);
+                Assert.False(view.UsageDataBox.IsChecked);
+
+                // Ticked, but the window is closed without Save.
+                view.UsageDataBox.IsChecked = true;
+                Assert.Equal(default(GsTelemetryAnswer), view.Answer);
+
+                bool closed = false;
+                view.Saved += (sender, args) => closed = true;
+                view.SaveButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Assert.True(closed);
+                Assert.Equal(new GsTelemetryAnswer(false, true), view.Answer);
+            });
+        }
+
+        [Fact]
+        public void ChoiceDisabledBefore_IsNotOfferedAndStaysOff() {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                var offered = GsPluginSettingsViewModel.ResolveUndecidedTelemetry(
+                    new GsPluginSettings { DisableSentry = true });
+                Assert.Equal(new GsTelemetryAnswer(false, true), offered);
+                RunOnSta(() => {
+                    var view = new GsTelemetryQuestionView(offered);
+                    Assert.Null(view.ErrorReportsBox);
+                    view.UsageDataBox.IsChecked = true;
+                    view.SaveButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                    Assert.False(view.Answer.ErrorReports);
+                });
             }
         }
 
@@ -280,35 +316,28 @@ namespace GsPlugin.Tests {
             using (var temp = TempPluginDir.CreateWithDataManager()) {
                 var settings = new GsPluginSettings();
                 GsPluginSettings persisted = null;
-                GsPluginSettingsViewModel.SaveTelemetryChoice(settings, false, false, s => persisted = s);
+                GsPluginSettingsViewModel.SaveTelemetryChoice(settings, default(GsTelemetryAnswer), s => persisted = s);
                 Assert.Same(settings, persisted);
                 Assert.True(settings.DisableSentry);
                 Assert.True(settings.DisablePostHog);
                 Assert.True(GsDataManager.Data.TelemetryChoiceMade);
+                Assert.Equal(GsTelemetryQuestion.TextVersion, GsDataManager.Data.TelemetryTextVersion);
                 Assert.False(GsTelemetryConsent.HasConsent("no-sentry"));
                 Assert.False(GsTelemetryConsent.HasConsent("no-posthog"));
             }
         }
 
-        private sealed class AnsweringDialogsProxy : RealProxy {
-            private readonly int _option;
-            public int Calls { get; private set; }
-
-            public AnsweringDialogsProxy(int option) : base(typeof(IDialogsFactory)) {
-                _option = option;
-            }
-
-            public override IMessage Invoke(IMessage message) {
-                var call = (IMethodCallMessage)message;
-                var options = call.Args[call.ArgCount - 1] as List<MessageBoxOption>;
-                if (call.MethodName != "ShowMessage" || options == null) {
-                    return new ReturnMessage(new InvalidOperationException("Unexpected Dialogs call: " + call.MethodName), call);
-                }
-
-                Calls++;
-                var answer = _option < 0 ? null : options[_option];
-                return new ReturnMessage(answer, null, 0, call.LogicalCallContext, call);
-            }
+        /// <summary>WPF elements need a single-threaded apartment, which xUnit does not provide.</summary>
+        private static void RunOnSta(Action body) {
+            Exception failure = null;
+            var thread = new Thread(() => {
+                try { body(); }
+                catch (Exception ex) { failure = ex; }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+            if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
         }
 
         private static TempPluginDir CreateWithTelemetryAllowed() {

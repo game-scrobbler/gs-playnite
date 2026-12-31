@@ -11,6 +11,7 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
         <local:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
+        <local:ThemeNameConverter x:Key="ThemeNameConverter"/>
 
         <!-- Brand accent color — intentionally fixed, not theme-driven -->
         <SolidColorBrush x:Key="AccentBrush" Color="#5B9CF6"/>
@@ -277,6 +278,25 @@
 
                     <TextBlock Style="{StaticResource MutedTextStyle}"
                                Margin="0,0,0,8"
+                               Text="{DynamicResource LOCGsPluginDashboardInterfaceDescription}"/>
+
+                    <RadioButton GroupName="GsDashboardInterface"
+                                 Foreground="{DynamicResource TextBrush}"
+                                 FontSize="12"
+                                 Margin="0,0,0,6"
+                                 IsChecked="{Binding Settings.UseNativeDashboard, Mode=TwoWay}">
+                        <TextBlock TextWrapping="Wrap" Text="{DynamicResource LOCGsPluginDashboardInterfaceNative}"/>
+                    </RadioButton>
+                    <RadioButton GroupName="GsDashboardInterface"
+                                 Foreground="{DynamicResource TextBrush}"
+                                 FontSize="12"
+                                 Margin="0,0,0,14"
+                                 IsChecked="{Binding Settings.UseWebDashboard, Mode=TwoWay}">
+                        <TextBlock TextWrapping="Wrap" Text="{DynamicResource LOCGsPluginDashboardInterfaceWeb}"/>
+                    </RadioButton>
+
+                    <TextBlock Style="{StaticResource MutedTextStyle}"
+                               Margin="0,0,0,8"
                                Text="{DynamicResource LOCGsPluginThemeDescription}"/>
 
                     <ComboBox x:Name="ThemeComboBox"
@@ -290,7 +310,13 @@
                               FontSize="12"
                               Margin="0,0,0,12"
                               ItemsSource="{Binding AvailableThemes}"
-                              SelectedItem="{Binding Settings.Theme, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                              SelectedItem="{Binding Settings.Theme, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource ThemeNameConverter}}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
 
                     <!-- Beta channel toggle (early feature access, grouped with theme) -->
                     <CheckBox Style="{StaticResource CheckBoxStyle}"
@@ -523,6 +549,43 @@
                                        Foreground="{StaticResource DangerBrush}"/>
                         </StackPanel>
                     </Border>
+
+                    <!-- Import of sessions the GameActivity add-on recorded -->
+                    <StackPanel Margin="0,16,0,0">
+                        <TextBlock Foreground="{DynamicResource TextBrush}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,4"
+                                   Text="{DynamicResource LOCGsPluginImportTitle}"/>
+                        <TextBlock Foreground="{DynamicResource TextBrushDarker}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource LOCGsPluginImportHint}"/>
+                        <TextBlock Foreground="{DynamicResource TextBrushDarker}"
+                                   FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,8"
+                                   Text="{DynamicResource LOCGsPluginImportNotFound}"
+                                   Visibility="{Binding IsGameActivityDataMissing,
+                                       Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                        <WrapPanel>
+                            <Button x:Name="ImportGameActivityButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Content="{DynamicResource LOCGsPluginImportButton}"
+                                    Margin="0,0,8,8"
+                                    Click="ImportGameActivity_Click"/>
+                            <Button x:Name="RemoveGameActivityImportButton"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Content="{DynamicResource LOCGsPluginImportRemoveButton}"
+                                    Margin="0,0,0,8"
+                                    Click="RemoveGameActivityImport_Click"/>
+                        </WrapPanel>
+                        <TextBlock Foreground="{DynamicResource TextBrush}"
+                                   FontSize="12"
+                                   TextWrapping="Wrap"
+                                   Text="{Binding Settings.ImportStatusMessage}"
+                                   Visibility="{Binding Settings.ImportStatusMessage, Converter={StaticResource StringToVisibilityConverter}, FallbackValue=Collapsed}"/>
+                    </StackPanel>
 
                 </StackPanel>
             </HeaderedContentControl>

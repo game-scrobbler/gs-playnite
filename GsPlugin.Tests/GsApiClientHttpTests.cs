@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -43,7 +44,7 @@ namespace GsPlugin.Tests {
 
         [Theory]
         [InlineData(HttpStatusCode.NotFound, "{\"success\":false,\"code\":\"QUEUE_JOB_NOT_FOUND\"}", true)]
-        // The server's old answer to both a missing job and a failed Redis lookup.
+        // A 404 without the code does not confirm that the job is gone.
         [InlineData(HttpStatusCode.NotFound, "{\"success\":false,\"error\":\"Queue item not found\"}", false)]
         [InlineData(HttpStatusCode.NotFound, "<html>not found</html>", false)]
         [InlineData(HttpStatusCode.NotFound, "", false)]
@@ -329,7 +330,7 @@ namespace GsPlugin.Tests {
                     session_id = null
                 });
 
-                // Null session_id is allowed — backend uses name-based matching (Strategy 2)
+                // Null session_id is allowed when the game name is sent.
                 Assert.NotNull(result);
                 Assert.True(handler.CallCount > 0);
                 Assert.Contains("\"game_name\":\"Test Game\"", handler.LastRequestBody ?? "");
@@ -377,9 +378,8 @@ namespace GsPlugin.Tests {
                 };
                 var client = new GsApiClient(new HttpClient(handler));
 
-                // The application-stopped payload: no game_name, and a session the
-                // server may have never opened. started_at plus game_id is exact, so
-                // this is no longer the "match an arbitrary open session" case.
+                // The application-stopped payload: no game_name and no session_id.
+                // started_at plus game_id identifies the session exactly.
                 var result = await client.FinishGameSession(new ScrobbleFinishReq {
                     user_id = "user-1",
                     game_id = "game-guid-1",
@@ -408,8 +408,7 @@ namespace GsPlugin.Tests {
                     finished_at = "2026-01-01T11:00:00+02:00"
                 });
 
-                // Nothing exact to match on: sending would let the backend close
-                // whichever session it guessed at.
+                // Nothing identifies the session, so nothing may be sent.
                 Assert.Null(result);
                 Assert.Equal(0, handler.CallCount);
             }
@@ -770,8 +769,8 @@ namespace GsPlugin.Tests {
                 });
 
                 var handler = new MockHttpHandler {
-                    StatusCode = HttpStatusCode.InternalServerError,
-                    ResponseBody = "{\"error\":\"fail\"}"
+                    StatusCode = HttpStatusCode.BadRequest,
+                    ResponseBody = "{\"status\":\"fail\",\"code\":\"INVALID_REQUEST\"}"
                 };
                 var client = new GsApiClient(new HttpClient(handler));
 
@@ -796,12 +795,12 @@ namespace GsPlugin.Tests {
                         plugin_id = "p1"
                     },
                     QueuedAt = DateTime.UtcNow,
-                    FlushAttempts = 4 // One more failure will hit max (5)
+                    FlushAttempts = 4 // One more rejection will hit max (5)
                 });
 
                 var handler = new MockHttpHandler {
-                    StatusCode = HttpStatusCode.InternalServerError,
-                    ResponseBody = "{\"error\":\"fail\"}"
+                    StatusCode = HttpStatusCode.BadRequest,
+                    ResponseBody = "{\"status\":\"fail\",\"code\":\"INVALID_REQUEST\"}"
                 };
                 var client = new GsApiClient(new HttpClient(handler));
 
@@ -809,6 +808,179 @@ namespace GsPlugin.Tests {
 
                 // Item should be dropped after reaching max attempts
                 Assert.Empty(GsDataManager.PeekPendingScrobbles());
+            }
+        }
+
+        private static GsCircuitBreaker CreateInstantBreaker() =>
+            new GsCircuitBreaker(failureThreshold: 1, timeout: TimeSpan.Zero, retryDelay: TimeSpan.Zero);
+
+        private static void EnqueueSession(string gameId) {
+            const string startedAt = "2026-01-01T10:00:00+00:00";
+            GsDataManager.EnqueuePendingScrobble(new PendingScrobble {
+                Type = "start",
+                StartData = new ScrobbleStartReq {
+                    game_id = gameId,
+                    plugin_id = "p1",
+                    game_name = gameId,
+                    started_at = startedAt
+                }
+            });
+            GsDataManager.EnqueuePendingScrobble(new PendingScrobble {
+                Type = "finish",
+                FinishData = new ScrobbleFinishReq {
+                    game_id = gameId,
+                    plugin_id = "p1",
+                    game_name = gameId,
+                    started_at = startedAt,
+                    finished_at = "2026-01-01T11:00:00+00:00"
+                }
+            });
+        }
+
+        [Fact]
+        public async Task FlushPendingScrobblesAsync_LongOffline_KeepsSessionAndSendsItOnce() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                EnqueueSession("game-1");
+                var sessionId = Guid.NewGuid().ToString();
+                var online = false;
+                var sent = new List<string>();
+                MockHttpHandler handler = null;
+                handler = new MockHttpHandler {
+                    ResponseFactory = _ => {
+                        if (!online) throw new HttpRequestException("offline");
+                        sent.Add(handler.LastRequest.RequestUri.AbsolutePath);
+                        return new HttpResponseMessage(HttpStatusCode.OK) {
+                            Content = new StringContent(
+                                "{\"status\":\"success\",\"data\":{\"session_id\":\"" + sessionId + "\"}}",
+                                System.Text.Encoding.UTF8, "application/json")
+                        };
+                    }
+                };
+                var client = new GsApiClient(new HttpClient(handler), CreateInstantBreaker());
+
+                // Twenty passes are 100 minutes of the five-minute timer.
+                for (var i = 0; i < 20; i++) {
+                    await client.FlushPendingScrobblesAsync();
+                }
+
+                Assert.True(handler.CallCount >= 20);
+                Assert.Equal(2, GsDataManager.PeekPendingScrobbles().Count);
+                Assert.All(GsDataManager.PeekPendingScrobbles(), p => Assert.Equal(0, p.FlushAttempts));
+                Assert.Equal(0, GsDataManager.Data.DroppedScrobbleCount);
+
+                online = true;
+                await client.FlushPendingScrobblesAsync();
+                await client.FlushPendingScrobblesAsync();
+
+                Assert.Equal(new[] {
+                    "/api/playnite/v3/scrobble/start", "/api/playnite/v3/scrobble/finish"
+                }, sent);
+                Assert.Empty(GsDataManager.PeekPendingScrobbles());
+            }
+        }
+
+        [Theory]
+        [InlineData(HttpStatusCode.InternalServerError, "{\"status\":\"error\",\"code\":\"INTERNAL_ERROR\"}")]
+        [InlineData(HttpStatusCode.BadGateway, "<html>bad gateway</html>")]
+        [InlineData((HttpStatusCode)429, "{\"status\":\"fail\",\"code\":\"RATE_LIMITED\"}")]
+        // A proxy, a firewall or a Wi-Fi login page answered, not the API.
+        [InlineData(HttpStatusCode.Forbidden, "<html>blocked</html>")]
+        [InlineData(HttpStatusCode.OK, "<html>sign in to the Wi-Fi</html>")]
+        public async Task FlushPendingScrobblesAsync_OutageAnswers_DoNotCountAsRejections(HttpStatusCode status, string body) {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                EnqueueSession("game-1");
+                var handler = new MockHttpHandler { StatusCode = status, ResponseBody = body };
+                var client = new GsApiClient(new HttpClient(handler), CreateInstantBreaker());
+
+                for (var i = 0; i < 7; i++) {
+                    await client.FlushPendingScrobblesAsync();
+                }
+
+                Assert.True(handler.CallCount >= 7);
+                Assert.Equal(2, GsDataManager.PeekPendingScrobbles().Count);
+                Assert.Equal(0, GsDataManager.Data.DroppedScrobbleCount);
+            }
+        }
+
+        [Fact]
+        public async Task FlushPendingScrobblesAsync_RateLimitedFinish_StaysQueued() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                GsDataManager.EnqueuePendingScrobble(new PendingScrobble {
+                    Type = "finish",
+                    FinishData = new ScrobbleFinishReq {
+                        game_id = "game-1",
+                        plugin_id = "p1",
+                        game_name = "Game",
+                        started_at = "2026-01-01T10:00:00+00:00",
+                        finished_at = "2026-01-01T11:00:00+00:00"
+                    }
+                });
+                var handler = new MockHttpHandler {
+                    StatusCode = (HttpStatusCode)429,
+                    ResponseBody = "{\"status\":\"fail\",\"code\":\"RATE_LIMITED\"}"
+                };
+                var client = new GsApiClient(new HttpClient(handler), CreateInstantBreaker());
+
+                await client.FlushPendingScrobblesAsync();
+
+                Assert.Equal(0, Assert.Single(GsDataManager.PeekPendingScrobbles()).FlushAttempts);
+            }
+        }
+
+        [Fact]
+        public async Task FlushPendingScrobblesAsync_FailingGameDoesNotHoldBackOtherGames() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                EnqueueSession("game-1");
+                EnqueueSession("game-2");
+                EnqueueSession("game-3");
+                MockHttpHandler handler = null;
+                handler = new MockHttpHandler {
+                    ResponseFactory = _ => {
+                        var failing = !handler.LastRequestBody.Contains("game-3");
+                        return new HttpResponseMessage(failing ? HttpStatusCode.InternalServerError : HttpStatusCode.OK) {
+                            Content = new StringContent(
+                                failing ? "{\"status\":\"error\"}" : "{\"status\":\"success\",\"data\":{}}",
+                                System.Text.Encoding.UTF8, "application/json")
+                        };
+                    }
+                };
+                var cooldown = TimeSpan.FromMilliseconds(500);
+                var client = new GsApiClient(new HttpClient(handler),
+                    new GsCircuitBreaker(failureThreshold: 1, timeout: cooldown));
+
+                // The first failure opens the circuit and ends the pass, so the third game gets
+                // its turn only because the two that failed no longer go first.
+                await client.FlushPendingScrobblesAsync();
+                Assert.Equal(6, GsDataManager.PeekPendingScrobbles().Count);
+                for (var i = 0; i < 2; i++) {
+                    await Task.Delay(cooldown + cooldown);
+                    await client.FlushPendingScrobblesAsync();
+                }
+
+                var pending = GsDataManager.PeekPendingScrobbles();
+                Assert.Equal(new[] { "start", "finish", "start", "finish" }, pending.Select(p => p.Type));
+                Assert.DoesNotContain(pending, p => (p.StartData?.game_id ?? p.FinishData.game_id) == "game-3");
+            }
+        }
+
+        [Fact]
+        public async Task FlushPendingScrobblesAsync_QueueClearedDuringSend_SendsNothingMore() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                EnqueueSession("game-1");
+                EnqueueSession("game-2");
+                var handler = new MockHttpHandler {
+                    ResponseFactory = _ => {
+                        // What unlinking does to the queue while the first send is on its way.
+                        GsDataManager.MutateAndSave(d => d.PendingScrobbles.Clear());
+                        return new HttpResponseMessage(HttpStatusCode.Forbidden) {
+                            Content = new StringContent("<html></html>", System.Text.Encoding.UTF8, "text/html")
+                        };
+                    }
+                };
+
+                await new GsApiClient(new HttpClient(handler)).FlushPendingScrobblesAsync();
+
+                Assert.Equal(1, handler.CallCount);
             }
         }
 
@@ -892,7 +1064,7 @@ namespace GsPlugin.Tests {
 
                 var pending = GsDataManager.PeekPendingScrobbles();
                 Assert.Equal(1, handler.CallCount);
-                Assert.Equal(1, pending[0].FlushAttempts);
+                Assert.Equal(0, pending[0].FlushAttempts);
                 Assert.Equal(0, pending[1].FlushAttempts);
             }
         }
@@ -1207,6 +1379,66 @@ namespace GsPlugin.Tests {
 
                 Assert.Null(result);
                 Assert.Equal(0, handler.CallCount);
+            }
+        }
+
+        [Fact]
+        public async Task GetGameData_SendsTheInstallTokenAndReadsTheGame() {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                var handler = new MockHttpHandler {
+                    ResponseBody = "{\"success\":true,\"game\":{\"playnite_id\":\"a b\",\"playtime_sec\":90,\"play_count\":2}}"
+                };
+                var client = new GsApiClient(new HttpClient(handler));
+
+                var result = await client.GetGameData("a b");
+
+                Assert.Equal(90, result.game.playtime_sec);
+                Assert.Equal(2, result.game.play_count);
+                Assert.EndsWith("/api/playnite/v2/game-data?playnite_id=a%20b", handler.LastRequest.RequestUri.AbsoluteUri);
+                Assert.Equal("test-token", Assert.Single(handler.LastRequest.Headers.GetValues("x-playnite-token")));
+            }
+        }
+
+        [Theory]
+        [InlineData(HttpStatusCode.InternalServerError, "{}")]
+        [InlineData(HttpStatusCode.OK, "<html>")]
+        public async Task GetGameData_FailureReturnsNull(HttpStatusCode status, string body) {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                var client = new GsApiClient(new HttpClient(new MockHttpHandler { StatusCode = status, ResponseBody = body }));
+
+                Assert.Null(await client.GetGameData("game-1"));
+            }
+        }
+
+        [Fact]
+        public async Task GetGameData_WithoutTokenSendsNothing() {
+            using (TempPluginDir.CreateWithDataManager()) {
+                var handler = new MockHttpHandler();
+
+                Assert.Null(await new GsApiClient(new HttpClient(handler)).GetGameData("game-1"));
+                Assert.Equal(0, handler.CallCount);
+            }
+        }
+
+        [Fact]
+        public async Task GetGameIds_SendsTheInstallTokenAndReadsTheIds() {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                var handler = new MockHttpHandler {
+                    ResponseBody = "{\"success\":true,\"games\":[{\"playnite_id\":\"a\",\"game_id\":11,\"canonical_game_id\":10}]}"
+                };
+
+                var game = Assert.Single((await new GsApiClient(new HttpClient(handler)).GetGameIds()).games);
+
+                Assert.Equal(("a", 11L, 10L), (game.playnite_id, game.game_id, game.canonical_game_id));
+                Assert.EndsWith("/api/playnite/v2/game-ids", handler.LastRequest.RequestUri.AbsoluteUri);
+                Assert.Equal("test-token", Assert.Single(handler.LastRequest.Headers.GetValues("x-playnite-token")));
+            }
+        }
+
+        [Fact]
+        public async Task GetGameIds_OnAServerWithoutIt_ReturnsNull() {
+            using (TempPluginDir.CreateWithDataManager("test-token")) {
+                Assert.Null(await new GsApiClient(new HttpClient(new MockHttpHandler { StatusCode = HttpStatusCode.NotFound, ResponseBody = "{}" })).GetGameIds());
             }
         }
     }

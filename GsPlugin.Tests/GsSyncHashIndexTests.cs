@@ -1160,10 +1160,17 @@ namespace GsPlugin.Tests {
             public Task<RegisterInstallTokenRes> RegisterInstallToken(string installId) =>
                 Task.FromResult(new RegisterInstallTokenRes { success = true, token = "t" });
             public Task<string> GetDashboardToken() => Task.FromResult("tok");
+            public Task<SessionImportRes> ImportSessions(SessionImportReq req) => throw new NotSupportedException();
+
+            public Task<SessionImportRemoveRes> RemoveImportedSessions(SessionImportRemoveReq req) => throw new NotSupportedException();
+
             public Task<DeviceLabelRes> UpdateDeviceLabel(string label) =>
                 Task.FromResult(new DeviceLabelRes { success = true, label = label });
             public Task<PlayniteNotificationsRes> GetNotifications() =>
                 Task.FromResult(new PlayniteNotificationsRes());
+            public Task<GameIdsRes> GetGameIds() => Task.FromResult<GameIdsRes>(null);
+            public Task<GameDataRes> GetGameData(string playniteGameId) => Task.FromResult<GameDataRes>(null);
+
             public Task<QueueStatusRes> GetQueueStatus(string queueId) =>
                 Task.FromResult(new QueueStatusRes {
                     success = true,

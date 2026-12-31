@@ -53,7 +53,18 @@ You can also link Steam, Xbox, PlayStation, Discord, and other accounts to your 
 
 ## Features
 
-All features are accessible inside Playnite through the embedded sidebar dashboard and on the web at [gamescrobbler.com](https://gamescrobbler.com).
+All features are accessible inside Playnite through the sidebar dashboard and on the web at [gamescrobbler.com](https://gamescrobbler.com).
+
+### Choose your dashboard
+
+The plugin has two dashboards with the same tabs and the same data. Pick one in the plugin settings, under **Theme & Dashboard**:
+
+- **Native** (default): drawn by Playnite itself, in your theme's colors and fonts.
+- **Web**: the dashboard from gamescrobbler.com, shown inside Playnite.
+
+From the native dashboard you can also play or install a game, or show it in your Playnite library: use the buttons on a game's page, or the menu on its cover.
+
+You can also open the dashboard and sync your library from the Extensions menu or Playnite's search, and right-click a game to see its GameScrobbler stats.
 
 ### Universe
 
@@ -62,6 +73,8 @@ Interactive graph visualizations of your gaming library. Games, genres, platform
 ### Play Timeline
 
 Track your gaming sessions over time. See when you were most active, which games dominated specific periods, and how your habits evolve.
+
+If you used the [GameActivity](https://github.com/Lacro59/playnite-gameactivity-plugin) add-on before, you can import the sessions it recorded. Sessions you already have are not added twice, and you can remove the import again.
 
 ### Dossier
 
@@ -126,7 +139,7 @@ Steam friends, Discord servers, and linked accounts, all in one place.
 ## How It Works
 
 1. You play a game, and the plugin records the session automatically
-2. Your library, playtime, and achievements sync to GameScrobbler in bounded batches
+2. Your library, playtime, and achievements sync to GameScrobbler
 3. AI and analytics generate insights, visualizations, and recommendations
 4. View everything in Playnite's sidebar or at [gamescrobbler.com](https://gamescrobbler.com)
 
@@ -134,14 +147,9 @@ Link your GameScrobbler account to connect data from other platforms (Steam, Xbo
 
 ### Reliable synchronization
 
-- Full library and achievement uploads are divided into chunks, preventing large Playnite libraries from producing oversized requests.
-- Later syncs compare compact local fingerprints and send only added, changed, or removed entries.
-- Failed chunked uploads are aborted without replacing the last known-good local baseline, so the next sync can retry safely.
-- The plugin saves a recovery marker before sending a diff or committing a staged full upload. It records the queue job ID on admission and rechecks pending jobs every five minutes while Playnite is open, including after a restart. Completed jobs reuse the saved baseline. A full upload repairs failed, partial, or missing jobs, jobs still unconfirmed after 24 hours, and uploads whose queue ID could not be saved.
-- Session starts and stops are saved before network requests, and shutdown saves all active sessions before waiting on the server.
-- Achievement read failures postpone the upload instead of clearing previously synced achievements.
-- Existing installations migrate their legacy local sync snapshot automatically. This migration affects only plugin state on your computer and does not delete library or achievement data.
-- Sync writes use the server-issued install token. On first startup, registration completes before the initial library sync begins.
+- Large libraries sync without problems, and later syncs send only what changed.
+- If your connection drops or Playnite closes, a later sync completes your library.
+- Play sessions that cannot be sent are saved on your computer, and the plugin tries again.
 
 ---
 
@@ -189,12 +197,12 @@ Playnite renders the dashboard wherever you place the control, and your layout c
 Notes:
 
 - The element resolves only when the Game Scrobbler plugin is installed and enabled. If the user has opted out of data collection, the control shows a native “tracking is off” panel with an Opt Back In action instead of the live dashboard.
-- The same dashboard is used on every surface (sidebar, Extensions menu, and your theme), so users see consistent content wherever it appears.
-- The control disposes itself when unloaded, so theme reloads and view changes are safe.
+- The user's choice of dashboard (native or web) applies on every surface: sidebar, Extensions menu, and your theme. The native one takes its colors and fonts from your theme's standard Playnite resources, such as `TextBrush` and `GlyphBrush`.
+- The control cleans up after itself when unloaded, so theme reloads and view changes are safe.
 
-**Current limitation:** this embeds the *whole* dashboard as a single web view. You can position and size it, but you cannot restyle its internals or place individual pieces (the Dossier board, the AI Roast text, specific stats) separately in your theme's own visual language.
+**Current limitation:** this embeds the *whole* dashboard. You can position and size it, but you cannot place individual pieces (the Dossier board, the AI Roast text, specific stats) separately in your theme's own visual language.
 
-Finer-grained integration is being scoped in [#74](https://github.com/game-scrobbler/gs-playnite/issues/74), either as native WPF widgets that inherit your theme's styles or as bindable data you render yourself. If you build themes, that issue is the place to say which pieces you want and which of the two approaches suits you.
+Finer-grained integration is being scoped in [#74](https://github.com/game-scrobbler/gs-playnite/issues/74), either as separate native WPF widgets that inherit your theme's styles or as bindable data you render yourself. If you build themes, that issue is the place to say which pieces you want and which of the two approaches suits you.
 
 ---
 
@@ -208,6 +216,8 @@ Supported providers:
 - [Playnite Achievements](https://playnite.link/addons.html#PlayniteAchievements_e6aad2c9-6e06-4d8d-ac55-ac3b252b5f7b)
 
 The plugin checks providers in priority order and uses the first one that returns data. If neither addon is installed, achievement fields are sent as unknown, not zero.
+
+Achievements sync together with your library, and again a minute or two after an addon has updated them, for example when you close a game.
 
 You can disable achievement sync in the plugin settings, under `Sync Settings -> Sync achievement data`.
 
@@ -226,6 +236,11 @@ The plugin UI is fully localized. Playnite automatically selects the matching la
 | French | `fr_FR` | |
 | Chinese (Simplified) | `zh_CN` | |
 | Hindi | `hi_IN` | |
+| Spanish | `es_ES` | |
+| Italian | `it_IT` | |
+| Dutch | `nl_NL` | |
+| Polish | `pl_PL` | |
+| Turkish | `tr_TR` | |
 
 Want to add a language or fix a translation? See [`Localization/`](Localization/). Each file is a standalone XAML resource dictionary, and every locale must define the same keys as `en_US.xaml` (a test enforces this).
 
@@ -241,15 +256,13 @@ if you say no, it sends neither.
 Settings allow you to:
 
 - disable scrobbling entirely
-- disable error reporting (crash reports and diagnostics sent to [Sentry](https://sentry.io))
-- disable usage analytics (plugin usage events sent to [PostHog](https://posthog.com))
+- disable error reporting (crash reports and diagnostics)
+- disable usage analytics (plugin usage events)
 - disable achievement syncing
 - **delete all your data** from GameScrobbler servers (permanently removes server-side data and disables the plugin)
 - opt back in at any time after deletion
 
 All options are configurable inside the plugin settings.
-
-Library synchronization is authenticated with a per-install token stored in Playnite's plugin data directory. Current full-sync requests do not place the installation identity in the request body.
 
 ---
 
@@ -293,14 +306,14 @@ Use this script instead of calling `dotnet format` directly: it picks an SDK tha
 
 ```text
 gs-playnite/
-├── Api/                # HTTP client, request/response DTOs, circuit breaker
-├── Services/           # scrobbling, chunked sync, hashes, achievements
-├── Models/             # settings, persistent data, compact sync indexes
-├── Infrastructure/     # logging, telemetry, localization, atomic files
-├── View/               # settings screen, sidebar dashboard, opted-out panel
-├── Localization/       # en_US, ru_RU, pt_BR, de_DE, fr_FR, zh_CN, hi_IN
+├── Api/                # HTTP client and DTOs
+├── Services/           # sessions, sync, achievements
+├── Models/             # settings and saved data
+├── Infrastructure/     # logging, localization, file helpers
+├── View/               # settings screen, native and web dashboards, opted-out panel
+├── Localization/       # one XAML file per language (12), en_US is the source
 ├── scripts/            # formatting, hook setup, release automation
-├── hooks/              # pre-commit and commit-msg hooks
+├── hooks/              # pre-commit, commit-msg and pre-push hooks
 └── GsPlugin.Tests/     # xUnit tests
 ```
 
@@ -330,7 +343,7 @@ Release Please automatically updates version files, generates changelogs, and pu
 powershell -ExecutionPolicy Bypass -File scripts/setup-hooks.ps1
 ```
 
-4. All commits must follow [Conventional Commits](https://www.conventionalcommits.org/), with a header of at most 72 characters and no em or en dashes (enforced by the `commit-msg` hook). The `pre-commit` hook checks that staged C# files are formatted.
+4. All commits must follow [Conventional Commits](https://www.conventionalcommits.org/), with a header of at most 72 characters and no em or en dashes (enforced by the `commit-msg` hook). The `pre-commit` hook checks that staged C# files are formatted, and the `pre-push` hook builds the plugin when its sources changed.
 5. Give your pull request a plain-English title, without a `fix:`-style prefix. Pull requests land as merge commits, and a prefixed title would add a duplicate entry to the changelog.
 6. Fill in the pull request template, including `Fixes #<issue>`. Team members and AI agents follow the working agreement in [AGENTS.md](AGENTS.md): issues, labels, status comments and the guarded merge.
 

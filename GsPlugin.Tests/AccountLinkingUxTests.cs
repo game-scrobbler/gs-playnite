@@ -341,7 +341,7 @@ namespace GsPlugin.Tests {
                 });
 
                 Assert.Equal(0, calls);
-                Assert.Equal(1, proxy.Messages.Count);
+                Assert.Single(proxy.Messages);
                 Assert.Equal("user-123", GsDataManager.Data.LinkedUserId);
             }
         }
@@ -695,6 +695,27 @@ namespace GsPlugin.Tests {
                 GsPlugin.TryShowFirstRunLinkNotification(null, isFirstRun: true, onClick: () => { });
                 GsPlugin.TryDismissFirstRunLinkNotification(null);
             }
+        }
+
+        [Theory]
+        [InlineData("home", "https://gamescrobbler.com/dashboard/hub?access_token=t&theme=dark")]
+        [InlineData("stats", "https://gamescrobbler.com/dashboard/hub/stats?access_token=t&theme=dark")]
+        public async Task Dashboard_OpensTheRequestedTab(string tab, string expected) {
+            string navigated = null;
+
+            await new GsDashboardNavigationController(null, tab).NavigateAsync(
+                isRefresh: false,
+                cannotLoadHub: () => false,
+                showOptedOut: () => { },
+                hasInstallToken: () => true,
+                getTheme: () => "Dark",
+                getDashboardToken: () => Task.FromResult("t"),
+                isWebViewReady: () => true,
+                restoreWebView: () => { },
+                navigate: url => navigated = url,
+                showError: _ => { });
+
+            Assert.Equal(expected, navigated);
         }
     }
 }

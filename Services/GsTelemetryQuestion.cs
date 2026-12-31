@@ -1,25 +1,42 @@
 using System;
-using System.Collections.Generic;
 using System.Windows;
 using GsPlugin.Infrastructure;
 using GsPlugin.Models;
+using GsPlugin.View;
 using Playnite.SDK;
 
 namespace GsPlugin.Services {
+    /// <summary>What a user allows, or what they can still be asked about.</summary>
+    public readonly struct GsTelemetryAnswer {
+        public GsTelemetryAnswer(bool errorReports, bool usageData) {
+            ErrorReports = errorReports;
+            UsageData = usageData;
+        }
+
+        public bool ErrorReports { get; }
+        public bool UsageData { get; }
+    }
+
     /// <summary>
     /// Asks once whether the plugin may send error reports and usage data. Nothing is sent
-    /// before the answer, and closing the question counts as "no".
+    /// before the answer, and closing the window without saving counts as "no".
     /// </summary>
     internal static class GsTelemetryQuestion {
-        /// <param name="dialogs">Playnite's dialogs.</param>
+        /// <summary>
+        /// The version of the question's text, stored with the answer. Raise it when the
+        /// meaning of the text changes, so it stays known what a user agreed to.
+        /// </summary>
+        internal const int TextVersion = 1;
+
+        /// <param name="showWindow">Shows the question and returns the answer.</param>
         /// <param name="isStopped">True once the plugin is shutting down.</param>
-        /// <param name="save">Stores the answer: error reports allowed, usage data allowed.</param>
+        /// <param name="save">Stores the answer.</param>
         /// <param name="isFirstRun">Reported with the start event, which waits for the answer.</param>
         /// <returns>True when the user was asked and the answer was stored.</returns>
         internal static bool Ask(
-            IDialogsFactory dialogs,
+            Func<GsTelemetryAnswer> showWindow,
             Func<bool> isStopped,
-            Action<bool, bool> save,
+            Action<GsTelemetryAnswer> save,
             bool isFirstRun
         ) {
             // The settings page may have answered it while this was queued.
@@ -27,33 +44,36 @@ namespace GsPlugin.Services {
                 return false;
             }
 
-            var allowBoth = new MessageBoxOption(
-                GsLocalization.Get("LOCGsPluginTelemetryAllowBoth", "Allow both"));
-            var errorsOnly = new MessageBoxOption(
-                GsLocalization.Get("LOCGsPluginTelemetryErrorsOnly", "Error reports only"));
-            var refuse = new MessageBoxOption(
-                GsLocalization.Get("LOCGsPluginTelemetryRefuse", "No, send nothing"), false, true);
-
-            var answer = dialogs.ShowMessage(
-                GsLocalization.Get("LOCGsPluginTelemetryQuestion",
-                    "May this plugin send us error reports (through Sentry) and usage data (through PostHog)?\n\n"
-                    + "Error reports tell us what went wrong. Usage data tells us which features are used, "
-                    + "for example when a game session starts and ends. Both include the ID of this "
-                    + "installation and, if you linked your account, your account ID.\n\n"
-                    + "The plugin works the same if you say no. You can change this at any time in the "
-                    + "plugin settings, under Privacy Controls."),
-                "Game Scrobbler",
-                MessageBoxImage.Question,
-                new List<MessageBoxOption> { allowBoth, errorsOnly, refuse });
+            var answer = showWindow();
 
             // Playnite may have shut down, or the data been deleted, with the question open.
             if (isStopped() || GsDataManager.IsTrackingPaused) {
                 return false;
             }
 
-            save(answer == allowBoth || answer == errorsOnly, answer == allowBoth);
+            save(answer);
             GsPostHog.CapturePluginStarted(isFirstRun);
             return true;
+        }
+
+        /// <summary>Shows the question over Playnite and waits until it is closed.</summary>
+        internal static GsTelemetryAnswer ShowWindow(IDialogsFactory dialogs, GsTelemetryAnswer offered) {
+            var view = new GsTelemetryQuestionView(offered);
+            var window = dialogs.CreateWindow(new WindowCreationOptions {
+                ShowMinimizeButton = false,
+                ShowMaximizeButton = false,
+                ShowCloseButton = true
+            });
+            window.Title = "Game Scrobbler";
+            window.Content = view;
+            window.Width = 560;
+            window.SizeToContent = SizeToContent.Height;
+            window.ResizeMode = ResizeMode.NoResize;
+            window.Owner = dialogs.GetCurrentAppWindow();
+            window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            view.Saved += (sender, args) => window.Close();
+            window.ShowDialog();
+            return view.Answer;
         }
     }
 }

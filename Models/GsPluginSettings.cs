@@ -3,6 +3,7 @@
 // Playnite.SDK.ObservableObject's base type chain.
 using System.Collections.Generic;
 using Playnite.SDK;
+using Playnite.SDK.Data;
 
 namespace GsPlugin.Models {
     /// <summary>
@@ -56,6 +57,25 @@ namespace GsPlugin.Models {
                 _newDashboardExperience = value;
                 OnPropertyChanged();
             }
+        }
+
+        private bool _useNativeDashboard = true;
+
+        /// <summary>Which dashboard to show: the native one, or the web hub when false.</summary>
+        public bool UseNativeDashboard {
+            get => _useNativeDashboard;
+            set {
+                _useNativeDashboard = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(UseWebDashboard));
+            }
+        }
+
+        /// <summary>The opposite of <see cref="UseNativeDashboard"/>, for the second radio button.</summary>
+        [DontSerialize]
+        public bool UseWebDashboard {
+            get => !UseNativeDashboard;
+            set => UseNativeDashboard = !value;
         }
 
         private bool _syncAchievements = true;
@@ -117,6 +137,26 @@ namespace GsPlugin.Models {
             get => _tokenCountdown;
             set {
                 _tokenCountdown = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private bool _isImporting = false;
+        [DontSerialize]
+        public bool IsImporting {
+            get => _isImporting;
+            set {
+                _isImporting = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string _importStatusMessage = "";
+        [DontSerialize]
+        public string ImportStatusMessage {
+            get => _importStatusMessage;
+            set {
+                _importStatusMessage = value;
                 OnPropertyChanged();
             }
         }
