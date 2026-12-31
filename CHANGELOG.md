@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.2](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v3.0.1...GsPlugin-v3.0.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **scrobble:** keep queued sessions until the server answers ([ba66c13](https://github.com/game-scrobbler/gs-playnite/commit/ba66c137290d20b64ff5450def8248d5be1c92ba))
+* **scrobble:** skip sessions that left the queue during a pass ([d86166a](https://github.com/game-scrobbler/gs-playnite/commit/d86166a37927a1e3e302fd834382b3cab21f058f))
+
 ## [3.0.1](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v3.0.0...GsPlugin-v3.0.1) (2026-12-30)
 
 
