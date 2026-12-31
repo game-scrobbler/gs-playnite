@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -140,7 +141,7 @@ namespace GsPlugin.Api {
         public Task<ScrobbleStartRes> StartGameSession(ScrobbleStartReq startData) =>
             StartGameSession(startData, null);
 
-        private async Task<ScrobbleStartRes> StartGameSession(ScrobbleStartReq startData, Action onAttempt) {
+        private async Task<ScrobbleStartRes> StartGameSession(ScrobbleStartReq startData, FlushResult flush) {
             // Validate input before making API call
             if (!RequireRequest(startData, nameof(StartGameSession), "startData") ||
                 !RequireIdentity(startData.user_id, nameof(StartGameSession))) {
@@ -158,7 +159,7 @@ namespace GsPlugin.Api {
             var envelope = await _circuitBreaker.ExecuteAsync(async () => {
                 attempts++;
                 diagnostics.Reset();
-                onAttempt?.Invoke();
+                if (flush != null) flush.Attempted = true;
                 return await PostJsonAsync<ApiResponse<ScrobbleStartData>>(
                     url, startData,
                     onStatus: status => diagnostics.StatusCode = status,
@@ -167,6 +168,8 @@ namespace GsPlugin.Api {
                     captureExceptions: false);
             }, maxRetries: 2, isFailure: r => r == null,
                 isPermanent: () => IsPermanentRejection(diagnostics.StatusCode));
+
+            flush?.Record(envelope, diagnostics);
 
             switch (envelope?.Outcome) {
                 case ApiOutcome.Success when envelope.data?.session_id != null:
@@ -183,7 +186,7 @@ namespace GsPlugin.Api {
                     // state (or an explicit retry invitation), not a plugin defect.
                     // Reporting them as GS-PLAYNITE-PT hid the real start-failure rate.
                     _logger.Info($"Scrobble start skipped: [{envelope.code}] {envelope.message}");
-                    if (onAttempt == null) {
+                    if (flush == null) {
                         AddExpectedRejectionBreadcrumb("start", envelope.code, diagnostics.StatusCode);
                     }
 
@@ -195,7 +198,7 @@ namespace GsPlugin.Api {
 
                     // Flush retries already reported the live failure; do not open a new
                     // issue every 5 minutes for the same queued start.
-                    if (onAttempt == null) {
+                    if (flush == null) {
                         CaptureSentryMessage(
                             $"Scrobble start fail: {envelope.code ?? "unknown"}",
                             SentryLevel.Warning,
@@ -209,7 +212,7 @@ namespace GsPlugin.Api {
                     return null;
 
                 default:
-                    ReportNullEnvelopeStartFailure(startData, onAttempt != null, attempts, diagnostics);
+                    ReportNullEnvelopeStartFailure(startData, flush != null, attempts, diagnostics);
                     return null;
             }
         }
@@ -217,7 +220,7 @@ namespace GsPlugin.Api {
         public Task<ScrobbleFinishRes> FinishGameSession(ScrobbleFinishReq endData) =>
             FinishGameSession(endData, null);
 
-        private async Task<ScrobbleFinishRes> FinishGameSession(ScrobbleFinishReq endData, Action onAttempt) {
+        private async Task<ScrobbleFinishRes> FinishGameSession(ScrobbleFinishReq endData, FlushResult flush) {
             // Validate input before making API call
             if (!RequireRequest(endData, nameof(FinishGameSession), "endData")) {
                 return null;
@@ -278,7 +281,7 @@ namespace GsPlugin.Api {
             var envelope = await _circuitBreaker.ExecuteAsync(async () => {
                 attempts++;
                 diagnostics.Reset();
-                onAttempt?.Invoke();
+                if (flush != null) flush.Attempted = true;
                 return await PostJsonAsync<ApiResponse<ScrobbleFinishData>>(
                     url, sendData,
                     onStatus: status => diagnostics.StatusCode = status,
@@ -288,6 +291,8 @@ namespace GsPlugin.Api {
             }, maxRetries: 2, isFailure: r => r == null,
                 isPermanent: () => IsPermanentRejection(diagnostics.StatusCode));
 
+            flush?.Record(envelope, diagnostics);
+
             switch (envelope?.Outcome) {
                 case ApiOutcome.Success:
                     _logger.Info($"Scrobble finish complete ({envelope.data?.duration_seconds}s)");
@@ -295,7 +300,7 @@ namespace GsPlugin.Api {
 
                 case ApiOutcome.Fail when ScrobbleStartFailure.IsExpectedRejection(envelope.code):
                     _logger.Info($"Scrobble finish skipped: [{envelope.code}] {envelope.message}");
-                    if (onAttempt == null) {
+                    if (flush == null) {
                         AddExpectedRejectionBreadcrumb("finish", envelope.code, diagnostics.StatusCode);
                     }
 
@@ -307,22 +312,51 @@ namespace GsPlugin.Api {
 
                 default:
                     ReportNullEnvelopeFinishFailure(
-                        sendData, onAttempt != null, attempts, diagnostics);
+                        sendData, flush != null, attempts, diagnostics);
                     return null;
             }
         }
 
         /// <summary>
-        /// Maximum number of flush attempts before a pending scrobble is permanently dropped.
-        /// Prevents infinite re-queue loops when the server consistently rejects a request.
+        /// How often the server may reject a pending scrobble before it is permanently dropped.
+        /// Only rejections count, see <see cref="FlushResult.IsRejected"/>: a session cannot be
+        /// recorded again, so it waits for as long as the server is unreachable or failing.
         /// </summary>
         private const int MaxFlushAttempts = 5;
+
+        /// <summary>What one flush send learned, so the flush can tell a rejection from an outage.</summary>
+        private sealed class FlushResult {
+            /// <summary>A request was sent. False when the breaker or the request's own checks stopped it.</summary>
+            public bool Attempted { get; set; }
+
+            /// <summary>
+            /// Another try would fail the same way: the API answered with a "fail" envelope, or the
+            /// request could not be built. Everything else stays queued, including an unreadable
+            /// answer of any status, because a proxy or a Wi-Fi login page sends those, not the API.
+            /// </summary>
+            public bool IsRejected { get; private set; }
+
+            public void Record<T>(ApiResponse<T> envelope, HttpCallDiagnostics diagnostics) where T : class {
+                // A 408, 429 or 5xx never has an envelope here: PostJsonAsync returns null for them.
+                IsRejected = Attempted && (envelope != null
+                    ? envelope.Outcome == ApiOutcome.Fail
+                    : diagnostics.StatusCode == 0
+                        && !ScrobbleStartFailure.IsTransient(diagnostics.StatusCode, diagnostics.FailureKind));
+            }
+        }
 
         /// <summary>
         /// Guards against concurrent flush invocations (circuit recovery + periodic timer + startup).
         /// 0 = idle, 1 = in flight.
         /// </summary>
         private int _flushInFlight;
+
+        /// <summary>
+        /// Games whose send failed since every waiting game last had a turn. They go last, so one
+        /// game the server cannot process does not open the circuit before the others are tried.
+        /// Only touched while <see cref="_flushInFlight"/> is held.
+        /// </summary>
+        private readonly HashSet<string> _failedGames = new HashSet<string>();
 
         /// <summary>
         /// Flushes all pending scrobbles that were queued when the API was unavailable.
@@ -341,12 +375,9 @@ namespace GsPlugin.Api {
             }
 
             try {
-                // An open circuit fast-fails every send without touching the network, but the loop
-                // below cannot tell that from a real rejection and would still increment
-                // FlushAttempts. Five such passes (~25 minutes offline, or five launches) would
-                // drop the entire queue for data that would have synced fine once connectivity
-                // returned. Skip only while the cooldown is active; after it expires this flush
-                // must itself be able to probe the server, even when no other API calls occur.
+                // An open circuit fast-fails every send without touching the network. Skip only
+                // while the cooldown is active; after it expires this flush must itself be able to
+                // probe the server, even when no other API calls occur.
                 if (_circuitBreaker.IsBlocking) {
                     _logger.Info("Skipping pending-scrobble flush: circuit breaker is open");
                     return;
@@ -360,7 +391,18 @@ namespace GsPlugin.Api {
 
                 _logger.Info($"Flushing {pending.Count} pending scrobble(s)");
 
-                foreach (var item in pending) {
+                // Games whose item failed in this pass. A finish must never overtake its start, but
+                // other games do not have to wait: an item can now stay queued for a long time.
+                var blockedGames = new HashSet<string>();
+
+                if (pending.All(p => _failedGames.Contains(GsDataManager.GameKeyOf(p)))) {
+                    _failedGames.Clear();
+                }
+
+                // OrderBy is stable, so each game's own events keep their order.
+                foreach (var item in pending.OrderBy(p => _failedGames.Contains(GsDataManager.GameKeyOf(p))).ToList()) {
+                    if (blockedGames.Contains(GsDataManager.GameKeyOf(item))) continue;
+
                     // Re-check opt-out before each send (user may have opted out mid-flush)
                     if (GsDataManager.IsTrackingPaused) break;
 
@@ -373,16 +415,16 @@ namespace GsPlugin.Api {
                     }
 
                     bool success = false;
-                    bool attempted = false;
+                    var flush = new FlushResult();
                     string startedSessionId = null;
                     try {
                         if (item.Type == "start" && item.StartData != null) {
-                            var res = await StartGameSession(item.StartData, () => attempted = true);
+                            var res = await StartGameSession(item.StartData, flush);
                             success = res != null;
                             startedSessionId = res?.session_id;
                         }
                         else if (item.Type == "finish" && item.FinishData != null) {
-                            var res = await FinishGameSession(item.FinishData, () => attempted = true);
+                            var res = await FinishGameSession(item.FinishData, flush);
                             success = res != null;
                         }
                         else {
@@ -409,8 +451,18 @@ namespace GsPlugin.Api {
                     else {
                         // Another request may open the circuit after our entry check. A fast-fail
                         // in that window is not a failed send and must not consume the retry budget.
-                        if (!attempted && _circuitBreaker.IsBlocking) {
+                        if (!flush.Attempted && _circuitBreaker.IsBlocking) {
                             break;
+                        }
+
+                        // Keep FIFO order within the game, even when the circuit did not open.
+                        blockedGames.Add(GsDataManager.GameKeyOf(item));
+                        _failedGames.Add(GsDataManager.GameKeyOf(item));
+
+                        // Offline, timeout, throttling or a server error: keep the session and try
+                        // again later. Counting these dropped sessions after 25 minutes offline.
+                        if (flush.Attempted && !flush.IsRejected) {
+                            continue;
                         }
 
                         // Mutate-then-save under GsDataManager's lock, rather than incrementing
@@ -432,10 +484,8 @@ namespace GsPlugin.Api {
 
                         // else: item stays in the queue with its incremented FlushAttempts counter,
                         // already persisted by IncrementPendingScrobbleFlushAttempts above.
-                        // Keep FIFO order: a finish must never overtake its failed start, even if
-                        // that start failed permanently without opening the circuit. Terminally
-                        // dropped starts also drop their dependent finish in the same persisted edit.
-                        break;
+                        // Terminally dropped starts also drop their dependent finish in the same
+                        // persisted edit.
                     }
                 }
             }

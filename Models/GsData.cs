@@ -20,7 +20,8 @@ namespace GsPlugin.Models {
         public DateTime QueuedAt { get; set; }
 
         /// <summary>
-        /// Number of times this item has been through FlushPendingScrobblesAsync without success.
+        /// Number of times the server rejected this item in FlushPendingScrobblesAsync. Being
+        /// offline does not count.
         /// Items are permanently dropped once this reaches the max flush attempts threshold.
         /// </summary>
         public int FlushAttempts { get; set; }
@@ -1123,7 +1124,7 @@ namespace GsPlugin.Models {
         }
 
         /// <summary>Identity a pending item's ordering is scoped to: one launch target.</summary>
-        private static string GameKeyOf(PendingScrobble item) {
+        internal static string GameKeyOf(PendingScrobble item) {
             var gameId = item.StartData?.game_id ?? item.FinishData?.game_id;
             var pluginId = item.StartData?.plugin_id ?? item.FinishData?.plugin_id;
             return $"{gameId}|{pluginId}";
