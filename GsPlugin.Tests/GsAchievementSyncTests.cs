@@ -119,6 +119,7 @@ namespace GsPlugin.Tests {
                 Assert.Equal(GsDataManager.Data.LastAchievementHash, _api.AchievementDiff.result_snapshot_hash);
                 Assert.Equal(new[] { "g1", "g2" }, _api.AchievementDiff.changed.Select(g => g.playnite_id));
                 Assert.Empty(_api.AchievementDiff.changed[1].achievements);
+                Assert.Equal("playnite", _api.AchievementDiff.changed[0].origin_tool);
 
                 Assert.Equal(SyncLibraryResult.Skipped, await Service().SyncAchievementsAsync(_games));
             }

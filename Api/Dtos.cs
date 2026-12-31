@@ -295,6 +295,10 @@ namespace GsPlugin.Api {
         public string plugin_id { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string source_name { get; set; }
+
+        // Who supplied the achievements. Not part of any hash or fingerprint.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string origin_tool { get; set; }
         public List<AchievementItemDto> achievements { get; set; }
     }
 
