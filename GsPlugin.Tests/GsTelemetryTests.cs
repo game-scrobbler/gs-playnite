@@ -184,7 +184,7 @@ namespace GsPlugin.Tests {
         [Theory]
         [InlineData("no-sentry")]
         [InlineData("no-posthog")]
-        public async Task NothingIsSentBeforeTheUserAnswers(string flag) {
+        public async Task Transport_SendsNothingUntilTheUserAnswers(string flag) {
             using (var temp = TempPluginDir.CreateWithDataManager()) {
                 var transport = new CountingHandler();
                 using (var client = new HttpClient(new GsTelemetryConsentHandler(new GsTelemetryConsent(flag), transport))) {
@@ -219,6 +219,54 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public void SavingAnotherSetting_IsNotAnAnswerAndKeepsTheEarlierChoices() {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                var settings = new GsPluginSettings { DisablePostHog = true };
+                var offered = GsPluginSettingsViewModel.ResolveUndecidedTelemetry(settings);
+
+                bool? storedSentryOff = null;
+                bool? storedPostHogOff = null;
+                settings.Theme = "Light";
+                GsPluginSettingsViewModel.SavePage(settings, offered, s => {
+                    storedSentryOff = s.DisableSentry;
+                    storedPostHogOff = s.DisablePostHog;
+                });
+
+                Assert.False(GsDataManager.Data.TelemetryChoiceMade);
+                Assert.Equal("Light", GsDataManager.Data.Theme);
+                Assert.False(GsTelemetryConsent.HasConsent("no-sentry"));
+                Assert.False(storedSentryOff);
+                Assert.True(storedPostHogOff);
+                Assert.True(settings.DisableSentry);
+
+                // The next start must still ask about the one that was not turned off.
+                Assert.Equal(offered, GsPluginSettingsViewModel.ResolveUndecidedTelemetry(
+                    new GsPluginSettings { DisableSentry = false, DisablePostHog = true }));
+            }
+        }
+
+        [Fact]
+        public void TurningASwitchOnInSettings_IsAnAnswer() {
+            using (var temp = TempPluginDir.CreateWithDataManager()) {
+                var settings = new GsPluginSettings();
+                var offered = GsPluginSettingsViewModel.ResolveUndecidedTelemetry(settings);
+                settings.DisablePostHog = false;
+                int saves = 0;
+                GsPluginSettingsViewModel.SavePage(settings, offered, s => saves++);
+
+                Assert.Equal(1, saves);
+                Assert.True(GsTelemetryConsent.HasConsent("no-posthog"));
+                Assert.False(GsTelemetryConsent.HasConsent("no-sentry"));
+
+                // Turning it off again later is kept.
+                settings.DisablePostHog = true;
+                GsPluginSettingsViewModel.SavePage(settings, offered, s => saves++);
+                Assert.True(GsDataManager.Data.TelemetryChoiceMade);
+                Assert.False(GsTelemetryConsent.HasConsent("no-posthog"));
+            }
+        }
+
+        [Fact]
         public void UserWhoHadDisabledBoth_IsNotAsked() {
             using (var temp = TempPluginDir.CreateWithDataManager()) {
                 GsPluginSettingsViewModel.ResolveUndecidedTelemetry(
@@ -231,6 +279,7 @@ namespace GsPlugin.Tests {
         public void UndecidedUser_NeitherSdkStartsNorCaptures() {
             using (var temp = TempPluginDir.CreateWithDataManager()) {
                 GsPostHog.Initialize();
+                GsSentry.InitializeWithHandler(() => new CountingHandler());
                 GsPostHog.CapturePluginStarted(isFirstRun: true);
                 GsSentry.CaptureMessage("undecided");
                 GsSentry.CaptureException(new InvalidOperationException("undecided"));

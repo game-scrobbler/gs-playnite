@@ -29,7 +29,7 @@ namespace GsPlugin.Services {
         internal const int TextVersion = 1;
 
         /// <param name="showWindow">Shows the question and returns the answer.</param>
-        /// <param name="isStopped">True once the plugin is shutting down.</param>
+        /// <param name="isStopped">True when the plugin is shutting down or cannot ask now.</param>
         /// <param name="save">Stores the answer.</param>
         /// <param name="isFirstRun">Reported with the start event, which waits for the answer.</param>
         /// <returns>True when the user was asked and the answer was stored.</returns>

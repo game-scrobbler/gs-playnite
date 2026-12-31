@@ -184,7 +184,11 @@ namespace GsPlugin.Models {
         /// </summary>
         private void CreateDefaultSettings() {
             Settings = new GsPluginSettings {
-                Theme = AvailableThemes[0]
+                Theme = AvailableThemes[0],
+
+                // Playnite lost the settings, but our own data still holds an earlier "off".
+                DisableSentry = GsDataManager.Data.Flags.Contains("no-sentry"),
+                DisablePostHog = GsDataManager.Data.Flags.Contains("no-posthog")
             };
             OfferedTelemetry = ResolveUndecidedTelemetry(Settings);
 
@@ -213,6 +217,7 @@ namespace GsPlugin.Models {
         /// </summary>
         public void CancelEdit() {
             Settings = _editingClone;
+            _editingClone = null;
             Settings.IsImporting = _importRun != null;
             Settings.IsDeleting = _isDeletionRunning;
             GsLogger.ShowDebugInfoBox($"Edit Cancelled - Reverted to:\nTheme: {Settings.Theme}", "Debug - Edit Cancelled");
@@ -225,13 +230,9 @@ namespace GsPlugin.Models {
             var normalizedLabel = NormalizeDeviceLabel(Settings.DeviceLabel);
             Settings.DeviceLabel = normalizedLabel ?? "";
 
-            // Save settings to Playnite storage
-            _plugin.SavePluginSettings(Settings);
-
-            // Update global data manager. The page shows both telemetry switches, so saving
-            // it is an answer to the telemetry question.
             var dashboardChanged = GsDataManager.Data.UseNativeDashboard != Settings.UseNativeDashboard;
-            ApplySettingsToData(Settings, isTelemetryChoice: true);
+            SavePage(Settings, OfferedTelemetry, s => _plugin.SavePluginSettings(s));
+            _editingClone = null;
             if (dashboardChanged) {
                 View.GsDashboardSurface.NotifyPreferenceChanged();
             }
@@ -242,6 +243,32 @@ namespace GsPlugin.Models {
             GsPostHog.ApplyPreferences();
 
             GsLogger.ShowDebugInfoBox($"Settings saved:\nTheme: {Settings.Theme}\nNew Dashboard: {Settings.NewDashboardExperience}\nFlags: {string.Join(", ", GsDataManager.Data.Flags)}", "Debug - Settings Saved");
+        }
+
+        /// <summary>
+        /// Stores the settings page. For a user who has not answered the telemetry question,
+        /// turning a telemetry switch on is an answer. Saving anything else is not: the
+        /// question still comes, and the earlier choices stay stored as they were.
+        /// </summary>
+        internal static void SavePage(
+            GsPluginSettings settings,
+            GsTelemetryAnswer offered,
+            Action<GsPluginSettings> persist
+        ) {
+            var isUndecided = !GsDataManager.Data.TelemetryChoiceMade;
+            var isAnswer = isUndecided && (!settings.DisableSentry || !settings.DisablePostHog);
+            if (isUndecided && !isAnswer) {
+                settings.DisableSentry = !offered.ErrorReports;
+                settings.DisablePostHog = !offered.UsageData;
+                persist(settings);
+                settings.DisableSentry = true;
+                settings.DisablePostHog = true;
+            }
+            else {
+                persist(settings);
+            }
+
+            ApplySettingsToData(settings, isAnswer);
         }
 
         /// <summary>
@@ -264,6 +291,12 @@ namespace GsPlugin.Models {
             settings.DisablePostHog = true;
             return offered;
         }
+
+        /// <summary>
+        /// True while the settings page is open. The telemetry question waits for a later start
+        /// then, because storing its answer would also store the unsaved edits.
+        /// </summary>
+        internal bool IsEditing => _editingClone != null;
 
         /// <summary>The choices the telemetry question still has to ask about.</summary>
         internal GsTelemetryAnswer OfferedTelemetry { get; private set; }

@@ -316,7 +316,9 @@ namespace GsPlugin {
                 _ = Application.Current.Dispatcher.InvokeAsync(
                     () => GsTelemetryQuestion.Ask(
                         () => GsTelemetryQuestion.ShowWindow(PlayniteApi.Dialogs, _settings.OfferedTelemetry),
-                        () => _disposed, _settings.SaveTelemetryChoice, isFirstRun),
+                        () => _disposed || _settings.IsEditing,
+                        _settings.SaveTelemetryChoice,
+                        isFirstRun),
                     System.Windows.Threading.DispatcherPriority.ApplicationIdle)
                     .Task.LogFaults("Telemetry question failed");
 
