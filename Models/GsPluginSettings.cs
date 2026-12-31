@@ -141,6 +141,26 @@ namespace GsPlugin.Models {
             }
         }
 
+        private bool _isImporting = false;
+        [DontSerialize]
+        public bool IsImporting {
+            get => _isImporting;
+            set {
+                _isImporting = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string _importStatusMessage = "";
+        [DontSerialize]
+        public string ImportStatusMessage {
+            get => _importStatusMessage;
+            set {
+                _importStatusMessage = value;
+                OnPropertyChanged();
+            }
+        }
+
         private bool _isDeleting = false;
         public bool IsDeleting {
             get => _isDeleting;
