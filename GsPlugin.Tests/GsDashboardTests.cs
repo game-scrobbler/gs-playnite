@@ -628,7 +628,58 @@ namespace GsPlugin.Tests {
         [Fact]
         public void Markdown_ShowsNoMarkers() => RunOnSta(() => {
             var view = new HubMarkdownView { Text = "# Title\n\nSome **bold** and *thin* `code`, 2 * 3 * 4.\n- one\n2. two\n> said\n\n---\n| a | b |\n|---|---|\n| 1 | [x](https://e.example) |" };
-            Assert.Equal("Title\nSome bold and thin code, 2 * 3 * 4.\n•\none\n2.\ntwo\nsaid\na\nb\n1\nx", view.Shown);
+            Assert.Equal("Title\nSome bold and thin code, 2 * 3 * 4.\n•\none\n2.\ntwo\nsaid\na\nb\n1\nx (https://e.example)", view.Shown);
+            return Task.CompletedTask;
+        });
+
+        [Fact]
+        public void Markdown_SurvivesALinkThatCannotBeOpened() => RunOnSta(async () => {
+            var tries = 0;
+            var previous = GsHubShell.OpenUrl;
+            GsHubShell.OpenUrl = _ => {
+                tries++;
+                throw new InvalidOperationException("No browser");
+            };
+            try {
+                var link = Assert.Single(new HubMarkdownView { Text = "[lists](/dashboard/hub/lists)" }.Links);
+                link.RaiseEvent(new RoutedEventArgs(System.Windows.Documents.Hyperlink.ClickEvent, link));
+                await DrainAsync();
+                Assert.Equal(1, tries);
+            }
+            finally {
+                GsHubShell.OpenUrl = previous;
+            }
+        });
+
+        [Theory]
+        [InlineData("https://gamescrobbler.com/dashboard/hub/lists", "https://gamescrobbler.com/dashboard/hub/lists")]
+        [InlineData("https://docs.gamescrobbler.com/a", "https://docs.gamescrobbler.com/a")]
+        [InlineData("/games/hades", "https://gamescrobbler.com/games/hades")]
+        [InlineData("//evil.example/games", null)]
+        [InlineData("/\\evil.example/games", null)]
+        [InlineData("http://gamescrobbler.com/", null)]
+        [InlineData("https://evilgamescrobbler.com/", null)]
+        [InlineData("https://gamescrobbler.com.evil.example/", null)]
+        [InlineData("https://gamescrobbler.com@evil.example/", null)]
+        [InlineData("https://someone@gamescrobbler.com/", null)]
+        [InlineData("javascript:alert", null)]
+        public void Markdown_OpensOnlyLinksToTheWebsite(string url, string? page) => RunOnSta(() => {
+            var opened = new List<string>();
+            var previous = GsHubShell.OpenUrl;
+            GsHubShell.OpenUrl = opened.Add;
+            try {
+                var view = new HubMarkdownView { Text = $"See **[your lists]({url})**." };
+                Assert.Equal(page != null ? "See your lists." : $"See your lists ({url}).", view.Shown);
+                foreach (var link in view.Links) {
+                    link.RaiseEvent(new RoutedEventArgs(System.Windows.Documents.Hyperlink.ClickEvent, link));
+                }
+
+                Assert.Equal(page != null ? new[] { page } : Array.Empty<string>(), opened);
+            }
+            finally {
+                GsHubShell.OpenUrl = previous;
+            }
+
             return Task.CompletedTask;
         });
 
@@ -870,7 +921,7 @@ namespace GsPlugin.Tests {
                 var actions = content.Lists.SelectMany(b => b.Rows).SelectMany(r => (r.Actions ?? []).Append(r.Open))
                     .Concat(content.Blocks.OfType<HubButtons>().SelectMany(b => b.Actions))
                     .OfType<HubAction>()
-                    .Where(a => a.Label is nameof(Loc.hub_edit) or nameof(Loc.hub_lists_new) or nameof(Loc.hub_lists_edit) or nameof(Loc.hub_lists_add_game) or nameof(Loc.hub_import) or nameof(Loc.hub_deals) or nameof(Loc.hub_tonight) or nameof(Loc.hub_home_customize) or "Hades" or "Portal")
+                    .Where(a => a.Label is nameof(Loc.hub_edit) or nameof(Loc.hub_lists_new) or nameof(Loc.hub_lists_edit) or nameof(Loc.hub_lists_add_game) or nameof(Loc.hub_import) or nameof(Loc.hub_deals) or nameof(Loc.hub_tonight) or nameof(Loc.hub_home_customize) or nameof(Loc.hub_profile_share) or nameof(Loc.hub_share_save_card) or "Hades" or "Portal")
                     .ToList();
                 foreach (var action in actions) {
                     await view.RunActionAsync(action);
@@ -939,7 +990,7 @@ namespace GsPlugin.Tests {
             Assert.Empty((await StartAsync("wrapped")).Actions);
             Assert.Empty((await StartAsync("achievements")).Actions);
             Assert.Equal([nameof(Loc.hub_lists_new), nameof(Loc.hub_import)], (await StartAsync("lists")).Actions.Select(a => a.Label));
-            foreach (var view in new[] { "friends", "coop", "servers", "accounts" }) {
+            foreach (var view in new[] { "friends", "leaderboard", "coop", "servers", "accounts" }) {
                 Assert.Equal(nameof(Loc.hub_connect), (await StartAsync("social", view)).Actions[0].Label);
             }
         }
@@ -1205,6 +1256,7 @@ namespace GsPlugin.Tests {
             Assert.Equal("What now?", view.ChatBox.Text);
             Assert.DoesNotContain(hub.Requests, r => r.request == "POST /api/consent/ai");
 
+            hub.Events.Add("""{"type":"token","token":"Play"}""");
             hub.StreamFailure = null;
             await view.RunActionAsync(consent.Blocks.OfType<HubButtons>().Single().Actions[0]);
             Assert.Contains(hub.Requests, r => r.request == "POST /api/consent/ai");

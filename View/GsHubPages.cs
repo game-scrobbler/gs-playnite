@@ -180,7 +180,7 @@ namespace GsPlugin.View {
                 : assets.EnumerateObject()
 
                     // The web hub blurs these, which is not worth copying for a thumbnail.
-                    .Where(a => !a.Value.Flag("isAdult"))
+                    .Where(a => GsAdultImages.Shows || !a.Value.Flag("isAdult"))
                     .Select(a => a.Value.Str("imageUrl"))
                     .FirstOrDefault(HubRow.IsWebImage);
         }
