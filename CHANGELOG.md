@@ -3,6 +3,15 @@
 ## [3.0.2](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v3.0.1...GsPlugin-v3.0.2) (2026-12-31)
 
 
+### Highlights
+
+* Import your past play history from the GameActivity add-on with one click in settings, and remove it again if you change your mind.
+* Your pending play sessions are no longer lost when your PC is offline or your connection drops, they'll send once you're back online.
+* A game that temporarily fails to sync no longer holds up your other games, they keep updating normally.
+* Import results now show the right word for "1 session" vs "5 sessions" in every supported language.
+* The GameActivity import screen is now available in Spanish, Italian, Dutch, Polish and Turkish.
+
+
 ### Bug Fixes
 
 * **scrobble:** keep queued sessions until the server answers ([ba66c13](https://github.com/game-scrobbler/gs-playnite/commit/ba66c137290d20b64ff5450def8248d5be1c92ba))
