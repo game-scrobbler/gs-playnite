@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
+using GsPlugin.Models;
 using GsPlugin.View;
 using Xunit;
 
@@ -35,10 +36,10 @@ namespace GsPlugin.Tests {
         private static System.IO.Stream NoWeb(string url, CancellationToken cancellationToken) => throw new System.Net.WebException("No web in tests");
 
         /// <summary>An image of this size, square without a height.</summary>
-        private static System.IO.Stream Png(int width, int? height = null) {
+        private static System.IO.Stream Png(int width, int? height = null, byte color = 0) {
             var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
             encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(
-                width, height ?? width, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, new byte[width * (height ?? width) * 4], width * 4)));
+                width, height ?? width, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, Enumerable.Repeat(color, width * (height ?? width) * 4).ToArray(), width * 4)));
             var data = new System.IO.MemoryStream();
             encoder.Save(data);
             data.Position = 0;
@@ -178,6 +179,99 @@ namespace GsPlugin.Tests {
             await new GsWebCovers(hub).ShowAsync(rows, CancellationToken.None);
 
             Assert.All(rows, r => Assert.Null(r.FoundCover));
+        }
+
+        [Fact]
+        public async Task AdultImages_KeepTheOtherPreferences_AndStayWithTheAccount() {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers[GsAdultImages.PreferencesUrl] = """{"accent":"lime","hideAdultContent":true}""";
+            var row = Rows(await LoadAsync(hub, "settings", Query("section", "layout"))).Single(r => r.Title == nameof(Loc.hub_adult_images));
+            Assert.Null(await ActionOf(row, nameof(Loc.hub_turn_on)).Run(CancellationToken.None));
+            Assert.Equal((
+                $"PUT {GsAdultImages.PreferencesUrl}",
+                """{"accent":"lime","hideAdultContent":true,"showAdultImages":true}"""), hub.Requests[^1]);
+            Assert.True(GsAdultImages.Shows);
+
+            GsDataManager.MutateAndSave(d => d.LinkedUserId = "someone-else");
+            Assert.False(GsAdultImages.Shows);
+        }
+
+        [Fact]
+        public async Task AdultImages_AreNotSavedForAnotherAccount() {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Override = _ => {
+                GsDataManager.MutateAndSave(d => d.LinkedUserId = "someone-else");
+                return Task.FromResult(new HubResponse(200, JsonDocument.Parse("{}").RootElement));
+            };
+            Assert.Equal(nameof(Loc.hub_error_change_failed), await GsAdultImages.Change(hub, true).Run(CancellationToken.None));
+            Assert.Equal($"GET {GsAdultImages.PreferencesUrl}", Assert.Single(hub.Requests).request);
+        }
+
+        [Fact]
+        public void AdultImages_DoNotLoadTheFirstPageTwice() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var preferences = new TaskCompletionSource<HubResponse>();
+            hub.Override = path => path == GsAdultImages.PreferencesUrl ? preferences.Task : null;
+            var opening = NativeView(hub).OnActivatedAsync();
+            int Loads() => hub.Requests.Count(r => r.request.StartsWith("GET hub/stats"));
+            Assert.Equal(0, Loads());
+
+            preferences.SetResult(new HubResponse(200, JsonDocument.Parse("""{"showAdultImages":true}""").RootElement));
+            await opening;
+            Assert.Equal(1, Loads());
+            Assert.True(GsAdultImages.Shows);
+        });
+
+        [Theory]
+        [InlineData("""[{"index":0,"image":{"imageUrl":"https://127.0.0.1:1/adult.webp","isAdult":true}}]""", null)]
+        [InlineData("""[{"index":0,"image":null}]""", "https://127.0.0.1:1/own.webp")]
+        [InlineData("[]", "https://127.0.0.1:1/own.webp")]
+        public async Task AnUnverifiedCover_IsShownUnlessTheLookupSaysAdult(string results, string? expected) {
+            var hub = Hub();
+            hub.Override = _ => Covers(results);
+            var row = GameRow("Hades", 8) with { FallbackCover = "https://127.0.0.1:1/own.webp" };
+            Assert.False(row.HasImage);
+            await new GsWebCovers(hub).ShowAsync([row], CancellationToken.None);
+            Assert.Equal(expected, row.FoundCover);
+        }
+
+        [Fact]
+        public async Task PicksAndPlayNext_HoldBackCoversThatCouldBeAdult() {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers["hub/ai-recommendations"] = """{"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11,"game_db_id":"55","steam_app_id":588650}]}}""";
+            hub.Answers["hub/play-next"] = """{"suggestions":[{"gameId":7,"gameTitle":"Portal","coverUrl":"https://127.0.0.1:1/7.jpg"}]}""";
+            hub.Answers["hub/dossier/latest"] = """{"dossier":"# Report","generatedAt":"2026-03-20T10:00:00Z","boardData":{"notes":[{"id":"a","type":"game-poster","gameTitle":"Hades","gameId":8,"imageUrl":"https://127.0.0.1:1/8.jpg"}],"connections":[]}}""";
+            var rows = (await LoadAsync(hub, "recommendations")).Covers.Concat((await LoadAsync(hub, "dossier")).Covers).ToList();
+            foreach (var title in new[] { "Dead Cells", "Portal", "Hades" }) {
+                var row = rows.First(r => r.Title == title);
+                Assert.False(row.HasImage);
+                Assert.NotNull(row.FallbackCover);
+            }
+        }
+
+        [Fact]
+        public async Task AdultCovers_AreHiddenAgain_OnceTurnedOff() {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers[GsAdultImages.PreferencesUrl] = """{"showAdultImages":true}""";
+            hub.Override = path => path == GsWebCovers.CoversPath
+                ? Covers("""[{"index":0,"image":{"imageUrl":"https://127.0.0.1:1/adult.webp","isAdult":true}}]""")
+                : null;
+            var covers = new GsWebCovers(hub);
+            Assert.True(await GsAdultImages.RefreshAsync(hub, CancellationToken.None));
+            var shown = GameRow("Hades", 8);
+            await covers.ShowAsync([shown], CancellationToken.None);
+            Assert.NotNull(shown.FoundCover);
+
+            Assert.Null(await GsAdultImages.Change(hub, false).Run(CancellationToken.None));
+            Assert.Equal("{}", hub.Requests[^1].body);
+            var hidden = GameRow("Hades", 8);
+            await covers.ShowAsync([hidden], CancellationToken.None);
+            Assert.Null(hidden.FoundCover);
         }
 
         [Fact]
@@ -545,6 +639,50 @@ namespace GsPlugin.Tests {
             var found = CoversIn(temp.Path).Find(title, ids);
             Assert.Equal(expected, found == null ? null : System.IO.Path.GetFileName(found));
             return Task.CompletedTask;
+        });
+
+        [Fact]
+        public void LocalCovers_AreNotUsedInImagesForOthers() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var view = new GsNativeDashboardView(Hub(), _ => new FakeContent(), () => { }, () => { }, CoversIn(temp.Path).Find) { IsOnScreen = () => true };
+            var own = GameRow("Hades", 8);
+            var shared = GameRow("Hades", 8) with { IsForOthers = true };
+            view.Query.Open("Image", (_, _, _) => Task.FromResult(new HubContent { Blocks = { new HubRows(null, [own, shared], string.Empty) } }));
+            await view.ShowPageAsync();
+            Assert.NotNull(own.LocalCover);
+            Assert.Null(shared.LocalCover);
+        });
+
+        [Fact]
+        public void AdultImages_ChangedElsewhere_AlsoReloadAnOpenPage_ButNotOverAnEdit() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers[GsAdultImages.PreferencesUrl] = """{"showAdultImages":true}""";
+            var view = NativeView(hub);
+            await view.OnActivatedAsync();
+            var shown = new List<bool>();
+            var field = new HubField("Name");
+            view.Query.Open("Page", (_, _, _) => {
+                shown.Add(GsAdultImages.Shows);
+                return Task.FromResult(new HubContent { Blocks = { new HubForm(null, [field], new HubAction("Save", _ => Task.FromResult<string?>(null))) } });
+            });
+            await view.ShowPageAsync();
+            field.Text = "Edited";
+
+            // The page is loaded before the answer is there, so it follows the choice of before.
+            var preferences = new TaskCompletionSource<HubResponse>();
+            hub.Override = path => path == GsAdultImages.PreferencesUrl ? preferences.Task : null;
+            var opening = view.OnActivatedAsync();
+            preferences.SetResult(await Answer(200, "{}"));
+            await opening;
+            Assert.Equal([true, true], shown);
+
+            await view.ShowAdultImagesChoiceAsync();
+            Assert.Equal(2, shown.Count);
+            field.Text = string.Empty;
+            await view.ShowAdultImagesChoiceAsync();
+            await view.ShowAdultImagesChoiceAsync();
+            Assert.Equal([true, true, false], shown);
         });
 
         [Fact]

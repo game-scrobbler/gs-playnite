@@ -185,9 +185,10 @@ namespace GsPlugin.View {
             }
 
             var today = DateTime.UtcNow.Date;
+            var matches = MatchCoverage(stats);
             content.Filters.Add(MeasureFilter(measure));
             content.Blocks.AddRange([
-                new HubTiles([.. SummaryTiles(stats), .. StatsDetails(stats.At("summary"))]),
+                new HubTiles(Explain(query, source, period, SummaryTiles(stats).Concat(StatsDetails(stats.At("summary"))))),
                 period switch { "7d" => DailyChart(stats, today, 7), "30d" => DailyChart(stats, today, 30), _ => Heatmap(stats, today) },
                 new HubPanels([
                     Genres(stats, measure),
@@ -204,9 +205,28 @@ namespace GsPlugin.View {
                     Years(Loc.hub_stats_release_years(), stats.Items("gamesByReleaseYear").Select(y => (y.Str("year"), y.Num("count") ?? 0)), v => HubFormat.Games(v)),
                     Years(Loc.hub_stats_achievement_years(), stats.Items("achievementsByYear").Select(y => (y.Str("year"), y.Num("count") ?? 0)), HubFormat.Number)
                 ]),
+                .. TopPlayedScope(query, stats),
+                matches with { Tiles = Explain(query, source, period, matches.Tiles) },
                 new HubText(null, Loc.native_dashboard_scope())
             ]);
             return content.WithoutEmptyBlocks();
+        }
+
+        /// <summary>How many of the sessions Overwolf recorded have match details, and where it found the games.</summary>
+        private static HubTiles MatchCoverage(JsonElement stats) {
+            var sessions = stats.Num("summary.gepTotalSessions") ?? 0;
+            var matches = stats.Num("summary.gepEnrichedSessions") ?? 0;
+            if (sessions <= 0 || matches <= 0) {
+                return new HubTiles([]);
+            }
+
+            var sources = stats.At("detectionSources") is { ValueKind: JsonValueKind.Object } counts
+                ? counts.EnumerateObject().Where(s => s.Value.ValueKind == JsonValueKind.Number).Select(s => (name: s.Name, games: s.Value.GetDouble())).ToList()
+                : [];
+            return new HubTiles([
+                new(Loc.hub_stats_matches_share(), HubFormat.Percent(Math.Round(matches / sessions * 100)), Loc.hub_stats_matches_count(HubFormat.Number(matches), HubFormat.Number(sessions))),
+                .. sources.Where(s => s.games > 0).OrderByDescending(s => s.games).Select(s => new HubTile(HubFormat.Platform(s.name), HubFormat.Games(s.games)))
+            ]) { Title = Loc.hub_stats_matches() };
         }
 
         private static List<HubSlice> Radar(JsonElement stats, string path, string measure) => Measured(stats, path, measure)
@@ -266,6 +286,7 @@ namespace GsPlugin.View {
                 new(HubFormat.Duration(g.Num("playtime")), g.Num("playtime")),
                 Share(g.Num("playtime"), totalTime)
             ], OpenGame(query, g.Str("gameId"), g.Str("gameTitle")))).ToList()));
+            content.Blocks.AddRange(TopPlayedScope(query, stats));
             content.Blocks.Add(new HubPanels(new (string title, string path)[] {
                 (Loc.hub_filter_platform(), "platforms"),
                 (Loc.hub_universe_genres(), "genres"),
@@ -282,7 +303,7 @@ namespace GsPlugin.View {
                     new(HubFormat.Number(i.Num("gameCount")), i.Num("gameCount") ?? 0),
                     Share(i.Num("gameCount"), totalGames),
                     new(HubFormat.Duration(i.Num("playtime")), i.Num("playtime") ?? 0)
-                ])).ToList())).ToList()));
+                ], GroupKind(t.path) is { } kind ? OpenGroup(query, kind, i.Str("name")!, query.Get("source"), DaysAgo(query.Get("period", "all_time"))) : null)).ToList())).ToList()));
         }
 
         private static HubCell Share(double? value, double total) =>
