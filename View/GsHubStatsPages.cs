@@ -83,7 +83,6 @@ namespace GsPlugin.View {
                     HubFormat.Duration(g.Sum(d => d.item.Num("playtime") ?? 0)),
                     g.First().item.Str("topGame") ?? g.First().item.Str("topGame.gameTitle")))), today);
 
-        /// <summary>The server groups sessions by UTC day.</summary>
         private static IEnumerable<(DateOnly date, double seconds)> PlaytimeByDate(JsonElement stats) {
             foreach (var day in stats.Items("playtimeByDate")) {
                 if (DateOnly.TryParseExact(day.Str("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) {
@@ -171,11 +170,11 @@ namespace GsPlugin.View {
 
             content.Filters.AddRange([views, periods, sources]);
             if (view == "charts") {
-                AddCharts(content, await GetAsync(hub, Url("hub/insights", ("period", period), ("source", source), ("tz", TimeZone())), ct));
+                AddCharts(content, await GetAsync(hub, Url("home/insights", ("period", period), ("source", source), ("tz", TimeZone())), ct));
                 return content.WithoutEmptyBlocks();
             }
 
-            var stats = await GetAsync(hub, Url("hub/stats", ("period", period), ("source", source)), ct);
+            var stats = await GetAsync(hub, Url("home/stats", ("period", period), ("source", source)), ct);
             var measure = Measure(query, stats);
             if (Unidentified(query, stats) is { } note) {
                 content.Blocks.Add(note);
@@ -313,7 +312,7 @@ namespace GsPlugin.View {
 
         private static async Task<HubContent> LoadSessionsAsync(IGsHubClient hub, HubQuery query, IEnumerable<HubFilter> filters, string period, string source, CancellationToken ct) {
             int? days = period switch { "365d" => 365, "30d" => 30, "7d" => 7, _ => null };
-            var body = await GetAsync(hub, Url("hub/sessions",
+            var body = await GetAsync(hub, Url("home/sessions",
                 ("source", source),
                 ("from", days == null ? null : DateTime.UtcNow.Date.AddDays(-days.Value).ToString("O", CultureInfo.InvariantCulture)),
                 ("limit", Text(PageSize)),
@@ -346,7 +345,7 @@ namespace GsPlugin.View {
                 new(Loc.native_dashboard_sessions(), HubFormat.Number(summary.Num("totalSessions"))),
                 new(Loc.native_dashboard_streak(), HubFormat.Number(summary.Num("currentStreak"))),
                 new(Loc.native_dashboard_achievements(), HubFormat.Number(summary.Num("totalAchievementsUnlocked")),
-                    summary.Num("totalAchievements") is > 0 and var total && summary.At("achievementTotalKnown").ValueKind != JsonValueKind.False ? Loc.hub_tile_of(HubFormat.Number(total)) : null)
+                    summary.Num("totalAchievements") is > 0 and var total && IsTotalKnown(summary) ? Loc.hub_tile_of(HubFormat.Number(total)) : null)
             ];
         }
 
@@ -381,7 +380,10 @@ namespace GsPlugin.View {
         private static IEnumerable<HubTile> StatsDetails(JsonElement summary) {
             yield return new(Loc.hub_stats_longest_streak(), HubFormat.Number(summary.Num("longestStreak")));
             yield return new(Loc.hub_stats_average_session(), HubFormat.Duration(summary.Num("averageSessionDuration")));
-            yield return new(Loc.hub_achievements_completion(), HubFormat.Percent(summary.Num("completionRate")));
+            if (IsTotalKnown(summary)) {
+                yield return new(Loc.hub_achievements_completion(), HubFormat.Percent(summary.Num("completionRate")));
+            }
+
             yield return new(Loc.hub_achievements_ultra_rare(), HubFormat.Number(summary.Num("ultraRareAchievements")));
             if (summary.Num("longestSessionDurationSec") is { } longest) {
                 yield return new(Loc.hub_stats_longest_session(), HubFormat.Duration(longest), summary.Str("longestSessionGameTitle"));

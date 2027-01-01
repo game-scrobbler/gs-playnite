@@ -86,7 +86,7 @@ namespace GsPlugin.Services {
                         return;
                     }
 
-                    // expires_at is a UX hint only — server is authoritative.
+                    // expires_at is only a hint.
                     // Log if it looks expired but still attempt verification.
                     if (expiresAt.HasValue && DateTimeOffset.UtcNow >= expiresAt.Value) {
                         GsLogger.Info("Deep link expires_at suggests token may have expired; proceeding with server verification");

@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
@@ -13,8 +12,6 @@ using Playnite;
 namespace GsPlugin.View {
     /// <summary>The Play Report: a story, the year in figures and a recap of each month.</summary>
     internal static partial class GsHubPages {
-        private const string GoalsSection = "goals";
-        private const int MaxGoals = 50;
         private static readonly string[] Metrics = ["hours", "sessions", "games", "activeDays"];
 
         private static async Task<HubContent> LoadWrappedAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
@@ -28,7 +25,7 @@ namespace GsPlugin.View {
                 return await LoadMonthAsync(hub, query, views, ct);
             }
 
-            var response = await GetAsync(hub, Url("hub/wrapped", ("year", query.Get("year"))), ct);
+            var response = await GetAsync(hub, Url("recap", ("year", query.Get("year"))), ct);
             var data = response.At("data");
             var thisYear = DateTime.UtcNow.Year;
             var year = query.Get("year", response.Str("year") ?? Text(thisYear));
@@ -81,18 +78,6 @@ namespace GsPlugin.View {
             data.Items(path).Select(i => (name == "platform" ? HubFormat.Platform(i.Str(name)) : i.Str(name), i.Num("playtimeHours") ?? 0)), HubFormat.Hours, limit).ToList();
 
         private static string Month(int month) => Loc.Culture.DateTimeFormat.GetMonthName(month);
-
-        /// <summary>The server names months and weekdays in English.</summary>
-        private static string? Localized(string? name) {
-            var english = CultureInfo.InvariantCulture.DateTimeFormat;
-            var month = Array.FindIndex(english.MonthNames, m => m.Length > 0 && string.Equals(m, name, StringComparison.OrdinalIgnoreCase));
-            if (month >= 0) {
-                return Month(month + 1);
-            }
-
-            var day = Array.FindIndex(english.DayNames, d => string.Equals(d, name, StringComparison.OrdinalIgnoreCase));
-            return day >= 0 ? Loc.Culture.DateTimeFormat.DayNames[day] : name;
-        }
 
         private static List<(int month, double hours)> Months(JsonElement data) => data.Items("monthlyPlaytime")
             .Where(m => m.Num("month") is >= 1 and <= 12)
@@ -171,13 +156,13 @@ namespace GsPlugin.View {
                         _ => b.Str("gameTitle") is { } game ? Loc.hub_standing_session_game(game) : Loc.hub_stats_longest_session()
                     },
                     b.Str("kind") == "days" ? HubFormat.Days(value) : HubFormat.Hours(value),
-                    b.Num("topPct") is > 0 and <= 25 and var top && b.Str("kind") != "session" ? Loc.hub_standing_top(HubFormat.Percent(top)) : Loc.hub_standing_beat(HubFormat.Percent(b.Num("beatPct")))) {
+                    b.Flag("showTopPct") ? Loc.hub_standing_top(HubFormat.Percent(b.Num("topPct"))) : Loc.hub_standing_beat(HubFormat.Percent(b.Num("beatPct")))) {
                     Progress = (b.Num("beatPct") ?? 0) / 100,
                     Mark = new("\uE9D9", i)
                 };
             }).ToList();
-            if (data.At("topGamePeer") is var peer && peer.Num("beatPct") >= 50 && peer.Num("players") >= 20) {
-                rows.Add(new HubRow(Loc.hub_standing_peer(peer.Str("title") ?? string.Empty), Loc.hub_standing_players(HubFormat.Number(peer.Num("players"))), Loc.hub_standing_beat(HubFormat.Percent(peer.Num("beatPct")))) {
+            if (data.At("topGamePeer") is { ValueKind: JsonValueKind.Object } peer) {
+                rows.Add(new HubRow(Loc.hub_standing_peer(peer.Str("title") ?? string.Empty), null, Loc.hub_standing_beat(HubFormat.Percent(peer.Num("beatPct")))) {
                     Progress = peer.Num("beatPct") / 100,
                     Mark = new("\uE7FC", 4)
                 });
@@ -425,12 +410,13 @@ namespace GsPlugin.View {
                 yield return new(Loc.hub_stats_longest_streak(), null, HubFormat.Days(streak)) { Mark = new("\uECAD", 1) };
             }
 
-            if (Localized(data.Str("mostActiveMonth")) is { Length: > 0 } month) {
-                yield return new(Loc.hub_wrapped_busiest_month(), null, month) { Mark = new("\uE787", 2) };
+            if (data.Num("mostActiveMonthNumber") is >= 1 and <= 12 and var month) {
+                yield return new(Loc.hub_wrapped_busiest_month(), null, Month((int)month)) { Mark = new("\uE787", 2) };
             }
 
-            if (Localized(data.Str("mostActiveDayOfWeek")) is { Length: > 0 } day) {
-                yield return new(Loc.hub_stats_favorite_day(), null, day) { Mark = new("\uE706", 5) };
+            // 0 is Sunday, as in DayOfWeek.
+            if (data.Num("mostActiveDayOfWeekNumber") is >= 0 and <= 6 and var day) {
+                yield return new(Loc.hub_stats_favorite_day(), null, Loc.Culture.DateTimeFormat.GetDayName((DayOfWeek)(int)day)) { Mark = new("\uE706", 5) };
             }
         }
 
@@ -527,10 +513,9 @@ namespace GsPlugin.View {
             var now = DateTime.UtcNow;
             var month = query.Get("month", now.ToString("yyyy-MM", CultureInfo.InvariantCulture));
             var source = query.Get("source");
-            var recapTask = GetAsync(hub, Url("hub/wrapped", ("month", month), ("source", source)), ct);
-            var goalsTask = PlanningAsync(hub, GoalsSection, ct);
+            var recapTask = GetAsync(hub, Url("recap", ("month", month), ("source", source)), ct);
             var filterTask = SourceFilterAsync(hub, query, "source", ct);
-            await Task.WhenAll(recapTask, goalsTask, filterTask);
+            await Task.WhenAll(recapTask, filterTask);
 
             var recap = Data(recapTask.Result);
             var current = recap.At("current");
@@ -560,31 +545,22 @@ namespace GsPlugin.View {
             }).ToList()));
             content.Blocks.Add(new HubRows(Loc.native_dashboard_most_played(), current.Items("topGames").Take(12).Select(g => WrappedGame(query, g, "hours")).ToList(), Loc.hub_month_none(), HubLayout.Covers));
             content.Blocks.AddRange(MonthScope(query, recap, months.First(m => m.Value == month).Label));
-            content.Blocks.Add(Goals(hub, GoalsOf(goalsTask.Result, month, source), current));
+            if (recap.At("goals") is { ValueKind: JsonValueKind.Array } goals) {
+                content.Blocks.Add(Goals(hub, goals));
+            }
+
             content.Blocks.Add(GoalForm(hub, month, source));
             return content;
         }
 
-        private static List<JsonElement> GoalsOf(JsonElement saved, string month, string source) =>
-            saved.Items("goals").Where(g => g.Str("month") == month && (g.Str("source") ?? string.Empty) == source).ToList();
-
-        private static HubRows Goals(IGsHubClient hub, IEnumerable<JsonElement> goals, JsonElement current) =>
-            new(Loc.hub_goals(), goals.Select(g => {
+        private static HubRows Goals(IGsHubClient hub, JsonElement goals) =>
+            new(Loc.hub_goals(), goals.EnumerateArray().Select(g => {
                 var metric = g.Str("metric") ?? "hours";
-                var done = current.Num(metric) ?? 0;
-                var target = g.Num("target") ?? 1;
                 return new HubRow(
                     g.Str("title") ?? string.Empty,
-                    done >= target ? Loc.hub_goals_reached() : Metric(metric),
-                    $"{Amount(metric, done)} / {Amount(metric, target)}",
-                    Actions: [Plan(hub, Loc.hub_goals_remove(), GoalsSection, value => {
-                        var list = List(value, "goals");
-                        if (IndexOf(list, "id", g.Str("id")!) is >= 0 and var index) {
-                            list.RemoveAt(index);
-                        }
-
-                        return null;
-                    })]) { Progress = done / target };
+                    g.Flag("isReached") ? Loc.hub_goals_reached() : Metric(metric),
+                    $"{Amount(metric, g.Num("value"))} / {Amount(metric, g.Num("target"))}",
+                    Actions: [Edit(hub, Loc.hub_goals_remove(), () => new { type = "goal.remove", id = g.Str("id") })]) { Progress = g.Num("progress") ?? 0 };
             }).ToList(), Loc.hub_goals_none());
 
         private static string Metric(string metric) => metric switch {
@@ -600,33 +576,15 @@ namespace GsPlugin.View {
             var title = new HubField(Loc.hub_sort_name()) { MaxLength = 100 };
             var metric = new HubField(Loc.hub_goals_metric(), "hours") { Options = Metrics.Select(m => new HubOption(m, Metric(m))).ToList() };
             var target = new HubField(Loc.hub_goals_target(), "10") { MaxLength = 8 };
-            return new HubForm(Loc.hub_goals_new(), [title, metric, target], Plan(hub, Loc.hub_goals_add(), GoalsSection, value => {
-                if (title.Text.Trim().Length == 0
-                    || !double.TryParse(target.Text, NumberStyles.AllowDecimalPoint, CultureInfo.CurrentCulture, out var amount)
-                    || amount is <= 0 or > 10000
-                    || (metric.Text != "hours" && amount != Math.Floor(amount))) {
-                    return Loc.hub_goals_invalid();
-                }
-
-                var list = List(value, "goals");
-                if (list.Count >= MaxGoals) {
-                    return Loc.hub_goals_full(Text(MaxGoals));
-                }
-
-                list.Add(new JsonObject {
-                    ["id"] = Guid.NewGuid().ToString(),
-                    ["title"] = title.Text.Trim(),
-                    ["metric"] = metric.Text,
-                    ["target"] = amount,
-                    ["month"] = month,
-                    ["source"] = source.Length == 0 ? null : source
-                });
-                return null;
-            }));
+            return new HubForm(Loc.hub_goals_new(), [title, metric, target], Edit(hub, Loc.hub_goals_add(), () =>
+                !decimal.TryParse(target.Text, NumberStyles.AllowDecimalPoint, CultureInfo.CurrentCulture, out var amount) ? null : new {
+                    type = "goal.set",
+                    goal = new { title = title.Text.Trim(), metric = metric.Text, target = amount, month, source = source.Length == 0 ? null : source }
+                }, invalid: Loc.hub_goals_invalid(), full: Loc.hub_goals_full));
         }
 
         private static IEnumerable<HubAction> ShareWrapped(IGsHubClient hub, HubQuery query, JsonElement wrapped, int year) {
-            const string ShareUrl = "hub/wrapped";
+            const string ShareUrl = "recap";
             if (IsShared(wrapped)) {
                 var link = ShareLink(wrapped);
                 yield return GsHubShell.Copy(link, Loc.hub_share_copy());
@@ -639,7 +597,7 @@ namespace GsPlugin.View {
                 }
 
                 var showsName = wrapped.Flag("showName");
-                yield return Change(hub, showsName ? Loc.hub_share_hide_name() : Loc.hub_share_show_name(), HttpMethod.Put, "hub/wrapped/share-name", new { showName = !showsName });
+                yield return Change(hub, showsName ? Loc.hub_share_hide_name() : Loc.hub_share_show_name(), HttpMethod.Put, "recap/share-name", new { showName = !showsName });
                 yield return Change(hub, Loc.hub_share_stop(), HttpMethod.Delete, ShareUrl, new { year }, Loc.hub_share_stop_confirm());
             }
             else {
@@ -673,7 +631,7 @@ namespace GsPlugin.View {
                 }
             }
 
-            string CardUrl() => Url("hub/wrapped/card",
+            string CardUrl() => Url("recap/card",
                 ("year", Text(year)),
                 ("format", format.Text),
                 ("quick", isQuick ? "1" : null),

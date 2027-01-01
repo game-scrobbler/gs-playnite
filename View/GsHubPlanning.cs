@@ -15,18 +15,41 @@ namespace GsPlugin.View {
     internal static partial class GsHubPages {
         private const string QueueSection = "play-queue";
         private const string HomeSection = "home-modules";
-        private const int MaxQueue = 30;
+        private const string PlanningPath = "planning";
 
         private static readonly string[] HomeModules = ["continue", "activity", "topGames", "breakdowns", "funFacts", "completion"];
 
-        private static string PlanningUrl(string section) => Url(GsHubClient.PlanningPath, ("section", section));
+        internal static string PlanningUrl(string section) => Url(PlanningPath, ("section", section));
 
         private static async Task<JsonElement> PlanningAsync(IGsHubClient hub, string section, CancellationToken ct) =>
             (await TryGetAsync(hub, PlanningUrl(section), ct)).At("value");
 
-        /// <summary>Changes one part of the plans, starting from what is saved now so that nothing from another device is lost.</summary>
+        /// <summary>Changes one entry of the plans.</summary>
+        /// <param name="operation">What to change, read when the user confirms. Null when what they entered cannot be read.</param>
+        /// <param name="invalid">What to say when the entry is not accepted.</param>
+        /// <param name="full">What to say when there is no room for another one, with the limit.</param>
+        private static HubAction Edit(IGsHubClient hub, string label, Func<object?> operation, string? confirm = null, string? done = null, Action? then = null, string? invalid = null, Func<string, string>? full = null) =>
+            new(label, async ct => {
+                if (operation() is not { } body) {
+                    return invalid;
+                }
+
+                var response = await hub.SendAsync(HttpMethod.Post, $"{PlanningPath}/operations", body, ct);
+                if (!response.IsSuccess) {
+                    return response.Status switch {
+                        400 when invalid != null => invalid,
+                        422 when full != null && response.Body.Str("limit") is { } limit => full(limit),
+                        _ => DescribeRefusal(response)
+                    };
+                }
+
+                then?.Invoke();
+                return null;
+            }, confirm, done);
+
+        /// <summary>Changes a whole part of the plans, starting from what is saved now so that nothing from another device is lost.</summary>
         /// <param name="edit">Changes the saved value. Returns an error to show, or null.</param>
-        private static HubAction Plan(IGsHubClient hub, string label, string section, Func<JsonObject, string?> edit, string? confirm = null, string? done = null, Action? then = null) =>
+        private static HubAction Plan(IGsHubClient hub, string label, string section, Func<JsonObject, string?> edit, string? confirm = null, Action? then = null) =>
             new(label, async ct => {
                 var saved = await hub.SendAsync(HttpMethod.Get, PlanningUrl(section), null, ct);
                 if (!saved.IsSuccess) {
@@ -40,14 +63,14 @@ namespace GsPlugin.View {
                     return error;
                 }
 
-                var response = await hub.SendAsync(HttpMethod.Put, GsHubClient.PlanningPath, new { section, revision = (int)(saved.Body.Num("revision") ?? 0), value }, ct);
+                var response = await hub.SendAsync(HttpMethod.Put, PlanningPath, new { section, revision = (int)(saved.Body.Num("revision") ?? 0), value }, ct);
                 if (!response.IsSuccess) {
                     return response.Status == 409 ? Loc.hub_error_changed_elsewhere() : DescribeRefusal(response);
                 }
 
                 then?.Invoke();
                 return null;
-            }, confirm, done);
+            }, confirm);
 
         private static JsonArray List(JsonObject value, string name) {
             if (value[name] is not JsonArray list) {
@@ -67,47 +90,19 @@ namespace GsPlugin.View {
             return -1;
         }
 
-        /// <summary>Null for a game the server does not know.</summary>
+        /// <summary>Null for a game without an id.</summary>
         private static HubAction? QueueGame(IGsHubClient hub, string? id, string? title, string? slug, bool isQueued = false) =>
             !long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number <= 0 || string.IsNullOrEmpty(title)
                 ? null
                 : isQueued
-                    ? Plan(hub, Loc.hub_queue_remove(), QueueSection, value => {
-                        var items = List(value, "items");
-                        if (IndexOf(items, "gameId", id) is >= 0 and var index) {
-                            items.RemoveAt(index);
-                        }
-
-                        return null;
-                    })
-                    : Plan(hub, Loc.hub_queue_add(), QueueSection, value => {
-                        var items = List(value, "items");
-                        if (IndexOf(items, "gameId", id) >= 0) {
-                            return null;
-                        }
-
-                        if (items.Count >= MaxQueue) {
-                            return Loc.hub_queue_full(Text(MaxQueue));
-                        }
-
-                        items.Add(new JsonObject { ["gameId"] = number, ["title"] = title.Length > 200 ? title[..200] : title, ["slug"] = slug });
-                        return null;
-                    }, done: Loc.hub_queue_added(title)) with { Reloads = true };
+                    ? Edit(hub, Loc.hub_queue_remove(), () => new { type = "queue.remove", gameId = number })
+                    : Edit(hub, Loc.hub_queue_add(), () => new { type = "queue.add", game = new { gameId = number, title, slug } }, done: Loc.hub_queue_added(title), full: Loc.hub_queue_full) with { Reloads = true };
 
         private static HubRows Queue(IGsHubClient hub, HubQuery query, JsonElement queue) {
-            var items = queue.Items("items").Where(i => i.Str("gameId") != null).ToList();
+            var items = queue.Items("items").Where(i => i.Num("gameId") > 0).ToList();
 
-            HubAction Move(string label, string id, int by) => Plan(hub, label, QueueSection, value => {
-                var list = List(value, "items");
-                var from = IndexOf(list, "gameId", id);
-                if (from >= 0 && from + by >= 0 && from + by < list.Count) {
-                    var item = list[from];
-                    list.RemoveAt(from);
-                    list.Insert(from + by, item);
-                }
-
-                return null;
-            });
+            HubAction Move(string label, string id, string direction) =>
+                Edit(hub, label, () => new { type = "queue.move", gameId = long.Parse(id, CultureInfo.InvariantCulture), direction });
 
             return new HubRows(Loc.hub_queue(), items.Select((item, i) => {
                 var id = item.Str("gameId")!;
@@ -115,8 +110,8 @@ namespace GsPlugin.View {
                     item.Str("title") ?? string.Empty,
                     Value: $"{i + 1}",
                     Actions: GsHubShell.Actions(
-                        i > 0 ? Move("↑", id, -1) with { Hint = Loc.hub_move_up() } : null,
-                        i < items.Count - 1 ? Move("↓", id, 1) with { Hint = Loc.hub_move_down() } : null,
+                        i > 0 ? Move("↑", id, "earlier") with { Hint = Loc.hub_move_up() } : null,
+                        i < items.Count - 1 ? Move("↓", id, "later") with { Hint = Loc.hub_move_down() } : null,
                         QueueGame(hub, id, item.Str("title"), null, isQueued: true)),
                     Open: OpenGame(query, id, item.Str("title")),
                     IsGame: true);
@@ -125,7 +120,7 @@ namespace GsPlugin.View {
 
         /// <summary>Picks for the time and mood the user has now.</summary>
         private static HubAction Tonight(HubQuery query) => Go(query, Loc.hub_tonight(), Loc.hub_tonight(), async (hub, pick, ct) => {
-            var body = await GetAsync(hub, Url("hub/play-next",
+            var body = await GetAsync(hub, Url("picks",
                 ("limit", "6"),
                 ("mood", pick.Get("mood")),
                 ("availableMinutes", pick.Get("minutes")),

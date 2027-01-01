@@ -21,13 +21,14 @@ namespace GsPlugin.View {
 
         // With this many unplayed games, the map may come without some of them.
         private const int ManyUnplayedGames = 50;
-        private const string ConversationsUrl = "hub/ai-chat/conversations";
+        private const string ConsentUrl = "ai/consent";
+        private const string ConversationsUrl = "ai/chat/conversations";
         private static readonly string[] CompletionStatuses = ["not_started", "in_progress", "beaten", "completed", "shelved", "dropped"];
 
         internal static string ConversationUrl(string id) => $"{ConversationsUrl}/{Uri.EscapeDataString(id)}";
 
         private static async Task<HubContent> LoadDealsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var body = await GetAsync(hub, "hub/deals?limit=50", ct);
+            var body = await GetAsync(hub, "deals?limit=50", ct);
             return new HubContent {
                 Blocks = {
                     new HubRows(null, body.Items("deals")
@@ -51,8 +52,8 @@ namespace GsPlugin.View {
         private static async Task<HubContent> LoadUniverseAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var group = query.Get("group", GsHubUniverse.GenreKind);
             var source = query.Get("source");
-            var statsTask = TryGetAsync(hub, Url("hub/stats", ("period", "all_time"), ("source", source)), ct);
-            var body = (await GetAsync(hub, Url("hub/graph", ("source", source)), ct)).At("graphData");
+            var statsTask = TryGetAsync(hub, Url("home/stats", ("period", "all_time"), ("source", source)), ct);
+            var body = (await GetAsync(hub, Url("home/graph", ("source", source)), ct)).At("graphData");
             var universe = GsHubUniverse.Read(body, group,
                 (id, title) => OpenGame(query, id, title),
                 members => Go(query, members.Name, members.Name, (_, detail, _) => Task.FromResult(GroupPage(detail, members.Name, members.Games, source))));
@@ -127,7 +128,7 @@ namespace GsPlugin.View {
         internal sealed record ChatData(bool HasPlaytime = true, bool HasAchievements = true);
 
         internal static async Task<ChatData> ChatDataAsync(IGsHubClient hub) {
-            var stats = await TryGetAsync(hub, Url("hub/stats", ("period", "all_time")), CancellationToken.None);
+            var stats = await TryGetAsync(hub, Url("home/stats", ("period", "all_time")), CancellationToken.None);
             return new ChatData(stats.Num("summary.totalPlaytime") is not 0, stats.Num("summary.totalAchievementsUnlocked") is not 0);
         }
 
@@ -168,19 +169,48 @@ namespace GsPlugin.View {
         /// <summary>The terms for the AI features. Agreeing is always the user's own click.</summary>
         /// <param name="next">What the user wanted to do, which continues once they agree.</param>
         internal static async Task<HubContent> LoadConsentAsync(IGsHubClient hub, HubQuery query, HubAction? next, CancellationToken ct) {
-            var hasConsent = (await GetAsync(hub, GsHubClient.AiConsentPath, ct)).Flag("hasConsent");
-            return new HubContent { Blocks = { ConsentText(), ConsentButton(hub, hasConsent, () => query.Close(next)) } };
+            var content = new HubContent();
+            content.Blocks.AddRange(ConsentBlocks(hub, await ConsentAsync(hub, ct), () => query.Close(next)));
+            return content;
         }
 
-        private static HubText ConsentText() => new(Loc.hub_consent_title(), string.Join("\n\n",
-            $"{Loc.hub_consent_shared()}\n- {Loc.hub_consent_shared_library()}\n- {Loc.hub_consent_shared_achievements()}\n- {Loc.hub_consent_shared_name()}",
-            Loc.hub_consent_privacy(),
-            Loc.hub_consent_scope()));
+        private static Task<JsonElement> ConsentAsync(IGsHubClient hub, CancellationToken ct) => GetAsync(hub, Url(ConsentUrl, ("locale", Locale())), ct);
 
-        private static HubButtons ConsentButton(IGsHubClient hub, bool hasConsent, Action? then = null) => new([
-            hasConsent
-                ? Change(hub, Loc.hub_consent_withdraw(), HttpMethod.Delete, GsHubClient.AiConsentPath, confirm: Loc.hub_consent_withdraw_confirm())
-                : Change(hub, Loc.hub_consent_agree(), HttpMethod.Post, GsHubClient.AiConsentPath, then: then) with { IsPrimary = true }
-        ]);
+        /// <summary>The terms word for word, and the button to agree to exactly these or to withdraw.</summary>
+        private static IEnumerable<object> ConsentBlocks(IGsHubClient hub, JsonElement consent, Action? then = null) {
+            var terms = consent.At("disclosure");
+            var hasTerms = new[] { "version", "title", "shareTitle", "privacyNote", "agreeLabel" }.All(t => !string.IsNullOrEmpty(terms.Str(t))) && terms.Items("shareItems").Any();
+            var hasConsent = consent.Flag("hasConsent");
+            if (!hasTerms && !hasConsent) {
+                // Nobody can agree to a text they do not see.
+                throw new HubException(Loc.native_dashboard_failed());
+            }
+
+            yield return new HubText(null, hasConsent ? Loc.hub_consent_given() : Loc.hub_consent_not_given());
+            if (hasTerms) {
+                yield return new HubText(terms.Str("title"), string.Join("\n\n", new[] {
+                    string.Join("\n- ", terms.Items("shareItems").Select(i => i.ToString()).Prepend(terms.Str("shareTitle"))),
+                    terms.Str("privacyNote"),
+                    terms.Str("oneTimeNote")
+                }.Where(t => !string.IsNullOrEmpty(t))));
+            }
+
+            yield return new HubButtons([hasConsent
+                ? Change(hub, Loc.hub_consent_withdraw(), HttpMethod.Delete, ConsentUrl, confirm: Loc.hub_consent_withdraw_confirm())
+                : new HubAction(terms.Str("agreeLabel")!, async ct => {
+                    var response = await hub.SendAsync(HttpMethod.Post, ConsentUrl, new HubAiConsent(terms.Str("version")!), ct);
+                    if (response.Code == "ai_consent_version_required") {
+                        // The page loads again and shows the new text.
+                        return null;
+                    }
+
+                    if (!response.IsSuccess) {
+                        return DescribeRefusal(response);
+                    }
+
+                    then?.Invoke();
+                    return null;
+                }) { IsPrimary = true }]);
+        }
     }
 }

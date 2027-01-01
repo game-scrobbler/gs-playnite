@@ -64,7 +64,7 @@ namespace GsPlugin.View {
         /// <summary>Goes up when another conversation starts, so that a question which waits for its file is not sent there.</summary>
         private int _conversations;
 
-        /// <summary>The server keeps only the last preview of an import. Null while one is made or after one failed.</summary>
+        /// <summary>Only the last preview of an import can be used. Null while one is made or after one failed.</summary>
         private string? _lastPreviewId;
 
         /// <summary>Goes up with every reading of the chat data and with the account, so that a late answer is dropped.</summary>
@@ -354,7 +354,7 @@ namespace GsPlugin.View {
                     body["attachedFile"] = upload;
                 }
 
-                await foreach (var item in _hub.StreamAsync("hub/ai-chat/stream", body, request.Token)) {
+                await foreach (var item in _hub.StreamAsync("ai/chat", body, request.Token)) {
                     // Another conversation is on screen.
                     if (_chatRequest != request) {
                         return;

@@ -25,7 +25,7 @@ namespace GsPlugin.Services {
         /// <summary>
         /// All achievements by Playnite game ID. Games without achievements have no entry.
         /// Null means the data could not be read, which callers must never treat as "no
-        /// achievements": that would delete what the server already holds.
+        /// achievements".
         /// </summary>
         public Dictionary<string, List<AchievementItemDto>>? ReadAll() {
             try {
@@ -50,7 +50,7 @@ namespace GsPlugin.Services {
         }
 
         /// <summary>
-        /// The server identifies an achievement by its name within a game, so entries that share a
+        /// An achievement is identified by its name within a game, so entries that share a
         /// name become one. An unlocked entry wins, and the order is fixed so that the same data
         /// always gives the same payload.
         /// </summary>

@@ -16,7 +16,7 @@ namespace GsPlugin.View {
     /// preview.
     /// </summary>
     internal static partial class GsHubPages {
-        private const string ImportUrl = "hub/lists/integrations";
+        private const string ServicesUrl = "list-services";
         private const string NewListTarget = "+";
         private const int PreviewRows = 200;
 
@@ -28,7 +28,7 @@ namespace GsPlugin.View {
         ];
 
         internal static async Task<HubContent> LoadImportAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            Task<JsonElement> Read(string path) => TryGetAsync(hub, $"{ImportUrl}/{path}", ct);
+            Task<JsonElement> Read(string path) => TryGetAsync(hub, $"{ServicesUrl}/{path}", ct);
             var steamTask = Read("steam/accounts");
             var gogTask = Read("gog/accounts");
             var itadTask = Read("itad/status");
@@ -119,7 +119,7 @@ namespace GsPlugin.View {
                             saved.Str("lastError") is { Length: > 0 } ? Loc.hub_import_daily_failed() : null),
                         OnOff(isOn),
                         Actions: isOn
-                            ? [Change(hub, Loc.hub_turn_off(), HttpMethod.Put, $"{ImportUrl}/automation/{s.id}", new { enabled = false })]
+                            ? [Change(hub, Loc.hub_turn_off(), HttpMethod.Put, $"{ServicesUrl}/{s.id}/automation", new { enabled = false })]
                             : [TurnOnDaily(query, s.id, s.name, lists, accounts.GetValueOrDefault(s.id))]);
                 }).OfType<HubRow>().ToList(), Loc.hub_import_daily_none()));
             }
@@ -135,7 +135,7 @@ namespace GsPlugin.View {
 
         private static HubField Key() => new(Loc.hub_import_key()) { MaxLength = 128, IsSecret = true };
 
-        /// <summary>Without a list, the server uses the one the service is linked to.</summary>
+        /// <summary>Without a list, the one the service is linked to is used.</summary>
         private static Dictionary<string, object> SyncBody(HubField list, params (string key, object value)[] options) {
             var body = options.ToDictionary(o => o.key, o => o.value);
             if (list.Text.Length > 0) {
@@ -155,7 +155,7 @@ namespace GsPlugin.View {
                 return Task.FromResult(new HubContent {
                     Blocks = {
                         new HubText(null, Loc.hub_import_daily_about()),
-                        new HubForm(null, account == null ? [list] : [list, account], Submit(hub, Loc.hub_turn_on(), HttpMethod.Put, $"{ImportUrl}/automation/{id}",
+                        new HubForm(null, account == null ? [list] : [list, account], Submit(hub, Loc.hub_turn_on(), HttpMethod.Put, $"{ServicesUrl}/{id}/automation",
                             () => account == null
                                 ? new { enabled = true, listSlug = list.Text }
                                 : new { enabled = true, listSlug = list.Text, accountId = account.Text }, then: form.Close))
@@ -169,7 +169,7 @@ namespace GsPlugin.View {
                 return error;
             }
 
-            var response = await hub.SendAsync(HttpMethod.Post, $"{ImportUrl}/import/preview", body, ct);
+            var response = await hub.SendAsync(HttpMethod.Post, $"{ListsUrl}/import/preview", body, ct);
             var preview = Data(response.Body);
             if (!response.IsSuccess || preview.Str("previewId") is not { } previewId) {
                 return response.IsSuccess ? Loc.hub_error_change_failed() : DescribeRefusal(response);
@@ -178,7 +178,7 @@ namespace GsPlugin.View {
             query.Open(Loc.hub_import_preview(), (_, detail, _) => {
                 var found = preview.Items("lists").ToList();
 
-                // The server picks the wishlist for a target without a list or name.
+                // A target without a list or name is the wishlist.
                 var targets = found.Select(l => (
                     key: l.Str("key") ?? string.Empty,
                     name: l.Str("name") ?? string.Empty,
@@ -189,7 +189,7 @@ namespace GsPlugin.View {
                     Blocks = {
                         new HubText(null, Loc.hub_import_apply_hint()),
                         new HubForm(null, targets.Select(t => t.field).ToList(), new HubAction(Loc.hub_import_apply(), async token => {
-                            var applied = await hub.SendAsync(HttpMethod.Post, $"{ImportUrl}/import/apply", new {
+                            var applied = await hub.SendAsync(HttpMethod.Post, $"{ListsUrl}/import/apply", new {
                                 previewId,
                                 targets = targets.Select(t => t.field.Text switch {
                                     "" => (object)new { t.key },
@@ -248,7 +248,7 @@ namespace GsPlugin.View {
                 return;
             }
 
-            var url = $"{ImportUrl}/{id}";
+            var url = $"{ServicesUrl}/{id}";
             if (!status.Flag("connected")) {
                 content.Blocks.Add(connect == null
                     ? new HubRows(name, [new HubRow(Loc.hub_not_connected(), about, Actions: GsHubShell.Actions(GsHubShell.Browse(Loc.hub_connect_browser(), ImportPage)))], string.Empty)

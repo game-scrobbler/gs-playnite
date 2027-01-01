@@ -10,21 +10,21 @@ namespace GsPlugin.Services {
     /// <summary>
     /// Manages the set of Playnite library plugin IDs that are allowed for scrobbling.
     /// In P11, library plugin IDs are human-readable strings (e.g. "Crow.Steam").
-    /// Lazy-initialized from disk cache or hardcoded fallback, refreshed at runtime from the server.
+    /// Lazy-initialized from disk cache or hardcoded fallback, refreshed at runtime.
     /// </summary>
     internal static class GsAllowedPlugins {
         private static readonly ILogger _logger = LogManager.GetLogger(typeof(GsAllowedPlugins));
 
         /// <summary>
         /// Hardcoded fallback list of Playnite 11 library plugin IDs.
-        /// Used when the server endpoint is unreachable and no disk cache exists.
+        /// Used when the list cannot be fetched and no disk cache exists.
         /// TODO: Expand as more P11 library plugins ship.
         /// </summary>
         private static readonly HashSet<string> HardcodedPluginIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             "Crow.Steam",
             "Crow.GOG",
 
-            // Other P11 library plugin IDs will be provided by the server endpoint.
+            // Other P11 library plugin IDs come with the fetched list.
         };
 
         private static volatile HashSet<string>? _allowedPluginIds;

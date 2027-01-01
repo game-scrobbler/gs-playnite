@@ -13,8 +13,8 @@ using Playnite;
 namespace GsPlugin.View {
     /// <summary>Friends, what they play, co-op plans and Discord.</summary>
     internal static partial class GsHubPages {
-        private const string SocialUrl = "hub/social";
-        private const string FriendGamesUrl = "hub/social/friend-games";
+        private const string SocialUrl = "friends";
+        private const string FriendGamesUrl = "friends/games";
         private const string ShortlistSection = "coop-shortlists";
         private const int MinParty = 2;
         private const int MaxParty = 4;
@@ -92,7 +92,7 @@ namespace GsPlugin.View {
             var sort = query.Get("sort", "shared");
             var socialTask = GetAsync(hub, SocialUrl, ct);
             var librariesTask = TryGetAsync(hub, FriendGamesUrl, ct);
-            var pageTask = TryGetAsync(hub, "hub/handle", ct);
+            var pageTask = TryGetAsync(hub, "profile/handle", ct);
             await Task.WhenAll(socialTask, librariesTask, pageTask);
             var social = socialTask.Result;
             var all = Friends(social, librariesTask.Result);
@@ -103,7 +103,7 @@ namespace GsPlugin.View {
                 _ => all.OrderByDescending(f => f.Shared ?? -1)
             }).Where(f => Matches(f.Name, query)).ToList();
 
-            var refresh = Change(hub, Loc.hub_social_refresh(), HttpMethod.Post, "hub/social/refresh-friends");
+            var refresh = Change(hub, Loc.hub_social_refresh(), HttpMethod.Post, "friends/refresh");
             if (all.Count == 0 && social.Str("friendsError") == null) {
                 return new HubContent { HidesSearch = true, Blocks = { ConnectFirst("\uE716", Loc.hub_social_friends(), Loc.hub_social_empty(), refresh) } };
             }
@@ -226,7 +226,7 @@ namespace GsPlugin.View {
         }
 
         private static async Task<HubContent> LoadLeaderboardAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var entries = (await GetAsync(hub, "hub/social/leaderboard", ct)).Items("entries").ToList();
+            var entries = (await GetAsync(hub, "friends/leaderboard", ct)).Items("entries").ToList();
             if (entries.All(e => e.Flag("isCurrentUser"))) {
                 return new HubContent { HidesSearch = true, Blocks = { ConnectFirst("\uE716", Loc.hub_social_leaderboard_none(), Loc.hub_social_leaderboard_none_hint()) } };
             }
@@ -347,13 +347,13 @@ namespace GsPlugin.View {
             content.Filters.Add(new HubFilter("size", Loc.hub_coop_size(), size, [All, new("fits", Loc.hub_coop_fits()), new(Unknown, Loc.hub_coop_or_unknown(Loc.hub_coop_fits()))]));
             content.Filters.Add(new HubFilter("owned", Loc.hub_coop_owned(), owned, [All, new("steam", Loc.hub_coop_everyone_steam())]));
 
-            // Null means the server does not know, which is not a no.
+            // Null means unknown, which is not a no.
             static bool Passes(JsonElement value, string choice) =>
                 choice.Length == 0 || value.ValueKind == JsonValueKind.True || (choice == Unknown && value.ValueKind != JsonValueKind.False);
 
             var list = saved.Items("shortlists").FirstOrDefault(s => s.Str("id") is { } id && id == query.Get("shortlist"));
             var kept = list.Items("gameIds").Select(g => g.ToString()).ToHashSet();
-            var plan = await GetAsync(hub, Url("hub/social/coop", ("friends", string.Join(",", party))), ct);
+            var plan = await GetAsync(hub, Url("friends/coop", ("friends", string.Join(",", party))), ct);
             var offered = plan.Items("games")
                 .Where(g => Passes(g.At("onlineCoop"), mode) && Passes(g.At("fitsParty"), size) && (owned.Length == 0 || g.Flag("sharedSteamOwnership")))
                 .ToList();

@@ -348,7 +348,7 @@ namespace GsPlugin.Tests {
                 Assert.NotNull(result);
                 Assert.True(handler.CallCount > 0);
                 // Asserted on the decoded value, not the raw text: System.Text.Json
-                // escapes the offset's plus sign, which the server decodes back.
+                // escapes the offset's plus sign.
                 var sent = JsonSerializer.Deserialize<ScrobbleFinishReq>(handler.LastRequestBody ?? "{}");
                 Assert.Equal("2026-01-01T10:00:00+02:00", sent.started_at);
             }
@@ -534,6 +534,53 @@ namespace GsPlugin.Tests {
         }
 
         // --- UnlinkAccount Tests ---
+
+        [Theory]
+        [InlineData(HttpStatusCode.OK, "{\"success\":true}", true)]
+        [InlineData(HttpStatusCode.NotFound, "{\"success\":false}", true)]
+        [InlineData(HttpStatusCode.Unauthorized, "{\"success\":false}", false)]
+        public async Task RequestOptIn_SendsTheTokenFromBeforeTheOptOut_Once(HttpStatusCode status, string body, bool success) {
+            using (TempPluginDir.CreateWithDataManager("old-token")) {
+                GsDataManager.PerformOptOut();
+                var handler = new MockHttpHandler { StatusCode = status, ResponseBody = body };
+
+                var result = await new GsApiClient(new HttpClient(handler)).RequestOptIn(new OptInReq());
+
+                Assert.Equal(success, result.success);
+                Assert.Equal("old-token", Assert.Single(handler.LastRequest.Headers.GetValues("x-playnite-token")));
+                Assert.DoesNotContain("old-token", handler.LastRequestBody);
+                Assert.Equal(1, handler.CallCount);
+            }
+        }
+
+        [Fact]
+        public async Task RequestOptIn_WithoutAKeptToken_SendsNoTokenHeader() {
+            using (TempPluginDir.CreateWithDataManager()) {
+                GsDataManager.PerformOptOut();
+                var handler = new MockHttpHandler { ResponseBody = "{\"success\":true}" };
+
+                Assert.True((await new GsApiClient(new HttpClient(handler)).RequestOptIn(new OptInReq())).success);
+
+                Assert.False(handler.LastRequest.Headers.Contains("x-playnite-token"));
+            }
+        }
+
+        [Fact]
+        public async Task KeptOptInToken_IsNotSentWithAnyOtherRequest() {
+            using (TempPluginDir.CreateWithDataManager("old-token")) {
+                GsDataManager.PerformOptOut();
+                var handler = new MockHttpHandler();
+                var client = new GsApiClient(new HttpClient(handler));
+
+                Assert.Null(await client.GetDashboardToken());
+                Assert.Null(await client.UnlinkAccount());
+                Assert.Equal(0, handler.CallCount);
+                await client.RegisterInstallToken(GsDataManager.Data.InstallID);
+                Assert.False(handler.LastRequest.Headers.Contains("x-playnite-token"));
+                await client.StartGameSession(new ScrobbleStartReq { user_id = "u1", game_name = "Game" });
+                Assert.False(handler.LastRequest.Headers.Contains("x-playnite-token"));
+            }
+        }
 
         [Fact]
         public async Task UnlinkAccount_NoInstallToken_ReturnsNull() {
@@ -725,6 +772,48 @@ namespace GsPlugin.Tests {
                 // Item should be dropped after reaching max attempts
                 Assert.Empty(GsDataManager.PeekPendingScrobbles());
             }
+        }
+
+        [Fact]
+        public async Task FlushPendingScrobblesAsync_InvalidRequest_DropsTheSessionAtOnce() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                EnqueueSession("bad");
+                EnqueueSession("good");
+                var client = new GsApiClient(new HttpClient(new MockHttpHandler {
+                    StatusCode = HttpStatusCode.BadRequest,
+                    ResponseBody = "{\"status\":\"fail\",\"code\":\"INVALID_REQUEST\"}"
+                }));
+
+                await client.FlushPendingScrobblesAsync();
+
+                Assert.Equal(["good", "good"], GsDataManager.PeekPendingScrobbles().Select(p => p.StartData?.game_id ?? p.FinishData.game_id));
+            }
+        }
+
+        [Fact]
+        public async Task FlushPendingScrobblesAsync_AnotherRejection_KeepsTheSession() {
+            using (TempPluginDir.CreateWithDataManager("valid-token")) {
+                EnqueueSession("game");
+                var client = new GsApiClient(new HttpClient(new MockHttpHandler {
+                    StatusCode = HttpStatusCode.BadRequest,
+                    ResponseBody = "{\"status\":\"fail\",\"code\":\"SOMETHING_ELSE\"}"
+                }));
+
+                await client.FlushPendingScrobblesAsync();
+
+                Assert.Equal(2, GsDataManager.PeekPendingScrobbles().Count);
+            }
+        }
+
+        private static void EnqueueSession(string gameId) {
+            GsDataManager.EnqueuePendingScrobble(new PendingScrobble {
+                Type = "start",
+                StartData = new ScrobbleStartReq { game_id = gameId, plugin_id = "p1", game_name = gameId }
+            });
+            GsDataManager.EnqueuePendingScrobble(new PendingScrobble {
+                Type = "finish",
+                FinishData = new ScrobbleFinishReq { game_id = gameId, plugin_id = "p1", game_name = gameId }
+            });
         }
 
         [Fact]

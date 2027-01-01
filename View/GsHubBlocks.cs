@@ -348,14 +348,14 @@ namespace GsPlugin.View {
         public string? CoverTitle { get; init; }
         public string Game => CoverTitle ?? Title;
 
-        /// <summary>The server's cover, for a game that has none in Playnite or in the page's own data.</summary>
+        /// <summary>A cover from the website, for a game that has none in Playnite or in the page's own data.</summary>
         public string? FoundCover { get; private set; }
         public bool NeedsCover => IsGame && LocalCover == null && (!HasImage || IsImageGuess) && FoundCover == null && Game.Length > 0;
 
         /// <summary>There may be nothing at <see cref="ImageUrl"/>.</summary>
         public bool IsImageGuess { get; init; }
 
-        /// <summary>A cover that could be for adults, so only shown once the server was asked and did not say so.</summary>
+        /// <summary>A cover that could be for adults, so only shown once it was looked up and is not.</summary>
         public string? FallbackCover { get; init; }
 
         /// <summary>Call on the UI thread. The row can already show another cover.</summary>
@@ -381,7 +381,7 @@ namespace GsPlugin.View {
         internal void ShowFoundCover(string url) {
             FoundCover = url;
 
-            // The local cover can have been found while the server was asked.
+            // The local cover can have been found in the meantime.
             if (_isRequested && LocalCover == null) {
                 Loading = LoadAsync().LogFaults("Showing a found cover failed");
             }
@@ -681,7 +681,7 @@ namespace GsPlugin.View {
                 : Loc.native_dashboard_hours_minutes(Number(hours), Number(minutes));
         }
 
-        /// <summary>The server names platforms by id, such as "steam".</summary>
+        /// <summary>The name of a platform with an id such as "steam".</summary>
         public static string Platform(string? id) => id?.ToLowerInvariant() switch {
             null => string.Empty,
             "gog" => "GOG",

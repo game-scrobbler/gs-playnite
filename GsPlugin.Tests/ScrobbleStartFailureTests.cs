@@ -47,8 +47,7 @@ namespace GsPlugin.Tests {
             Assert.Equal(expected, ScrobbleStartFailure.ShouldCapture(attempts, isFlushRetry, httpStatus, code, failureKind));
         }
 
-        // GS-PLAYNITE-PT regressed on two transport failures whose starts the pending queue
-        // replayed five minutes later. A blip the queue recovers from is not an issue.
+        // A blip the pending queue recovers from is not an issue.
         [Theory]
         [InlineData(0, "transport")]
         [InlineData(0, "timeout")]
@@ -76,8 +75,8 @@ namespace GsPlugin.Tests {
         }
 
         // The POST helper records the status before reading the body, so a body read that
-        // throws after a 4xx arrives as "transport" with the status intact. The server
-        // answered; that answer is a permanent rejection and must still be reported.
+        // throws after a 4xx arrives as "transport" with the status intact. That is a
+        // permanent rejection and must still be reported.
         [Theory]
         [InlineData(403, "transport")]
         [InlineData(404, "transport")]

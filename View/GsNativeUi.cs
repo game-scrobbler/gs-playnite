@@ -71,7 +71,7 @@ namespace GsPlugin.View {
 
         /// <summary>
         /// The per-game entry, offered only for one game that Game Scrobbler would sync: for any
-        /// other game the server has nothing to show.
+        /// other game there is nothing to show.
         /// </summary>
         public ICollection<MenuItemImpl>? GetGameMenuItems(string itemId, IReadOnlyList<Game> games) {
             if (itemId != GameStatsItemId || GsDataManager.IsTrackingPaused || games.Count != 1) {
@@ -126,8 +126,8 @@ namespace GsPlugin.View {
         }
 
         internal static string FormatGameStats(string? gameName, GameDataRes? response) {
-            // GetGameData returns null for every transport failure; a response without a game is
-            // the server saying it has no record of it.
+            // GetGameData returns null for every transport failure; a response without a game
+            // means that there is no record of it.
             if (response == null) {
                 return Loc.game_stats_unavailable();
             }

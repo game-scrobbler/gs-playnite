@@ -140,6 +140,9 @@ namespace GsPlugin.View {
                 return null;
             }, confirm);
 
+        /// <summary>False when a platform does not say how many achievements its games have, so no rate can be shown.</summary>
+        private static bool IsTotalKnown(JsonElement summary) => summary.At("achievementTotalKnown").ValueKind != JsonValueKind.False;
+
         internal static string DescribeRefusal(HubResponse response) => response.Status switch {
             401 or 403 => Loc.hub_error_not_available(),
 
@@ -188,7 +191,7 @@ namespace GsPlugin.View {
             string.Join(" · ", parts.Where(p => !string.IsNullOrEmpty(p)));
 
         private static async Task<HubFilter> SourceFilterAsync(IGsHubClient hub, HubQuery query, string key, CancellationToken ct) {
-            var sources = await TryGetAsync(hub, "hub/library-sources", ct);
+            var sources = await TryGetAsync(hub, "library/sources", ct);
             var options = sources.Items("sources")
                 .Select(s => s.Str("source"))
                 .Where(s => !string.IsNullOrEmpty(s))

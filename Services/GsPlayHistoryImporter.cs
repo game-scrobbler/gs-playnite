@@ -20,7 +20,7 @@ namespace GsPlugin.Services {
         private readonly Func<IEnumerable<GameSession>> _sessions;
         private readonly Func<string, string?> _sourceName;
 
-        // What the server took from an import that did not finish, so that the next one goes on
+        // What was sent by an import that did not finish, so that the next one goes on
         // where it stopped. Belongs to one install token.
         private readonly HashSet<string> _accepted = new();
         private string? _acceptedForToken;
@@ -165,10 +165,9 @@ namespace GsPlugin.Services {
         }
 
         /// <summary>
-        /// Playnite lets the user type a session in and does not say so. A form gives whole seconds,
-        /// while a recorded start is the clock's value with its fraction. GameScrobbler shows recorded
-        /// play only, so the server keeps these apart. A session that names the game with the
-        /// library's own ID came from the store, which can round to seconds.
+        /// Whether the user typed this session in, which Playnite does not say. GameScrobbler shows
+        /// recorded play only. A session that names the game with the library's own ID came from
+        /// the store.
         /// </summary>
         internal static bool IsHandEntered(GameSession session, Game game, DateTimeOffset start) =>
             session.GameId == game.Id && start.Ticks % TimeSpan.TicksPerSecond == 0;

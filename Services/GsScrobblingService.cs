@@ -81,8 +81,7 @@ namespace GsPlugin.Services {
         }
 
         /// <summary>
-        /// The scrobble timestamp format. Local time (not UTC) on purpose: the server
-        /// stores the offset carried by "K" and reports sessions in the player's own clock.
+        /// The scrobble timestamp format. Local time with its offset ("K"), not UTC, on purpose.
         /// </summary>
         private const string ScrobbleTimestampFormat = "yyyy-MM-ddTHH:mm:ssK";
 
@@ -91,7 +90,7 @@ namespace GsPlugin.Services {
         /// <see cref="CultureInfo.InvariantCulture"/>. In a custom format string "-" and ":" are the
         /// culture's date/time separator specifiers and "yyyy" renders through the culture's calendar,
         /// so under th-TH (ThaiBuddhist) the year would serialize as 2569 and under fi-FI the time as
-        /// "14.47.53" - values the server cannot parse. Call sites must go through this helper rather
+        /// "14.47.53". Call sites must go through this helper rather
         /// than formatting inline, so a new one cannot silently reintroduce the bug.
         /// </summary>
         internal static string FormatScrobbleTimestamp(DateTime at) =>
@@ -124,10 +123,9 @@ namespace GsPlugin.Services {
         /// <summary>
         /// Builds the session-finish payload for a Playnite game. Shared by the live send and the
         /// queued-retry copy. Pass a null <paramref name="sessionId"/> for the queued-start pairing
-        /// path, where no server session exists yet.
+        /// path, where there is no session id yet.
         /// <paramref name="startedAt"/> is the start event's own timestamp string, passed through
-        /// unchanged: the server matches it as an exact instant, so re-formatting a
-        /// <see cref="DateTime"/> here would break that match. Null when unknown.
+        /// unchanged, so that both events carry the same text. Null when unknown.
         /// </summary>
         private ScrobbleFinishReq BuildFinishReq(Game g, string sessionId, string startedAt, DateTime at) {
             return new ScrobbleFinishReq {
@@ -356,8 +354,8 @@ namespace GsPlugin.Services {
                 if (!IsCurrentIdentity(installId, generation)) return;
                 if (GsDataManager.HasEarlierPendingScrobble(pending)) return;
 
-                // Nothing here identifies which session to close: no server session id, and no
-                // start instant to match one on. Only the queued replay can resolve it, once
+                // Nothing here identifies which session to close: no session id and no start
+                // instant. Only the queued replay can resolve it, once
                 // the start ahead of it in the queue succeeds. A finish that knows when its
                 // session began needs no such help: it describes the session on its own.
                 if (string.IsNullOrEmpty(pending.FinishData.session_id)
@@ -406,10 +404,8 @@ namespace GsPlugin.Services {
                             game_id = entry.Key,
                             session_id = entry.Value,
 
-                            // This payload names no game, so without the start instant a
-                            // session_id the server has since closed leaves it nothing exact
-                            // to match on. Null only for sessions started before the plugin
-                            // began recording it.
+                            // Null only for sessions started before the plugin began
+                            // recording it.
                             started_at = GsDataManager.ResolveSessionStart(entry.Key),
                             metadata = new { reason = "application_stopped" },
                             finished_at = FormatScrobbleTimestamp(at)
@@ -619,14 +615,10 @@ namespace GsPlugin.Services {
         /// <summary>
         /// Renders a v4 begin/chunk/commit failure for the local log.
         ///
-        /// A null response and a server rejection are different outages with different fixes, and
-        /// interpolating <c>response?.status</c> collapsed both into the same empty <c>status=</c>.
-        /// That is what a user reporting a days-long sync outage was able to send us in
-        /// gs-playnite#89: three identical "commit failed: status=" lines that could not say whether
-        /// the server had answered at all. A null response means the API client already logged the
-        /// HTTP status and body it saw, so point the reader at that line instead of printing nothing;
-        /// a response that arrived carries the server's own status/error/reason/message, so print
-        /// whichever of them the server actually set.
+        /// A null response and a rejection are different outages with different fixes, see
+        /// gs-playnite#89. For a null response the API client already logged the HTTP status and
+        /// body, so point the reader at that line. Otherwise print whichever of status, error,
+        /// reason and message are set.
         /// </summary>
         internal static string DescribeV4Failure(
             bool responded, string status, string error, string message, string reason) {
@@ -655,8 +647,7 @@ namespace GsPlugin.Services {
         /// <summary>
         /// Generic v4 begin→chunk→commit upload driver shared by the library and achievement
         /// paths. On a begin/chunk failure, a rejected/failed commit, or a thrown exception it
-        /// aborts the server-side session so a retry can start fresh rather than being refused
-        /// until the abandoned session's TTL lapses. Never updates any local baseline itself —
+        /// aborts the upload so a retry can start fresh. Never updates any local baseline itself:
         /// the caller commits baselines only after a "queued" response.
         /// </summary>
         private static async Task<AsyncQueuedResponse> UploadFullChunkedAsync<TItem>(
@@ -701,14 +692,8 @@ namespace GsPlugin.Services {
 
                 var commit = await commitAsync(syncId, chunkCount);
                 if (commit == null || !commit.success) {
-                    // A commit that never resolved (null transport failure) or that the server
-                    // rejected leaves the session open; abort so the next attempt can begin anew.
-                    //
-                    // force-full-sync is a business outcome, not a failure: the server answers a
-                    // snapshot-hash mismatch with success=false and a reason the caller acts on.
-                    // Collapsing it to null here would keep the caller's recovery branch unreachable
-                    // even though the body now survives the HTTP layer, so propagate it. The session
-                    // is still aborted either way -- nothing was committed.
+                    // Abort so the next attempt can begin anew. force-full-sync is an outcome the
+                    // caller acts on, so it is passed on instead of null.
                     var isForceFullSync = commit != null && commit.status == "force-full-sync";
                     if (isForceFullSync) {
                         _logger.Warn($"{label} v4 commit rejected: force-full-sync (reason: {commit.reason})");
@@ -793,29 +778,21 @@ namespace GsPlugin.Services {
         internal TimeSpan QueueStatusPollInterval { get; set; } = TimeSpan.FromSeconds(1.5);
 
         /// <summary>
-        /// Total time budget for <see cref="TryConfirmQueueCompletionAsync"/>. Matches the server's
-        /// documented "1-5 seconds" typical processing time with margin, so a poll never meaningfully
-        /// delays startup/library-updated callbacks that await these sync methods.
+        /// Total time budget for <see cref="TryConfirmQueueCompletionAsync"/>, short enough that a
+        /// poll never meaningfully delays the callbacks that await these sync methods.
         /// </summary>
         internal TimeSpan QueueStatusPollBudget { get; set; } = TimeSpan.FromSeconds(8);
 
         /// <summary>
-        /// Best-effort check of a queued sync job's terminal status via GET /queue/status/:queueId.
-        /// A "queued" admission only means the request was accepted onto the async queue, not that
-        /// the server applied it — see gs-playnite#83, where a job that failed after admission left
-        /// the client believing it had synced. That issue is a job the server *rejected*, which
-        /// this reports as false and the caller treats as fatal.
+        /// Best-effort check whether a queued sync job has finished. A "queued" answer alone does
+        /// not mean that the sync succeeded, see gs-playnite#83.
         ///
-        /// A null is a different answer and must not be conflated with it: the job was admitted
-        /// and simply has not finished inside the budget. Treating that as failure meant a library
-        /// whose server-side job routinely runs longer than the budget never advanced its baseline,
-        /// so every launch re-uploaded the whole library and LastSyncAt never moved: the
-        /// force-full-sync loop this whole path exists to avoid, and strictly worse than trusting
-        /// an admission the server has not disowned.
+        /// Null must not be treated as a failure: the job has only not finished inside the budget.
+        /// A large library would then never advance its baseline and be uploaded in full on every
+        /// launch.
         /// </summary>
-        /// <returns>true if the job completed successfully; false if the server disowned it
-        /// (failed/partial) or never gave a job id to poll; null if it was admitted and simply
-        /// had not finished within the budget.</returns>
+        /// <returns>true if the job completed successfully; false if it failed or there is no job
+        /// id to poll; null if it had not finished within the budget.</returns>
         private async Task<bool?> TryConfirmQueueCompletionAsync(string label, string queueId) {
             if (string.IsNullOrEmpty(queueId)) {
                 // false, not null. "Admitted but still working" is a job we can come back to;
@@ -862,8 +839,7 @@ namespace GsPlugin.Services {
         /// Handles the "global hash is unchanged since the last sync" branch shared by every sync
         /// path. Normally that means there is nothing to send. If the local per-item index has
         /// drifted out of step with the live item count, the index is rewritten from live data
-        /// instead: a self-heal that uploads nothing, since the server-side baseline is already
-        /// correct (that is what the matching global hash proves).
+        /// instead, without uploading anything.
         /// </summary>
         /// <param name="label">Sync path name used to prefix log lines.</param>
         /// <param name="indexCount">Entry count currently held in the local hash index.</param>
@@ -890,10 +866,10 @@ namespace GsPlugin.Services {
         }
 
         /// <summary>
-        /// Commits local sync baselines after the server accepted a job onto its async queue.
+        /// Commits local sync baselines after a sync was answered with "queued".
         /// This is the single place the baseline-ordering invariant is enforced, for every sync path:
         /// <list type="number">
-        /// <item>confirm the queued job actually completed (a "queued" admission is not success),</item>
+        /// <item>confirm the queued job actually completed ("queued" is not success),</item>
         /// <item>persist the per-item hash index for ALL items,</item>
         /// <item>only then write the global Last*Hash and the rest of the sync bookkeeping.</item>
         /// </list>
@@ -902,7 +878,7 @@ namespace GsPlugin.Services {
         /// run re-syncs rather than trusting a baseline that was never durably written.
         /// </summary>
         /// <param name="label">Sync path name used to prefix log lines.</param>
-        /// <param name="queueId">Server queue job id from the "queued" response.</param>
+        /// <param name="queueId">Job id from the "queued" response.</param>
         /// <param name="persistIndex">Writes the per-item hash index; returns false if the save failed.</param>
         /// <param name="persistHashes">Writes the global hash and sync bookkeeping into <see cref="GsData"/>.</param>
         /// <param name="queuedDetail">Optional detail appended to the "queued successfully" log line.</param>
@@ -916,9 +892,9 @@ namespace GsPlugin.Services {
             Action<GsData> persistHashes,
             string queuedDetail = null,
             bool isLibrary = false) {
-            // == false, not != true. Only a status the server actually disowned (failed/partial)
-            // blocks the baseline; an unconfirmed-but-admitted job keeps it, because refusing to
-            // advance on a slow job is a permanent full re-upload every launch.
+            // == false, not != true. Only a job that failed blocks the baseline; an unconfirmed
+            // one keeps it, because refusing to advance on a slow job is a permanent full
+            // re-upload every launch.
             var completed = await TryConfirmQueueCompletionAsync(label, queueId);
             if (completed == false) {
                 return SyncLibraryResult.Error;
@@ -1248,13 +1224,12 @@ namespace GsPlugin.Services {
             };
 
         /// <summary>
-        /// Sends the achievements of all synced games: only the changed games when the server has
+        /// Sends the achievements of all synced games: only the changed games when there is
         /// a baseline, everything otherwise.
         /// </summary>
         /// <remarks>
         /// Call it after a library sync that did not fail, and do not let another one start until
-        /// it returns. The server drops achievements of games it does not have yet, so they must
-        /// not overtake the library upload that adds those games.
+        /// it returns. Achievements must not overtake the library upload that adds their games.
         /// </remarks>
         public async Task<SyncLibraryResult> SyncAchievementsAsync(IEnumerable<Game> playniteDatabaseGames) {
             try {
@@ -1297,7 +1272,7 @@ namespace GsPlugin.Services {
         private async Task<SyncLibraryResult> SendAllAchievementsAsync(
             List<GameAchievementsDto> games, string achievementHash, string installId, int generation) {
             // Nothing to upload for an install that never synced any. With an earlier baseline the
-            // empty list has to go to the server instead, which still holds the old achievements.
+            // empty list has to be sent instead.
             if (games.Count == 0 && string.IsNullOrEmpty(GsDataManager.Data.LastAchievementHash)) {
                 _logger.Info("No games with achievements found; saving an empty baseline.");
                 var baselineSaved = false;
@@ -1350,7 +1325,7 @@ namespace GsPlugin.Services {
             if (response?.status == "force-full-sync" && IsCurrentIdentity(installId, generation)) {
                 _logger.Info($"Server requested full achievement sync (reason: {response.reason}).");
 
-                // The hash stays: it records that the server holds achievements, so that an empty
+                // The hash stays: it records that achievements were sent before, so that an empty
                 // list is sent rather than only saved here.
                 GsSyncHashIndex.ClearAchievementIndex();
                 return await SendAllAchievementsAsync(games, achievementHash, installId, generation);
@@ -1387,13 +1362,13 @@ namespace GsPlugin.Services {
         internal TimeSpan LibraryJobWaitLimit { get; set; } = TimeSpan.FromHours(1);
 
         /// <summary>
-        /// The library job this process sent that the server has not reported as finished, or null.
+        /// The library job this process sent that is not known to have finished, or null.
         /// Kept in memory only: by the next launch the job is long done.
         /// </summary>
         private (string queueId, DateTime sentAt, int generation)? _unconfirmedLibraryJob;
 
         /// <summary>
-        /// Whether the server has finished the last library upload. A job that turns out to have
+        /// Whether the last library upload has been processed. A job that turns out to have
         /// failed discards the baseline saved for it, so the next library sync sends everything.
         /// </summary>
         private async Task<bool> IsLibraryJobSettledAsync(string installId, int generation) {

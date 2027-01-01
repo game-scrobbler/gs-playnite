@@ -555,9 +555,8 @@ namespace GsPlugin {
             var game = args.Game;
             if (game == null || string.IsNullOrEmpty(game.Id)) return null;
 
-            // The same predicate sync uses. The server's allowlist holds Playnite 10 plugin GUIDs
-            // and replaces the hardcoded Crow.* ids once fetched, so a direct AllowedPluginIds
-            // lookup matched no Playnite 11 library and every game got no presenter.
+            // The same predicate sync uses. A direct AllowedPluginIds lookup matches no Playnite 11
+            // library once the list has been fetched.
             if (!GsAllowedPlugins.IsAllowed(game)) {
                 return null;
             }
@@ -646,15 +645,13 @@ namespace GsPlugin {
         internal Task EnsureInstallTokenReadyAsync() => EnsureInstallTokenAsync();
 
         /// <summary>
-        /// Ensures the install has a valid server-issued auth token stored in GsData.
+        /// Ensures the install has an auth token stored in GsData.
         /// Starts in parallel with other startup work and is awaited before the first v4 sync.
         ///
         /// Flow:
         ///   - If a token is already stored → nothing to do.
-        ///   - If no token → call /v2/register. On success store the token.
-        ///   - If register returns 409 PLAYNITE_TOKEN_ALREADY_REGISTERED → local token was lost.
-        ///     Rotate to a new InstallID (abandoning the old server-side identity) and re-register
-        ///     immediately. This is deterministic and requires no missing old token.
+        ///   - If no token → register. On success store the token.
+        ///   - If the local token was lost → rotate to a new InstallID and register that one.
         ///   - Persisting the token is guarded against a concurrent opt-out.
         /// </summary>
         private async Task EnsureInstallTokenAsync() {
@@ -786,7 +783,7 @@ namespace GsPlugin {
                     ? await service.SyncLibraryDiffAsync(games)
                     : await service.SyncLibraryFullAsync(games);
 
-                // The server does not have the current games then, and would drop achievements.
+                // Achievements must not be sent ahead of their games.
                 if (library != SyncLibraryResult.Success && library != SyncLibraryResult.Skipped) {
                     return (library, SyncLibraryResult.Skipped);
                 }

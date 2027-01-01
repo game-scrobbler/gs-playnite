@@ -9,7 +9,7 @@ using Xunit;
 namespace GsPlugin.Tests {
     /// <summary>The account forms, and what the pages say while something is not set up.</summary>
     public partial class GsDashboardTests {
-        private const string IdentityUrl = "/api/accounts/identity";
+        private const string IdentityUrl = "profile/identity";
         private const string OnlySteam = """{"connectedAccounts":[{"id":"a1","providerId":"steam"}]}""";
 
         private static async Task<HubForm?> ProfileFormAsync(FakeHub hub, string title) =>
@@ -17,7 +17,7 @@ namespace GsPlugin.Tests {
 
         private static FakeHub HubWithSources(string sources) {
             var hub = Hub();
-            hub.Answers["/api/accounts/identity-sources"] = $$"""{"identitySources":{{sources}}}""";
+            hub.Answers["profile/identity-sources"] = $$"""{"identitySources":{{sources}}}""";
             hub.Answers[IdentityUrl] = "{}";
             return hub;
         }
@@ -29,7 +29,7 @@ namespace GsPlugin.Tests {
             using var temp = TempPluginDir.CreateWithDataManager();
             GsDataManager.MutateAndSave(d => d.SyncAchievements = isSyncOn);
             var hub = Hub();
-            hub.Answers["hub/achievements"] = "{}";
+            hub.Answers["achievements"] = "{}";
             var start = Assert.IsType<HubStart>(Assert.Single((await LoadAsync(hub, "achievements")).Blocks));
             Assert.Equal(expected, start.Text);
         }
@@ -41,8 +41,8 @@ namespace GsPlugin.Tests {
         [InlineData("""{"enabled":true,"hasSteamAccount":false}""", """{"enabled":true,"hasGogAccount":false}""", "")]
         public async Task WishlistHistory_IsOnlyForConnectedPlatforms(string steam, string gog, string expected) {
             var hub = Hub();
-            hub.Answers["hub/steam-wishlist-history"] = steam;
-            hub.Answers["hub/gog-wishlist-history"] = gog;
+            hub.Answers["wishlist-history/steam"] = steam;
+            hub.Answers["wishlist-history/gog"] = gog;
             var content = await LoadAsync(hub, "settings", Query("section", "data"));
             var block = content.Blocks.OfType<HubRows>().SingleOrDefault(b => b.Title == LocId.hub_data_wishlist);
             Assert.Equal(expected, string.Join(",", block?.Rows.Select(r => r.Title) ?? []));
@@ -80,7 +80,7 @@ namespace GsPlugin.Tests {
         [InlineData("""{"displayNameSource":"steam","avatarSource":null}""", true)]
         public async Task Identity_IsOnlyShownWhenThereIsAChoice(string sources, bool isShown) {
             var hub = HubWithSources(sources);
-            hub.Answers["/api/accounts/connected"] = OnlySteam;
+            hub.Answers["accounts"] = OnlySteam;
             Assert.Equal(isShown, await ProfileFormAsync(hub, LocId.hub_profile_identity) != null);
         }
 
@@ -94,7 +94,7 @@ namespace GsPlugin.Tests {
         [InlineData("""{"handle":null,"canClaim":true}""", " ")]
         public async Task Handle_SavesNothingWithoutANewOne(string state, string entered) {
             var hub = Hub();
-            hub.Answers["hub/handle"] = state;
+            hub.Answers["profile/handle"] = state;
             var form = await ProfileFormAsync(hub, LocId.hub_profile_handle_title);
             Assert.NotNull(form);
             form.Fields[0].Text = entered;
@@ -104,7 +104,7 @@ namespace GsPlugin.Tests {
 
             form.Fields[0].Text = " new ";
             Assert.Null(await form.Submit.Run(CancellationToken.None));
-            Assert.Equal(("PUT hub/handle", """{"handle":"new"}"""), hub.Requests[^1]);
+            Assert.Equal(("PUT profile/handle", """{"handle":"new"}"""), hub.Requests[^1]);
         }
     }
 }

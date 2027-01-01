@@ -19,11 +19,11 @@ namespace GsPlugin.Tests {
     public partial class GsDashboardTests {
         private const string FullYear = """
             {"year":2026,"availableYears":[2026,2024],"aiNarrative":"**Big** year","data":{"totalPlaytimeHours":100,"uniqueGamesPlayed":9,"totalSessions":50,"newGamesAdded":5,"newGamesAddedReliable":false,
-             "personaId":"devotee","personaEvidence":[{"kind":"topGameShare","value":60,"label":"Hades"},{"kind":"nightShare","value":40}],"mostActiveMonth":"March",
+             "personaId":"devotee","personaEvidence":[{"kind":"topGameShare","value":60,"label":"Hades"},{"kind":"nightShare","value":40}],"mostActiveMonthNumber":3,
              "topGames":[{"title":"Hades","gameId":8,"playtimeHours":60},{"title":"Portal","gameId":7,"playtimeHours":20},{"title":"Celeste","playtimeHours":10}],
              "monthlyPlaytime":[{"month":1,"playtimeHours":40},{"month":3,"playtimeHours":60},{"month":13,"playtimeHours":9}],"monthlyGames":[{"month":3,"games":[{"title":"Hades"}]}],
              "gameAge":{"age":7,"oldest":{"title":"Portal","releaseYear":2007}},"hiddenGem":{"title":"Celeste","players":3},
-             "brags":[{"kind":"hours","topPct":4,"beatPct":96,"value":100}],"longestSessionHours":9,"longestSessionGame":"Hades"}}
+             "brags":[{"kind":"hours","topPct":4,"beatPct":96,"showTopPct":true,"value":100}],"longestSessionHours":9,"longestSessionGame":"Hades"}}
             """;
 
         private static List<string> Saved(FakeHub hub) =>
@@ -32,7 +32,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task Wrapped_TellsAStoryThatAsksBeforeItShows() {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["recap"] = FullYear;
             var content = await LoadAsync(hub, "wrapped");
 
             var story = content.Blocks.OfType<HubStory>().Single();
@@ -46,7 +46,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task WrappedReport_LeavesOutAnUnreliableCount() {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["recap"] = FullYear;
             var content = await LoadAsync(hub, "wrapped", Query("view", "report"));
 
             Assert.DoesNotContain(content.Blocks.OfType<HubTiles>().Single().Tiles, t => t.Label == LocId.hub_wrapped_new_games);
@@ -63,7 +63,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task WrappedMonths_AreInTheReportForASingleMonth() {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = """{"year":2026,"data":{"totalPlaytimeHours":5,"totalSessions":2,"topGames":[{"title":"Hades","gameId":8}],"monthlyPlaytime":[{"month":3,"playtimeHours":5}]}}""";
+            hub.Answers["recap"] = """{"year":2026,"data":{"totalPlaytimeHours":5,"totalSessions":2,"topGames":[{"title":"Hades","gameId":8}],"monthlyPlaytime":[{"month":3,"playtimeHours":5}]}}""";
 
             var report = await LoadAsync(hub, "wrapped", Query("view", "report"));
             var months = report.Blocks.OfType<HubBanner>().Single(b => b.Slide.Scene == HubScene.Columns).Slide.Cards;
@@ -79,7 +79,7 @@ namespace GsPlugin.Tests {
         [InlineData("""{"quick":{"isPrivateProfile":true,"libraryHours":90,"libraryTopGames":[{"title":"Hades","gameId":8,"allTimeHours":50}]}}""")]
         public async Task Wrapped_WorksWithoutSessions(string data) {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = $$"""{"year":2026,"data":{{data}}}""";
+            hub.Answers["recap"] = $$"""{"year":2026,"data":{{data}}}""";
             foreach (var view in new[] { "story", "report" }) {
                 Assert.Contains((await LoadAsync(hub, "wrapped", Query("view", view))).Blocks, b => b is HubText or HubStory or HubStart);
             }
@@ -88,8 +88,11 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task WrappedMonth_ShowsAndAddsGoals() {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = """{"earliestMonth":"2026-01","current":{"hours":12,"sessions":3},"previous":{"hours":10}}""";
-            hub.Answers["hub/workspace"] = """{"revision":3,"value":{"version":1,"goals":[{"id":"a","title":"Play more","metric":"hours","target":10,"month":"2026-02","source":null},{"id":"b","title":"Other","metric":"hours","target":10,"month":"2026-01","source":null}]}}""";
+            hub.Answers["planning/operations"] = "{}";
+            hub.Answers["recap"] = """
+                {"earliestMonth":"2026-01","current":{"hours":12,"sessions":3},"previous":{"hours":10},
+                 "goals":[{"id":"a","title":"Play more","metric":"hours","value":12,"target":10,"progress":1.2,"isReached":true}]}
+                """;
             var query = Query("view", "month");
             query.Set("month", "2026-02");
             var content = await LoadAsync(hub, "wrapped", query);
@@ -99,21 +102,34 @@ namespace GsPlugin.Tests {
             Assert.Equal(LocId.hub_goals_reached, goal.Detail);
 
             var form = content.Blocks.OfType<HubForm>().Single();
+            form.Fields[2].Text = "ten";
             Assert.Equal(LocId.hub_goals_invalid, await form.Submit.Run(CancellationToken.None));
-            Assert.Empty(Saved(hub));
+            Assert.Empty(Edits(hub));
             form.Fields[0].Text = "Ten sessions";
             form.Fields[1].Text = "sessions";
+            form.Fields[2].Text = "10";
             Assert.Null(await form.Submit.Run(CancellationToken.None));
-            var saved = JsonDocument.Parse(Saved(hub).Single()).RootElement;
-            Assert.Equal(3, saved.GetProperty("revision").GetInt32());
-            Assert.Equal(3, saved.GetProperty("value").GetProperty("goals").GetArrayLength());
-            Assert.Equal("2026-02", saved.GetProperty("value").GetProperty("goals")[2].GetProperty("month").GetString());
+            Assert.Null(await goal.Actions!.Single().Run(CancellationToken.None));
+            Assert.Equal([
+                """{"type":"goal.set","goal":{"title":"Ten sessions","metric":"sessions","target":10,"month":"2026-02","source":null}}""",
+                """{"type":"goal.remove","id":"a"}"""
+            ], Edits(hub));
+
+            hub.Override = path => path == "planning/operations" ? Answer(400, "{}") : null;
+            Assert.Equal(LocId.hub_goals_invalid, await form.Submit.Run(CancellationToken.None));
+            hub.Override = path => path == "planning/operations" ? Answer(422, """{"limit":20}""") : null;
+            Assert.Equal(LocId.hub_goals_full, await form.Submit.Run(CancellationToken.None));
+
+            // Without an answer about the goals, none are claimed to be missing.
+            hub.Override = null;
+            hub.Answers["recap"] = """{"earliestMonth":"2026-01","current":{"hours":12},"goals":null}""";
+            Assert.DoesNotContain((await LoadAsync(hub, "wrapped", query)).Blocks.OfType<HubRows>(), r => r.Title == LocId.hub_goals);
         }
 
         [Fact]
         public async Task WrappedCard_SendsTheChosenOptions() {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["recap"] = FullYear;
             var query = new HubQuery();
             var save = (await LoadAsync(hub, "wrapped", query)).Blocks.OfType<HubButtons>().First().Actions.Single(a => a.Label == LocId.hub_share_save_card);
             await save.Run(CancellationToken.None);
@@ -132,14 +148,14 @@ namespace GsPlugin.Tests {
                 GsHubShell.AskSavePath = ask;
             }
 
-            Assert.Equal(["DOWNLOAD hub/wrapped/card?year=2026&format=square&goty=7", "DOWNLOAD hub/wrapped/card?year=2026&format=square&kind=identity"],
+            Assert.Equal(["DOWNLOAD recap/card?year=2026&format=square&goty=7", "DOWNLOAD recap/card?year=2026&format=square&kind=identity"],
                 hub.Requests.Where(r => r.request.StartsWith("DOWNLOAD", StringComparison.Ordinal)).Select(r => r.request));
         }
 
         [Fact]
         public void Story_ShowsEverySlide() => RunOnSta(async () => {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["recap"] = FullYear;
             var story = (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubStory>().Single();
             var view = new HubStoryView { Data = story };
             for (var i = 0; i < story.Slides.Count; i++) {
@@ -161,7 +177,7 @@ namespace GsPlugin.Tests {
         [InlineData(420)]
         public void Scenes_FitTheWidthOfThePage(double width) => RunOnSta(async () => {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["recap"] = FullYear;
             var slides = (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubStory>().Single().Slides;
             Assert.Equal(slides.Count, slides.Select(s => s.Overline).Distinct().Count());
             foreach (var slide in slides) {
@@ -177,7 +193,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task WrappedStory_GivesTheGuessOfAGame_ItsCovers() {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["recap"] = FullYear;
             var slides = (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubStory>().Single().Slides;
             var quiz = slides.Single(s => s.Overline == LocId.hub_story_top_game).Quiz!;
 
@@ -190,7 +206,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public void Dossier_IsABoardThatCanBeRead() => RunOnSta(async () => {
             var hub = Hub();
-            hub.Answers["hub/dossier/latest"] = """
+            hub.Answers["ai/dossier"] = """
                 {"dossier":"# Report","generatedAt":"2026-03-20T10:00:00Z","nextRefreshAt":"2098-01-01T00:00:00Z","boardData":{
                  "notes":[{"id":"a","type":"game-poster","gameTitle":"Hades","gameId":8,"rotation":90},{"id":"b","type":"text-note","title":"Clue","content":"Plays at night"},{"type":"text-note"}],
                  "connections":[{"from":"a","to":"b"},{"from":"a","to":"gone"}]}}
@@ -198,6 +214,7 @@ namespace GsPlugin.Tests {
             var content = await LoadAsync(hub, "dossier");
             Assert.DoesNotContain(content.Blocks.OfType<HubButtons>().SelectMany(b => b.Actions), a => a.IsGeneration);
             var board = content.Blocks.OfType<HubBoard>().Single();
+            Assert.Equal((LocId.hub_universe_you, (string?)null), (board.Owner, board.OwnerImage));
             Assert.Equal(["a", "b"], board.Notes.Select(n => n.Id));
             Assert.Equal("Hades", Assert.Single(content.Covers, c => c.IsGame).Title);
 
@@ -221,7 +238,7 @@ namespace GsPlugin.Tests {
             Assert.Equal("# Report", report.Blocks.OfType<HubPaper>().Single().Text);
         });
 
-        /// <summary>The server's answer about the first game it was asked for.</summary>
+        /// <summary>An answer with a cover for the first game that was asked for.</summary>
         private static string Batch(string more) =>
             "{\"results\":[{\"index\":0,\"image\":{\"imageUrl\":\"https://127.0.0.1:1/shared.png\"" + more + "}}]}";
 
@@ -296,7 +313,7 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task Wrapped_IsSharedElsewhere_OnlyWhilePublic() {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["recap"] = FullYear;
             async Task<IReadOnlyList<HubAction>> ActionsAsync() => (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubButtons>().Single().Actions;
             var texts = new[] { LocId.hub_share_on, LocId.hub_share_discord, LocId.hub_share_challenge };
             Assert.DoesNotContain(await ActionsAsync(), a => texts.Contains(a.Label));
@@ -306,7 +323,7 @@ namespace GsPlugin.Tests {
             var (open, copy) = (GsHubShell.OpenUrl, GsHubShell.SetClipboard);
             (GsHubShell.OpenUrl, GsHubShell.SetClipboard) = (opened.Add, copied.Add);
             try {
-                hub.Answers["hub/wrapped"] = PublicYear();
+                hub.Answers["recap"] = PublicYear();
                 foreach (var action in (await ActionsAsync()).Where(a => texts.Contains(a.Label))) {
                     Assert.Null(await action.Run(CancellationToken.None));
                 }
@@ -319,14 +336,14 @@ namespace GsPlugin.Tests {
             Assert.Equal(2, copied.Count);
 
             // Two games in the first place leave nothing to guess.
-            hub.Answers["hub/wrapped"] = PublicYear().Replace("\"playtimeHours\":20", "\"playtimeHours\":60");
+            hub.Answers["recap"] = PublicYear().Replace("\"playtimeHours\":20", "\"playtimeHours\":60");
             Assert.DoesNotContain(await ActionsAsync(), a => a.Label == LocId.hub_share_challenge);
         }
 
         [Fact]
         public async Task WrappedSlides_ShowOthersNoAdultCoversAndNoHiddenName() {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = PublicYear("\"ownerName\":\"Ana\",").Replace("{\"title\":\"Portal\",\"gameId\":7,", "{\"title\":\"Portal\",\"gameId\":7,\"isAdult\":true,")
+            hub.Answers["recap"] = PublicYear("\"ownerName\":\"Ana\",").Replace("{\"title\":\"Portal\",\"gameId\":7,", "{\"title\":\"Portal\",\"gameId\":7,\"isAdult\":true,")
                 .Replace("\"games\":[{\"title\":\"Hades\"}]", "\"games\":[{\"title\":\"Hades\",\"gameId\":8}]");
             hub.Answers[GsWebCovers.CoversPath] = Batch("");
             var picture = (await OpenAsync(hub, "wrapped", LocId.hub_share_save_card)).Blocks.OfType<HubPicture>().Single();
@@ -346,14 +363,14 @@ namespace GsPlugin.Tests {
             hub.Answers.Remove(GsWebCovers.CoversPath);
             Assert.All((await OpenAsync(hub, "wrapped", LocId.hub_share_save_card)).Blocks.OfType<HubPicture>().Single().Covers, c => Assert.False(c.IsGame || c.HasImage));
 
-            hub.Answers["hub/wrapped"] = PublicYear("\"showName\":true,\"ownerName\":\"Ana\",");
+            hub.Answers["recap"] = PublicYear("\"showName\":true,\"ownerName\":\"Ana\",");
             Assert.StartsWith("Ana", (await OpenAsync(hub, "wrapped", LocId.hub_share_save_card)).Blocks.OfType<HubPicture>().Single().Footer);
         }
 
         [Fact]
         public void WrappedSlides_HaveTheSizeOfWhereTheyArePosted() => RunOnSta(async () => {
             var hub = Hub();
-            hub.Answers["hub/wrapped"] = FullYear;
+            hub.Answers["recap"] = FullYear;
             var view = new HubPictureView { Data = (await OpenAsync(hub, "wrapped", LocId.hub_share_save_card)).Blocks.OfType<HubPicture>().Single() };
             await RenderAsync(view);
             foreach (var (index, name, width, height) in new[] { (0, "wide", 1920, 1080), (1, "story", 1080, 1920), (2, "post", 1080, 1350) }) {
@@ -408,12 +425,12 @@ namespace GsPlugin.Tests {
 
             // Without an answer nothing is said about the link.
             Assert.Single((await ShareAsync()).Blocks);
-            hub.Answers["/api/accounts/profile-status"] = """{"is_public_profile":false,"public_profile_token":"t"}""";
+            hub.Answers["profile/public-access"] = """{"is_public_profile":false,"public_profile_token":"t"}""";
             Assert.DoesNotContain((await ShareAsync()).Blocks.OfType<HubButtons>().Single().Actions, a => a.Label == LocId.hub_share_copy);
-            hub.Answers["/api/accounts/profile-status"] = """{"is_public_profile":true,"public_profile_token":"t"}""";
+            hub.Answers["profile/public-access"] = """{"is_public_profile":true,"public_profile_token":"t"}""";
             Assert.Contains((await ShareAsync()).Blocks.OfType<HubButtons>().Single().Actions, a => a.Label == LocId.hub_share_copy);
 
-            hub.Answers["hub/stats"] = StatsJson.Replace("\"source\":\"x\"", "\"isAdult\":true");
+            hub.Answers["home/stats"] = StatsJson.Replace("\"source\":\"x\"", "\"isAdult\":true");
             Assert.All((await ShareAsync()).Blocks.OfType<HubProfileCard>().Single().Games, g => Assert.False(g.IsGame || g.HasImage));
         }
 
@@ -456,25 +473,43 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
-        public async Task Recommendations_HideWhatTheUserTurnedDown() {
+        public async Task Recommendations_StartWithWhatTheUserLikes_AndCanBeRated() {
             var hub = Hub();
-            hub.Answers["hub/ai-recommendations"] = """{"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11},{"title":"Celeste","igdb_id":12},{"title":"Portal","igdb_id":13},{"title":"Doom","igdb_id":14}]}}""";
-            hub.Answers["hub/workspace"] = """
-                {"revision":1,"value":{"version":1,"entries":[{"igdbId":11,"title":"Dead Cells","action":"not_for_me","until":null},{"igdbId":13,"title":"Portal","action":"interested","until":null},{"igdbId":14,"title":"Doom","action":"skip","until":"2020-01-01T00:00:00Z"}]}}
+            hub.Answers["planning/operations"] = "{}";
+            hub.Answers["ai/recommendations"] = """{"data":{"recommendations":[{"title":"Celeste","igdb_id":12},{"title":"Portal","igdb_id":13},{"title":"Doom","igdb_id":14}]}}""";
+            hub.Answers["planning"] = """
+                {"revision":1,"allowedActions":["interested","not_for_me"],"value":{"version":1,"entries":[{"igdbId":11,"title":"Dead Cells","action":"not_for_me","until":null},{"igdbId":13,"title":"Portal","action":"interested","until":null}]}}
                 """;
             var query = new HubQuery();
-            var picks = (await LoadAsync(hub, "recommendations", query)).Blocks.OfType<HubRows>().First().Rows;
+            var content = await LoadAsync(hub, "recommendations", query);
+            var picks = content.Blocks.OfType<HubRows>().First().Rows;
             Assert.Equal(["Portal", "Celeste", "Doom"], picks.Select(p => p.Title));
+            Assert.DoesNotContain(picks[0].Actions!, a => a.Label == LocId.hub_rate_interested);
+            Assert.Null(await ActionOf(picks[1], LocId.hub_rate_interested).Run(CancellationToken.None));
 
-            await picks[1].Actions!.Single(a => a.Label == LocId.hub_rate_down).Run(CancellationToken.None);
+            await ActionOf(picks[1], LocId.hub_rate_down).Run(CancellationToken.None);
             var reasons = (await query.Current.Load!(hub, query.Current, CancellationToken.None)).Blocks.OfType<HubRows>().Single().Rows;
-            Assert.Null(await reasons.Single(r => r.Title == LocId.hub_rate_snooze).Actions![0].Run(CancellationToken.None));
-            Assert.False(query.IsDetail);
-            Assert.Equal(query, query.Current);
-            var saved = JsonDocument.Parse(Saved(hub).Single()).RootElement.GetProperty("value").GetProperty("entries");
-            Assert.Equal(12, saved[3].GetProperty("igdbId").GetInt64());
-            Assert.Equal("snooze", saved[3].GetProperty("action").GetString());
-            Assert.EndsWith("Z", saved[3].GetProperty("until").GetString());
+            Assert.Null(await reasons.Single(r => r.Title == LocId.hub_rate_long).Actions![0].Run(CancellationToken.None));
+            Assert.False(query.Current.IsDetail);
+
+            var ratings = await RunAsync(hub, query, ButtonOf(content, LocId.hub_ratings));
+            Assert.Equal(["Portal", "Dead Cells"], Rows(ratings).Select(r => r.Title));
+            Assert.Null(await ActionOf(Rows(ratings)[1], LocId.hub_rate_undo).Run(CancellationToken.None));
+            Assert.Equal([
+                """{"type":"feedback.set","game":{"igdbId":12,"title":"Celeste"},"action":"interested"}""",
+                """{"type":"feedback.set","game":{"igdbId":12,"title":"Celeste"},"action":"not_for_me","reason":"too_long"}""",
+                """{"type":"feedback.remove","igdbId":11}"""
+            ], Edits(hub));
+        }
+
+        [Fact]
+        public async Task Recommendations_OfferOnlyTheRatingsThatAreAllowed() {
+            var hub = Hub();
+            hub.Answers["ai/recommendations"] = """{"data":{"recommendations":[{"title":"Celeste","igdb_id":12}]}}""";
+            hub.Answers["planning"] = """{"revision":1,"allowedActions":["interested"],"value":{"version":1,"entries":[]}}""";
+            var pick = (await LoadAsync(hub, "recommendations")).Blocks.OfType<HubRows>().First().Rows.Single();
+            Assert.Contains(pick.Actions!, a => a.Label == LocId.hub_rate_interested);
+            Assert.DoesNotContain(pick.Actions!, a => a.Label == LocId.hub_rate_down);
         }
 
         private const string NothingYet = """{"success":true,"data":null}""";
@@ -482,11 +517,11 @@ namespace GsPlugin.Tests {
         /// <summary>An account that agreed to AI and has no result yet.</summary>
         private static FakeHub NewToAi(string generated = "{}") {
             var hub = Hub();
-            hub.Answers["hub/dossier/latest"] = "null";
-            hub.Answers["hub/dossier/generate"] = generated;
-            hub.Answers["hub/ai-roast-v2"] = NothingYet;
-            hub.Answers["hub/ai-recommendations"] = NothingYet;
-            hub.Answers["/api/consent/ai"] = """{"hasConsent":true}""";
+            hub.Answers["ai/dossier"] = "null";
+            hub.Answers["ai/dossier/generate"] = generated;
+            hub.Answers["ai/roast"] = NothingYet;
+            hub.Answers["ai/recommendations"] = NothingYet;
+            hub.Answers["ai/consent"] = """{"hasConsent":true}""";
             return hub;
         }
 
@@ -547,7 +582,7 @@ namespace GsPlugin.Tests {
         public void WithoutPlaytime_AnAiPageExplainsWhatItNeeds(string page) => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = NewToAi();
-            hub.Answers["hub/stats"] = """{"summary":{"totalGames":18,"totalPlaytime":0}}""";
+            hub.Answers["home/stats"] = """{"summary":{"totalGames":18,"totalPlaytime":0}}""";
             var view = await OpenAsync(hub, page);
 
             Assert.Empty(Generations(hub));
@@ -561,7 +596,7 @@ namespace GsPlugin.Tests {
         [InlineData("dossier", """{"needsClick":true}""")]
         [InlineData("roast", """{"success":true,"data":null,"needsClick":true}""")]
         [InlineData("recommendations", """{"success":true,"data":null,"needsClick":true}""")]
-        public void WhenTheServerWantsAClick_ThePageShowsItsButton(string page, string answer) => RunOnSta(async () => {
+        public void WhenAClickIsNeeded_ThePageShowsItsButton(string page, string answer) => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = NewToAi();
             hub.Override = _ => hub.Requests[^1].body.Contains("forceRefresh") ? Answer(200, answer) : null;
@@ -584,16 +619,16 @@ namespace GsPlugin.Tests {
         });
 
         [Theory]
-        [InlineData("dossier", "hub/dossier/latest", """{"dossier":"# Old","generatedAt":"2020-01-01T00:00:00Z"}""")]
-        [InlineData("roast", "hub/ai-roast-v2", """{"success":true,"data":{"generatedAt":"2020-01-01T00:00:00Z","findings":[{"finding":"Old"}]}}""")]
-        [InlineData("recommendations", "hub/ai-recommendations", """{"success":true,"data":{"generatedAt":"2020-01-01T00:00:00Z","recommendations":[{"title":"Old","igdb_id":11}]}}""")]
+        [InlineData("dossier", "ai/dossier", """{"dossier":"# Old","generatedAt":"2020-01-01T00:00:00Z"}""")]
+        [InlineData("roast", "ai/roast", """{"success":true,"data":{"generatedAt":"2020-01-01T00:00:00Z","findings":[{"finding":"Old"}]}}""")]
+        [InlineData("recommendations", "ai/recommendations", """{"success":true,"data":{"generatedAt":"2020-01-01T00:00:00Z","recommendations":[]}}""")]
         public void AnAiPageWithAResult_StartsNothing(string page, string path, string stored) => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = NewToAi();
             hub.Answers[path] = stored;
 
             // Hiding every pick is not the same as having none.
-            hub.Answers["hub/workspace"] = """{"revision":1,"value":{"version":1,"entries":[{"igdbId":11,"title":"Old","action":"not_for_me","until":null}]}}""";
+            hub.Answers["planning"] = """{"revision":1,"value":{"version":1,"entries":[{"igdbId":11,"title":"Old","action":"not_for_me","until":null}]}}""";
             var view = await OpenAsync(hub, page);
             Assert.Empty(Generations(hub));
 
@@ -611,7 +646,7 @@ namespace GsPlugin.Tests {
         public void AnAiPageThatCouldNotBeRead_StartsNothing(string page, int status, string answer) => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = NewToAi();
-            hub.Override = path => path.StartsWith("hub/dossier") || path.StartsWith("hub/ai-") ? Answer(status, answer) : null;
+            hub.Override = path => path.StartsWith("ai/dossier") || path.StartsWith("ai/roast") || path.StartsWith("ai/recommendations") ? Answer(status, answer) : null;
             await OpenAsync(hub, page);
             Assert.Empty(Generations(hub));
         });
@@ -623,8 +658,8 @@ namespace GsPlugin.Tests {
         public void WithoutConsent_AnAiPageStartsNothing(string page) => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = NewToAi();
-            hub.Answers["/api/consent/ai"] = """{"hasConsent":false}""";
-            hub.Override = path => path.StartsWith("hub/ai-") ? Answer(403, """{"error":"ai_consent_required"}""") : null;
+            hub.Answers["ai/consent"] = """{"hasConsent":false}""";
+            hub.Override = path => path.StartsWith("ai/roast") || path.StartsWith("ai/recommendations") ? Answer(403, """{"error":"ai_consent_required"}""") : null;
             var view = await OpenAsync(hub, page);
 
             Assert.Empty(Generations(hub));
@@ -636,7 +671,7 @@ namespace GsPlugin.Tests {
         public void ConsentWithdrawnElsewhere_DoesNotOpenTheTermsByItself() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = NewToAi();
-            hub.Override = path => path == "hub/dossier/generate" ? Answer(403, """{"error":"ai_consent_required"}""") : null;
+            hub.Override = path => path == "ai/dossier/generate" ? Answer(403, """{"error":"ai_consent_required"}""") : null;
             var view = await OpenAsync(hub, "dossier");
             Assert.Single(Generations(hub));
             Assert.False(view.Query.IsDetail);
@@ -714,7 +749,7 @@ namespace GsPlugin.Tests {
             Assert.Equal(LocId.hub_generating, view.MessageText.Text);
             Assert.Empty(GenerateButtons(view));
 
-            hub.Answers["hub/ai-recommendations"] = """{"success":true,"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11}]}}""";
+            hub.Answers["ai/recommendations"] = """{"success":true,"data":{"recommendations":[{"title":"Dead Cells","igdb_id":11}]}}""";
             result.SetResult(await Answer(200, "{}"));
             await DrainAsync();
             Assert.Contains(Rows(Assert.IsType<HubContent>(view.DataContext)), r => r.Title == "Dead Cells");
@@ -785,7 +820,7 @@ namespace GsPlugin.Tests {
             using var temp = TempPluginDir.CreateWithDataManager();
             var hub = NewToAi();
             var slow = new TaskCompletionSource<HubResponse>();
-            hub.Override = path => path.StartsWith("hub/dossier/latest") ? slow.Task : null;
+            hub.Override = path => path.StartsWith("ai/dossier") ? slow.Task : null;
             var view = await OpenAsync(hub, "dossier");
             view.Navigate("library");
             slow.SetResult(await Answer(200, "null"));

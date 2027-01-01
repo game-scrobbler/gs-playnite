@@ -21,7 +21,7 @@ namespace GsPlugin.View {
     /// are 18 or older, so they stay hidden until the answer for this account is known.
     /// </summary>
     internal static class GsAdultImages {
-        internal const string PreferencesUrl = "/api/user/preferences";
+        internal const string PreferencesUrl = "preferences";
         private const string Setting = "showAdultImages";
 
         /// <summary>Whose choice <see cref="_isOn"/> is.</summary>
