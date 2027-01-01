@@ -13,7 +13,7 @@ namespace GsPlugin.Services {
         public List<AchievementItem> Achievements { get; }
         public string ProviderName { get; }
 
-        /// <summary>The addon's name as the server stores it. Null for one it does not know.</summary>
+        /// <summary>The addon's short name for a sync. Null for an addon without one.</summary>
         public string OriginTool {
             get {
                 switch (ProviderName) {
