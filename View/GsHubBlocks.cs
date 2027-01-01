@@ -131,6 +131,9 @@ namespace GsPlugin.View {
         /// <summary>Returns to the page this one was opened from.</summary>
         public void Close() => Close(null);
 
+        /// <summary>Returns to this page from everything that was opened from it.</summary>
+        public void CloseDetails() => _detail = null;
+
         /// <summary>Returns to the page this one was opened from, and continues there with an action.</summary>
         public void Close(HubAction? next) {
             if (_parent != null) {
@@ -157,6 +160,9 @@ namespace GsPlugin.View {
                 }
             }
         }
+
+        /// <summary>What the chat is asked about, instead of a platform.</summary>
+        public HubChatScope? Scope { get; set; }
 
         /// <summary>The games to change at once. Another selection of games starts over.</summary>
         public HashSet<string> Picked { get; } = [];
@@ -190,6 +196,9 @@ namespace GsPlugin.View {
         public bool IsTabs { get; init; }
     }
 
+    /// <summary>A tab to open. <paramref name="Prepare"/> changes what it shows.</summary>
+    internal sealed record HubTab(string PageId, Action<HubQuery> Prepare);
+
     /// <summary>Something the user can do.</summary>
     /// <param name="Run">Returns an error to show, or null.</param>
     /// <param name="Confirm">A question to ask first, for what cannot be undone or becomes public.</param>
@@ -215,6 +224,9 @@ namespace GsPlugin.View {
 
         /// <summary>Changes which tabs are kept at the top.</summary>
         public bool ChangesTabs { get; init; }
+
+        /// <summary>Opens another tab afterwards.</summary>
+        public HubTab? Tab { get; init; }
 
         /// <summary>Only changes what is on screen, so nothing is loaded again.</summary>
         public Action? Local { get; init; }
@@ -258,6 +270,9 @@ namespace GsPlugin.View {
 
     internal sealed record HubTile(string Label, string Value, string? Note = null) {
         public HubMark? Mark { get; init; }
+
+        /// <summary>Opens where the figure comes from.</summary>
+        public HubAction? Info { get; init; }
 
         /// <summary>In full, because a narrow tile cuts it off.</summary>
         public string Tooltip => string.IsNullOrEmpty(Note) ? $"{Label}: {Value}" : $"{Label}: {Value}, {Note}";
@@ -321,6 +336,11 @@ namespace GsPlugin.View {
         /// <summary>The cover file Playnite already has. Preferred over <see cref="ImageUrl"/>.</summary>
         public string? LocalCover { get; set; }
 
+        /// <summary>
+        /// For an image to share, whose cover was checked for that. The one in Playnite was not, because the user can have chosen any.
+        /// </summary>
+        public bool IsForOthers { get; init; }
+
         /// <summary>Cancelled once the row is no longer on screen, so that its image does not hold up those that are.</summary>
         public CancellationToken Shown { get; set; }
 
@@ -334,6 +354,9 @@ namespace GsPlugin.View {
 
         /// <summary>There may be nothing at <see cref="ImageUrl"/>.</summary>
         public bool IsImageGuess { get; init; }
+
+        /// <summary>A cover that could be for adults, so only shown once the server was asked and did not say so.</summary>
+        public string? FallbackCover { get; init; }
 
         /// <summary>Call on the UI thread. The row can already show another cover.</summary>
         internal void ShowLocalCover(string? path) {
@@ -350,7 +373,7 @@ namespace GsPlugin.View {
             }
 
             if (_isRequested) {
-                _ = LoadAsync().LogFaults("Showing a local cover failed");
+                Loading = LoadAsync().LogFaults("Showing a local cover failed");
             }
         }
 
@@ -360,7 +383,7 @@ namespace GsPlugin.View {
 
             // The local cover can have been found while the server was asked.
             if (_isRequested && LocalCover == null) {
-                _ = LoadAsync().LogFaults("Showing a found cover failed");
+                Loading = LoadAsync().LogFaults("Showing a found cover failed");
             }
         }
 
@@ -417,12 +440,15 @@ namespace GsPlugin.View {
             IsExpanded = true;
         }
 
+        /// <summary>The last load of <see cref="Image"/>.</summary>
+        internal Task Loading { get; private set; } = Task.CompletedTask;
+
         /// <summary>Null until it is loaded, which starts when the row is bound.</summary>
         public ImageSource? Image {
             get {
                 if (!_isRequested) {
                     _isRequested = true;
-                    _ = LoadAsync().LogFaults("Showing a dashboard image failed");
+                    Loading = LoadAsync().LogFaults("Showing a dashboard image failed");
                 }
 
                 return _image;
@@ -508,8 +534,9 @@ namespace GsPlugin.View {
                 image = await DownloadAsync(found);
             }
 
-            if (image == null && _image == null && HasImage && load == _loads) {
-                image = await DownloadAsync(ImageUrl!);
+            var own = HasImage ? ImageUrl : FoundCover != null && FoundCover != FallbackCover ? FallbackCover : null;
+            if (image == null && _image == null && IsWebImage(own) && load == _loads) {
+                image = await DownloadAsync(own!);
             }
 
             // A cover that was found in the meantime has its own load, but may not be there yet, or fail.
