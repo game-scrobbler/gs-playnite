@@ -18,6 +18,9 @@ namespace GsPlugin.View {
         internal const string ChatDeleted = "deleted";
 
         private const int RecentChats = 3;
+
+        // With this many unplayed games, the map may come without some of them.
+        private const int ManyUnplayedGames = 50;
         private const string ConversationsUrl = "hub/ai-chat/conversations";
         private static readonly string[] CompletionStatuses = ["not_started", "in_progress", "beaten", "completed", "shelved", "dropped"];
 
@@ -47,7 +50,9 @@ namespace GsPlugin.View {
 
         private static async Task<HubContent> LoadUniverseAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var group = query.Get("group", GsHubUniverse.GenreKind);
-            var body = (await GetAsync(hub, Url("hub/graph", ("source", query.Get("source"))), ct)).At("graphData");
+            var source = query.Get("source");
+            var statsTask = TryGetAsync(hub, Url("hub/stats", ("period", "all_time"), ("source", source)), ct);
+            var body = (await GetAsync(hub, Url("hub/graph", ("source", source)), ct)).At("graphData");
             var universe = GsHubUniverse.Read(body, group,
                 (id, title) => OpenGame(query, id, title),
                 members => Go(query, members.Name, members.Name, (_, _, _) => Task.FromResult(new HubContent {
@@ -71,13 +76,22 @@ namespace GsPlugin.View {
                 return content;
             }
 
-            content.Blocks.Add(universe);
+            var unmatched = CountUnmatched(body, await statsTask);
+            content.Blocks.Add(universe with { Note = unmatched > 0 ? HubFormat.Count(unmatched, Loc.hub_universe_unmatched_one, Loc.hub_universe_unmatched_count) : null });
             content.Blocks.Add(new HubRows(Loc.hub_universe_all_groups(), universe.Groups.Select(g => new HubRow(
                 g.Name,
                 HubFormat.Games(g.Games.Count),
                 g.Seconds > 0 ? HubFormat.Duration(g.Seconds) : null,
                 Open: g.Open)).ToList(), string.Empty));
             return content;
+        }
+
+        /// <summary>The games of the library that are not in the map. 0 when that is not certain.</summary>
+        private static double CountUnmatched(JsonElement graph, JsonElement stats) {
+            var games = graph.Items("nodes").Where(n => n.Str("type") == "game").ToList();
+            return games.Count(n => n.Num("timePlayed") is null or 0) < ManyUnplayedGames && stats.Num("summary.totalGames") is { } total
+                ? Math.Max(0, total - games.Count)
+                : 0;
         }
 
         private static async Task<HubContent> LoadConversationsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
@@ -108,22 +122,46 @@ namespace GsPlugin.View {
         internal static async Task<IReadOnlyList<HubOption>> ChatSourcesAsync(IGsHubClient hub) =>
             (await SourceFilterAsync(hub, new HubQuery(), string.Empty, CancellationToken.None)).Options.Skip(1).Prepend(AllGames).ToList();
 
-        /// <summary>Questions to start a conversation with, by topic.</summary>
-        internal static IReadOnlyList<IReadOnlyList<string>> ChatPrompts() => [
-            [Loc.hub_chat_prompt_kind(), Loc.hub_chat_prompt_three_words(), Loc.hub_chat_prompt_about_me()],
-            [Loc.hub_chat_prompt_impressive(), Loc.hub_chat_prompt_rarest(), Loc.hub_chat_prompt_brag()],
-            [Loc.hub_chat_prompt_genre(), Loc.hub_chat_prompt_top_games(), Loc.hub_chat_prompt_genre_hours()],
-            [Loc.hub_chat_prompt_overlooked(), Loc.hub_chat_prompt_next(), Loc.hub_chat_prompt_not_owned()],
-            [Loc.hub_chat_prompt_patterns(), Loc.hub_chat_prompt_finish_or_not(), Loc.hub_chat_prompt_casual()],
-            [Loc.hub_chat_prompt_recent(), Loc.hub_chat_prompt_era()],
-            [Loc.hub_chat_prompt_should_finish(), Loc.hub_chat_prompt_hidden_gems(), Loc.hub_chat_prompt_review()]
-        ];
+        /// <summary>What the library has to ask about. Assumed to be there when it is not known.</summary>
+        internal sealed record ChatData(bool HasPlaytime = true, bool HasAchievements = true);
+
+        internal static async Task<ChatData> ChatDataAsync(IGsHubClient hub) {
+            var stats = await TryGetAsync(hub, Url("hub/stats", ("period", "all_time")), CancellationToken.None);
+            return new ChatData(stats.Num("summary.totalPlaytime") is not 0, stats.Num("summary.totalAchievementsUnlocked") is not 0);
+        }
+
+        /// <summary>Questions to start a conversation with, by topic. Leaves out those the data cannot answer.</summary>
+        internal static IReadOnlyList<IReadOnlyList<string>> ChatPrompts(ChatData data) {
+            static string[] If(bool has, params string[] prompts) => has ? prompts : [];
+            List<IReadOnlyList<string>> topics = [
+                [Loc.hub_chat_prompt_kind(), Loc.hub_chat_prompt_three_words(), Loc.hub_chat_prompt_about_me()],
+                [Loc.hub_chat_prompt_impressive(), .. If(data.HasAchievements, Loc.hub_chat_prompt_rarest()), .. If(data.HasPlaytime, Loc.hub_chat_prompt_brag())],
+                If(data.HasPlaytime, Loc.hub_chat_prompt_genre(), Loc.hub_chat_prompt_top_games(), Loc.hub_chat_prompt_genre_hours()),
+                [Loc.hub_chat_prompt_overlooked(), Loc.hub_chat_prompt_next(), Loc.hub_chat_prompt_not_owned()],
+                If(data.HasPlaytime, Loc.hub_chat_prompt_patterns(), Loc.hub_chat_prompt_finish_or_not(), Loc.hub_chat_prompt_casual()),
+                [.. If(data.HasPlaytime, Loc.hub_chat_prompt_recent()), Loc.hub_chat_prompt_era()],
+                [.. If(data.HasPlaytime, Loc.hub_chat_prompt_should_finish()), Loc.hub_chat_prompt_hidden_gems(), .. If(data.HasPlaytime, Loc.hub_chat_prompt_review())]
+            ];
+            return topics.Where(t => t.Count > 0).ToList();
+        }
 
         /// <summary>A few questions, each about another topic.</summary>
-        internal static IReadOnlyList<string> PickChatPrompts() {
-            var topics = ChatPrompts().ToArray();
-            Random.Shared.Shuffle(topics);
-            return topics.Take(4).Select(t => t[Random.Shared.Next(t.Count)]).ToList();
+        internal static IReadOnlyList<string> PickChatPrompts(ChatData data) => PickOnePerTopic(ChatPrompts(data)).Take(4).ToList();
+
+        /// <summary>Replaces the shown questions that the data cannot answer. The others stay where they are.</summary>
+        internal static IReadOnlyList<string> FitChatPrompts(IReadOnlyList<string> shown, ChatData data) {
+            var topics = ChatPrompts(data);
+            var others = new Queue<string>(PickOnePerTopic(topics.Where(t => !t.Any(shown.Contains))));
+            return shown
+                .Select(p => topics.Any(t => t.Contains(p)) ? p : others.TryDequeue(out var other) ? other : null)
+                .OfType<string>()
+                .ToList();
+        }
+
+        private static List<string> PickOnePerTopic(IEnumerable<IReadOnlyList<string>> topics) {
+            var picked = topics.Select(t => t[Random.Shared.Next(t.Count)]).ToArray();
+            Random.Shared.Shuffle(picked);
+            return [.. picked];
         }
 
         /// <summary>The terms for the AI features. Agreeing is always the user's own click.</summary>

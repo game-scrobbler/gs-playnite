@@ -59,9 +59,9 @@ When P11 reaches GA and P10 is deprecated, `playnite11` becomes `main`.
 
 `play_count = (int)(g.SessionIds?.Count ?? 0)` — `Game.PlayCount` is gone in P11; `SessionIds` is a `HashSet<string>`.
 
-### Phase D — Plugin version lookup ✅ DONE (permanent null)
+### Phase D — Plugin version lookup in achievement helpers ✅ SUPERSEDED
 
-`GetVersion()` returns `null` in both achievement helpers. `PlayniteApi.Addons.Plugins` is gone in P11 and the version is optional server-side metadata.
+`GsSuccessStoryHelper.cs` and `GsPlayniteAchievementsHelper.cs` no longer exist on this branch, so there is no add-on version to look up. Playnite 11 stores achievements itself, and `GsAchievementReader` reads them (see **Achievements** in CLAUDE.md).
 
 ---
 
@@ -84,30 +84,9 @@ when games are added.
 
 ---
 
-### Phase D — Plugin version lookup in achievement helpers
+### Phase E — `Microsoft.Data.Sqlite` migration ✅ SUPERSEDED
 
-**Affected files:**
-- `Services/GsSuccessStoryHelper.cs:127`
-- `Services/GsPlayniteAchievementsHelper.cs:158`
-
-Both `GetVersion()` methods return `null` because `PlayniteApi.Addons.Plugins` was removed in P11.
-
-**Options (pick one when P11 GA docs are available):**
-1. **Read `extension.toml`** from the target addon's data directory — but the format is TOML and the path isn't guaranteed.
-2. **Use file version info** on the addon DLL (if the path is predictable):
-   ```csharp
-   var dllPath = Path.Combine(extensionsPath, addonGuid.ToString(), "SuccessStory.dll");
-   return File.Exists(dllPath)
-       ? System.Diagnostics.FileVersionInfo.GetVersionInfo(dllPath).FileVersion
-       : null;
-   ```
-3. **Return `null` permanently** — the version is sent to the API as metadata only; `null` is already handled by the server.
-
-Option 3 is the lowest-risk path and is already the current behaviour. Promote it to a permanent decision when P11 GA ships and the Addons API is confirmed absent.
-
----
-
-### Phase E — `Microsoft.Data.Sqlite` migration ✅ DONE
+The package was only needed to read an achievement add-on's database and is no longer referenced. What was done at the time:
 
 `System.Data.SQLite.Core` → `Microsoft.Data.Sqlite 9.*` in both csproj files. `SQLiteConnection` → `SqliteConnection`, connection string `Mode=ReadOnly`, `SQLiteException` → `SqliteException`. Test project updated identically.
 

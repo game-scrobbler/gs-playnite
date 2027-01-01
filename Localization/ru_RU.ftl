@@ -422,7 +422,7 @@ hub_deals_open = Открыть магазин
 hub_universe_group = Группировать
 hub_universe_genres = Жанры
 hub_universe_libraries = Библиотеки
-hub_universe_devices = Игровые платформы
+hub_universe_devices = Где вышли
 hub_universe_unplayed = Эти группы составлены из игр, в которые вы играли. «Жанры» и «Библиотеки» показывают и те игры, в которые вы ещё не играли.
 hub_stats_playtime_spread = Игры по времени в игре
 hub_stats_backlog = Бэклог
@@ -1129,7 +1129,7 @@ hub_social_friend_one = Играет 1 друг
 last_synced_one = Синхронизация: 1 игра · { $time }
 hub_search_name = Поиск по имени
 hub_achievements_start = Достижений пока нет
-hub_achievements_start_hint = Они берутся из достижений, импортированных Playnite, или из подключённого аккаунта, например Steam.
+hub_achievements_start_hint = Playnite импортирует достижения сам. Войдите в дополнение Steam или GOG в Playnite, затем обновите библиотеку. Подойдёт и подключённый аккаунт, например Steam.
 hub_reason_playing = Вы сейчас играете
 hub_reason_unfinished = Начата, но не закончена
 hub_reason_priority = Приоритет: { $priority }
@@ -1144,6 +1144,12 @@ hub_reason_challenging = Сложная
 # ── Library Sync Operation ──
 sync_operation_name = Синхронизация библиотеки Game Scrobbler
 sync_in_progress = Синхронизация библиотеки...
+hub_universe_unmatched_one = Одну из ваших игр не удалось распознать, поэтому здесь её нет.
+hub_universe_unmatched_count = Не удалось распознать игр: { $count }. Поэтому здесь их нет.
+hub_error_change_gone = Не удалось сохранить: объект не найден. Возможно, его уже удалили. Выберите «Обновить», чтобы увидеть текущее состояние.
+hub_lists_link_first = Не удалось добавить игру в этот список. Если список ещё существует, сначала привяжите этот ПК к своей учётной записи.
+hub_games_unidentified = Неопознанных игр: не менее { $count }. Большинство графиков и таблиц их не учитывают.
+hub_achievements_start_off = Достижения из Playnite не отправляются, потому что в настройках плагина выключен параметр «{ $setting }». Включите его, чтобы видеть их здесь. Подойдёт и подключённый аккаунт, например Steam.
 
 # -- Section: ported from main (Playnite 10) --
 confirm_linking_title = Подтвердите привязку аккаунта

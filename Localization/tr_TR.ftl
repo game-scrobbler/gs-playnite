@@ -423,7 +423,7 @@ hub_deals_open = Mağazayı aç
 hub_universe_group = Gruplama ölçütü
 hub_universe_genres = Türler
 hub_universe_libraries = Kütüphaneler
-hub_universe_devices = Oyun platformları
+hub_universe_devices = Çıktığı platformlar
 hub_universe_unplayed = Bu gruplar oynadığın oyunlardan oluşur. Türler ve Kütüphaneler henüz oynamadığın oyunları da gösterir.
 hub_stats_playtime_spread = Oynama süresine göre oyunlar
 hub_stats_backlog = Bekleyenler
@@ -1130,7 +1130,7 @@ hub_social_friend_one = 1 arkadaşın oynuyor
 last_synced_one = Son eşitleme: 1 oyun · { $time }
 hub_search_name = Ada göre ara
 hub_achievements_start = Henüz başarım yok
-hub_achievements_start_hint = Playnite'in içe aktardığı başarımlardan veya Steam gibi bağlı bir hesaptan gelirler.
+hub_achievements_start_hint = Playnite başarımları kendisi içe aktarır. Playnite'te Steam veya GOG eklentisinde oturum aç, ardından kütüphaneni güncelle. Steam gibi bağlı bir hesap da işe yarar.
 hub_reason_playing = Şu anda oynuyorsun
 hub_reason_unfinished = Başlandı ama bitmedi
 hub_reason_priority = Öncelik: { $priority }
@@ -1145,6 +1145,12 @@ hub_reason_challenging = Zorlayıcı
 # ── Library Sync Operation ──
 sync_operation_name = Game Scrobbler kütüphane eşitlemesi
 sync_in_progress = Kütüphane eşitleniyor...
+hub_universe_unmatched_one = Oyunlarından biri tanınamadı, bu yüzden burada gösterilmiyor.
+hub_universe_unmatched_count = Oyunlarından { $count } tanesi tanınamadı, bu yüzden burada gösterilmiyorlar.
+hub_error_change_gone = Bulunamadığı için kaydedilemedi. Bu arada kaldırılmış olabilir. Güncel durumu görmek için Yenile'yi seç.
+hub_lists_link_first = Oyun bu listeye eklenemedi. Liste hâlâ duruyorsa önce bu bilgisayarı hesabına bağla.
+hub_games_unidentified = En az { $count } oyunun tanınamadı, bu yüzden çoğu grafik ve tabloda yer almıyor.
+hub_achievements_start_off = Eklenti ayarlarında "{ $setting }" kapalı olduğu için Playnite başarımları gönderilmiyor. Burada görmek için bu ayarı aç. Steam gibi bağlı bir hesap da işe yarar.
 
 # -- Section: ported from main (Playnite 10) --
 confirm_linking_title = Hesap bağlamayı onayla

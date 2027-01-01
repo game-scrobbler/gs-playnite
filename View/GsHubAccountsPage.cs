@@ -235,14 +235,25 @@ namespace GsPlugin.View {
                 .GroupBy(a => a.Str("providerId")!)
                 .Select(g => new HubOption(g.Key, HubFormat.Platform(g.Key)))
                 .ToList();
-            if (options.Count == 0) {
+            if (options.Count == 0 || sourcesTask.Result.ValueKind != JsonValueKind.Object) {
                 return;
             }
 
+            // The source in use is always an option, also when none was chosen or its account is gone.
+            HubField Source(string label, string current) => new(label, current) {
+                Options = options.Any(o => o.Value == current)
+                    ? options
+                    : [new(current, current.Length == 0 ? Loc.hub_none() : HubFormat.Platform(current)), .. options]
+            };
+
             var nameSource = sourcesTask.Result.Str("identitySources.displayNameSource") ?? string.Empty;
             var pictureSource = sourcesTask.Result.Str("identitySources.avatarSource") ?? string.Empty;
-            var name = new HubField(Loc.hub_profile_name_source(), nameSource) { Options = options };
-            var picture = new HubField(Loc.hub_profile_picture_source(), pictureSource) { Options = options };
+            var name = Source(Loc.hub_profile_name_source(), nameSource);
+            var picture = Source(Loc.hub_profile_picture_source(), pictureSource);
+            if (name.Options!.Count < 2 && picture.Options!.Count < 2) {
+                return;
+            }
+
             content.Blocks.Add(new HubForm(Loc.hub_profile_identity(), [name, picture], new HubAction(Loc.hub_save(), async token => {
                 var body = new Dictionary<string, string>();
                 if (name.Text.Length > 0 && name.Text != nameSource) {
@@ -254,7 +265,7 @@ namespace GsPlugin.View {
                 }
 
                 if (body.Count == 0) {
-                    return null;
+                    return Loc.hub_nothing_saved();
                 }
 
                 var response = await hub.SendAsync(HttpMethod.Put, "/api/accounts/identity", body, token);

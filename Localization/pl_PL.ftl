@@ -423,7 +423,7 @@ hub_deals_open = Otwórz sklep
 hub_universe_group = Grupuj według
 hub_universe_genres = Gatunki
 hub_universe_libraries = Biblioteki
-hub_universe_devices = Platformy
+hub_universe_devices = Wydane na
 hub_universe_unplayed = Te grupy tworzą gry, w które już grano. Gatunki i Biblioteki pokazują też gry, w które jeszcze nie grano.
 hub_stats_playtime_spread = Gry według czasu gry
 hub_stats_backlog = Zaległości
@@ -1130,7 +1130,7 @@ hub_social_friend_one = Gra w to 1 znajomy
 last_synced_one = Ostatnia synchronizacja: 1 gra · { $time }
 hub_search_name = Szukaj według nazwy
 hub_achievements_start = Nie ma jeszcze osiągnięć
-hub_achievements_start_hint = Pochodzą z osiągnięć zaimportowanych przez Playnite lub z połączonego konta, na przykład Steam.
+hub_achievements_start_hint = Playnite sam importuje osiągnięcia. Zaloguj się w Playnite do dodatku Steam lub GOG, a potem zaktualizuj bibliotekę. Działa też połączone konto, na przykład Steam.
 hub_reason_playing = Obecnie grasz
 hub_reason_unfinished = Rozpoczęta, ale nieukończona
 hub_reason_priority = Priorytet { $priority }
@@ -1145,6 +1145,12 @@ hub_reason_challenging = Wymagająca
 # ── Library Sync Operation ──
 sync_operation_name = Synchronizacja biblioteki Game Scrobbler
 sync_in_progress = Synchronizowanie biblioteki...
+hub_universe_unmatched_one = Nie udało się rozpoznać jednej z twoich gier, dlatego nie ma jej tutaj.
+hub_universe_unmatched_count = Liczba nierozpoznanych gier: { $count }. Dlatego nie ma ich tutaj.
+hub_error_change_gone = Nie udało się zapisać, ponieważ nie znaleziono tego elementu. Być może został w międzyczasie usunięty. Wybierz Odśwież, aby zobaczyć aktualny stan.
+hub_lists_link_first = Nie udało się dodać gry do tej listy. Jeśli lista nadal istnieje, najpierw połącz ten komputer ze swoim kontem.
+hub_games_unidentified = Nierozpoznane gry: co najmniej { $count }. Większość wykresów i tabel ich nie uwzględnia.
+hub_achievements_start_off = Osiągnięcia z Playnite nie są wysyłane, ponieważ opcja „{ $setting }” jest wyłączona w ustawieniach wtyczki. Włącz ją, aby zobaczyć je tutaj. Działa też połączone konto, na przykład Steam.
 
 # -- Section: ported from main (Playnite 10) --
 confirm_linking_title = Potwierdź połączenie konta

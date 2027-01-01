@@ -2447,7 +2447,7 @@ public static partial class Loc
         return GetString("hub_universe_libraries");
     }
     /// <summary>
-    /// Game platforms
+    /// Released on
     /// </summary>
     public static string hub_universe_devices()
     {
@@ -7396,7 +7396,7 @@ public static partial class Loc
         return GetString("hub_achievements_start");
     }
     /// <summary>
-    /// They come from the achievements Playnite has imported, or from a connected account such as Steam.
+    /// Playnite imports achievements itself. Sign in to the Steam or GOG add-on in Playnite, then update your library. A connected account such as Steam also works.
     /// </summary>
     public static string hub_achievements_start_hint()
     {
@@ -7485,6 +7485,48 @@ public static partial class Loc
     public static string sync_in_progress()
     {
         return GetString("sync_in_progress");
+    }
+    /// <summary>
+    /// One of your games could not be identified, so it is not shown here.
+    /// </summary>
+    public static string hub_universe_unmatched_one()
+    {
+        return GetString("hub_universe_unmatched_one");
+    }
+    /// <summary>
+    /// {$count} of your games could not be identified, so they are not shown here.
+    /// </summary>
+    public static string hub_universe_unmatched_count(object count)
+    {
+        return GetString("hub_universe_unmatched_count", ("count", count));
+    }
+    /// <summary>
+    /// This could not be saved, because it was not found. It may have been removed in the meantime. Select Refresh to see the current state.
+    /// </summary>
+    public static string hub_error_change_gone()
+    {
+        return GetString("hub_error_change_gone");
+    }
+    /// <summary>
+    /// The game could not be added to this list. If the list still exists, link this PC to your account first.
+    /// </summary>
+    public static string hub_lists_link_first()
+    {
+        return GetString("hub_lists_link_first");
+    }
+    /// <summary>
+    /// At least {$count} of your games could not be identified, so most charts and tables leave them out.
+    /// </summary>
+    public static string hub_games_unidentified(object count)
+    {
+        return GetString("hub_games_unidentified", ("count", count));
+    }
+    /// <summary>
+    /// Achievements from Playnite are not sent, because "{$setting}" is turned off in the plugin settings. Turn it on to see them here. A connected account such as Steam also works.
+    /// </summary>
+    public static string hub_achievements_start_off(object setting)
+    {
+        return GetString("hub_achievements_start_off", ("setting", setting));
     }
     /// <summary>
     /// Confirm Account Linking
@@ -9011,7 +9053,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_universe_libraries = "hub_universe_libraries";
     /// <summary>
-    /// Game platforms
+    /// Released on
     /// </summary>
     public const string hub_universe_devices = "hub_universe_devices";
     /// <summary>
@@ -11839,7 +11881,7 @@ public static partial class LocId
     /// </summary>
     public const string hub_achievements_start = "hub_achievements_start";
     /// <summary>
-    /// They come from the achievements Playnite has imported, or from a connected account such as Steam.
+    /// Playnite imports achievements itself. Sign in to the Steam or GOG add-on in Playnite, then update your library. A connected account such as Steam also works.
     /// </summary>
     public const string hub_achievements_start_hint = "hub_achievements_start_hint";
     /// <summary>
@@ -11890,6 +11932,30 @@ public static partial class LocId
     /// Syncing library...
     /// </summary>
     public const string sync_in_progress = "sync_in_progress";
+    /// <summary>
+    /// One of your games could not be identified, so it is not shown here.
+    /// </summary>
+    public const string hub_universe_unmatched_one = "hub_universe_unmatched_one";
+    /// <summary>
+    /// {$count} of your games could not be identified, so they are not shown here.
+    /// </summary>
+    public const string hub_universe_unmatched_count = "hub_universe_unmatched_count";
+    /// <summary>
+    /// This could not be saved, because it was not found. It may have been removed in the meantime. Select Refresh to see the current state.
+    /// </summary>
+    public const string hub_error_change_gone = "hub_error_change_gone";
+    /// <summary>
+    /// The game could not be added to this list. If the list still exists, link this PC to your account first.
+    /// </summary>
+    public const string hub_lists_link_first = "hub_lists_link_first";
+    /// <summary>
+    /// At least {$count} of your games could not be identified, so most charts and tables leave them out.
+    /// </summary>
+    public const string hub_games_unidentified = "hub_games_unidentified";
+    /// <summary>
+    /// Achievements from Playnite are not sent, because "{$setting}" is turned off in the plugin settings. Turn it on to see them here. A connected account such as Steam also works.
+    /// </summary>
+    public const string hub_achievements_start_off = "hub_achievements_start_off";
     /// <summary>
     /// Confirm Account Linking
     /// </summary>

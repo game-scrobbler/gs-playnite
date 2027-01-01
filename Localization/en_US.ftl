@@ -422,7 +422,7 @@ hub_deals_open = Open store
 hub_universe_group = Group by
 hub_universe_genres = Genres
 hub_universe_libraries = Libraries
-hub_universe_devices = Game platforms
+hub_universe_devices = Released on
 hub_universe_unplayed = These groups are made from the games you have played. Genres and Libraries also show the games you have not played yet.
 hub_stats_playtime_spread = Games by playtime
 hub_stats_backlog = Backlog
@@ -1129,7 +1129,7 @@ hub_social_friend_one = 1 friend plays it
 last_synced_one = Last synced: 1 game · { $time }
 hub_search_name = Search by name
 hub_achievements_start = No achievements yet
-hub_achievements_start_hint = They come from the achievements Playnite has imported, or from a connected account such as Steam.
+hub_achievements_start_hint = Playnite imports achievements itself. Sign in to the Steam or GOG add-on in Playnite, then update your library. A connected account such as Steam also works.
 hub_reason_playing = Currently playing
 hub_reason_unfinished = Started but unfinished
 hub_reason_priority = Priority { $priority }
@@ -1144,6 +1144,12 @@ hub_reason_challenging = Challenging
 # ── Library Sync Operation ──
 sync_operation_name = Game Scrobbler library sync
 sync_in_progress = Syncing library...
+hub_universe_unmatched_one = One of your games could not be identified, so it is not shown here.
+hub_universe_unmatched_count = { $count } of your games could not be identified, so they are not shown here.
+hub_error_change_gone = This could not be saved, because it was not found. It may have been removed in the meantime. Select Refresh to see the current state.
+hub_lists_link_first = The game could not be added to this list. If the list still exists, link this PC to your account first.
+hub_games_unidentified = At least { $count } of your games could not be identified, so most charts and tables leave them out.
+hub_achievements_start_off = Achievements from Playnite are not sent, because "{ $setting }" is turned off in the plugin settings. Turn it on to see them here. A connected account such as Steam also works.
 
 # -- Section: ported from main (Playnite 10) --
 confirm_linking_title = Confirm Account Linking

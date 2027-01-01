@@ -423,7 +423,7 @@ hub_deals_open = Winkel openen
 hub_universe_group = Groeperen op
 hub_universe_genres = Genres
 hub_universe_libraries = Bibliotheken
-hub_universe_devices = Gameplatforms
+hub_universe_devices = Uitgebracht voor
 hub_universe_unplayed = Deze groepen bestaan uit de games die je hebt gespeeld. Genres en Bibliotheken tonen ook de games die je nog niet hebt gespeeld.
 hub_stats_playtime_spread = Games naar speeltijd
 hub_stats_backlog = Backlog
@@ -1130,7 +1130,7 @@ hub_social_friend_one = 1 vriend speelt het
 last_synced_one = Laatst gesynchroniseerd: 1 game · { $time }
 hub_search_name = Zoeken op naam
 hub_achievements_start = Nog geen prestaties
-hub_achievements_start_hint = Ze komen uit de prestaties die Playnite heeft geïmporteerd of uit een gekoppeld account, zoals Steam.
+hub_achievements_start_hint = Playnite importeert prestaties zelf. Meld je in Playnite aan bij de Steam- of GOG-add-on en werk daarna je bibliotheek bij. Een gekoppeld account, zoals Steam, werkt ook.
 hub_reason_playing = Speel je nu
 hub_reason_unfinished = Begonnen, maar niet af
 hub_reason_priority = Prioriteit { $priority }
@@ -1145,6 +1145,12 @@ hub_reason_challenging = Uitdagend
 # ── Library Sync Operation ──
 sync_operation_name = Bibliotheeksynchronisatie van Game Scrobbler
 sync_in_progress = Bibliotheek synchroniseren...
+hub_universe_unmatched_one = Een van je games kon niet worden herkend en wordt hier daarom niet getoond.
+hub_universe_unmatched_count = { $count } van je games konden niet worden herkend en worden hier daarom niet getoond.
+hub_error_change_gone = Dit kon niet worden opgeslagen, omdat het niet is gevonden. Misschien is het ondertussen verwijderd. Kies Vernieuwen om de huidige stand te zien.
+hub_lists_link_first = De game kon niet aan deze lijst worden toegevoegd. Als de lijst nog bestaat, koppel deze pc dan eerst aan je account.
+hub_games_unidentified = Niet-herkende games: minstens { $count }. In de meeste grafieken en tabellen ontbreken ze.
+hub_achievements_start_off = Prestaties uit Playnite worden niet verstuurd, omdat "{ $setting }" uitstaat in de instellingen van de plug-in. Zet het aan om ze hier te zien. Een gekoppeld account, zoals Steam, werkt ook.
 
 # -- Section: ported from main (Playnite 10) --
 confirm_linking_title = Koppelen van account bevestigen

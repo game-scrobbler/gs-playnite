@@ -31,6 +31,7 @@ namespace GsPlugin.View {
             var hidden = HiddenModules(layoutTask.Result);
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var isEmpty = summary.Num("totalGames") is null or 0;
+            var hasPlaytime = summary.Num("totalPlaytime") > 0;
 
             // The figures for the goals are only needed when there are some.
             var month = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
@@ -45,8 +46,11 @@ namespace GsPlugin.View {
             }
 
             Add(null, NowPlaying(query, playingTask.Result));
-            Add(null, isEmpty ? new HubText(Loc.hub_library_none_title(), Loc.hub_library_none()) : Persona(stats));
+            Add(null, isEmpty ? new HubText(Loc.hub_library_none_title(), Loc.hub_library_none())
+                : hasPlaytime ? Persona(stats)
+                : new HubText(null, Loc.hub_home_no_playtime()));
             Add(null, new HubTiles(HomeTiles(stats, today).ToList()));
+            Add(null, Unidentified(query, stats));
             Add(null, new HubButtons([Tonight(query), CustomizeHome(query)]));
             Add("continue", new HubRows(Loc.hub_home_continue(), recentTask.Result.Items("games")
                 .Where(g => g.Date("lastPlayedAt") != null)
@@ -75,7 +79,7 @@ namespace GsPlugin.View {
                 .. hidden.Contains("funFacts") ? [] : new object[] { new HubRows(Loc.hub_home_facts(), FunFacts(summary).ToList(), string.Empty) }
             ]));
             Add("funFacts", TimeConverter(summary.Num("totalPlaytime") ?? 0));
-            Add(null, new HubText(null, isEmpty || summary.Num("totalPlaytime") > 0 ? Loc.native_dashboard_scope() : Loc.hub_home_no_playtime()));
+            Add(null, new HubText(null, Loc.native_dashboard_scope()));
             return content.WithoutEmptyBlocks();
         }
 
