@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+# What is not set here comes from the organization's CodeRabbit settings.
+inheritance: true
+
+reviews:
+  auto_review:
+    # CodeRabbit reviews pull requests into the default branch only, unless others are listed.
+    # Each entry is a regular expression.
+    base_branches:
+      - "^playnite11$"
