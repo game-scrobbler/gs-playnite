@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
@@ -510,6 +511,7 @@ namespace GsPlugin.Models {
                     "LOCGsPluginImportProgressFormat", "Sessions sent: {0} of {1}...", sent, total),
                 () => _isDeletionRunning);
             Settings.ImportStatusMessage = DescribeImport(result);
+            Settings.ImportSkippedGames = ListSkippedGames(result);
         });
 
         /// <summary>Takes back every session this install imported from GameActivity.</summary>
@@ -535,6 +537,7 @@ namespace GsPlugin.Models {
             var run = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _importRun = run;
             Settings.IsImporting = true;
+            Settings.ImportSkippedGames = "";
             try {
                 if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
                     await _plugin.EnsureInstallTokenReadyAsync();
@@ -597,10 +600,8 @@ namespace GsPlugin.Models {
                     "Sessions typed in by hand are not shown: {0}.", result.HandEntered));
             }
 
-            if (result.SkippedSessions > 0) {
-                parts.Add(GsLocalization.Format("LOCGsPluginImportSkippedFormat",
-                    "Skipped, because the game is no longer in Playnite or its library is not supported: {0}.",
-                    result.SkippedSessions));
+            foreach (var group in result.SkippedGames.GroupBy(game => game.InPlaynite).OrderByDescending(g => g.Key)) {
+                parts.Add(DescribeSkipped(group.Key, group.Sum(game => game.Sessions)));
             }
 
             if (result.UnreadableFiles > 0) {
@@ -609,6 +610,28 @@ namespace GsPlugin.Models {
             }
 
             return string.Join(" ", parts);
+        }
+
+        private static string DescribeSkipped(bool inPlaynite, int sessions) => inPlaynite
+            ? GsLocalization.Format("LOCGsPluginImportSkippedLibraryFormat",
+                "Sessions skipped because the game's library is not supported, for example emulated games or games you added yourself: {0}.",
+                sessions)
+            : GsLocalization.Format("LOCGsPluginImportSkippedRemovedFormat",
+                "Sessions skipped because the game is no longer in Playnite: {0}.", sessions);
+
+        /// <summary>The skipped games by reason, each with its number of sessions.</summary>
+        internal static string ListSkippedGames(GameActivityImportResult result) {
+            var unnamed = GsLocalization.Get("LOCGsPluginImportSkippedUnnamed", "Game without a name");
+            var groups = result.SkippedGames
+                .GroupBy(game => game.InPlaynite)
+                .OrderByDescending(group => group.Key)
+                .Select(group => string.Join(Environment.NewLine,
+                    new[] { DescribeSkipped(group.Key, group.Sum(game => game.Sessions)) }.Concat(group
+                        .Select(game => (name: string.IsNullOrWhiteSpace(game.Name) ? unnamed : game.Name, game.Sessions))
+                        .OrderBy(game => game.name, StringComparer.CurrentCultureIgnoreCase)
+                        .Select(game => $"- {game.name} ({game.Sessions})"))));
+
+            return string.Join(Environment.NewLine + Environment.NewLine, groups);
         }
 
         #endregion

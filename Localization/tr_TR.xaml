@@ -114,7 +114,10 @@ Yeniden denemek ister misin?</sys:String>
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Daha önce içe aktarılmış: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">Zamanı veya süresi doğru olamayacağı için atlananlar: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Elle girilen oturumlar gösterilmez: {0}.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Oyun artık Playnite'ta olmadığı veya kütüphanesi desteklenmediği için atlananlar: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">Oyunun kütüphanesi desteklenmediği için atlanan oturumlar (örneğin emülatör oyunları veya kendi eklediğiniz oyunlar): {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">Oyun artık Playnite'ta olmadığı için atlanan oturumlar: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">Atlanan oyunlar (oturum sayısı)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">Adsız oyun</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Okunamayan dosyalar: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">GameScrobbler'a ulaşılamadı. İnternet bağlantını kontrol edip yeniden dene.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">GameActivity'den içe aktardığın tüm oturumlar kaldırılsın mı? Game Scrobbler'ın kaydettiği oturumlar kalır. Daha sonra yeniden içe aktarabilirsin.</sys:String>

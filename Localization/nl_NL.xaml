@@ -114,7 +114,10 @@ Wil je het opnieuw proberen?</sys:String>
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Al eerder geïmporteerd: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">Weggelaten, omdat de tijd of duur niet kan kloppen: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Handmatig ingevoerde sessies worden niet getoond: {0}.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Overgeslagen, omdat de game niet meer in Playnite staat of de bibliotheek niet wordt ondersteund: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">Sessies overgeslagen omdat de bibliotheek van de game niet wordt ondersteund, bijvoorbeeld geëmuleerde of zelf toegevoegde games: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">Sessies overgeslagen omdat de game niet meer in Playnite staat: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">Overgeslagen games (aantal sessies)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">Game zonder naam</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Bestanden die niet konden worden gelezen: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">GameScrobbler is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Alle sessies verwijderen die je uit GameActivity hebt geïmporteerd? Sessies die Game Scrobbler heeft opgenomen, blijven staan. Je kunt later opnieuw importeren.</sys:String>

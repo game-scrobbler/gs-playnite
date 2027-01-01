@@ -113,7 +113,10 @@ Would you like to retry?</sys:String>
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Already imported before: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">Left out, because the time or length cannot be right: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Sessions typed in by hand are not shown: {0}.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Skipped, because the game is no longer in Playnite or its library is not supported: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">Sessions skipped because the game's library is not supported, for example emulated games or games you added yourself: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">Sessions skipped because the game is no longer in Playnite: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">Skipped games (number of sessions)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">Game without a name</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Files that could not be read: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">Couldn't reach GameScrobbler. Check your internet connection and try again.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Remove every session you imported from GameActivity? Sessions Game Scrobbler recorded stay. You can import again later.</sys:String>
