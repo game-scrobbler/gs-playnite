@@ -1,5 +1,28 @@
 # Changelog
 
+## [3.1.0](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v3.0.2...GsPlugin-v3.1.0) (2027-01-01)
+
+
+### Features
+
+* **achievements:** name the addon behind a game's achievements ([4e38f53](https://github.com/game-scrobbler/gs-playnite/commit/4e38f53fc4b55ffa38526c66802da3961f8a6319)), closes [#215](https://github.com/game-scrobbler/gs-playnite/issues/215)
+* ask the privacy questions in a window with checkboxes ([107d65c](https://github.com/game-scrobbler/gs-playnite/commit/107d65c778b03d4785be72fe218e0c33b3538d43))
+* **dashboard:** close the gaps to the web dashboard ([59a207a](https://github.com/game-scrobbler/gs-playnite/commit/59a207a62a8568aec56486c693ea4fb5159fe5b2))
+* **privacy:** answer the question with one click ([fe9b12a](https://github.com/game-scrobbler/gs-playnite/commit/fe9b12a77accd99f89bc1ef25bf9322f876fd301))
+
+
+### Bug Fixes
+
+* **dashboard:** address the review of the shared images and chat ([5a8d197](https://github.com/game-scrobbler/gs-playnite/commit/5a8d197056acc2864a8ff12e52b7447d22991989))
+* **dashboard:** keep unchecked covers out of shared images ([6bff22b](https://github.com/game-scrobbler/gs-playnite/commit/6bff22b5fc9e396a576895ed03c98b2fa88fe3c1))
+* **dashboard:** let a slow page finish loading ([32b844b](https://github.com/game-scrobbler/gs-playnite/commit/32b844beac8292af3857f6473ab96fca13288063)), closes [#230](https://github.com/game-scrobbler/gs-playnite/issues/230)
+* **dashboard:** say which waits can be cancelled ([5c1e247](https://github.com/game-scrobbler/gs-playnite/commit/5c1e24711ac413dbfb8e486696870d36c6a69c0f))
+* do not take an unrelated settings save as a privacy answer ([e094536](https://github.com/game-scrobbler/gs-playnite/commit/e094536b996bd33435e8dee79e66c4a69c7612ce))
+* **import:** clear the skipped games at every start ([feef742](https://github.com/game-scrobbler/gs-playnite/commit/feef74281e62daa275303634e8342ad7633e0b41))
+* **privacy:** let a controller answer the question ([ca73cc0](https://github.com/game-scrobbler/gs-playnite/commit/ca73cc050b1da20e51beba23a87516a958b0a4fe))
+* say in the privacy question that usage data shows how often ([be8ac7a](https://github.com/game-scrobbler/gs-playnite/commit/be8ac7a03187fff978ed50ae24300c187b606048))
+* **settings:** list skipped games and make the page readable ([928ce25](https://github.com/game-scrobbler/gs-playnite/commit/928ce2527c0627fa6497c945147e86c8ffa158a0)), closes [#218](https://github.com/game-scrobbler/gs-playnite/issues/218)
+
 ## [3.0.2](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v3.0.1...GsPlugin-v3.0.2) (2026-12-31)
 
 
