@@ -58,6 +58,8 @@ Vuoi riprovare?</sys:String>
 
     <!-- ── Section 4: Sync Settings ── -->
     <sys:String x:Key="LOCGsPluginSyncSettingsSectionTitle">Impostazioni di sincronizzazione</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesLabel">Traccia i giochi aggiunti manualmente ed emulati</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesTooltip">Sincronizza nome e tempo di gioco dei giochi senza plugin di libreria. Disattivato per impostazione predefinita.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsLabel">Sincronizza gli obiettivi (richiede il componente SuccessStory o Playnite Achievements)</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsTooltip">Legge gli obiettivi da SuccessStory o Playnite Achievements durante la sincronizzazione della libreria. Non ha effetto se nessuno dei due è installato.</sys:String>
     <sys:String x:Key="LOCGsPluginAchievementProviderMissingWarning">Nessun componente per gli obiettivi trovato: la loro sincronizzazione verrà saltata.</sys:String>

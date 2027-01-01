@@ -57,6 +57,8 @@ Deseja tentar novamente?</sys:String>
 
     <!-- ── Section 4: Sync Settings ── -->
     <sys:String x:Key="LOCGsPluginSyncSettingsSectionTitle">Configurações de Sincronização</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesLabel">Rastrear jogos adicionados manualmente e emulados</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesTooltip">Sincroniza o nome e o tempo de jogo de jogos sem plugin de biblioteca. Desativado por padrão.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsLabel">Sincronizar conquistas (requer o addon SuccessStory ou Playnite Achievements)</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsTooltip">Lê dados de conquistas do addon SuccessStory ou Playnite Achievements durante a sincronização da biblioteca. Sem efeito se nenhum estiver instalado.</sys:String>
     <sys:String x:Key="LOCGsPluginAchievementProviderMissingWarning">Nenhum addon de conquistas encontrado — a sincronização de conquistas será ignorada.</sys:String>

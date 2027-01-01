@@ -114,9 +114,17 @@ namespace GsPlugin.Services {
             }
         }
 
-        public static bool IsAllowed(Game game) {
-            if (game == null || game.PluginId == Guid.Empty) {
+        public static bool IsAllowed(Game game) =>
+            IsEligible(game, GsDataManager.DataOrNull?.TrackNonLibraryGames == true);
+
+        internal static bool IsEligible(Game game, bool trackNonLibraryGames) {
+            if (game == null) {
                 return false;
+            }
+
+            // Manually added and emulator-scanned games have no library plugin.
+            if (game.PluginId == Guid.Empty) {
+                return trackNonLibraryGames;
             }
 
             if (AllowedPluginIds.Contains(game.PluginId)) {

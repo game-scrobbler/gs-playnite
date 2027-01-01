@@ -45,7 +45,7 @@ Playnite aggregates games from many launchers. GameScrobbler tracks games import
 
 Steam, GOG, Epic Games, Xbox, PlayStation, Battle.net, Ubisoft Connect, itch.io, Humble, Amazon Games, and more.
 
-Official Playnite library plugins are supported by plugin ID. Recognized OSS/forked library plugins are also supported when Playnite exposes a known source name such as GOG OSS, Legendary, Epic Games, or Amazon Games. Manual/custom games without a library plugin are not synced.
+Official Playnite library plugins are supported by plugin ID. Recognized OSS/forked library plugins are also supported when Playnite exposes a known source name such as GOG OSS, Legendary, Epic Games, or Amazon Games. Games without a library plugin (manually added and emulated games) are synced only if you turn on **Track manual and emulated games** in the settings. It is off by default.
 
 You can also link Steam, Xbox, PlayStation, Discord, and other accounts to your GameScrobbler profile at [gamescrobbler.com](https://gamescrobbler.com).
 

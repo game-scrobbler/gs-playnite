@@ -145,6 +145,9 @@ namespace GsPlugin.Models {
         /// <summary>One entry per copy in the native library. Local only, never sent.</summary>
         public bool LibraryCardPerStore { get; set; } = false;
         public bool SyncAchievements { get; set; } = true;
+
+        /// <summary>Opt-in: sync and track games that have no library plugin (manual and emulated).</summary>
+        public bool TrackNonLibraryGames { get; set; } = false;
         public List<string> AllowedPlugins { get; set; } = new List<string>();
         public DateTime? AllowedPluginsLastFetched { get; set; }
         public List<PendingScrobble> PendingScrobbles { get; set; } = new List<PendingScrobble>();

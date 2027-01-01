@@ -87,6 +87,15 @@ namespace GsPlugin.Models {
             }
         }
 
+        private bool _trackNonLibraryGames = false;
+        public bool TrackNonLibraryGames {
+            get => _trackNonLibraryGames;
+            set {
+                _trackNonLibraryGames = value;
+                OnPropertyChanged();
+            }
+        }
+
         private bool _showUpdateNotifications = true;
         public bool ShowUpdateNotifications {
             get => _showUpdateNotifications;

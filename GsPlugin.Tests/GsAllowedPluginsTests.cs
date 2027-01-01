@@ -4,6 +4,14 @@ using Xunit;
 namespace GsPlugin.Tests {
     public class GsAllowedPluginsTests {
         [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void IsEligible_GameWithoutLibraryPlugin_FollowsSetting(bool enabled) {
+            var game = new Playnite.SDK.Models.Game("Manual game");
+            Assert.Equal(enabled, GsAllowedPlugins.IsEligible(game, enabled));
+        }
+
+        [Theory]
         [InlineData("GOG OSS")]
         [InlineData("Legendary")]
         [InlineData("Epic Games")]

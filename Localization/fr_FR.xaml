@@ -57,6 +57,8 @@ Voulez-vous réessayer ?</sys:String>
 
     <!-- ── Section 4: Sync Settings ── -->
     <sys:String x:Key="LOCGsPluginSyncSettingsSectionTitle">Synchronisation</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesLabel">Suivre les jeux ajoutés manuellement et émulés</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesTooltip">Synchronise le nom et le temps de jeu des jeux sans plugin de bibliothèque. Désactivé par défaut.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsLabel">Synchroniser les succès (nécessite l'addon SuccessStory ou Playnite Achievements)</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsTooltip">Lit les données de succès depuis l'addon SuccessStory ou Playnite Achievements lors de la synchronisation. Sans effet si aucun n'est installé.</sys:String>
     <sys:String x:Key="LOCGsPluginAchievementProviderMissingWarning">Aucun addon de succès trouvé — la synchronisation des succès sera ignorée.</sys:String>

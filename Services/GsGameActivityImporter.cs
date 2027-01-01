@@ -89,13 +89,19 @@ namespace GsPlugin.Services {
             result.Rejected = _acceptedRejected;
             result.AlreadyImported = _acceptedKnown;
 
+            // Send sessions without a store id last and in their own requests, so a server
+            // refusal of them cannot hold back the others.
+            sessions = sessions.OrderBy(s => string.IsNullOrEmpty(s.external_game_id)).ToList();
+            var firstWithoutId = sessions.FindIndex(s => string.IsNullOrEmpty(s.external_game_id));
+
             var batchId = Guid.NewGuid().ToString();
-            for (int offset = 0; offset < sessions.Count; offset += MaxSessionsPerRequest) {
+            for (int offset = 0; offset < sessions.Count;) {
                 if (GsDataManager.IsTrackingPaused || shouldStop?.Invoke() == true) {
                     return result;
                 }
 
-                var chunk = sessions.GetRange(offset, Math.Min(MaxSessionsPerRequest, sessions.Count - offset));
+                var end = firstWithoutId > offset ? firstWithoutId : sessions.Count;
+                var chunk = sessions.GetRange(offset, Math.Min(MaxSessionsPerRequest, end - offset));
                 var res = await _apiClient.ImportSessions(new SessionImportReq {
                     tool = ToolName,
                     batch_id = batchId,
@@ -114,6 +120,7 @@ namespace GsPlugin.Services {
                 _acceptedRejected = result.Rejected;
                 _acceptedKnown = result.AlreadyImported;
                 onProgress?.Invoke(result.Sent, result.Total);
+                offset += chunk.Count;
             }
 
             ForgetAccepted();
@@ -145,7 +152,9 @@ namespace GsPlugin.Services {
             var library = new Dictionary<Guid, SessionImportItem>();
             foreach (var game in games ?? Enumerable.Empty<Game>()) {
                 names[game.Id] = game.Name;
-                if (!GsAllowedPlugins.IsAllowed(game) || string.IsNullOrEmpty(game.GameId)) {
+                // Manual and emulated games have no store id; library_item_id identifies them.
+                if (!GsAllowedPlugins.IsAllowed(game)
+                    || (string.IsNullOrEmpty(game.GameId) && game.PluginId != Guid.Empty)) {
                     continue;
                 }
 

@@ -57,6 +57,8 @@
 
     <!-- ── Section 4: Sync Settings ── -->
     <sys:String x:Key="LOCGsPluginSyncSettingsSectionTitle">सिंक सेटिंग्स</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesLabel">मैन्युअल रूप से जोड़े गए और एम्युलेटेड गेम ट्रैक करें</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesTooltip">बिना लाइब्रेरी प्लगइन वाले गेम के नाम और खेलने का समय सिंक करता है। डिफ़ॉल्ट रूप से बंद।</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsLabel">अचीवमेंट डेटा सिंक करें (SuccessStory या Playnite Achievements ऐडऑन आवश्यक)</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsTooltip">लाइब्रेरी सिंक के दौरान SuccessStory या Playnite Achievements ऐडऑन से अचीवमेंट डेटा पढ़ता है। यदि कोई भी इंस्टॉल नहीं है तो कोई प्रभाव नहीं।</sys:String>
     <sys:String x:Key="LOCGsPluginAchievementProviderMissingWarning">कोई अचीवमेंट ऐडऑन नहीं मिला — अचीवमेंट सिंक छोड़ दिया जाएगा।</sys:String>

@@ -480,6 +480,13 @@
                                     Header="{DynamicResource LOCGsPluginSyncSettingsSectionTitle}">
                 <StackPanel>
 
+                    <!-- Manual and emulated games -->
+                    <CheckBox Style="{StaticResource CheckBoxStyle}"
+                              Content="{DynamicResource LOCGsPluginTrackNonLibraryGamesLabel}"
+                              ToolTip="{DynamicResource LOCGsPluginTrackNonLibraryGamesTooltip}"
+                              IsChecked="{Binding Settings.TrackNonLibraryGames, Mode=TwoWay}"
+                              Margin="0,0,0,6"/>
+
                     <!-- Achievement sync -->
                     <StackPanel Margin="0,0,0,4">
                         <CheckBox Style="{StaticResource CheckBoxStyle}"

@@ -58,6 +58,8 @@ Yeniden denemek ister misin?</sys:String>
 
     <!-- ── Section 4: Sync Settings ── -->
     <sys:String x:Key="LOCGsPluginSyncSettingsSectionTitle">Eşitleme ayarları</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesLabel">Elle eklenen ve emüle edilen oyunları takip et</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesTooltip">Kitaplık eklentisi olmayan oyunların adını ve oynama süresini eşitler. Varsayılan olarak kapalıdır.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsLabel">Başarımları eşitle (SuccessStory veya Playnite Achievements eklentisi gerekir)</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsTooltip">Kütüphane eşitlenirken başarımları SuccessStory veya Playnite Achievements eklentisinden okur. İkisi de yüklü değilse etkisi yoktur.</sys:String>
     <sys:String x:Key="LOCGsPluginAchievementProviderMissingWarning">Başarım eklentisi bulunamadı: başarımlar eşitlenmeyecek.</sys:String>

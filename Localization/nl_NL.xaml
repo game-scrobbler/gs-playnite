@@ -58,6 +58,8 @@ Wil je het opnieuw proberen?</sys:String>
 
     <!-- ── Section 4: Sync Settings ── -->
     <sys:String x:Key="LOCGsPluginSyncSettingsSectionTitle">Synchronisatie-instellingen</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesLabel">Handmatig toegevoegde en geëmuleerde games bijhouden</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesTooltip">Synchroniseert naam en speeltijd van games zonder bibliotheekplugin. Standaard uitgeschakeld.</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsLabel">Prestaties synchroniseren (vereist de add-on SuccessStory of Playnite Achievements)</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsTooltip">Leest prestaties uit SuccessStory of Playnite Achievements tijdens het synchroniseren van de bibliotheek. Heeft geen effect als geen van beide is geïnstalleerd.</sys:String>
     <sys:String x:Key="LOCGsPluginAchievementProviderMissingWarning">Geen add-on voor prestaties gevonden: prestaties worden niet gesynchroniseerd.</sys:String>

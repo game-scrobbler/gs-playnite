@@ -57,6 +57,8 @@
 
     <!-- ── Section 4: Sync Settings ── -->
     <sys:String x:Key="LOCGsPluginSyncSettingsSectionTitle">同步设置</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesLabel">跟踪手动添加和模拟器游戏</sys:String>
+    <sys:String x:Key="LOCGsPluginTrackNonLibraryGamesTooltip">同步没有库插件的游戏名称和游戏时间。默认关闭。</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsLabel">同步成就数据（需要 SuccessStory 或 Playnite Achievements 插件）</sys:String>
     <sys:String x:Key="LOCGsPluginSyncAchievementsTooltip">在库同步时从 SuccessStory 或 Playnite Achievements 插件读取成就数据。如果两者都未安装则无效。</sys:String>
     <sys:String x:Key="LOCGsPluginAchievementProviderMissingWarning">未找到成就插件——将跳过成就同步。</sys:String>

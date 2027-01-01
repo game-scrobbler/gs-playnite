@@ -335,6 +335,7 @@ namespace GsPlugin.Models {
                 d.NewDashboardExperience = settings.NewDashboardExperience;
                 d.UseNativeDashboard = settings.UseNativeDashboard;
                 d.SyncAchievements = settings.SyncAchievements;
+                d.TrackNonLibraryGames = settings.TrackNonLibraryGames;
                 d.ShowUpdateNotifications = settings.ShowUpdateNotifications;
                 d.ShowImportantNotifications = settings.ShowImportantNotifications;
                 d.DeviceLabel = normalizedLabel;
