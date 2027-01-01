@@ -71,7 +71,20 @@ Vuoi riprovare?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Controlli della privacy</sys:String>
-    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Questo plugin può inviarci segnalazioni di errori e dati di utilizzo?&#x0a;&#x0a;Le segnalazioni di errori ci dicono cosa è andato storto. I dati di utilizzo ci dicono quali funzioni e schermate usi, con quale frequenza e per quanto tempo, e quando inizia e finisce una sessione di gioco. Entrambi includono l'ID di questa installazione e, se hai collegato il tuo account, l'ID del tuo account.&#x0a;&#x0a;Il plugin funziona allo stesso modo se rifiuti. Puoi cambiare la scelta in qualsiasi momento nelle impostazioni del plugin, in Controlli della privacy.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">Ci aiuti a migliorare il plugin?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">Questo plugin può inviarci segnalazioni di errori e dati di utilizzo?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">Questo plugin può inviarci segnalazioni di errori?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">Questo plugin può inviarci dati di utilizzo?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">Li usiamo solo per risolvere problemi e migliorare GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">Le segnalazioni di errori ci dicono cosa è andato storto.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">I dati di utilizzo ci dicono quali funzioni e schermate usi, con quale frequenza e per quanto tempo, quando inizia e finisce una sessione di gioco, da quale negozio proviene il gioco e quanti giochi hai.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">Riceviamo anche l'ID di questa installazione e, se hai collegato il tuo account, l'ID del tuo account.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">Il plugin funziona allo stesso modo se rifiuti. Puoi cambiare la scelta in qualsiasi momento nelle impostazioni del plugin, in Controlli della privacy.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">Informativa sulla privacy</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">Consenti entrambi</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">Consenti</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">No, grazie</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">Scegli</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Invia segnalazioni di errori</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Invia dati di utilizzo</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Salva</sys:String>

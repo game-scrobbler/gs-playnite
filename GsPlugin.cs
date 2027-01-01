@@ -302,7 +302,6 @@ namespace GsPlugin {
         /// </summary>
         public override async void OnApplicationStarted(OnApplicationStartedEventArgs args) {
             if (_dataUnavailable || GsDataManager.IsTrackingPaused) { base.OnApplicationStarted(args); return; }
-            var sw = System.Diagnostics.Stopwatch.StartNew();
 
             // Detect first run before any async work: no prior sync and no token yet.
             bool isFirstRun = GsDataManager.Data.LastSyncAt == null
@@ -430,9 +429,7 @@ namespace GsPlugin {
                     _ = SyncAchievementsWithDiffAsync().LogFaults("Startup achievement sync failed");
                 }
 
-                sw.Stop();
                 GsPostHog.Capture("startup_completed", new Dictionary<string, object> {
-                    { "elapsed_ms", sw.ElapsedMilliseconds },
                     { "sync_result", startupSyncResult.ToString() }
                 });
             }

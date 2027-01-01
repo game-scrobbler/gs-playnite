@@ -218,12 +218,14 @@ namespace GsPlugin.Infrastructure {
                     // Note: null means "use default", 0.0f means "disable completely"
                     options.SendDefaultPii = false;
                     options.SampleRate = disableSentryFlag ? 0.0f : 1.0f;
-                    options.TracesSampleRate = disableSentryFlag ? 0.0f : 0.1f;
+
+                    // Error reports only: the question names neither speed measurements nor sessions.
+                    options.TracesSampleRate = 0.0f;
 
                     // Never enable continuous profiling in-process — it keeps background
                     // workers alive and has been implicated in Playnite refusing to quit.
                     options.ProfilesSampleRate = 0.0f;
-                    options.AutoSessionTracking = !disableSentryFlag;
+                    options.AutoSessionTracking = false;
 
                     // CaptureFailedRequests + FailedRequestStatusCodes.Add((400,499)) constructs
                     // Sentry.HttpStatusCodeRange. Playnite loads all plugins into one AppDomain;

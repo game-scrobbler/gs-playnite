@@ -70,7 +70,20 @@ Voulez-vous réessayer ?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Confidentialité</sys:String>
-    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Ce plugin peut-il nous envoyer des rapports d'erreurs et des données d'utilisation ?&#x0a;&#x0a;Les rapports d'erreurs nous indiquent ce qui n'a pas fonctionné. Les données d'utilisation nous indiquent quelles fonctionnalités et quels écrans vous utilisez, à quelle fréquence et pendant combien de temps, et quand une session de jeu commence et se termine. Les deux contiennent l'identifiant de cette installation et, si vous avez lié votre compte, l'identifiant de votre compte.&#x0a;&#x0a;Le plugin fonctionne de la même façon si vous refusez. Vous pouvez changer ce choix à tout moment dans les paramètres du plugin, sous Confidentialité.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">Nous aider à améliorer le plugin ?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">Ce plugin peut-il nous envoyer des rapports d'erreurs et des données d'utilisation ?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">Ce plugin peut-il nous envoyer des rapports d'erreurs ?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">Ce plugin peut-il nous envoyer des données d'utilisation ?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">Nous nous en servons uniquement pour corriger des problèmes et améliorer GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">Les rapports d'erreurs nous indiquent ce qui n'a pas fonctionné.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">Les données d'utilisation nous indiquent quelles fonctionnalités et quels écrans vous utilisez, à quelle fréquence et pendant combien de temps, quand une session de jeu commence et se termine, de quelle boutique vient le jeu et combien de jeux vous avez.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">Nous recevons aussi l'identifiant de cette installation et, si vous avez lié votre compte, l'identifiant de votre compte.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">Le plugin fonctionne de la même façon si vous refusez. Vous pouvez changer ce choix à tout moment dans les paramètres du plugin, sous Confidentialité.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">Politique de confidentialité</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">Autoriser les deux</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">Autoriser</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">Non merci</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">Choisir</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Envoyer des rapports d'erreurs</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Envoyer des données d'utilisation</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Enregistrer</sys:String>

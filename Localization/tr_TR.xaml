@@ -71,7 +71,20 @@ Yeniden denemek ister misin?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Gizlilik ayarları</sys:String>
-    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Bu eklenti bize hata raporları ve kullanım verileri gönderebilir mi?&#x0a;&#x0a;Hata raporları bize neyin yanlış gittiğini gösterir. Kullanım verileri bize hangi özellikleri ve ekranları ne sıklıkla ve ne kadar süre kullandığını ve bir oyun oturumunun ne zaman başlayıp bittiğini gösterir. Her ikisi de bu kurulumun kimliğini ve hesabını bağladıysan hesap kimliğini içerir.&#x0a;&#x0a;Hayır dersen de eklenti aynı şekilde çalışır. Bunu istediğin zaman eklenti ayarlarında, Gizlilik ayarları altında değiştirebilirsin.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">Eklentiyi geliştirmemize yardım eder misin?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">Bu eklenti bize hata raporları ve kullanım verileri gönderebilir mi?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">Bu eklenti bize hata raporları gönderebilir mi?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">Bu eklenti bize kullanım verileri gönderebilir mi?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">Bunu yalnızca sorunları gidermek ve GameScrobbler'ı geliştirmek için kullanırız.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">Hata raporları bize neyin yanlış gittiğini gösterir.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">Kullanım verileri bize hangi özellikleri ve ekranları ne sıklıkla ve ne kadar süre kullandığını, bir oyun oturumunun ne zaman başlayıp bittiğini, oyunun hangi mağazadan olduğunu ve kaç oyunun olduğunu gösterir.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">Ayrıca bu kurulumun kimliğini ve hesabını bağladıysan hesap kimliğini alırız.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">Hayır dersen de eklenti aynı şekilde çalışır. Bunu istediğin zaman eklenti ayarlarında, Gizlilik ayarları altında değiştirebilirsin.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">Gizlilik Politikası</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">İkisine de izin ver</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">İzin ver</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">Hayır, teşekkürler</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">Seç</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Hata raporları gönder</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Kullanım verileri gönder</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Kaydet</sys:String>

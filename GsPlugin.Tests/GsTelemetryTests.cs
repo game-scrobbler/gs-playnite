@@ -336,15 +336,45 @@ namespace GsPlugin.Tests {
                 Assert.False(view.ErrorReportsBox.IsChecked);
                 Assert.False(view.UsageDataBox.IsChecked);
 
+                view.ChooseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
                 // Ticked, but the window is closed without Save.
                 view.UsageDataBox.IsChecked = true;
                 Assert.Equal(default(GsTelemetryAnswer), view.Answer);
 
                 bool closed = false;
-                view.Saved += (sender, args) => closed = true;
+                view.Answered += (sender, args) => closed = true;
                 view.SaveButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 Assert.True(closed);
                 Assert.Equal(new GsTelemetryAnswer(false, true), view.Answer);
+            });
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Window_OneClickAllowsOrRefusesBoth(bool isAllowed) {
+            RunOnSta(() => {
+                var view = new GsTelemetryQuestionView(new GsTelemetryAnswer(true, true));
+                int answered = 0;
+                view.Answered += (sender, args) => answered++;
+                (isAllowed ? view.AllowButton : view.RefuseButton)
+                    .RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Assert.Equal(1, answered);
+                Assert.Equal(new GsTelemetryAnswer(isAllowed, isAllowed), view.Answer);
+            });
+        }
+
+        [Fact]
+        public void Window_OpensThePrivacyPolicyWithoutAnswering() {
+            RunOnSta(() => {
+                string opened = null;
+                var view = new GsTelemetryQuestionView(
+                    new GsTelemetryAnswer(true, false), isFullscreen: false, openUrl: url => opened = url);
+                view.Answered += (sender, args) => Assert.Fail("Opening the policy is not an answer.");
+                view.PolicyLink.DoClick();
+                Assert.Equal("https://gamescrobbler.com/privacy", opened);
+                Assert.Equal(default(GsTelemetryAnswer), view.Answer);
             });
         }
 
@@ -355,6 +385,7 @@ namespace GsPlugin.Tests {
             RunOnSta(() => {
                 var dialogs = new WindowDialogsProxy(window => {
                     var view = (GsTelemetryQuestionView)window.Content;
+                    view.ChooseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                     view.ErrorReportsBox.IsChecked = true;
                     if (isSaved) {
                         view.SaveButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -385,9 +416,12 @@ namespace GsPlugin.Tests {
                     // Only the confirm button acts, and only when it goes down.
                     GsTelemetryQuestion.OnControllerButton(cancel, ControllerInputState.Pressed, isSwapped);
                     GsTelemetryQuestion.OnControllerButton(confirm, ControllerInputState.Released, isSwapped);
-                    Assert.False(view.ErrorReportsBox.IsChecked);
+                    Assert.False(view.ErrorReportsBox.IsLoaded);
 
-                    // The first choice has the focus from the start.
+                    // "Choose" has the focus from the start, then the first checkbox.
+                    GsTelemetryQuestion.OnControllerButton(confirm, ControllerInputState.Pressed, isSwapped);
+                    Assert.True(view.ErrorReportsBox.IsLoaded);
+                    Assert.False(view.ErrorReportsBox.IsChecked);
                     GsTelemetryQuestion.OnControllerButton(confirm, ControllerInputState.Pressed, isSwapped);
                     Assert.True(view.ErrorReportsBox.IsChecked);
 
@@ -439,10 +473,9 @@ namespace GsPlugin.Tests {
                 Assert.Equal(new GsTelemetryAnswer(false, true), offered);
                 RunOnSta(() => {
                     var view = new GsTelemetryQuestionView(offered);
-                    Assert.Null(view.ErrorReportsBox);
-                    view.UsageDataBox.IsChecked = true;
-                    view.SaveButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-                    Assert.False(view.Answer.ErrorReports);
+                    Assert.Null(view.ChooseButton);
+                    view.AllowButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                    Assert.Equal(new GsTelemetryAnswer(false, true), view.Answer);
                 });
             }
         }

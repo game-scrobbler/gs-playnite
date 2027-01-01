@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Windows;
 using GsPlugin.Infrastructure;
 using GsPlugin.Models;
@@ -20,7 +21,7 @@ namespace GsPlugin.Services {
 
     /// <summary>
     /// Asks once whether the plugin may send error reports and usage data. Nothing is sent
-    /// before the answer, and closing the window without saving counts as "no".
+    /// before the answer, and closing the window counts as "no".
     /// </summary>
     internal static class GsTelemetryQuestion {
         /// <summary>
@@ -28,6 +29,8 @@ namespace GsPlugin.Services {
         /// meaning of the text changes, so it stays known what a user agreed to.
         /// </summary>
         internal const int TextVersion = 1;
+
+        private static readonly ILogger _logger = LogManager.GetLogger();
 
         internal const string WindowTitle = "Game Scrobbler";
 
@@ -66,7 +69,7 @@ namespace GsPlugin.Services {
         internal static GsTelemetryAnswer ShowWindow(
             IDialogsFactory dialogs, GsTelemetryAnswer offered, bool isFullscreen = false
         ) {
-            var view = new GsTelemetryQuestionView(offered, isFullscreen);
+            var view = new GsTelemetryQuestionView(offered, isFullscreen, OpenUrl);
             var window = dialogs.CreateWindow(new WindowCreationOptions {
                 ShowMinimizeButton = false,
                 ShowMaximizeButton = false,
@@ -79,7 +82,7 @@ namespace GsPlugin.Services {
             window.ResizeMode = ResizeMode.NoResize;
             window.Owner = dialogs.GetCurrentAppWindow();
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            view.Saved += (sender, args) => window.Close();
+            view.Answered += (sender, args) => window.Close();
 
             _shown = view;
             try {
@@ -90,6 +93,15 @@ namespace GsPlugin.Services {
             }
 
             return view.Answer;
+        }
+
+        private static void OpenUrl(string url) {
+            try {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex) {
+                _logger.Warn(ex, "Failed to open the privacy policy");
+            }
         }
 
         /// <summary>

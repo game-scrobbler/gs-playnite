@@ -250,8 +250,8 @@ Want to add a language or fix a translation? See [`Localization/`](Localization/
 
 GameScrobbler is [open source](https://github.com/game-scrobbler/gs-playnite), so you can audit exactly what data is collected and sent.
 
-The plugin asks before it sends error reports or usage analytics. Until you answer, and
-if you say no, it sends neither.
+The plugin asks before it sends error reports or usage analytics. You can allow both, refuse
+both, or choose. Until you answer, and if you say no, it sends neither.
 
 Settings allow you to:
 
