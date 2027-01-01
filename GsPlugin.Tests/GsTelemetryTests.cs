@@ -4,6 +4,8 @@ using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using System.Runtime.Remoting.Messaging;
+using System.Runtime.Remoting.Proxies;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,6 +15,7 @@ using GsPlugin.Infrastructure;
 using GsPlugin.Models;
 using GsPlugin.Services;
 using GsPlugin.View;
+using Playnite.SDK;
 using Sentry;
 using Xunit;
 
@@ -342,6 +345,54 @@ namespace GsPlugin.Tests {
                 Assert.True(closed);
                 Assert.Equal(new GsTelemetryAnswer(false, true), view.Answer);
             });
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ShownWindow_AllowsTheTickedChoiceOnlyWhenSaved(bool isSaved) {
+            RunOnSta(() => {
+                var dialogs = new WindowDialogsProxy(window => {
+                    var view = (GsTelemetryQuestionView)window.Content;
+                    view.ErrorReportsBox.IsChecked = true;
+                    if (isSaved) {
+                        view.SaveButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                    }
+                    else {
+                        window.Close();
+                    }
+                });
+
+                // Returns only once the window is closed, so Save must close it.
+                var answer = GsTelemetryQuestion.ShowWindow(
+                    (IDialogsFactory)dialogs.GetTransparentProxy(), new GsTelemetryAnswer(true, true));
+
+                Assert.Equal(new GsTelemetryAnswer(isSaved, false), answer);
+                Assert.True(dialogs.Options.ShowCloseButton);
+            });
+        }
+
+        /// <summary>Gives out a real window and acts on it once it is shown.</summary>
+        private sealed class WindowDialogsProxy : RealProxy {
+            private readonly Action<Window> _onShown;
+
+            public WindowDialogsProxy(Action<Window> onShown) : base(typeof(IDialogsFactory)) {
+                _onShown = onShown;
+            }
+
+            public WindowCreationOptions Options { get; private set; }
+
+            public override IMessage Invoke(IMessage message) {
+                var call = (IMethodCallMessage)message;
+                object result = null;
+                if (call.MethodName == nameof(IDialogsFactory.CreateWindow)) {
+                    Options = (WindowCreationOptions)call.InArgs[0];
+                    var window = new Window { ShowActivated = false, ShowInTaskbar = false };
+                    window.Loaded += (sender, args) => _onShown(window);
+                    result = window;
+                }
+                return new ReturnMessage(result, null, 0, call.LogicalCallContext, call);
+            }
         }
 
         [Fact]
