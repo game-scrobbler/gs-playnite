@@ -75,7 +75,7 @@ namespace GsPlugin.View {
             var summary = body.At("summary");
 
             // Some platforms do not say how many achievements a game has.
-            var isTotalKnown = summary.At("achievementTotalKnown").ValueKind != JsonValueKind.False;
+            var isTotalKnown = IsTotalKnown(summary);
             content.Blocks.Add(new HubTiles([
                 new(Loc.hub_achievements_unlocked(), HubFormat.Number(summary.Num("totalUnlocked")), isTotalKnown ? Loc.hub_achievements_of(HubFormat.Number(summary.Num("totalAchievements"))) : null),
                 new(Loc.hub_achievements_games(), HubFormat.Number(summary.Num("totalGamesWithAchievements")), isTotalKnown ? Loc.hub_achievements_average(HubFormat.Percent(summary.Num("completionRate"))) : null),

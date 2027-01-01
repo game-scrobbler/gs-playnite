@@ -92,7 +92,8 @@ namespace GsPlugin.View {
         }
 
         private static HubForm GameForm(IGsHubClient hub, string stateUrl, JsonElement state) {
-            var status = new HubField(Loc.hub_filter_status(), state.Str("completionStatus") ?? string.Empty) {
+            var savedStatus = state.Str("completionStatus") ?? string.Empty;
+            var status = new HubField(Loc.hub_filter_status(), savedStatus) {
                 Options = [new(string.Empty, Loc.hub_status_synced()), .. StatusOptions()]
             };
             var rating = new HubField(Loc.hub_game_rating(), state.Str("userRating") ?? string.Empty) {
@@ -101,11 +102,19 @@ namespace GsPlugin.View {
             var priority = new HubField(Loc.hub_game_priority(), state.Str("backlogPriority") ?? "0") {
                 Options = [new("0", Loc.hub_none()), .. Enumerable.Range(1, 5).Select(p => new HubOption(Text(p), Text(p)))]
             };
-            return new HubForm(Loc.hub_game_yours(), [status, rating, priority], Submit(hub, Loc.hub_save(), HttpMethod.Patch, stateUrl, () => new {
-                completionStatus = status.Text.Length == 0 ? null : status.Text,
-                userRating = int.TryParse(rating.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var stars) ? stars : (int?)null,
-                backlogPriority = int.Parse(priority.Text, CultureInfo.InvariantCulture)
-            }));
+            return new HubForm(Loc.hub_game_yours(), [status, rating, priority], Submit(hub, Loc.hub_save(), HttpMethod.Patch, stateUrl, () => {
+                var change = new Dictionary<string, object?> {
+                    ["userRating"] = int.TryParse(rating.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var stars) ? stars : (int?)null,
+                    ["backlogPriority"] = int.Parse(priority.Text, CultureInfo.InvariantCulture)
+                };
+
+                // A status that is sent counts as set by hand, so send only a changed one.
+                if (status.Text != savedStatus) {
+                    change["completionStatus"] = status.Text.Length == 0 ? null : status.Text;
+                }
+
+                return change;
+            }, then: () => savedStatus = status.Text));
         }
 
         private static string Texts(JsonElement element, string path, int limit = 4) =>
