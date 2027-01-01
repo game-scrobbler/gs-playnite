@@ -4,6 +4,7 @@ using GsPlugin.Infrastructure;
 using GsPlugin.Models;
 using GsPlugin.View;
 using Playnite.SDK;
+using Playnite.SDK.Events;
 
 namespace GsPlugin.Services {
     /// <summary>What a user allows, or what they can still be asked about.</summary>
@@ -27,6 +28,11 @@ namespace GsPlugin.Services {
         /// meaning of the text changes, so it stays known what a user agreed to.
         /// </summary>
         internal const int TextVersion = 1;
+
+        internal const string WindowTitle = "Game Scrobbler";
+
+        /// <summary>The question on screen, or null.</summary>
+        private static GsTelemetryQuestionView _shown;
 
         /// <param name="showWindow">Shows the question and returns the answer.</param>
         /// <param name="isStopped">True when the plugin is shutting down or cannot ask now.</param>
@@ -57,14 +63,16 @@ namespace GsPlugin.Services {
         }
 
         /// <summary>Shows the question over Playnite and waits until it is closed.</summary>
-        internal static GsTelemetryAnswer ShowWindow(IDialogsFactory dialogs, GsTelemetryAnswer offered) {
-            var view = new GsTelemetryQuestionView(offered);
+        internal static GsTelemetryAnswer ShowWindow(
+            IDialogsFactory dialogs, GsTelemetryAnswer offered, bool isFullscreen = false
+        ) {
+            var view = new GsTelemetryQuestionView(offered, isFullscreen);
             var window = dialogs.CreateWindow(new WindowCreationOptions {
                 ShowMinimizeButton = false,
                 ShowMaximizeButton = false,
                 ShowCloseButton = true
             });
-            window.Title = "Game Scrobbler";
+            window.Title = WindowTitle;
             window.Content = view;
             window.Width = 560;
             window.SizeToContent = SizeToContent.Height;
@@ -72,8 +80,29 @@ namespace GsPlugin.Services {
             window.Owner = dialogs.GetCurrentAppWindow();
             window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             view.Saved += (sender, args) => window.Close();
-            window.ShowDialog();
+
+            _shown = view;
+            try {
+                window.ShowDialog();
+            }
+            finally {
+                _shown = null;
+            }
+
             return view.Answer;
+        }
+
+        /// <summary>
+        /// Playnite's own controls handle the controller's confirm button, standard ones do not.
+        /// Without this, a user without a keyboard or mouse could not leave the question.
+        /// </summary>
+        internal static void OnControllerButton(
+            ControllerInput button, ControllerInputState state, bool isConfirmSwapped
+        ) {
+            var confirm = isConfirmSwapped ? ControllerInput.B : ControllerInput.A;
+            if (state == ControllerInputState.Pressed && button == confirm) {
+                _shown?.ConfirmFocused();
+            }
         }
     }
 }

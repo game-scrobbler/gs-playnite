@@ -16,6 +16,7 @@ using GsPlugin.Models;
 using GsPlugin.Services;
 using GsPlugin.View;
 using Playnite.SDK;
+using Playnite.SDK.Events;
 using Sentry;
 using Xunit;
 
@@ -372,6 +373,38 @@ namespace GsPlugin.Tests {
             });
         }
 
+        [Theory]
+        [InlineData(false, ControllerInput.A, ControllerInput.B)]
+        [InlineData(true, ControllerInput.B, ControllerInput.A)]
+        public void FullscreenWindow_CanBeAnsweredWithAController(
+            bool isSwapped, ControllerInput confirm, ControllerInput cancel) {
+            RunOnSta(() => {
+                var dialogs = new WindowDialogsProxy(window => {
+                    var view = (GsTelemetryQuestionView)window.Content;
+
+                    // Only the confirm button acts, and only when it goes down.
+                    GsTelemetryQuestion.OnControllerButton(cancel, ControllerInputState.Pressed, isSwapped);
+                    GsTelemetryQuestion.OnControllerButton(confirm, ControllerInputState.Released, isSwapped);
+                    Assert.False(view.ErrorReportsBox.IsChecked);
+
+                    // The first choice has the focus from the start.
+                    GsTelemetryQuestion.OnControllerButton(confirm, ControllerInputState.Pressed, isSwapped);
+                    Assert.True(view.ErrorReportsBox.IsChecked);
+
+                    view.SaveButton.Focus();
+                    GsTelemetryQuestion.OnControllerButton(confirm, ControllerInputState.Pressed, isSwapped);
+                });
+
+                var answer = GsTelemetryQuestion.ShowWindow(
+                    (IDialogsFactory)dialogs.GetTransparentProxy(), new GsTelemetryAnswer(true, true), isFullscreen: true);
+
+                Assert.Equal(new GsTelemetryAnswer(true, false), answer);
+
+                // Without a question on screen the button does nothing.
+                GsTelemetryQuestion.OnControllerButton(confirm, ControllerInputState.Pressed, isSwapped);
+            });
+        }
+
         /// <summary>Gives out a real window and acts on it once it is shown.</summary>
         private sealed class WindowDialogsProxy : RealProxy {
             private readonly Action<Window> _onShown;
@@ -388,7 +421,10 @@ namespace GsPlugin.Tests {
                 if (call.MethodName == nameof(IDialogsFactory.CreateWindow)) {
                     Options = (WindowCreationOptions)call.InArgs[0];
                     var window = new Window { ShowActivated = false, ShowInTaskbar = false };
-                    window.Loaded += (sender, args) => _onShown(window);
+                    window.ContentRendered += (sender, args) => {
+                        try { _onShown(window); }
+                        finally { window.Close(); }
+                    };
                     result = window;
                 }
                 return new ReturnMessage(result, null, 0, call.LogicalCallContext, call);

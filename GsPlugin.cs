@@ -315,7 +315,10 @@ namespace GsPlugin {
                 // other extensions' startup handlers may wait for the answer.
                 _ = Application.Current.Dispatcher.InvokeAsync(
                     () => GsTelemetryQuestion.Ask(
-                        () => GsTelemetryQuestion.ShowWindow(PlayniteApi.Dialogs, _settings.OfferedTelemetry),
+                        () => GsTelemetryQuestion.ShowWindow(
+                            PlayniteApi.Dialogs,
+                            _settings.OfferedTelemetry,
+                            PlayniteApi.ApplicationInfo.Mode == ApplicationMode.Fullscreen),
                         () => _disposed || _settings.IsEditing,
                         _settings.SaveTelemetryChoice,
                         isFirstRun),
@@ -445,6 +448,12 @@ namespace GsPlugin {
 
                 base.OnApplicationStarted(args);
             }
+        }
+
+        /// <summary>Called for each controller button in Fullscreen mode.</summary>
+        public override void OnControllerButtonStateChanged(OnControllerButtonStateChangedArgs args) {
+            GsTelemetryQuestion.OnControllerButton(
+                args.Button, args.State, PlayniteApi.ApplicationSettings.Fullscreen.SwapConfirmCancelButtons);
         }
 
         /// <summary>

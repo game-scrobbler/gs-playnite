@@ -1,6 +1,8 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using GsPlugin.Infrastructure;
 using GsPlugin.Services;
 
@@ -19,8 +21,20 @@ namespace GsPlugin.View {
         /// <summary>What the user allowed. Nothing until Save is pressed.</summary>
         internal GsTelemetryAnswer Answer { get; private set; }
 
-        internal GsTelemetryQuestionView(GsTelemetryAnswer offered) {
+        /// <param name="offered">The choices to show.</param>
+        /// <param name="isFullscreen">Fullscreen windows have no title bar to name the plugin.</param>
+        internal GsTelemetryQuestionView(GsTelemetryAnswer offered, bool isFullscreen = false) {
             var panel = new StackPanel { Margin = new Thickness(20) };
+
+            if (isFullscreen) {
+                var name = new TextBlock {
+                    Text = GsTelemetryQuestion.WindowTitle,
+                    FontSize = 24,
+                    Margin = new Thickness(0, 0, 0, 16)
+                };
+                name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+                panel.Children.Add(name);
+            }
 
             var question = new TextBlock {
                 Text = GsLocalization.Get("LOCGsPluginTelemetryQuestion",
@@ -53,6 +67,34 @@ namespace GsPlugin.View {
             };
             panel.Children.Add(SaveButton);
             Content = panel;
+
+            // A controller and the arrow keys can only move from an element that has the focus.
+            Loaded += (sender, args) => (_errorReports ?? _usageData)?.Focus();
+
+            // A checkbox reacts to Space only, but in Fullscreen mode Enter confirms everywhere.
+            KeyDown += (sender, args) => {
+                if (args.Key == Key.Enter && args.OriginalSource is CheckBox) {
+                    Confirm(args.OriginalSource);
+                    args.Handled = true;
+                }
+            };
+        }
+
+        /// <summary>Ticks the focused checkbox or presses Save, for a controller's confirm button.</summary>
+        internal void ConfirmFocused() {
+            var window = Window.GetWindow(this);
+            if (window != null) {
+                Confirm(FocusManager.GetFocusedElement(window));
+            }
+        }
+
+        private void Confirm(object element) {
+            if (element is CheckBox box) {
+                box.IsChecked = box.IsChecked != true;
+            }
+            else if (element == SaveButton) {
+                SaveButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            }
         }
 
         internal Button SaveButton { get; }
