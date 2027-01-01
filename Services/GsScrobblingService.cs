@@ -1210,6 +1210,7 @@ namespace GsPlugin.Services {
                 game_id = g.LibraryGameId,
                 plugin_id = g.LibraryId,
                 source_name = ResolveSourceName(g),
+                origin_tool = "playnite",
                 achievements = achievements
             };
 
