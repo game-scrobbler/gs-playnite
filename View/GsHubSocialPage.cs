@@ -354,13 +354,13 @@ namespace GsPlugin.View {
             var list = saved.Items("shortlists").FirstOrDefault(s => s.Str("id") is { } id && id == query.Get("shortlist"));
             var kept = list.Items("gameIds").Select(g => g.ToString()).ToHashSet();
             var plan = await GetAsync(hub, Url("hub/social/coop", ("friends", string.Join(",", party))), ct);
-            var games = plan.Items("games")
-                .Where(g => kept.Count == 0 || kept.Contains(g.Str("gameId") ?? string.Empty))
+            var offered = plan.Items("games")
                 .Where(g => Passes(g.At("onlineCoop"), mode) && Passes(g.At("fitsParty"), size) && (owned.Length == 0 || g.Flag("sharedSteamOwnership")))
                 .ToList();
-            var ids = games.Select(g => (long)(g.Num("gameId") ?? 0)).Where(id => id > 0).Take(MaxShortlistGames).ToList();
+            var games = offered.Where(g => kept.Count == 0 || kept.Contains(g.Str("gameId") ?? string.Empty)).ToList();
+            var choices = offered.Where(g => g.Num("gameId") > 0).ToList();
             content.Blocks.Add(new HubButtons(GsHubShell.Actions(
-                ids.Count == 0 ? null : SaveShortlist(query, party, ids, string.Join(", ", party.Select(names.GetValueOrDefault))),
+                choices.Count == 0 ? null : SaveShortlist(query, party, choices, games, string.Join(", ", party.Select(names.GetValueOrDefault))),
                 new HubAction(Loc.hub_coop_clear(), _ => {
                     query.Set("shortlist", string.Empty);
                     query.Set("party", string.Empty);
@@ -368,29 +368,66 @@ namespace GsPlugin.View {
                 }))));
             content.Blocks.Add(new HubRows(list.Str("name") ?? Loc.hub_coop_games(HubFormat.Number(plan.Num("partySize"))), games.Take(MaxShortlistGames).Select(g => new HubRow(
                 g.Str("title") ?? string.Empty,
-                Join(
-                    g.At("onlineCoop").ValueKind switch {
-                        JsonValueKind.True => Loc.hub_coop_online(),
-                        JsonValueKind.False => Loc.hub_coop_offline(),
-                        _ => Loc.hub_coop_unknown()
-                    },
-                    g.Num("maxPlayers") is { } players ? Loc.hub_coop_players(HubFormat.Number(players)) : null,
-                    g.Flag("sharedSteamOwnership") ? Loc.hub_coop_everyone_steam() : null),
+                CoopFacts(g),
                 g.Flag("fitsParty") ? Loc.hub_coop_fits() : null,
                 Actions: GsHubShell.Actions(QueueGame(hub, g.Str("gameId"), g.Str("title"), g.Str("slug"))),
                 Open: OpenGame(query, g.Str("gameId"), g.Str("title")),
                 IsGame: true)).ToList(), Loc.hub_coop_none()));
         }
 
-        private static HubAction SaveShortlist(HubQuery query, List<string> party, List<long> games, string suggestion) => Go(query, Loc.hub_coop_save(), Loc.hub_coop_save(), (hub, form, _) => {
+        private static string CoopFacts(JsonElement game) => Join(
+            game.At("onlineCoop").ValueKind switch {
+                JsonValueKind.True => Loc.hub_coop_online(),
+                JsonValueKind.False => Loc.hub_coop_offline(),
+                _ => Loc.hub_coop_unknown()
+            },
+            game.Num("maxPlayers") is { } players ? Loc.hub_coop_players(HubFormat.Number(players)) : null,
+            game.Flag("sharedSteamOwnership") ? Loc.hub_coop_everyone_steam() : null);
+
+        /// <summary>The user selects which games to keep. It starts with the ones that were on screen.</summary>
+        private static HubAction SaveShortlist(HubQuery query, List<string> party, IReadOnlyList<JsonElement> games, IEnumerable<JsonElement> shown, string suggestion) {
+            // Not part of the page, because searching and turning pages load it again.
+            var picked = shown.Where(g => g.Num("gameId") > 0).Select(g => g.Str("gameId")!).Take(MaxShortlistGames).ToHashSet();
             var name = new HubField(Loc.hub_sort_name(), suggestion.Length > 80 ? suggestion[..80] : suggestion) { MaxLength = 80 };
-            return Task.FromResult(new HubContent {
-                Blocks = {
-                    new HubText(null, Loc.hub_coop_save_hint(HubFormat.Number(games.Count))),
+            return Go(query, Loc.hub_coop_save(), Loc.hub_coop_save(), (hub, form, _) => {
+                var selection = new HubSelection(picked);
+                var rows = new Dictionary<string, HubRow>();
+
+                void Mark(string id, bool isPicked) {
+                    if (!isPicked) {
+                        picked.Remove(id);
+                    }
+                    else if (picked.Count < MaxShortlistGames) {
+                        picked.Add(id);
+                    }
+
+                    if (rows.TryGetValue(id, out var row)) {
+                        row.IsSelected = picked.Contains(id);
+                    }
+
+                    selection.Update();
+                }
+
+                var content = PageOf(games.Where(g => Matches(g.Str("title"), form)).ToList(), form, out var page);
+                foreach (var game in page) {
+                    var id = game.Str("gameId")!;
+                    var title = game.Str("title") ?? string.Empty;
+                    rows[id] = new HubRow(title, CoopFacts(game), Open: HubAction.OnScreen(title, () => Mark(id, !picked.Contains(id))), IsGame: true) {
+                        Caption = CoopFacts(game),
+                        IsSelected = picked.Contains(id)
+                    };
+                }
+
+                content.Blocks.AddRange([
+                    new HubText(null, Loc.hub_coop_save_hint(Text(MaxShortlistGames))),
                     new HubForm(null, [name], Plan(hub, Loc.hub_save(), ShortlistSection, value => {
                         var lists = List(value, "shortlists");
                         if (name.Text.Trim().Length == 0) {
                             return Loc.hub_error_name();
+                        }
+
+                        if (picked.Count == 0) {
+                            return Loc.hub_select_missing();
                         }
 
                         if (lists.Count >= MaxShortlists) {
@@ -401,13 +438,28 @@ namespace GsPlugin.View {
                             ["id"] = Guid.NewGuid().ToString(),
                             ["name"] = name.Text.Trim(),
                             ["friendIds"] = new JsonArray(party.Select(p => (JsonNode)p).ToArray()),
-                            ["gameIds"] = new JsonArray(games.Select(g => (JsonNode)g).ToArray())
+                            ["gameIds"] = new JsonArray(games.Where(g => picked.Contains(g.Str("gameId")!)).Select(g => (JsonNode)(long)g.Num("gameId")!.Value).ToArray())
                         });
                         return null;
-                    }, then: form.Close))
-                }
-            });
-        });
+                    }, then: form.Close)),
+                    selection,
+                    new HubButtons([
+                        HubAction.OnScreen(Loc.hub_select_all(), () => {
+                            foreach (var id in rows.Keys) {
+                                Mark(id, true);
+                            }
+                        }),
+                        HubAction.OnScreen(Loc.hub_select_none(), () => {
+                            foreach (var id in picked.ToList()) {
+                                Mark(id, false);
+                            }
+                        })
+                    ]),
+                    new HubRows(null, rows.Values.ToList(), Loc.hub_empty(), HubLayout.Covers)
+                ]);
+                return Task.FromResult(content);
+            }, hasSearch: true);
+        }
 
         private static HubRow Shortlist(IGsHubClient hub, HubQuery query, JsonElement list, Dictionary<string, string> names) {
             var id = list.Str("id")!;

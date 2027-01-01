@@ -84,7 +84,7 @@ namespace GsPlugin.View {
             }
             else if (layout == "covers") {
                 content.Blocks.Add(new HubRows(null, days
-                    .SelectMany(d => d.entries.Where(e => e.row.IsGame).Select(e => e.row with { Caption = Join(d.date.ToString("d", CultureInfo.CurrentCulture), e.row.Value) }))
+                    .SelectMany(d => d.entries.Where(e => e.row.IsGame).Select(e => e.row with { Caption = Join(d.date.ToString("d", CultureInfo.CurrentCulture), e.row.Value), Badges = [] }))
                     .ToList(), Loc.hub_empty(), HubLayout.Covers));
             }
             else {
@@ -185,6 +185,13 @@ namespace GsPlugin.View {
                 ? Loc.hub_event_between(HubFormat.Time(events[0].Date("timestamp")), HubFormat.Time(until))
                 : HubFormat.Time(events[0].Date("timestamp"));
             var seconds = sessions.Sum(s => s.Num("metadata.sessionDuration") ?? 0);
+            var matches = sessions.Select(s => (session: s, facts: MatchFacts(MatchOf(s)))).Where(m => m.facts.Count > 0).ToList();
+            var details = sessions.Count == 1
+                ? matches.SelectMany(m => m.facts).ToList()
+                : matches.Select(m => new HubRow(HubFormat.Time(m.session.Date("timestamp")), null, m.session.Num("metadata.sessionDuration") is > 0 and var played ? HubFormat.Duration(played) : null) {
+                    Badges = MatchBadges(MatchOf(m.session)),
+                    Expand = _ => Task.FromResult<IReadOnlyList<HubRow>>(m.facts)
+                }).ToList();
             return (KindHue(kind), new HubRow(
                 title,
                 Join(
@@ -195,7 +202,72 @@ namespace GsPlugin.View {
                     isAdded && kind != AddedEvent ? Loc.hub_event_game_added() : null),
                 seconds > 0 ? HubFormat.Duration(seconds) : kind == AddedEvent ? Loc.hub_event_game_added() : kind == FirstPlayedEvent ? Loc.hub_event_first_played() : null,
                 Open: OpenGame(query, events[0].Str("game.gameId"), title),
-                IsGame: true) { ValueHue = KindHue(kind) });
+                IsGame: true) {
+                ValueHue = KindHue(kind),
+                Badges = sessions.Count == 1 ? MatchBadges(MatchOf(sessions[0])) : [],
+                Expand = details.Count == 0 ? null : _ => Task.FromResult<IReadOnlyList<HubRow>>(details)
+            });
+        }
+
+        /// <summary>What Overwolf recorded about the match in a session. Undefined for most sessions.</summary>
+        private static JsonElement MatchOf(JsonElement session) =>
+            session.Flag("metadata.gepEnriched") ? session.At("metadata.matchData") : default;
+
+        private static bool HasScore(JsonElement match) => (match.Num("kills") ?? match.Num("deaths") ?? match.Num("assists")) != null;
+
+        private static string Outcome(JsonElement match) => match.Str("outcome")?.Trim().ToLowerInvariant() switch {
+            null => string.Empty,
+            "victory" => Loc.hub_match_victory(),
+            "defeat" => Loc.hub_match_defeat(),
+            "draw" => Loc.hub_match_draw(),
+            var other => Loc.Culture.TextInfo.ToTitleCase(other)
+        };
+
+        private static List<HubBadge> MatchBadges(JsonElement match) {
+            var badges = new List<HubBadge>();
+            if (HasScore(match)) {
+                badges.Add(new HubBadge(
+                    null,
+                    $"{HubFormat.Number(match.Num("kills"))} / {HubFormat.Number(match.Num("deaths"))} / {HubFormat.Number(match.Num("assists"))}",
+                    $"{Loc.hub_match_kills()} / {Loc.hub_match_deaths()} / {Loc.hub_match_assists()}"));
+            }
+
+            if (Outcome(match) is { Length: > 0 } outcome) {
+                badges.Add(new HubBadge(null, outcome, outcome));
+            }
+
+            if (match.Str("map") is { Length: > 0 } map) {
+                badges.Add(new HubBadge("\uE707", map, Loc.hub_match_map()));
+            }
+            else if (match.Str("character") is { Length: > 0 } character) {
+                badges.Add(new HubBadge("\uE77B", character, Loc.hub_match_character()));
+            }
+
+            return badges;
+        }
+
+        private static List<HubRow> MatchFacts(JsonElement match) {
+            var kills = match.Num("kills") ?? 0;
+            var deaths = match.Num("deaths") ?? 0;
+            var facts = new List<(string name, string? value)>();
+            if (HasScore(match)) {
+                facts.AddRange([
+                    (Loc.hub_match_kills(), HubFormat.Number(kills)),
+                    (Loc.hub_match_deaths(), HubFormat.Number(deaths)),
+                    (Loc.hub_match_assists(), HubFormat.Number(match.Num("assists"))),
+                    (Loc.hub_match_ratio(), deaths > 0 ? (kills / deaths).ToString("0.00", CultureInfo.CurrentCulture) : kills > 0 ? "\u221E" : "0")
+                ]);
+            }
+
+            facts.AddRange([
+                (Loc.hub_match_outcome(), Outcome(match)),
+                (Loc.hub_match_mode(), Join(match.Str("game_mode"), match.Flag("is_ranked") ? Loc.hub_match_ranked() : null)),
+                (Loc.hub_match_map(), match.Str("map")),
+                (Loc.hub_match_character(), match.Str("character")),
+                (Loc.hub_match_rounds(), match.Num("rounds_played") is > 0 and var rounds ? HubFormat.Number(rounds) : null),
+                (Loc.hub_match_id(), match.Str("match_id"))
+            ]);
+            return facts.Where(f => !string.IsNullOrEmpty(f.value)).Select(f => new HubRow(f.name, null, f.value)).ToList();
         }
 
         private static int KindHue(string type) => type switch {

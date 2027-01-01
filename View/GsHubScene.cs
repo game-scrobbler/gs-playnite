@@ -148,6 +148,9 @@ namespace GsPlugin.View {
             set => _content.Padding = value;
         }
 
+        /// <summary>How round the corners are.</summary>
+        public double Corner { get; init; } = Radius;
+
         /// <summary>Set while the slide's question is asked instead. Gets the option, or -1 to skip.</summary>
         internal Action<int>? OnAnswer { get; set; }
 
@@ -155,12 +158,12 @@ namespace GsPlugin.View {
         internal string? Result { get; set; }
         internal bool IsRight { get; set; }
 
-        private double Available => Math.Min(MaxContentWidth, Math.Max(200, (ActualWidth > 0 ? ActualWidth : AssumedWidth) - Inset.Left - Inset.Right));
+        private double Available => Math.Min(MaxContentWidth, Math.Max(200, (!double.IsNaN(Width) ? Width : ActualWidth > 0 ? ActualWidth : AssumedWidth) - Inset.Left - Inset.Right));
         private bool IsWide => Available >= WideFrom;
 
         protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo) {
             base.OnRenderSizeChanged(sizeInfo);
-            Clip = new RectangleGeometry(new Rect(RenderSize), Radius, Radius);
+            Clip = new RectangleGeometry(new Rect(RenderSize), Corner, Corner);
 
             // Sizes of text and covers follow the width, but not every pixel of a drag needs new ones.
             if (Data != null && Math.Abs(Available - _builtFor) > 40) {
@@ -347,7 +350,7 @@ namespace GsPlugin.View {
             return chips;
         }
 
-        private static ImageBrush CoverBrush(HubRow row) {
+        internal static ImageBrush CoverBrush(HubRow row) {
             var brush = new ImageBrush { Stretch = Stretch.UniformToFill };
 
             // Bound, because covers arrive later. A binding does not keep the element alive.

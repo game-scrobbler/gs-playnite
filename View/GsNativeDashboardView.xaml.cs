@@ -99,7 +99,7 @@ namespace GsPlugin.View {
         /// <summary>Reloads every time the dashboard is shown.</summary>
         public async Task OnActivatedAsync() {
             _statusTimer.Start();
-            await Task.WhenAll(ShowPageAsync(), RefreshPinsAsync(), RefreshStatusAsync());
+            await Task.WhenAll(RefreshAdultImagesAsync(), ShowPageAsync(), RefreshPinsAsync(), RefreshStatusAsync());
             await RecordVisitAsync();
         }
 
@@ -133,6 +133,7 @@ namespace GsPlugin.View {
             }
 
             var load = _load = new CancellationTokenSource();
+            _loadingAdultImageChanges = null;
             var page = Page;
             var query = Query;
             var web = ShowsWeb;
@@ -191,7 +192,11 @@ namespace GsPlugin.View {
             ShowMessage(DataContext == null ? Loc.native_dashboard_loading() : IsGenerating(key) ? Loc.hub_generating() : null);
             string? message = null;
             HubContent? content = null;
+            var adultImageChanges = 0;
             try {
+                await _adultImages;
+                load.Token.ThrowIfCancellationRequested();
+                _loadingAdultImageChanges = adultImageChanges = _adultImageChanges;
                 content = await (query.Load ?? page.Load)(_hub, query, load.Token);
             }
             catch (OperationCanceledException) when (load.IsCancellationRequested) {
@@ -211,10 +216,12 @@ namespace GsPlugin.View {
                 return;
             }
 
+            _loadingAdultImageChanges = null;
             Scroller.Opacity = 1;
 
             // After a failed refresh the previous content stays, below the message.
             if (content != null) {
+                _shownAdultImageChanges = adultImageChanges;
                 content.WithoutLinks();
                 StopImages();
                 _shownContent = new CancellationTokenSource();
@@ -253,7 +260,7 @@ namespace GsPlugin.View {
         }
 
         /// <summary>By Playnite ID once the server's answer is there, and by title until then.</summary>
-        private string? FindCover(HubRow row) => row.IsGame && row.Game.Length > 0
+        private string? FindCover(HubRow row) => row.IsGame && !row.IsForOthers && row.Game.Length > 0
             ? _findCover?.Invoke(row.Game, row.LocalGameId is { } id ? _localGames?.IdsOf(id) : null)
             : null;
 
@@ -509,6 +516,15 @@ namespace GsPlugin.View {
             }
 
             if (load != _load) {
+                return;
+            }
+
+            if (error == null && action.Tab is { } tab) {
+                if (_queries.TryGetValue(tab.PageId, out var root)) {
+                    root.CloseDetails();
+                }
+
+                OpenTab(tab.PageId, tab.Prepare);
                 return;
             }
 

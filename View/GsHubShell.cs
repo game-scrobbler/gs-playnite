@@ -7,6 +7,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media.Imaging;
 using GsPlugin.Api;
 using GsPlugin.Infrastructure;
 using GsPlugin.Models;
@@ -22,6 +23,14 @@ namespace GsPlugin.View {
 
         // Replaced in tests, which have no desktop.
         internal static Action<string> SetClipboard = Clipboard.SetText;
+        internal static Action<BitmapSource, byte[]> SetClipboardImage = (picture, file) => {
+            var data = new DataObject();
+            data.SetImage(picture);
+
+            // The programs that know this format keep the exact colors.
+            data.SetData("PNG", new MemoryStream(file), false);
+            Clipboard.SetDataObject(data, true);
+        };
         internal static Action<string> OpenUrl = url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
         internal static Func<string, string?> AskSavePath = name => {
             var dialog = new SaveFileDialog { FileName = name, Filter = $"*{Path.GetExtension(name)}|*{Path.GetExtension(name)}" };
@@ -29,6 +38,11 @@ namespace GsPlugin.View {
         };
         internal static Func<string?> AskOpenPath = () => {
             var dialog = new OpenFileDialog { Filter = "*.csv;*.json;*.txt|*.csv;*.json;*.txt|*.*|*.*" };
+            return dialog.ShowDialog() == true ? dialog.FileName : null;
+        };
+
+        internal static Func<string?> AskChatFile = () => {
+            var dialog = new OpenFileDialog { Filter = "*.csv;*.json|*.csv;*.json" };
             return dialog.ShowDialog() == true ? dialog.FileName : null;
         };
 
@@ -59,10 +73,12 @@ namespace GsPlugin.View {
 
         /// <summary>
         /// The address in the form to open, when it is an https page of the website or of one of its
-        /// subdomains. Null for everything else, for example a host that only ends in the same letters.
+        /// subdomains, or a path on the website. Null for everything else, for example a host that
+        /// only ends in the same letters.
         /// </summary>
-        internal static string? OwnPage(string? url) =>
-            Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        internal static string? OwnPage(string? url) {
+            var address = url is ['/', not ('/' or '\\'), ..] ? Site + url : url;
+            return Uri.TryCreate(address, UriKind.Absolute, out var uri)
                 && uri.Scheme == Uri.UriSchemeHttps
                 && uri.IsDefaultPort
                 && uri.UserInfo.Length == 0
@@ -70,6 +86,7 @@ namespace GsPlugin.View {
                     || uri.IdnHost.EndsWith("." + SiteHost, StringComparison.OrdinalIgnoreCase))
                 ? uri.AbsoluteUri
                 : null;
+        }
 
         /// <summary>Opens the page where the user signs in and links this PC. The dashboard reloads when that is done.</summary>
         public static HubAction Link() =>
@@ -86,17 +103,43 @@ namespace GsPlugin.View {
             Save(label, ct => hub.DownloadAsync(url(), ct), fileName);
 
         /// <summary>For an image that is already on screen.</summary>
-        public static HubAction SaveBytes(string label, Func<byte[]> read, string fileName) =>
-            Save(label, _ => Task.FromResult<byte[]?>(read()), fileName);
+        public static HubAction SaveImage(string label, Func<CancellationToken, Task<BitmapSource>> draw, string fileName) =>
+            Save(label, ct => HubImage.ReadAsync(draw, ct), fileName, Loc.hub_error_image());
 
-        private static HubAction Save(string label, Func<CancellationToken, Task<byte[]?>> read, string fileName) =>
+        /// <param name="failed">What to say when there is no image.</param>
+        public static HubAction CopyImage(Func<CancellationToken, Task<byte[]?>> read, string failed) =>
+            new(Loc.hub_copy_image(), async ct => {
+                if (await read(ct) is not { } file) {
+                    return failed;
+                }
+
+                BitmapSource picture;
+                try {
+                    picture = await Task.Run(() => HubImage.Decode(file), ct);
+                }
+                catch (Exception ex) when (HubImage.IsFailure(ex)) {
+                    GsLogger.Warn($"Could not read a dashboard image: {ex.Message}");
+                    return failed;
+                }
+
+                try {
+                    SetClipboardImage(picture, file);
+                    return null;
+                }
+                catch (Exception ex) when (HubImage.IsFailure(ex)) {
+                    GsLogger.Warn($"Could not copy an image: {ex.Message}");
+                    return Loc.hub_error_copy();
+                }
+            }, Done: Loc.hub_copied());
+
+        private static HubAction Save(string label, Func<CancellationToken, Task<byte[]?>> read, string fileName, string? failed = null) =>
             new(label, async ct => {
                 if (AskSavePath(fileName) is not { } path) {
                     return Loc.hub_nothing_saved();
                 }
 
                 if (await read(ct) is not { } bytes) {
-                    return Loc.hub_error_download();
+                    return failed ?? Loc.hub_error_download();
                 }
 
                 try {

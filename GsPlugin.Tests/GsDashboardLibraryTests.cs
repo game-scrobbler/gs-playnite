@@ -1,10 +1,13 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
+using GsPlugin.Infrastructure;
+using GsPlugin.Models;
 using GsPlugin.View;
 using Playnite;
 using Xunit;
@@ -35,6 +38,94 @@ namespace GsPlugin.Tests {
             Assert.Contains("genre=RPG&maxHours=20&inactiveDays=30&streamingService=geforce_now&streamingCountry=US", hub.Requests.Last(r => r.request.StartsWith("GET library?", StringComparison.Ordinal)).request);
             await (await FollowAsync(hub, query, content, LocId.hub_filters_active)).Blocks.OfType<HubButtons>().Single().Actions[0].Run(CancellationToken.None);
             Assert.Empty(query.Get("genre"));
+        }
+
+        [Theory]
+        [InlineData("merged", false, false, new[] { "9000" })]
+        [InlineData("separate", false, true, new[] { "3600", "5400" })]
+        [InlineData("direct-only", false, true, new[] { "9000" })]
+        [InlineData("merged", true, false, new[] { "3600", "3600", "1800" })]
+        [InlineData("direct-only", true, true, new[] { "3600", "1800" })]
+        public async Task StoreDisplay_SplitsAGameLikeTheWebsite(string display, bool perStore, bool asksForCopies, string[] seconds) {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers["library"] = """
+                {"games":[{"gameId":8,"title":"Hades","totalPlaytime":9000,"platformOwnership":[
+                  {"source":"steam","subSource":null,"platformPlaytime":3600,"platformLastPlayed":"2026-03-01T00:00:00Z"},
+                  {"source":"playnite","subSource":"steam","platformPlaytime":3600,"platformLastPlayed":"2026-03-02T00:00:00Z"},
+                  {"source":"playnite","subSource":"gog","platformPlaytime":1800,"platformLastPlayed":null}]}],
+                 "pagination":{"total":1}}
+                """;
+            var query = new HubQuery();
+            try {
+                // The table sorts by the figures, so it has them as they are.
+                query.Set("layout", "table");
+                if (display != "merged") {
+                    var modes = await FollowAsync(hub, query, await LoadAsync(hub, "library", query), LocId.hub_stores);
+                    var name = display == "separate" ? LocId.hub_stores_separate : LocId.hub_stores_direct;
+                    Assert.Null(await ActionOf(Rows(modes).Single(r => r.Title == name), LocId.hub_rate_choose).Run(CancellationToken.None));
+                    query.Current.Close();
+                }
+
+                if (perStore) {
+                    var modes = await FollowAsync(hub, query, await LoadAsync(hub, "library", query), LocId.hub_stores);
+                    Assert.Null(await ActionOf(Rows(modes).Single(r => r.Title == LocId.hub_stores_each), LocId.hub_turn_on).Run(CancellationToken.None));
+                    query.Current.Close();
+                }
+
+                var lines = (await LoadAsync(hub, "library", query)).Blocks.OfType<HubTable>().Single().Lines;
+                Assert.Equal(seconds, lines.Select(l => l.Cells[^1].Order?.ToString(CultureInfo.InvariantCulture)));
+                Assert.Equal(asksForCopies, hub.Requests.Last(r => r.request.StartsWith("GET library?", StringComparison.Ordinal)).request.Contains("platformMergeMode=separate"));
+
+                // Changes are for the game, so it can be selected only once.
+                query.Pick("select", "1");
+                Assert.Single(Rows(await LoadAsync(hub, "library", query)));
+            }
+            finally {
+                GsDataManager.MutateAndSave(d => {
+                    d.LibraryStoreDisplay = null;
+                    d.LibraryCardPerStore = false;
+                });
+            }
+        }
+
+        [Fact]
+        public async Task Timeline_ShowsMatches_OnlyForSessionsThatHaveOne() {
+            var hub = Hub();
+            Assert.All(Rows(await LoadAsync(hub, "timeline")), r => Assert.False(r.CanExpand || r.Badges.Count > 0));
+
+            const string Won = """{"type":"session","timestamp":"2026-03-20T12:10:00Z","platform":"overwolf","game":{"title":"Arena","gameId":"9"},"metadata":{"sessionDuration":1800,"gepEnriched":true,"matchData":{"kills":7,"deaths":2,"map":"Harbor","outcome":"Victory","is_ranked":true}}}""";
+            const string Lost = """{"type":"session","timestamp":"2026-03-20T12:05:00Z","platform":"overwolf","game":{"title":"Arena","gameId":"9"},"metadata":{"gepEnriched":true,"matchData":{"kills":3,"deaths":0,"outcome":"surrender","rounds_played":null}}}""";
+            hub.Answers["hub/timeline"] = $$$"""{"events":[{{{Won}}}],"pagination":{"total":1}}""";
+            var one = Assert.Single(Rows(await LoadAsync(hub, "timeline")));
+            Assert.Equal(["7 / 2 / 0", LocId.hub_match_victory, "Harbor"], one.Badges.Select(b => b.Text));
+            var facts = (await one.Expand!(CancellationToken.None)).ToDictionary(r => r.Title, r => r.Value);
+            Assert.Equal(3.5.ToString("0.00", CultureInfo.CurrentCulture), facts[LocId.hub_match_ratio]);
+            Assert.Equal(LocId.hub_match_ranked, facts[LocId.hub_match_mode]);
+            Assert.DoesNotContain(LocId.hub_match_rounds, facts.Keys);
+
+            hub.Answers["hub/timeline"] = $$$"""{"events":[{{{Won}}},{{{Lost}}}],"pagination":{"total":2}}""";
+            var both = Assert.Single(Rows(await LoadAsync(hub, "timeline")));
+            Assert.Empty(both.Badges);
+            var matches = await both.Expand!(CancellationToken.None);
+            Assert.Equal(["7 / 2 / 0", "3 / 0 / 0"], matches.Select(m => m.Badges[0].Text));
+            Assert.Equal("Surrender", matches[1].Badges[1].Text);
+            Assert.Null(matches[1].Value);
+        }
+
+        [Theory]
+        [InlineData(0, 0, false)]
+        [InlineData(20, 0, false)]
+        [InlineData(20, 9, true)]
+        public async Task Stats_ShowMatchCoverage_OnlyWithMatches(int sessions, int matches, bool isShown) {
+            var hub = Hub();
+            hub.Answers["hub/stats"] = $$$"""{"summary":{"totalGames":1,"gepTotalSessions":{{{sessions}}},"gepEnrichedSessions":{{{matches}}}},"detectionSources":{"steam":2,"gog":5}}""";
+            var tiles = (await LoadAsync(hub, "stats")).Blocks.OfType<HubTiles>().SingleOrDefault(t => t.Title == LocId.hub_stats_matches);
+            Assert.Equal(isShown, tiles != null);
+            if (tiles != null) {
+                Assert.Equal(HubFormat.Percent(45), tiles.Tiles[0].Value);
+                Assert.Equal(["GOG", "Steam"], tiles.Tiles.Skip(1).Select(t => t.Label));
+            }
         }
 
         [Fact]

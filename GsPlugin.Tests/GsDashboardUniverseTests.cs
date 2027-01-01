@@ -1,10 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using GsPlugin.Api;
+using GsPlugin.Infrastructure;
 using GsPlugin.View;
 using Playnite;
 using Xunit;
@@ -230,6 +236,344 @@ namespace GsPlugin.Tests {
 
             view.MorePromptsButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.Equal(count, view.ChatPrompts.Items.Count);
+        });
+
+        private const string PreviewPath = "hub/lists/integrations/import/preview";
+
+        private static string LastQuestion(FakeHub hub) => hub.Requests.Last(r => r.request == "STREAM hub/ai-chat/stream").body;
+
+        private static async Task<GsNativeDashboardView> OpenChatAsync(FakeHub hub) {
+            var view = NativeView(hub);
+            view.Navigate("chat");
+            await DrainAsync();
+            return view;
+        }
+
+        private static async Task WithFileAsync(string extension, string content, Func<string, Task> body) {
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + extension);
+            System.IO.File.WriteAllText(path, content);
+            try {
+                await body(path);
+            }
+            finally {
+                System.IO.File.Delete(path);
+            }
+        }
+
+        [Theory]
+        [InlineData("\uFEFFBackloggery,Library\r\n1,2", "backloggery")]
+        [InlineData(" [{\"name\":\"Hades\"}]", "grouvee")]
+        [InlineData("id,name,shelves\n1,Hades,x", "grouvee")]
+        [InlineData("Game name,IGDB ID,Status", "infinite_backlog")]
+        [InlineData("title\nIGDB ID and game name", "generic")]
+        public void ChatFile_KnowsWhereAListIsFrom(string content, string format) => Assert.Equal(format, GsHubPages.GuessFormat(content));
+
+        [Fact]
+        public void ChatFile_StaysUntilAQuestionWithItIsAnswered() => RunOnSta(() => WithFileAsync(".csv", "title\nHades", async path => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var id = new string('a', 64);
+            hub.Answers[PreviewPath] = $$$"""{"data":{"previewId":"{{{id}}}","lists":[{"key":"k","name":"Mine","matched":1,"unmapped":2,"ambiguous":1,"invalid":0}]}}""";
+            var view = await OpenChatAsync(hub);
+            await view.AttachChatFileAsync(path);
+            Assert.Equal("""{"provider":"file","format":"generic","content":"title\nHades"}""", hub.Requests.Last(r => r.request == $"POST {PreviewPath}").body);
+            Assert.StartsWith($"Mine: {LocId.hub_chat_file_ready_one}", view.ChatFileStatus.Text);
+
+            // A suggested question has nothing to do with the file.
+            hub.Events.Add("""{"type":"token","token":"Done"}""");
+            await view.SendChatAsync("Suggested");
+            Assert.DoesNotContain("attachedFile", LastQuestion(hub));
+            Assert.Equal(Visibility.Visible, view.ChatFileCard.Visibility);
+
+            hub.StreamFailure = HttpStatusCode.InternalServerError;
+            await view.SendChatAsync();
+            Assert.Equal(LocId.hub_chat_failed, view.MessageText.Text);
+            Assert.Equal(Visibility.Visible, view.ChatFileCard.Visibility);
+
+            // Another import replaces the preview of the file, so it is read again.
+            var answer = hub.Answers[PreviewPath];
+            hub.Answers[PreviewPath] = """{"previewId":"other"}""";
+            view.Query.Open("Import", async (client, _, ct) => {
+                await client.SendAsync(HttpMethod.Post, PreviewPath, new { }, ct);
+                return new HubContent();
+            });
+            await view.ShowPageAsync();
+            view.Query.Close();
+            await view.ShowPageAsync();
+            hub.Answers[PreviewPath] = answer;
+            hub.StreamFailure = null;
+            await view.SendChatAsync();
+            var sent = JsonDocument.Parse(LastQuestion(hub)).RootElement;
+            Assert.Equal(id, sent.GetProperty("attachedFile").GetString());
+            Assert.Equal($"{LocId.hub_chat_file_import}\n\n[{LocId.hub_chat_file_attached}]", sent.GetProperty("message").GetString());
+            Assert.Equal(LocId.hub_chat_file_import, view.ChatList.Items.Cast<GsNativeDashboardView.ChatMessage>().Last(m => m.IsUser).Question);
+            Assert.Equal(Visibility.Collapsed, view.ChatFileCard.Visibility);
+            Assert.Equal(3, hub.Requests.Count(r => r.request == $"POST {PreviewPath}"));
+        }));
+
+        [Theory]
+        [InlineData(".txt", "title", null, LocId.hub_chat_file_failed)]
+        [InlineData(".csv", "", null, LocId.hub_chat_file_failed)]
+        [InlineData(".csv", "title", null, LocId.hub_error_not_available)]
+        [InlineData(".csv", "title", """{"previewId":"a","lists":[{"matched":0,"unmapped":1}]}""", LocId.hub_chat_file_empty)]
+        public void ChatFile_SaysWhyItIsRefused(string extension, string content, string? preview, string reason) => RunOnSta(() => WithFileAsync(extension, content, async path => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            if (preview != null) {
+                hub.Answers[PreviewPath] = preview;
+            }
+
+            var view = await OpenChatAsync(hub);
+            await view.AttachChatFileAsync(path);
+            Assert.Equal(reason, view.ChatFileStatus.Text);
+
+            view.ChatBox.Text = "What now?";
+            await view.SendChatAsync();
+            Assert.DoesNotContain("attachedFile", LastQuestion(hub));
+        }));
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ChatFile_ThatIsReadAgain_KeepsItsQuestionAndConversation(bool startsNewChat) => RunOnSta(() => WithFileAsync(".csv", "title", async path => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Events.Add("""{"type":"token","token":"Done"}""");
+            var id = new string('a', 64);
+            Task<HubResponse> Preview() => Answer(200, $$$"""{"previewId":"{{{id}}}","lists":[{"matched":1}]}""");
+            hub.Override = p => p == PreviewPath ? Preview() : null;
+            var view = await OpenChatAsync(hub);
+            var maxAge = HubChatFile.MaxAge;
+            try {
+                HubChatFile.MaxAge = TimeSpan.FromMinutes(-1);
+                await view.AttachChatFileAsync(path);
+                var preview = new TaskCompletionSource<HubResponse>();
+                hub.Override = p => p == PreviewPath ? preview.Task : null;
+                view.ChatBox.Text = "What now?";
+                var sending = view.SendChatAsync();
+                HubChatFile.MaxAge = maxAge;
+                if (startsNewChat) {
+                    Click(view.NewChatButton);
+                }
+                else {
+                    view.ChatBox.Text = "A draft";
+                }
+
+                preview.SetResult(await Preview());
+                await sending;
+                await DrainAsync();
+                Assert.Equal(startsNewChat ? "What now?" : "A draft", view.ChatBox.Text);
+                if (startsNewChat) {
+                    Assert.DoesNotContain(hub.Requests, r => r.request.StartsWith("STREAM", StringComparison.Ordinal));
+                }
+                else {
+                    var sent = JsonDocument.Parse(LastQuestion(hub)).RootElement;
+                    Assert.StartsWith("What now?", sent.GetProperty("message").GetString());
+                    Assert.Equal(id, sent.GetProperty("attachedFile").GetString());
+                }
+            }
+            finally {
+                HubChatFile.MaxAge = maxAge;
+            }
+        }));
+
+        [Fact]
+        public void ChatFile_ThatWasRemovedWhileItWasRead_StaysAway() => RunOnSta(() => WithFileAsync(".csv", "title", async path => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var preview = new TaskCompletionSource<HubResponse>();
+            hub.Override = p => p == PreviewPath ? preview.Task : null;
+            var view = await OpenChatAsync(hub);
+            var reading = view.AttachChatFileAsync(path);
+
+            // The question waits for its file.
+            view.ChatBox.Text = "What now?";
+            await view.SendChatAsync();
+            Assert.Empty(view.ChatList.Items);
+
+            Click(view.ChatFileRemove);
+            preview.SetResult(await Answer(200, """{"previewId":"a","lists":[{"matched":1}]}"""));
+            await reading;
+            Assert.Equal(Visibility.Collapsed, view.ChatFileCard.Visibility);
+        }));
+
+        [Fact]
+        public void AGroup_CanBeAskedAbout() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var view = NativeView(hub);
+            view.Navigate("universe");
+            view.Query.Set("source", "steam");
+            await view.ShowPageAsync();
+            var group = Assert.IsType<HubContent>(view.DataContext).Blocks.OfType<HubUniverse>().Single().Groups.Single(g => g.Name == "Indie");
+            await view.RunActionAsync(group.Actions.Single(a => a.Label == LocId.hub_scope_ask));
+            await DrainAsync();
+            Assert.Equal("chat", view.Page.Id);
+            Assert.Equal(("Indie", Visibility.Visible, Visibility.Collapsed), (view.ChatScopeTitle.Text, view.ChatScopeCard.Visibility, view.ChatScope.Visibility));
+            Assert.DoesNotContain(hub.Requests, r => r.request.StartsWith("STREAM"));
+
+            Click(view.ChatScopePrompt);
+            Assert.Equal(LocId.hub_scope_prompt, view.ChatBox.Text);
+            await view.SendChatAsync();
+            Assert.Contains("\"scope\":{\"gameIds\":[8,7],\"source\":\"steam\"}", LastQuestion(hub));
+
+            Click(view.ChatScopeClear);
+            await view.SendChatAsync("And now?");
+            Assert.DoesNotContain("scope", LastQuestion(hub));
+            Assert.Equal(Visibility.Visible, view.ChatScope.Visibility);
+        });
+
+        [Fact]
+        public void AGroup_ShowsItsUnplayedGamesInTheLibrary() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var view = NativeView(hub);
+            view.Navigate("library");
+            view.Query.Set("genre", "Puzzle");
+            view.Navigate("universe");
+            await DrainAsync();
+            var group = Assert.IsType<HubContent>(view.DataContext).Blocks.OfType<HubUniverse>().Single().Groups.Single(g => g.Name == "Indie");
+            await view.RunActionAsync(group.Actions.Single(a => a.Label == LocId.hub_scope_unplayed));
+            await DrainAsync();
+            Assert.Equal("library", view.Page.Id);
+            var request = hub.Requests.Last(r => r.request.StartsWith("GET library?")).request;
+            Assert.Contains("filter=unplayed", request);
+            Assert.Contains("gameIds=8%2C7", request);
+            Assert.DoesNotContain("genre=", request);
+        });
+
+        [Fact]
+        public async Task AGroup_IsSavedAsOneList_AlsoAfterAFailure() {
+            var hub = Hub();
+            var query = new HubQuery();
+            var group = (await LoadAsync(hub, "universe", query)).Blocks.OfType<HubUniverse>().Single().Groups.Single(g => g.Name == "Indie");
+            await group.Actions.Single(a => a.Label == LocId.hub_scope_save).Run(CancellationToken.None);
+            var fails = true;
+            hub.Override = path => path switch {
+                "hub/lists" => Answer(200, """{"lists":[],"list":{"slug":"indie"}}"""),
+                "hub/lists/indie/items" => fails ? Answer(500, "{}") : Answer(200, "{}"),
+                _ => null
+            };
+            var form = (await query.Current.Load!(hub, query.Current, CancellationToken.None)).Blocks.OfType<HubForm>().Single();
+            Assert.Equal(LocId.hub_scope_save_retry, await form.Submit.Run(CancellationToken.None));
+            fails = false;
+            Assert.Null(await form.Submit.Run(CancellationToken.None));
+
+            Assert.Contains("\"name\":\"Indie\"", Assert.Single(hub.Requests, r => r.request == "POST hub/lists").body);
+            Assert.Equal("""{"gameIds":[8,7]}""", hub.Requests[^1].body);
+            Assert.False(query.Current.IsDetail);
+            Assert.Equal("Indie", query.TakeNext()?.Label);
+        }
+
+        [Fact]
+        public async Task AListWhoseGamesWereNotSaved_TakesTheNameOfTheNextTry() {
+            var hub = Hub();
+            var query = new HubQuery();
+            var group = (await LoadAsync(hub, "universe", query)).Blocks.OfType<HubUniverse>().Single().Groups.Single(g => g.Name == "Indie");
+            await group.Actions.Single(a => a.Label == LocId.hub_scope_save).Run(CancellationToken.None);
+            var fails = true;
+            hub.Override = path => path switch {
+                "hub/lists" => Answer(200, """{"lists":[],"list":{"slug":"indie"}}"""),
+                "hub/lists/indie" => Answer(200, "{}"),
+                "hub/lists/indie/items" => Answer(fails ? 500 : 200, "{}"),
+                _ => null
+            };
+            var form = (await query.Current.Load!(hub, query.Current, CancellationToken.None)).Blocks.OfType<HubForm>().Single();
+            Assert.NotNull(await form.Submit.Run(CancellationToken.None));
+            form.Fields[1].Text = "Small games";
+            fails = false;
+            Assert.Null(await form.Submit.Run(CancellationToken.None));
+
+            Assert.Single(hub.Requests, r => r.request == "POST hub/lists");
+            Assert.Equal("{\"name\":\"Small games\"}", Assert.Single(hub.Requests, r => r.request == "PATCH hub/lists/indie").body);
+            Assert.Equal("Small games", query.TakeNext()?.Label);
+        }
+
+        [Fact]
+        public void AFailedQuestion_GoesBackInTheBox_UnlessItIsInUse() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            var view = await OpenChatAsync(hub);
+            hub.StreamFailure = HttpStatusCode.InternalServerError;
+            view.ChatBox.Text = "What now?";
+            await view.SendChatAsync();
+            Assert.Equal("What now?", view.ChatBox.Text);
+
+            view.ChatBox.Text = "A draft";
+            await view.SendChatAsync("Suggested");
+            Assert.Equal("A draft", view.ChatBox.Text);
+
+            // The terms come first, and then the question they held up.
+            hub.StreamFailure = HttpStatusCode.Forbidden;
+            await view.SendChatAsync("Suggested");
+            Assert.Equal("A draft", view.ChatBox.Text);
+            hub.StreamFailure = null;
+            await view.RunActionAsync(Assert.IsType<HubContent>(view.DataContext).Blocks.OfType<HubButtons>().Single().Actions[0]);
+            await DrainAsync();
+            Assert.Contains("Suggested", LastQuestion(hub));
+            Assert.Equal("A draft", view.ChatBox.Text);
+        });
+
+        [Theory]
+        [InlineData("Import it\n\n[File attached]", "Import it")]
+        [InlineData("Import it\n\n[Fichier joint]", "Import it")]
+        [InlineData("Compare [these]", "Compare [these]")]
+        [InlineData("Compare these:\n\n[Hades, Portal]", "Compare these:\n\n[Hades, Portal]")]
+        [InlineData("One\n\n[two]\nthree]", "One\n\n[two]\nthree]")]
+        public void AReusedQuestion_LeavesOutTheFileNote(string message, string question) => Assert.Equal(question, GsHubPages.WithoutFileNote(message));
+
+        [Fact]
+        public void AReusedQuestion_LeavesOutTheFileNote_OfEveryLanguage() {
+            foreach (var file in System.IO.Directory.GetFiles(System.IO.Path.Combine(AppContext.BaseDirectory, "Localization"), "*.ftl")) {
+                using var language = PlayniteLanguage.Use(System.IO.Path.GetFileNameWithoutExtension(file));
+                Assert.Equal("Import it", GsHubPages.WithoutFileNote($"Import it\n\n[{Loc.hub_chat_file_attached()}]"));
+            }
+        }
+
+        [Fact]
+        public async Task ATooLargeGroup_HasNoActions() {
+            var hub = Hub();
+            var nodes = Enumerable.Range(1, 201).Select(i => $$"""{"id":"game_{{i}}","type":"game","label":"Game {{i}}","genre":"RPG","timePlayed":0}""");
+            hub.Answers["hub/graph"] = $$$"""{"graphData":{"nodes":[{{{string.Join(",", nodes)}}}],"links":[]}}""";
+            var query = new HubQuery();
+            var group = Assert.Single((await LoadAsync(hub, "universe", query)).Blocks.OfType<HubUniverse>().Single().Groups);
+            Assert.Empty(group.Actions);
+            await group.Open!.Run(CancellationToken.None);
+            Assert.Equal(LocId.hub_scope_limit, Rows(await query.Current.Load!(hub, query.Current, CancellationToken.None))[0].Detail);
+        }
+
+        [Fact]
+        public void AMonth_IsAskedAboutWithItsPeriod() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers["hub/workspace"] = """{"revision":1,"value":{"version":1,"goals":[]}}""";
+            hub.Answers["hub/wrapped"] = """{"earliestMonth":"2026-01","from":"2026-02-01T00:00:00.000Z","to":"2026-03-01T00:00:00.000Z","current":{"hours":12,"topGames":[{"gameId":8,"title":"Hades","hours":12}]}}""";
+            var view = NativeView(hub);
+            view.Navigate("wrapped");
+            view.Query.Set("view", "month");
+            view.Query.Set("month", "2026-02");
+            await view.ShowPageAsync();
+            var ask = Rows(Assert.IsType<HubContent>(view.DataContext)).SelectMany(r => r.Actions ?? []).Single(a => a.Label == LocId.hub_scope_ask);
+            await view.RunActionAsync(ask);
+            await DrainAsync();
+            await view.SendChatAsync("What now?");
+            Assert.Contains("\"scope\":{\"gameIds\":[8],\"from\":\"2026-02-01T00:00:00.000Z\",\"to\":\"2026-03-01T00:00:00.000Z\"}", LastQuestion(hub));
+        });
+
+        [Fact]
+        public void ASavedConversation_KeepsItsScope_AndANewOneHasNone() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers["hub/ai-chat/conversations/c1"] = """{"data":{"scope":{"gameIds":[8],"source":null},"messages":[{"role":"user","content":"Hi"}]}}""";
+            var view = await OpenChatAsync(hub);
+            await view.RunActionAsync(Assert.IsType<HubAction>(Assert.Single(view.ChatRecent.Items)));
+            Assert.Equal(LocId.hub_scope_title, view.ChatScopeTitle.Text);
+            await view.SendChatAsync("What now?");
+            Assert.Contains("\"scope\":{\"gameIds\":[8]}", LastQuestion(hub));
+
+            Click(view.NewChatButton);
+            await DrainAsync();
+            Assert.Equal(Visibility.Collapsed, view.ChatScopeCard.Visibility);
         });
     }
 }

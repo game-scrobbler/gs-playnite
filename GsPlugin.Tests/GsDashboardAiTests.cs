@@ -5,6 +5,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using GsPlugin.Api;
 using GsPlugin.Models;
 using GsPlugin.Services;
@@ -205,10 +207,252 @@ namespace GsPlugin.Tests {
             view.Enlarge("b");
             Assert.True(view.IsEnlarged);
             view.Tidy();
-            Assert.NotEmpty(view.ToPng());
+            Assert.Equal(1770, view.Draw(new Dictionary<string, ImageSource>()).PixelWidth);
+
+            // Asked for only when the board is shared.
+            Assert.Empty(CoverRequests(hub));
+            Assert.Empty(await board.FindShareable!(CancellationToken.None));
+            hub.Answers[GsWebCovers.CoversPath] = Batch("");
+            Assert.Equal(new KeyValuePair<string, string>("a", "https://127.0.0.1:1/shared.png"), Assert.Single(await board.FindShareable!(CancellationToken.None)));
+            hub.Answers[GsWebCovers.CoversPath] = Batch(",\"isAdult\":true");
+            Assert.Empty(await board.FindShareable!(CancellationToken.None));
 
             var report = await LoadAsync(hub, "dossier", Query("view", "report"));
             Assert.Equal("# Report", report.Blocks.OfType<HubPaper>().Single().Text);
+        });
+
+        /// <summary>The server's answer about the first game it was asked for.</summary>
+        private static string Batch(string more) =>
+            "{\"results\":[{\"index\":0,\"image\":{\"imageUrl\":\"https://127.0.0.1:1/shared.png\"" + more + "}}]}";
+
+        private static Color MiddleOf(BitmapSource picture, Point at) {
+            var pixel = new byte[4];
+            picture.CopyPixels(new Int32Rect((int)at.X, (int)at.Y, 1, 1), pixel, 4, 0);
+            return Color.FromRgb(pixel[2], pixel[1], pixel[0]);
+        }
+
+        [Fact]
+        public void SharedBoard_ShowsOnlyCoversThatWereChecked() => WithWeb(url => Png(8, color: url.EndsWith("shared.png", StringComparison.Ordinal) ? (byte)255 : (byte)0), async () => {
+            var row = GameRow("Hades", 8, "https://127.0.0.1:1/8.png");
+            var shareable = new Dictionary<string, string>();
+            var note = new HubBoardNote("a", "Hades", "Text", "yellow", 0, row);
+            var view = new HubBoardView { Data = new HubBoard([note], [], "Ana", null, null) { FindShareable = _ => Task.FromResult(shareable) } };
+            await RenderAsync(view);
+            await Until(() => row.Image != null);
+            await RenderAsync(view);
+
+            // The picture is black, and what stands in for it is not. The text is in the middle, so look beside it.
+            var (element, center) = view.Notes["a"];
+            var at = new Point((center.X - 50) * 1.5, (center.Y - (element.ActualHeight / 2) + 20) * 1.5);
+            Assert.Equal(Colors.Black, MiddleOf(HubImage.Draw(view.Board, 1.5), at));
+            Assert.NotEqual(Colors.Black, MiddleOf(await view.DrawAsync(CancellationToken.None), at));
+
+            // The one on screen can be from Playnite, so it is not that one either.
+            shareable.Add("a", "https://127.0.0.1:1/shared.png");
+            Assert.Equal(Colors.White, MiddleOf(await view.DrawAsync(CancellationToken.None), at));
+            Assert.Equal(Colors.Black, MiddleOf(HubImage.Draw(view.Board, 1.5), at));
+        });
+
+        [Fact]
+        public void SharedImage_WaitsForItsCovers_ButNotForever() {
+            using var release = new ManualResetEventSlim();
+            WithWeb(_ => {
+                release.Wait(TimeSpan.FromSeconds(20));
+                return Png(8);
+            }, async () => {
+                var timeout = HubImage.CoverTimeout;
+                try {
+                    HubImage.CoverTimeout = TimeSpan.FromMilliseconds(50);
+                    var row = GameRow("Hades", 8, "https://127.0.0.1:1/8.png");
+                    var view = new HubProfileCardView { Data = new HubProfileCard("Name", "Text", [], [row]) };
+                    await RenderAsync(view);
+                    Assert.Equal(1040, (await view.DrawAsync(CancellationToken.None)).PixelWidth);
+                    Assert.Null(row.Image);
+
+                    HubImage.CoverTimeout = TimeSpan.FromSeconds(20);
+                    var drawing = view.DrawAsync(CancellationToken.None);
+                    Assert.False(drawing.IsCompleted);
+                    release.Set();
+                    await drawing;
+                    Assert.NotNull(row.Image);
+                }
+                finally {
+                    release.Set();
+                    HubImage.CoverTimeout = timeout;
+                }
+            });
+        }
+
+        private static string PublicYear(string more = "") =>
+            FullYear.TrimStart().Replace("{\"year\":2026,", "{\"year\":2026,\"isPublic\":true,\"shareToken\":\"to/ken\",\"shortCode\":\"abc\"," + more);
+
+        private static async Task<HubContent> OpenAsync(FakeHub hub, string page, string label) {
+            var query = new HubQuery();
+            var action = (await LoadAsync(hub, page, query)).Blocks.OfType<HubButtons>().SelectMany(b => b.Actions).Single(a => a.Label == label);
+            Assert.Null(await action.Run(CancellationToken.None));
+            return await query.Current.Load!(hub, query.Current, CancellationToken.None);
+        }
+
+        [Fact]
+        public async Task Wrapped_IsSharedElsewhere_OnlyWhilePublic() {
+            var hub = Hub();
+            hub.Answers["hub/wrapped"] = FullYear;
+            async Task<IReadOnlyList<HubAction>> ActionsAsync() => (await LoadAsync(hub, "wrapped")).Blocks.OfType<HubButtons>().Single().Actions;
+            var texts = new[] { LocId.hub_share_on, LocId.hub_share_discord, LocId.hub_share_challenge };
+            Assert.DoesNotContain(await ActionsAsync(), a => texts.Contains(a.Label));
+
+            var opened = new List<string>();
+            var copied = new List<string>();
+            var (open, copy) = (GsHubShell.OpenUrl, GsHubShell.SetClipboard);
+            (GsHubShell.OpenUrl, GsHubShell.SetClipboard) = (opened.Add, copied.Add);
+            try {
+                hub.Answers["hub/wrapped"] = PublicYear();
+                foreach (var action in (await ActionsAsync()).Where(a => texts.Contains(a.Label))) {
+                    Assert.Null(await action.Run(CancellationToken.None));
+                }
+            }
+            finally {
+                (GsHubShell.OpenUrl, GsHubShell.SetClipboard) = (open, copy);
+            }
+
+            Assert.Equal(new[] { "x", "reddit", "bsky" }.Select(s => $"https://gamescrobbler.com/s/play-report/to%2Fken?to={s}"), opened);
+            Assert.Equal(2, copied.Count);
+
+            // Two games in the first place leave nothing to guess.
+            hub.Answers["hub/wrapped"] = PublicYear().Replace("\"playtimeHours\":20", "\"playtimeHours\":60");
+            Assert.DoesNotContain(await ActionsAsync(), a => a.Label == LocId.hub_share_challenge);
+        }
+
+        [Fact]
+        public async Task WrappedSlides_ShowOthersNoAdultCoversAndNoHiddenName() {
+            var hub = Hub();
+            hub.Answers["hub/wrapped"] = PublicYear("\"ownerName\":\"Ana\",").Replace("{\"title\":\"Portal\",\"gameId\":7,", "{\"title\":\"Portal\",\"gameId\":7,\"isAdult\":true,")
+                .Replace("\"games\":[{\"title\":\"Hades\"}]", "\"games\":[{\"title\":\"Hades\",\"gameId\":8}]");
+            hub.Answers[GsWebCovers.CoversPath] = Batch("");
+            var picture = (await OpenAsync(hub, "wrapped", LocId.hub_share_save_card)).Blocks.OfType<HubPicture>().Single();
+
+            // Two months are not enough for a slide of their own.
+            Assert.Equal(["outro", "top-games", "game-age", "standing", "hidden-gem"], picture.Slides.Select(s => s.File));
+            Assert.Equal("gamescrobbler.com/w/abc", picture.Footer);
+            Assert.All(picture.Covers, c => Assert.Null(c.Open));
+            Assert.All(picture.Covers.Where(c => c.Game == "Hades"), c => {
+                Assert.Equal(8, c.LocalGameId);
+                Assert.Equal("https://127.0.0.1:1/shared.png", c.ImageUrl);
+                Assert.True(c.IsForOthers);
+            });
+
+            // Neither a cover from Playnite nor one that is looked up.
+            Assert.All(picture.Covers.Where(c => c.Game != "Hades"), c => Assert.False(c.IsGame || c.HasImage));
+            hub.Answers.Remove(GsWebCovers.CoversPath);
+            Assert.All((await OpenAsync(hub, "wrapped", LocId.hub_share_save_card)).Blocks.OfType<HubPicture>().Single().Covers, c => Assert.False(c.IsGame || c.HasImage));
+
+            hub.Answers["hub/wrapped"] = PublicYear("\"showName\":true,\"ownerName\":\"Ana\",");
+            Assert.StartsWith("Ana", (await OpenAsync(hub, "wrapped", LocId.hub_share_save_card)).Blocks.OfType<HubPicture>().Single().Footer);
+        }
+
+        [Fact]
+        public void WrappedSlides_HaveTheSizeOfWhereTheyArePosted() => RunOnSta(async () => {
+            var hub = Hub();
+            hub.Answers["hub/wrapped"] = FullYear;
+            var view = new HubPictureView { Data = (await OpenAsync(hub, "wrapped", LocId.hub_share_save_card)).Blocks.OfType<HubPicture>().Single() };
+            await RenderAsync(view);
+            foreach (var (index, name, width, height) in new[] { (0, "wide", 1920, 1080), (1, "story", 1080, 1920), (2, "post", 1080, 1350) }) {
+                view.Sizes.SelectedIndex = index;
+                await RenderAsync(view);
+                var image = view.Draw();
+                Assert.Equal(width, image.PixelWidth);
+                Assert.InRange(image.PixelHeight, height - 2, height + 2);
+                Assert.Equal($"my-2026-gs-play-report-outro-{name}.png", view.FileName);
+            }
+
+            Assert.Equal(3, view.Games.Items.Count);
+            view.Games.SelectedIndex = 2;
+            view.Slides.SelectedIndex = 1;
+            Assert.Empty(view.Games.Items);
+            await RenderAsync(view);
+            Assert.NotEmpty(HubImage.Encode(view.Draw()));
+        });
+
+        [Fact]
+        public async Task CopyingAnImage_SaysWhatWentWrong() {
+            var pixel = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+            Task<string?> CopyAsync(byte[]? file) => GsHubShell.CopyImage(_ => Task.FromResult(file), "failed").Run(CancellationToken.None);
+            var previous = GsHubShell.SetClipboardImage;
+            var copies = 0;
+            GsHubShell.SetClipboardImage = (_, _) => copies++;
+            try {
+                Assert.Equal("failed", await CopyAsync(null));
+                Assert.Equal("failed", await CopyAsync([1, 2, 3]));
+                Assert.Equal(0, copies);
+                Assert.Null(await CopyAsync(pixel));
+                Assert.Equal(1, copies);
+                GsHubShell.SetClipboardImage = (_, _) => throw new System.Runtime.InteropServices.COMException();
+                Assert.Equal(LocId.hub_error_copy, await CopyAsync(pixel));
+            }
+            finally {
+                GsHubShell.SetClipboardImage = previous;
+            }
+        }
+
+        [Fact]
+        public async Task SharedProfile_HasALinkOnlyWhileItIsPublic() {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            async Task<HubContent> ShareAsync() => await OpenAsync(hub, "home", LocId.hub_profile_share);
+            var card = (await ShareAsync()).Blocks.OfType<HubProfileCard>().Single();
+            Assert.Equal(["Hades", "Portal"], card.Games.Select(g => g.Title));
+
+            // Nothing is known about the second one.
+            Assert.Equal([true, false], card.Games.Select(g => g.IsGame));
+            Assert.True(card.Games[0].IsForOthers);
+
+            // Without an answer nothing is said about the link.
+            Assert.Single((await ShareAsync()).Blocks);
+            hub.Answers["/api/accounts/profile-status"] = """{"is_public_profile":false,"public_profile_token":"t"}""";
+            Assert.DoesNotContain((await ShareAsync()).Blocks.OfType<HubButtons>().Single().Actions, a => a.Label == LocId.hub_share_copy);
+            hub.Answers["/api/accounts/profile-status"] = """{"is_public_profile":true,"public_profile_token":"t"}""";
+            Assert.Contains((await ShareAsync()).Blocks.OfType<HubButtons>().Single().Actions, a => a.Label == LocId.hub_share_copy);
+
+            hub.Answers["hub/stats"] = StatsJson.Replace("\"source\":\"x\"", "\"isAdult\":true");
+            Assert.All((await ShareAsync()).Blocks.OfType<HubProfileCard>().Single().Games, g => Assert.False(g.IsGame || g.HasImage));
+        }
+
+        [Fact]
+        public void Fullscreen_TakesTheContentAndGivesItBack() => RunOnSta(async () => {
+            var show = GsHubFullscreen.ShowWindow;
+            GsHubFullscreen.ShowWindow = _ => { };
+            try {
+                var note = new HubBoardNote("a", "Clue", "Text", "yellow", 0, null);
+                var board = new HubBoardView { Data = new HubBoard([note], [], "Ana", null, null) };
+                await RenderAsync(board);
+                var content = board.Content;
+                var requested = 0;
+                board.AddHandler(HubRequestArgs.Event, new RoutedEventHandler((_, _) => requested++));
+
+                board.Fullscreen.Open();
+                board.Fullscreen.Open();
+                Assert.NotSame(content, board.Content);
+
+                // Its result is shown there, so the board stays.
+                board.Fullscreen.Request(HubAction.OnScreen("copy", () => { }));
+                Assert.True(board.Fullscreen.IsOpen);
+                HubRequestArgs.Raise(board, HubAction.OnScreen("open", () => { }));
+                Assert.Equal(2, requested);
+                Assert.False(board.Fullscreen.IsOpen);
+                Assert.Same(content, board.Content);
+
+                var paper = new HubPaperView { Data = new HubPaper("Report", "# Text") };
+                await RenderAsync(paper);
+                content = paper.Content;
+                paper.Fullscreen.Open();
+                paper.Fullscreen.Shown!.Close();
+                Assert.False(paper.Fullscreen.IsOpen);
+                Assert.Same(content, paper.Content);
+                await RenderAsync(paper);
+            }
+            finally {
+                GsHubFullscreen.ShowWindow = show;
+            }
         });
 
         [Fact]
