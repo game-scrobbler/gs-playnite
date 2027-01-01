@@ -139,19 +139,11 @@ namespace GsPlugin.Models {
         /// Loads and validates existing settings from storage.
         /// </summary>
         private void LoadExistingSettings(GsPluginSettings savedSettings) {
+            OfferedTelemetry = ResolveUndecidedTelemetry(savedSettings);
             Settings = savedSettings;
 
             // Sync settings to GsDataManager
-            GsDataManager.MutateAndSave(d => {
-                d.Theme = savedSettings.Theme;
-                d.UpdateFlags(savedSettings.DisableSentry, savedSettings.DisableScrobbling, savedSettings.DisablePostHog);
-                d.NewDashboardExperience = savedSettings.NewDashboardExperience;
-                d.UseNativeDashboard = savedSettings.UseNativeDashboard;
-                d.SyncAchievements = savedSettings.SyncAchievements;
-                d.ShowUpdateNotifications = savedSettings.ShowUpdateNotifications;
-                d.ShowImportantNotifications = savedSettings.ShowImportantNotifications;
-                d.DeviceLabel = NormalizeDeviceLabel(savedSettings.DeviceLabel);
-            });
+            ApplySettingsToData(savedSettings);
 
             // Log successful load for debugging
             GsSentry.AddBreadcrumb(
@@ -171,8 +163,13 @@ namespace GsPlugin.Models {
         /// </summary>
         private void CreateDefaultSettings() {
             Settings = new GsPluginSettings {
-                Theme = AvailableThemes[0]
+                Theme = AvailableThemes[0],
+
+                // Playnite lost the settings, but our own data still holds an earlier "off".
+                DisableSentry = GsDataManager.Data.Flags.Contains("no-sentry"),
+                DisablePostHog = GsDataManager.Data.Flags.Contains("no-posthog")
             };
+            OfferedTelemetry = ResolveUndecidedTelemetry(Settings);
 
             // Log creation for debugging
             GsSentry.AddBreadcrumb(
@@ -201,6 +198,7 @@ namespace GsPlugin.Models {
         public void CancelEdit() {
             var importStatus = Settings.ImportStatusMessage;
             Settings = _editingClone;
+            _editingClone = null;
 
             // An import or a deletion goes on when the settings close.
             Settings.IsImporting = _importRun != null;
@@ -215,27 +213,9 @@ namespace GsPlugin.Models {
         public void EndEdit() {
             Settings.DeviceLabel = NormalizeDeviceLabel(Settings.DeviceLabel) ?? "";
 
-            // Save settings to disk
-            try {
-                File.WriteAllText(_settingsFilePath, JsonSerializer.Serialize(Settings));
-            }
-            catch (Exception ex) {
-                GsLogger.Warn($"[GsPluginSettingsViewModel] Failed to save settings: {ex.Message}");
-            }
-
-            // Update global data manager
-            var s = Settings;
-            var dashboardChanged = GsDataManager.Data.UseNativeDashboard != s.UseNativeDashboard;
-            GsDataManager.MutateAndSave(d => {
-                d.Theme = s.Theme;
-                d.UpdateFlags(s.DisableSentry, s.DisableScrobbling, s.DisablePostHog);
-                d.NewDashboardExperience = s.NewDashboardExperience;
-                d.UseNativeDashboard = s.UseNativeDashboard;
-                d.SyncAchievements = s.SyncAchievements;
-                d.ShowUpdateNotifications = s.ShowUpdateNotifications;
-                d.ShowImportantNotifications = s.ShowImportantNotifications;
-                d.DeviceLabel = NormalizeDeviceLabel(s.DeviceLabel);
-            });
+            var dashboardChanged = GsDataManager.Data.UseNativeDashboard != Settings.UseNativeDashboard;
+            SavePage(Settings, OfferedTelemetry, SaveFile);
+            _editingClone = null;
 
             _ = SyncDeviceLabelAsync(_apiClient).LogFaults("Failed to update the device name");
 
@@ -247,6 +227,110 @@ namespace GsPlugin.Models {
             }
 
             GsLogger.ShowDebugInfoBox($"Settings saved:\nTheme: {Settings.Theme}\nNew Dashboard: {Settings.NewDashboardExperience}\nFlags: {string.Join(", ", GsDataManager.Data.Flags)}", "Debug - Settings Saved");
+        }
+
+        /// <summary>
+        /// Stores the settings page. For a user who has not answered the telemetry question,
+        /// turning a telemetry switch on is an answer. Saving anything else is not: the
+        /// question still comes, and the earlier choices stay stored as they were.
+        /// </summary>
+        internal static void SavePage(
+            GsPluginSettings settings,
+            GsTelemetryAnswer offered,
+            Action<GsPluginSettings> persist
+        ) {
+            var isUndecided = !GsDataManager.Data.TelemetryChoiceMade;
+            var isAnswer = isUndecided && (!settings.DisableSentry || !settings.DisablePostHog);
+            if (isUndecided && !isAnswer) {
+                settings.DisableSentry = !offered.ErrorReports;
+                settings.DisablePostHog = !offered.UsageData;
+                persist(settings);
+                settings.DisableSentry = true;
+                settings.DisablePostHog = true;
+            }
+            else {
+                persist(settings);
+            }
+
+            ApplySettingsToData(settings, isAnswer);
+        }
+
+        /// <summary>
+        /// Until the user answered the telemetry question, both switches show what really
+        /// happens: nothing is sent. Someone who had already disabled both has answered.
+        /// </summary>
+        /// <returns>The choices to ask about. One that was disabled before stays off.</returns>
+        internal static GsTelemetryAnswer ResolveUndecidedTelemetry(GsPluginSettings settings) {
+            if (GsDataManager.Data.TelemetryChoiceMade) {
+                return default;
+            }
+
+            if (settings.DisableSentry && settings.DisablePostHog) {
+                GsDataManager.MutateAndSave(d => d.TelemetryChoiceMade = true);
+                return default;
+            }
+
+            var offered = new GsTelemetryAnswer(!settings.DisableSentry, !settings.DisablePostHog);
+            settings.DisableSentry = true;
+            settings.DisablePostHog = true;
+            return offered;
+        }
+
+        /// <summary>
+        /// True while the settings page is open. The telemetry question waits for a later start
+        /// then, because storing its answer would also store the unsaved edits.
+        /// </summary>
+        internal bool IsEditing => _editingClone != null;
+
+        /// <summary>The choices the telemetry question still has to ask about.</summary>
+        internal GsTelemetryAnswer OfferedTelemetry { get; private set; }
+
+        /// <summary>
+        /// Stores the user's answer to the telemetry question and starts or stops the SDKs.
+        /// </summary>
+        internal void SaveTelemetryChoice(GsTelemetryAnswer allowed) =>
+            SaveTelemetryChoice(Settings, allowed, SaveFile);
+
+        private void SaveFile(GsPluginSettings settings) {
+            try {
+                File.WriteAllText(_settingsFilePath, JsonSerializer.Serialize(settings));
+            }
+            catch (Exception ex) {
+                GsLogger.Warn($"[GsPluginSettingsViewModel] Failed to save settings: {ex.Message}");
+            }
+        }
+
+        internal static void SaveTelemetryChoice(
+            GsPluginSettings settings,
+            GsTelemetryAnswer allowed,
+            Action<GsPluginSettings> persist
+        ) {
+            settings.DisableSentry = !allowed.ErrorReports;
+            settings.DisablePostHog = !allowed.UsageData;
+            persist(settings);
+            ApplySettingsToData(settings, isTelemetryChoice: true);
+
+            GsSentry.ApplyPreferences();
+            GsPostHog.ApplyPreferences();
+        }
+
+        internal static void ApplySettingsToData(GsPluginSettings settings, bool isTelemetryChoice = false) {
+            var normalizedLabel = NormalizeDeviceLabel(settings.DeviceLabel);
+            GsDataManager.MutateAndSave(d => {
+                d.Theme = settings.Theme;
+                d.UpdateFlags(settings.DisableSentry, settings.DisableScrobbling, settings.DisablePostHog);
+                if (isTelemetryChoice) {
+                    d.TelemetryChoiceMade = true;
+                    d.TelemetryTextVersion = GsTelemetryQuestion.TextVersion;
+                }
+
+                d.NewDashboardExperience = settings.NewDashboardExperience;
+                d.UseNativeDashboard = settings.UseNativeDashboard;
+                d.SyncAchievements = settings.SyncAchievements;
+                d.ShowUpdateNotifications = settings.ShowUpdateNotifications;
+                d.ShowImportantNotifications = settings.ShowImportantNotifications;
+                d.DeviceLabel = normalizedLabel;
+            });
         }
 
         public bool VerifySettings(out List<string> errors) {

@@ -219,12 +219,14 @@ namespace GsPlugin.Infrastructure {
                     // Note: null means "use default", 0.0f means "disable completely"
                     options.SendDefaultPii = false;
                     options.SampleRate = disableSentryFlag ? 0.0f : 1.0f;
-                    options.TracesSampleRate = disableSentryFlag ? 0.0f : 0.1f;
+
+                    // Error reports only: the question names neither speed measurements nor sessions.
+                    options.TracesSampleRate = 0.0f;
 
                     // Never enable continuous profiling in-process — it keeps background
                     // workers alive and has been implicated in Playnite refusing to quit.
                     options.ProfilesSampleRate = 0.0f;
-                    options.AutoSessionTracking = !disableSentryFlag;
+                    options.AutoSessionTracking = false;
 
                     // CaptureFailedRequests + FailedRequestStatusCodes.Add((400,499)) constructs
                     // Sentry.HttpStatusCodeRange. Playnite loads all plugins into one AppDomain;
@@ -533,10 +535,8 @@ namespace GsPlugin.Infrastructure {
             IReadOnlyDictionary<string, string> extras = null) {
             if (!_initialized || _consent?.IsAllowed != true) return;
 
-            // Skip if Sentry is disabled, data not yet initialized, or user opted out
             var data = GsDataManager.DataOrNull;
             if (data == null) return;
-            if (data.Flags.Contains("no-sentry") || data.OptedOut) return;
 
             try {
                 SentrySdk.CaptureMessage(message, scope => {
@@ -567,10 +567,8 @@ namespace GsPlugin.Infrastructure {
         public static void CaptureException(Exception exception, string message = null) {
             if (!_initialized || _consent?.IsAllowed != true) return;
 
-            // Skip if Sentry is disabled or data not yet initialized
             var data = GsDataManager.DataOrNull;
             if (data == null) return;
-            if (data.Flags.Contains("no-sentry") || data.OptedOut) return;
 
             try {
                 SentrySdk.CaptureException(exception, scope => {
@@ -595,11 +593,6 @@ namespace GsPlugin.Infrastructure {
         /// <param name="level">The severity level of the breadcrumb.</param>
         public static void AddBreadcrumb(string message, string category = null, Dictionary<string, string> data = null, BreadcrumbLevel level = BreadcrumbLevel.Info) {
             if (!_initialized || _consent?.IsAllowed != true) return;
-
-            // Skip if Sentry is disabled or data not yet initialized
-            var gsData = GsDataManager.DataOrNull;
-            if (gsData == null) return;
-            if (gsData.Flags.Contains("no-sentry") || gsData.OptedOut) return;
 
             try {
                 SentrySdk.AddBreadcrumb(message, category, null, data, level);

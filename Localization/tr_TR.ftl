@@ -63,6 +63,23 @@ show_important_notifications_label = GameScrobbler'dan gelen önemli bildirimler
 
 # ── Section 6: Privacy Controls ──
 privacy_section_title = Gizlilik ayarları
+telemetry_title = Eklentiyi geliştirmemize yardım eder misin?
+telemetry_question = Bu eklenti bize hata raporları ve kullanım verileri gönderebilir mi?
+telemetry_question_error_reports = Bu eklenti bize hata raporları gönderebilir mi?
+telemetry_question_usage_data = Bu eklenti bize kullanım verileri gönderebilir mi?
+telemetry_purpose = Bunu yalnızca sorunları gidermek ve GameScrobbler'ı geliştirmek için kullanırız.
+telemetry_about_error_reports = Hata raporları bize neyin yanlış gittiğini gösterir.
+telemetry_about_usage_data = Kullanım verileri bize hangi özellikleri ve ekranları ne sıklıkla ve ne kadar süre kullandığını, bir oyun oturumunun ne zaman başlayıp bittiğini, oyunun hangi mağazadan olduğunu ve kaç oyunun olduğunu gösterir.
+telemetry_ids = Ayrıca bu kurulumun kimliğini ve hesabını bağladıysan hesap kimliğini alırız.
+telemetry_free_choice = Hayır dersen de eklenti aynı şekilde çalışır. Bunu istediğin zaman eklenti ayarlarında, Gizlilik ayarları altında değiştirebilirsin.
+telemetry_privacy_policy = Gizlilik Politikası
+telemetry_allow_both = İkisine de izin ver
+telemetry_allow = İzin ver
+telemetry_refuse = Hayır, teşekkürler
+telemetry_choose = Seç
+telemetry_error_reports = Hata raporları gönder
+telemetry_usage_data = Kullanım verileri gönder
+telemetry_save = Kaydet
 disable_sentry_label = Hata bildirimini kapat (Sentry)
 disable_posthog_label = Analizleri kapat (PostHog)
 sync_achievements_label = Başarımları eşitle

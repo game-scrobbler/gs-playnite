@@ -62,6 +62,23 @@ show_important_notifications_label = Show important notifications from GameScrob
 
 # ── Section 6: Privacy Controls ──
 privacy_section_title = Privacy Controls
+telemetry_title = Help us improve the plugin?
+telemetry_question = May this plugin send us error reports and usage data?
+telemetry_question_error_reports = May this plugin send us error reports?
+telemetry_question_usage_data = May this plugin send us usage data?
+telemetry_purpose = We use this only to fix problems and improve GameScrobbler.
+telemetry_about_error_reports = Error reports tell us what went wrong.
+telemetry_about_usage_data = Usage data tells us which features and screens you use, how often and for how long, when a game session starts and ends, which store the game is from, and how many games you have.
+telemetry_ids = We also receive the ID of this installation and, if you linked your account, your account ID.
+telemetry_free_choice = The plugin works the same if you say no. You can change this at any time in the plugin settings, under Privacy Controls.
+telemetry_privacy_policy = Privacy Policy
+telemetry_allow_both = Allow both
+telemetry_allow = Allow
+telemetry_refuse = No thanks
+telemetry_choose = Choose
+telemetry_error_reports = Send error reports
+telemetry_usage_data = Send usage data
+telemetry_save = Save
 disable_sentry_label = Disable error reporting (Sentry)
 disable_posthog_label = Disable analytics (PostHog)
 sync_achievements_label = Sync achievements

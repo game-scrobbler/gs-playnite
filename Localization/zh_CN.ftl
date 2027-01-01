@@ -62,6 +62,23 @@ show_important_notifications_label = 显示 GameScrobbler 的重要通知
 
 # ── Section 6: Privacy Controls ──
 privacy_section_title = 隐私控制
+telemetry_title = 愿意帮助我们改进插件吗？
+telemetry_question = 是否允许此插件向我们发送错误报告和使用数据？
+telemetry_question_error_reports = 是否允许此插件向我们发送错误报告？
+telemetry_question_usage_data = 是否允许此插件向我们发送使用数据？
+telemetry_purpose = 我们仅将其用于修复问题和改进 GameScrobbler。
+telemetry_about_error_reports = 错误报告告诉我们哪里出了问题。
+telemetry_about_usage_data = 使用数据告诉我们您使用了哪些功能和界面、使用的频率和时长、游戏会话何时开始和结束、游戏来自哪个商店，以及您有多少款游戏。
+telemetry_ids = 我们还会收到此安装的 ID；如果您已关联账户，还会收到您的账户 ID。
+telemetry_free_choice = 如果您拒绝，插件的功能不受影响。您可以随时在插件设置的“隐私控制”中更改此选项。
+telemetry_privacy_policy = 隐私政策
+telemetry_allow_both = 全部允许
+telemetry_allow = 允许
+telemetry_refuse = 不，谢谢
+telemetry_choose = 选择
+telemetry_error_reports = 发送错误报告
+telemetry_usage_data = 发送使用数据
+telemetry_save = 保存
 disable_sentry_label = 禁用错误报告 (Sentry)
 disable_posthog_label = 禁用分析 (PostHog)
 sync_achievements_label = 同步成就

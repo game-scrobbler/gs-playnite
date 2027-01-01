@@ -222,17 +222,16 @@ namespace GsPlugin {
 
         private async Task RunStartupAsync() {
             if (GsDataManager.IsTrackingPaused) return;
-            var sw = System.Diagnostics.Stopwatch.StartNew();
 
             // Detect first run before any async work: no prior sync and no token yet.
             bool isFirstRun = GsDataManager.Data.LastSyncAt == null
                 && string.IsNullOrEmpty(GsDataManager.Data.InstallToken);
             try {
-                GsPostHog.Capture("plugin_started", new Dictionary<string, object> {
-                    { "version", GsSentry.GetPluginVersion() },
-                    { "linked", !string.IsNullOrEmpty(GsDataManager.DataOrNull?.LinkedUserId) },
-                    { "first_run", isFirstRun }
-                });
+                // Sends nothing while the telemetry question is unanswered.
+                GsPostHog.CapturePluginStarted(isFirstRun);
+
+                // Not awaited: neither our own sync nor the link offer may wait for the answer.
+                _ = AskAboutTelemetryAsync(isFirstRun).LogFaults("Telemetry question failed");
 
                 if (isFirstRun) {
                     PrepareLinkOffer();
@@ -324,9 +323,7 @@ namespace GsPlugin {
 
                 SyncDeviceLabel();
 
-                sw.Stop();
                 GsPostHog.Capture("startup_completed", new Dictionary<string, object> {
-                    { "elapsed_ms", sw.ElapsedMilliseconds },
                     { "sync_result", startupSyncResult.ToString() }
                 });
             }
@@ -353,6 +350,41 @@ namespace GsPlugin {
             if (!GsDataManager.Data.LinkPromptShown) {
                 GsDataManager.MutateAndSave(d => d.LinkPromptPending = true);
             }
+        }
+
+        /// <summary>
+        /// Asks once Playnite's window is on screen. That can be much later, when Playnite starts
+        /// in the tray.
+        /// </summary>
+        private async Task AskAboutTelemetryAsync(bool isFirstRun) {
+            bool isReady;
+            do {
+                // First of all a pause: Playnite is still waiting for its plugins to load here.
+                await Task.Delay(1000);
+                if (_disposed || GsDataManager.Data.TelemetryChoiceMade) {
+                    return;
+                }
+
+                isReady = UIDispatcher.Invoke(
+                    () => Application.Current?.MainWindow is { IsLoaded: true, IsVisible: true });
+            } while (!isReady);
+
+            await UIDispatcher.InvokeAsync(() => {
+                _ = GsTelemetryQuestion.Ask(
+                    () => GsTelemetryQuestion.ShowWindow(
+                        PlayniteApi.CreateWindow,
+                        Application.Current.MainWindow,
+                        _settings.OfferedTelemetry,
+                        PlayniteApi.AppInfo.Mode == AppMode.Fullscreen),
+                    () => _disposed || _settings.IsEditing,
+                    _settings.SaveTelemetryChoice,
+                    isFirstRun);
+            });
+        }
+
+        public override Task OnGamepadButtonStateChangedAsync(OnGamepadButtonStateChangedArgs args) {
+            UIDispatcher.Invoke(() => GsTelemetryQuestion.OnControllerButton(args.Button, args.State));
+            return Task.CompletedTask;
         }
 
         /// <summary>

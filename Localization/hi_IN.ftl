@@ -62,6 +62,23 @@ show_important_notifications_label = GameScrobbler से महत्वपू�
 
 # ── Section 6: Privacy Controls ──
 privacy_section_title = गोपनीयता नियंत्रण
+telemetry_title = प्लगइन को बेहतर बनाने में हमारी मदद करेंगे?
+telemetry_question = क्या यह प्लगइन हमें त्रुटि रिपोर्ट और उपयोग डेटा भेज सकता है?
+telemetry_question_error_reports = क्या यह प्लगइन हमें त्रुटि रिपोर्ट भेज सकता है?
+telemetry_question_usage_data = क्या यह प्लगइन हमें उपयोग डेटा भेज सकता है?
+telemetry_purpose = हम इसका उपयोग केवल समस्याएँ ठीक करने और GameScrobbler को बेहतर बनाने के लिए करते हैं।
+telemetry_about_error_reports = त्रुटि रिपोर्ट हमें बताती हैं कि क्या गलत हुआ।
+telemetry_about_usage_data = उपयोग डेटा हमें बताता है कि आप कौन सी सुविधाएँ और स्क्रीन कितनी बार और कितनी देर तक उपयोग करते हैं, कोई गेम सत्र कब शुरू और समाप्त होता है, गेम किस स्टोर का है और आपके पास कितने गेम हैं।
+telemetry_ids = हमें इस इंस्टॉलेशन की ID और, यदि आपने अपना खाता लिंक किया है, तो आपके खाते की ID भी मिलती है।
+telemetry_free_choice = मना करने पर भी प्लगइन उसी तरह काम करता है। आप इसे कभी भी प्लगइन सेटिंग्स में गोपनीयता नियंत्रण के अंतर्गत बदल सकते हैं।
+telemetry_privacy_policy = गोपनीयता नीति
+telemetry_allow_both = दोनों की अनुमति दें
+telemetry_allow = अनुमति दें
+telemetry_refuse = नहीं, धन्यवाद
+telemetry_choose = चुनें
+telemetry_error_reports = त्रुटि रिपोर्ट भेजें
+telemetry_usage_data = उपयोग डेटा भेजें
+telemetry_save = सहेजें
 disable_sentry_label = त्रुटि रिपोर्टिंग अक्षम करें (Sentry)
 disable_posthog_label = एनालिटिक्स अक्षम करें (PostHog)
 sync_achievements_label = अचीवमेंट सिंक करें

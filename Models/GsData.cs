@@ -153,6 +153,19 @@ namespace GsPlugin.Models {
         public bool OptedOut { get; set; } = false;
 
         /// <summary>
+        /// True once the user answered the telemetry question or saved the settings page.
+        /// Until then nothing is sent to Sentry or PostHog, whatever <see cref="Flags"/> says:
+        /// an absent "no-sentry" or "no-posthog" flag only means the user never disabled it.
+        /// </summary>
+        public bool TelemetryChoiceMade { get; set; } = false;
+
+        /// <summary>
+        /// The version of the question's text the user last answered, 0 when they never saw it
+        /// (they had disabled both before it existed).
+        /// </summary>
+        public int TelemetryTextVersion { get; set; } = 0;
+
+        /// <summary>
         /// Monotonically increasing counter incremented each time the install identity is rotated.
         /// Written into gs_library_hashes.json / gs_achievement_hashes.json at save time; on load,
         /// GsSyncHashIndex discards any index whose generation does not match this value,
