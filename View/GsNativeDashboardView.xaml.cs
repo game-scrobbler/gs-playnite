@@ -134,6 +134,7 @@ namespace GsPlugin.View {
             }
 
             var load = _load = new CancellationTokenSource();
+            _loadingAdultImageChanges = null;
             var page = Page;
             var query = Query;
             var web = ShowsWeb;
@@ -196,7 +197,7 @@ namespace GsPlugin.View {
             try {
                 await _adultImages;
                 load.Token.ThrowIfCancellationRequested();
-                adultImageChanges = _adultImageChanges;
+                _loadingAdultImageChanges = adultImageChanges = _adultImageChanges;
                 content = await (query.Load ?? page.Load)(_hub, query, load.Token);
             }
             catch (OperationCanceledException) when (load.IsCancellationRequested) {
@@ -216,6 +217,7 @@ namespace GsPlugin.View {
                 return;
             }
 
+            _loadingAdultImageChanges = null;
             Scroller.Opacity = 1;
 
             // After a failed refresh the previous content stays, below the message.
