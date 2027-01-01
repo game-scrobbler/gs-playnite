@@ -62,6 +62,23 @@ show_important_notifications_label = Показывать важные увед�
 
 # ── Section 6: Privacy Controls ──
 privacy_section_title = Управление конфиденциальностью
+telemetry_title = Поможете нам улучшить плагин?
+telemetry_question = Может ли этот плагин отправлять нам отчеты об ошибках и данные об использовании?
+telemetry_question_error_reports = Может ли этот плагин отправлять нам отчеты об ошибках?
+telemetry_question_usage_data = Может ли этот плагин отправлять нам данные об использовании?
+telemetry_purpose = Мы используем это только для исправления проблем и улучшения GameScrobbler.
+telemetry_about_error_reports = Отчеты об ошибках показывают нам, что пошло не так.
+telemetry_about_usage_data = Данные об использовании показывают, какие функции и экраны вы используете, как часто и как долго, когда начинается и заканчивается игровая сессия, из какого магазина игра и сколько у вас игр.
+telemetry_ids = Мы также получаем идентификатор этой установки и, если вы привязали аккаунт, идентификатор вашего аккаунта.
+telemetry_free_choice = Если вы откажетесь, плагин будет работать так же. Это можно изменить в любое время в настройках плагина, в разделе «Управление конфиденциальностью».
+telemetry_privacy_policy = Политика конфиденциальности
+telemetry_allow_both = Разрешить оба
+telemetry_allow = Разрешить
+telemetry_refuse = Нет, спасибо
+telemetry_choose = Выбрать
+telemetry_error_reports = Отправлять отчеты об ошибках
+telemetry_usage_data = Отправлять данные об использовании
+telemetry_save = Сохранить
 disable_sentry_label = Отключить отправку отчетов об ошибках (Sentry)
 disable_posthog_label = Отключить аналитику (PostHog)
 sync_achievements_label = Синхронизировать достижения

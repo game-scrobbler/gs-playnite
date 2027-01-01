@@ -63,6 +63,23 @@ show_important_notifications_label = Pokazuj ważne powiadomienia od GameScrobbl
 
 # ── Section 6: Privacy Controls ──
 privacy_section_title = Ustawienia prywatności
+telemetry_title = Pomożesz nam ulepszyć wtyczkę?
+telemetry_question = Czy ta wtyczka może wysyłać nam raporty o błędach i dane o użytkowaniu?
+telemetry_question_error_reports = Czy ta wtyczka może wysyłać nam raporty o błędach?
+telemetry_question_usage_data = Czy ta wtyczka może wysyłać nam dane o użytkowaniu?
+telemetry_purpose = Używamy tego tylko do usuwania problemów i ulepszania GameScrobbler.
+telemetry_about_error_reports = Raporty o błędach mówią nam, co poszło nie tak.
+telemetry_about_usage_data = Dane o użytkowaniu mówią nam, z których funkcji i ekranów korzystasz, jak często i jak długo, kiedy zaczyna się i kończy sesja gry, z którego sklepu pochodzi gra oraz ile masz gier.
+telemetry_ids = Otrzymujemy też identyfikator tej instalacji oraz, jeśli Twoje konto jest połączone, identyfikator konta.
+telemetry_free_choice = Wtyczka działa tak samo, jeśli odmówisz. Możesz to zmienić w dowolnej chwili w ustawieniach wtyczki, w sekcji Ustawienia prywatności.
+telemetry_privacy_policy = Polityka prywatności
+telemetry_allow_both = Zezwól na oba
+telemetry_allow = Zezwól
+telemetry_refuse = Nie, dziękuję
+telemetry_choose = Wybierz
+telemetry_error_reports = Wysyłaj raporty o błędach
+telemetry_usage_data = Wysyłaj dane o użytkowaniu
+telemetry_save = Zapisz
 disable_sentry_label = Wyłącz raportowanie błędów (Sentry)
 disable_posthog_label = Wyłącz analitykę (PostHog)
 sync_achievements_label = Synchronizuj osiągnięcia

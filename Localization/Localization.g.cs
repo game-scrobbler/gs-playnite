@@ -280,6 +280,125 @@ public static partial class Loc
         return GetString("privacy_section_title");
     }
     /// <summary>
+    /// Help us improve the plugin?
+    /// </summary>
+    public static string telemetry_title()
+    {
+        return GetString("telemetry_title");
+    }
+    /// <summary>
+    /// May this plugin send us error reports and usage data?
+    /// </summary>
+    public static string telemetry_question()
+    {
+        return GetString("telemetry_question");
+    }
+    /// <summary>
+    /// May this plugin send us error reports?
+    /// </summary>
+    public static string telemetry_question_error_reports()
+    {
+        return GetString("telemetry_question_error_reports");
+    }
+    /// <summary>
+    /// May this plugin send us usage data?
+    /// </summary>
+    public static string telemetry_question_usage_data()
+    {
+        return GetString("telemetry_question_usage_data");
+    }
+    /// <summary>
+    /// We use this only to fix problems and improve GameScrobbler.
+    /// </summary>
+    public static string telemetry_purpose()
+    {
+        return GetString("telemetry_purpose");
+    }
+    /// <summary>
+    /// Error reports tell us what went wrong.
+    /// </summary>
+    public static string telemetry_about_error_reports()
+    {
+        return GetString("telemetry_about_error_reports");
+    }
+    /// <summary>
+    /// Usage data tells us which features and screens you use, how often and for how long, when a game session starts and ends, which store the game is from, and how many games you have.
+    /// </summary>
+    public static string telemetry_about_usage_data()
+    {
+        return GetString("telemetry_about_usage_data");
+    }
+    /// <summary>
+    /// We also receive the ID of this installation and, if you linked your account, your account ID.
+    /// </summary>
+    public static string telemetry_ids()
+    {
+        return GetString("telemetry_ids");
+    }
+    /// <summary>
+    /// The plugin works the same if you say no. You can change this at any time in the plugin settings, under Privacy Controls.
+    /// </summary>
+    public static string telemetry_free_choice()
+    {
+        return GetString("telemetry_free_choice");
+    }
+    /// <summary>
+    /// Privacy Policy
+    /// </summary>
+    public static string telemetry_privacy_policy()
+    {
+        return GetString("telemetry_privacy_policy");
+    }
+    /// <summary>
+    /// Allow both
+    /// </summary>
+    public static string telemetry_allow_both()
+    {
+        return GetString("telemetry_allow_both");
+    }
+    /// <summary>
+    /// Allow
+    /// </summary>
+    public static string telemetry_allow()
+    {
+        return GetString("telemetry_allow");
+    }
+    /// <summary>
+    /// No thanks
+    /// </summary>
+    public static string telemetry_refuse()
+    {
+        return GetString("telemetry_refuse");
+    }
+    /// <summary>
+    /// Choose
+    /// </summary>
+    public static string telemetry_choose()
+    {
+        return GetString("telemetry_choose");
+    }
+    /// <summary>
+    /// Send error reports
+    /// </summary>
+    public static string telemetry_error_reports()
+    {
+        return GetString("telemetry_error_reports");
+    }
+    /// <summary>
+    /// Send usage data
+    /// </summary>
+    public static string telemetry_usage_data()
+    {
+        return GetString("telemetry_usage_data");
+    }
+    /// <summary>
+    /// Save
+    /// </summary>
+    public static string telemetry_save()
+    {
+        return GetString("telemetry_save");
+    }
+    /// <summary>
     /// Disable error reporting (Sentry)
     /// </summary>
     public static string disable_sentry_label()
@@ -8829,6 +8948,74 @@ public static partial class LocId
     /// Privacy Controls
     /// </summary>
     public const string privacy_section_title = "privacy_section_title";
+    /// <summary>
+    /// Help us improve the plugin?
+    /// </summary>
+    public const string telemetry_title = "telemetry_title";
+    /// <summary>
+    /// May this plugin send us error reports and usage data?
+    /// </summary>
+    public const string telemetry_question = "telemetry_question";
+    /// <summary>
+    /// May this plugin send us error reports?
+    /// </summary>
+    public const string telemetry_question_error_reports = "telemetry_question_error_reports";
+    /// <summary>
+    /// May this plugin send us usage data?
+    /// </summary>
+    public const string telemetry_question_usage_data = "telemetry_question_usage_data";
+    /// <summary>
+    /// We use this only to fix problems and improve GameScrobbler.
+    /// </summary>
+    public const string telemetry_purpose = "telemetry_purpose";
+    /// <summary>
+    /// Error reports tell us what went wrong.
+    /// </summary>
+    public const string telemetry_about_error_reports = "telemetry_about_error_reports";
+    /// <summary>
+    /// Usage data tells us which features and screens you use, how often and for how long, when a game session starts and ends, which store the game is from, and how many games you have.
+    /// </summary>
+    public const string telemetry_about_usage_data = "telemetry_about_usage_data";
+    /// <summary>
+    /// We also receive the ID of this installation and, if you linked your account, your account ID.
+    /// </summary>
+    public const string telemetry_ids = "telemetry_ids";
+    /// <summary>
+    /// The plugin works the same if you say no. You can change this at any time in the plugin settings, under Privacy Controls.
+    /// </summary>
+    public const string telemetry_free_choice = "telemetry_free_choice";
+    /// <summary>
+    /// Privacy Policy
+    /// </summary>
+    public const string telemetry_privacy_policy = "telemetry_privacy_policy";
+    /// <summary>
+    /// Allow both
+    /// </summary>
+    public const string telemetry_allow_both = "telemetry_allow_both";
+    /// <summary>
+    /// Allow
+    /// </summary>
+    public const string telemetry_allow = "telemetry_allow";
+    /// <summary>
+    /// No thanks
+    /// </summary>
+    public const string telemetry_refuse = "telemetry_refuse";
+    /// <summary>
+    /// Choose
+    /// </summary>
+    public const string telemetry_choose = "telemetry_choose";
+    /// <summary>
+    /// Send error reports
+    /// </summary>
+    public const string telemetry_error_reports = "telemetry_error_reports";
+    /// <summary>
+    /// Send usage data
+    /// </summary>
+    public const string telemetry_usage_data = "telemetry_usage_data";
+    /// <summary>
+    /// Save
+    /// </summary>
+    public const string telemetry_save = "telemetry_save";
     /// <summary>
     /// Disable error reporting (Sentry)
     /// </summary>

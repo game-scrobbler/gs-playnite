@@ -63,6 +63,23 @@ show_important_notifications_label = Belangrijke meldingen van GameScrobbler ton
 
 # ── Section 6: Privacy Controls ──
 privacy_section_title = Privacy-instellingen
+telemetry_title = Help je ons de plug-in te verbeteren?
+telemetry_question = Mag deze plug-in ons foutrapporten en gebruiksgegevens sturen?
+telemetry_question_error_reports = Mag deze plug-in ons foutrapporten sturen?
+telemetry_question_usage_data = Mag deze plug-in ons gebruiksgegevens sturen?
+telemetry_purpose = We gebruiken dit alleen om problemen op te lossen en GameScrobbler te verbeteren.
+telemetry_about_error_reports = Foutrapporten vertellen ons wat er misging.
+telemetry_about_usage_data = Gebruiksgegevens vertellen ons welke functies en schermen je gebruikt, hoe vaak en hoelang, wanneer een gamesessie begint en eindigt, uit welke winkel de game komt en hoeveel games je hebt.
+telemetry_ids = We ontvangen ook de ID van deze installatie en, als je je account hebt gekoppeld, je account-ID.
+telemetry_free_choice = De plug-in werkt hetzelfde als je nee zegt. Je kunt dit op elk moment wijzigen in de instellingen van de plug-in, onder Privacy-instellingen.
+telemetry_privacy_policy = Privacybeleid
+telemetry_allow_both = Beide toestaan
+telemetry_allow = Toestaan
+telemetry_refuse = Nee, bedankt
+telemetry_choose = Kiezen
+telemetry_error_reports = Foutrapporten versturen
+telemetry_usage_data = Gebruiksgegevens versturen
+telemetry_save = Opslaan
 disable_sentry_label = Foutrapportage uitschakelen (Sentry)
 disable_posthog_label = Gebruiksanalyse uitschakelen (PostHog)
 sync_achievements_label = Prestaties synchroniseren
