@@ -3,6 +3,15 @@
 ## [3.1.0](https://github.com/game-scrobbler/gs-playnite/compare/GsPlugin-v3.0.2...GsPlugin-v3.1.0) (2027-01-01)
 
 
+### Highlights
+
+* Your dashboard gains chat links, file sharing, game grouping, shareable images, a leaderboard, and fullscreen views.
+* Answer the new privacy question in one click: allow or decline error reports and usage data, even with a controller.
+* Shared images like your profile card and Wrapped slides never reveal adult game covers.
+* Settings now lists every game skipped during an import, along with its session count, so you know what wasn't tracked.
+* Dashboard pages no longer restart loading partway through when you change your adult-content setting.
+
+
 ### Features
 
 * **achievements:** name the addon behind a game's achievements ([4e38f53](https://github.com/game-scrobbler/gs-playnite/commit/4e38f53fc4b55ffa38526c66802da3961f8a6319)), closes [#215](https://github.com/game-scrobbler/gs-playnite/issues/215)
