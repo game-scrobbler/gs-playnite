@@ -26,7 +26,8 @@ namespace GsPlugin.Services {
             _dbPath = dbPathOverride;
         }
 
-        public override string ProviderName => "Playnite Achievements";
+        internal const string Name = "Playnite Achievements";
+        public override string ProviderName => Name;
 
         protected override bool HasLocalData => File.Exists(_dbPath);
 
