@@ -504,7 +504,6 @@ namespace GsPlugin.Models {
         public Task ImportGameActivity() => ImportGameActivity(_plugin.PlayniteApi.Database.Games);
 
         internal Task ImportGameActivity(IEnumerable<Game> games) => RunImportAsync(async () => {
-            Settings.ImportSkippedGames = "";
             Settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportInProgress", "Importing...");
             var result = await GameActivityImporter.ImportAsync(
                 games,
@@ -517,7 +516,6 @@ namespace GsPlugin.Models {
 
         /// <summary>Takes back every session this install imported from GameActivity.</summary>
         public Task RemoveGameActivityImport() => RunImportAsync(async () => {
-            Settings.ImportSkippedGames = "";
             Settings.ImportStatusMessage = GsLocalization.Get("LOCGsPluginImportRemoving", "Removing...");
             var res = await GameActivityImporter.RemoveAsync();
             Settings.ImportStatusMessage = res != null && res.success
@@ -539,6 +537,7 @@ namespace GsPlugin.Models {
             var run = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _importRun = run;
             Settings.IsImporting = true;
+            Settings.ImportSkippedGames = "";
             try {
                 if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
                     await _plugin.EnsureInstallTokenReadyAsync();

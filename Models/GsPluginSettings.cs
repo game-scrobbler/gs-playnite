@@ -162,6 +162,7 @@ namespace GsPlugin.Models {
         }
 
         private string _importSkippedGames = "";
+
         /// <summary>The games the last import skipped, one per line. Empty when there were none.</summary>
         [DontSerialize]
         public string ImportSkippedGames {

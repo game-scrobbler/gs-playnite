@@ -273,10 +273,11 @@ namespace GsPlugin.Tests {
         [Fact]
         public async Task ImportButton_ListsTheSkippedGames_UntilTheNextRun() {
             var rom = new Game("Zelda") { Id = Guid.NewGuid(), PluginId = Guid.Empty };
-            var disc = new Game("Age of Empires") { Id = Guid.NewGuid(), PluginId = Guid.Empty };
+            var disc = new Game("") { Id = Guid.NewGuid(), PluginId = Guid.Empty };
             WriteFile(_game.Id, Items(Recorded));
             WriteFile(rom.Id, Items(Recorded, Recorded));
-            WriteFile(disc.Id, Items(Recorded));
+            // No name in Playnite: the one GameActivity stored is shown.
+            WriteFile(disc.Id, "{\"Name\":\"Age of Empires\",\"Items\":[" + Recorded + "]}");
             // Removed from Playnite: the name is the one GameActivity stored, if it did.
             WriteFile(Guid.NewGuid(), Items(Recorded));
             WriteFile(Guid.NewGuid(), "{\"Name\":null,\"Items\":[" + Recorded + "]}");
@@ -296,8 +297,11 @@ namespace GsPlugin.Tests {
             }, vm.Settings.ImportSkippedGames.Split(new[] { Environment.NewLine }, StringSplitOptions.None));
             Assert.DoesNotContain("Zelda", Assert.Single(_server.Bodies));
 
-            await vm.RemoveGameActivityImport();
+            // The next run clears the list even when it fails before it reads anything.
+            GsDataManager.Data.InstallToken = null;
+            await vm.ImportGameActivity(new[] { _game });
             Assert.Equal("", vm.Settings.ImportSkippedGames);
+            Assert.Single(_server.Bodies);
         }
 
         [Fact]

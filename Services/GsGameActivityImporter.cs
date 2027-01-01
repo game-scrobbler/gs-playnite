@@ -179,7 +179,7 @@ namespace GsPlugin.Services {
                         if (recorded.Count > 0) {
                             bool inPlaynite = names.TryGetValue(gameId, out var name);
                             result.SkippedGames.Add(new SkippedImportGame {
-                                Name = inPlaynite ? name : recordedName,
+                                Name = string.IsNullOrWhiteSpace(name) ? recordedName : name,
                                 Sessions = recorded.Count,
                                 InPlaynite = inPlaynite
                             });
