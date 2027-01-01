@@ -75,7 +75,7 @@ Deseja tentar novamente?</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Enviar dados de uso</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Salvar</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Desativar relatórios de erros (Sentry)</sys:String>
-    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Desativar análises (PostHog)</sys:String>
+    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Desativar análises</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Desativar rastreamento de atividade (Scrobbling)</sys:String>
     <sys:String x:Key="LOCGsPluginScrobblingDisabledWarning">Você não poderá usar recursos que dependem de dados de sessão</sys:String>
 

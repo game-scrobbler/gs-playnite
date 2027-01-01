@@ -76,7 +76,7 @@ Inténtalo de nuevo más tarde.</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Enviar datos de uso</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Guardar</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Desactivar los informes de errores (Sentry)</sys:String>
-    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Desactivar los análisis (PostHog)</sys:String>
+    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Desactivar los análisis</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Desactivar el seguimiento de la actividad de juego (scrobbling)</sys:String>
     <sys:String x:Key="LOCGsPluginScrobblingDisabledWarning">No podrás aprovechar las funciones que dependen de los datos de sesión</sys:String>
 

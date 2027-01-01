@@ -76,7 +76,7 @@ Wil je het opnieuw proberen?</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Gebruiksgegevens versturen</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Opslaan</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Foutrapportage uitschakelen (Sentry)</sys:String>
-    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Gebruiksanalyse uitschakelen (PostHog)</sys:String>
+    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Gebruiksanalyse uitschakelen</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Bijhouden van gameactiviteit uitschakelen (scrobbling)</sys:String>
     <sys:String x:Key="LOCGsPluginScrobblingDisabledWarning">Je kunt geen functies gebruiken die op sessiegegevens steunen</sys:String>
 
