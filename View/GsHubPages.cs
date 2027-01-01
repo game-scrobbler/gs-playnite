@@ -141,6 +141,9 @@ namespace GsPlugin.View {
                 return null;
             }, confirm);
 
+        /// <summary>False when a platform does not say how many achievements its games have, so no rate can be shown.</summary>
+        private static bool IsTotalKnown(JsonElement summary) => summary.At("achievementTotalKnown").ValueKind != JsonValueKind.False;
+
         internal static string DescribeRefusal(HubResponse response) => response.Status switch {
             401 or 403 => Loc.hub_error_not_available(),
 

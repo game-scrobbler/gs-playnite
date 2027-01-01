@@ -60,7 +60,7 @@ namespace GsPlugin.View {
                     Open: OpenGame(query, g.Str("gameId"), g.Str("title")),
                     IsGame: true) { Playtime = g.Num("totalPlaytime") > 0 ? HubFormat.ShortDuration(g.Num("totalPlaytime")) : null })
                 .ToList(), string.Empty, HubLayout.Shelf));
-            Add(null, Queue(hub, query, queueTask.Result));
+            Add("continue", Queue(hub, query, queueTask.Result));
             Add(null, Data(recapTask.Result).At("goals") is var goals && goals.ValueKind == JsonValueKind.Array && goals.GetArrayLength() > 0 ? Goals(hub, goals) : null);
             Add("continue", new HubRows(Loc.hub_play_next_title(), nextTask.Result.Items("suggestions").Select(g => PlayNextRow(hub, query, g)).ToList(), string.Empty, HubLayout.Cards));
             Add("activity", Heatmap(stats, today));
@@ -184,7 +184,7 @@ namespace GsPlugin.View {
             yield return new(Loc.native_dashboard_streak(), HubFormat.Number(summary.Num("currentStreak")), Loc.hub_tile_best(HubFormat.Number(summary.Num("longestStreak"))));
             yield return new(Loc.native_dashboard_achievements(), HubFormat.Number(summary.Num("totalAchievementsUnlocked")),
                 summary.Num("ultraRareAchievements") is > 0 and var rare ? Loc.hub_tile_ultra_rare(HubFormat.Number(rare)) : null);
-            if (summary.Num("completionRate") is > 0 and var rate) {
+            if (summary.Num("completionRate") is > 0 and var rate && IsTotalKnown(summary)) {
                 yield return new(Loc.hub_achievements_completion(), HubFormat.Percent(rate));
             }
 

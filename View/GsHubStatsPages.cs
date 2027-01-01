@@ -343,7 +343,7 @@ namespace GsPlugin.View {
                 new(Loc.native_dashboard_sessions(), HubFormat.Number(summary.Num("totalSessions"))),
                 new(Loc.native_dashboard_streak(), HubFormat.Number(summary.Num("currentStreak"))),
                 new(Loc.native_dashboard_achievements(), HubFormat.Number(summary.Num("totalAchievementsUnlocked")),
-                    summary.Num("totalAchievements") is > 0 and var total && summary.At("achievementTotalKnown").ValueKind != JsonValueKind.False ? Loc.hub_tile_of(HubFormat.Number(total)) : null)
+                    summary.Num("totalAchievements") is > 0 and var total && IsTotalKnown(summary) ? Loc.hub_tile_of(HubFormat.Number(total)) : null)
             ];
         }
 
@@ -378,7 +378,10 @@ namespace GsPlugin.View {
         private static IEnumerable<HubTile> StatsDetails(JsonElement summary) {
             yield return new(Loc.hub_stats_longest_streak(), HubFormat.Number(summary.Num("longestStreak")));
             yield return new(Loc.hub_stats_average_session(), HubFormat.Duration(summary.Num("averageSessionDuration")));
-            yield return new(Loc.hub_achievements_completion(), HubFormat.Percent(summary.Num("completionRate")));
+            if (IsTotalKnown(summary)) {
+                yield return new(Loc.hub_achievements_completion(), HubFormat.Percent(summary.Num("completionRate")));
+            }
+
             yield return new(Loc.hub_achievements_ultra_rare(), HubFormat.Number(summary.Num("ultraRareAchievements")));
             if (summary.Num("longestSessionDurationSec") is { } longest) {
                 yield return new(Loc.hub_stats_longest_session(), HubFormat.Duration(longest), summary.Str("longestSessionGameTitle"));

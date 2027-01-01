@@ -570,6 +570,27 @@ namespace GsPlugin.Tests {
             Assert.Equal([1, 0.5], most.Select(r => r.Progress));
         }
 
+        [Fact]
+        public async Task CompletionRate_IsShownOnlyWhenTheTotalIsKnown() {
+            var hub = Hub();
+            foreach (var page in new[] { "home", "stats" }) {
+                hub.Answers["home/stats"] = StatsJson;
+                Assert.Contains((await LoadAsync(hub, page)).Blocks.OfType<HubTiles>().SelectMany(b => b.Tiles), t => t.Label == nameof(Loc.hub_achievements_completion));
+                hub.Answers["home/stats"] = StatsJson.Replace("\"completionRate\":40", "\"completionRate\":40,\"achievementTotalKnown\":false");
+                Assert.DoesNotContain((await LoadAsync(hub, page)).Blocks.OfType<HubTiles>().SelectMany(b => b.Tiles), t => t.Label == nameof(Loc.hub_achievements_completion));
+            }
+        }
+
+        [Fact]
+        public async Task Queue_IsHiddenWithTheContinueModule() {
+            var hub = Hub();
+            const string queue = "\"items\":[{\"gameId\":70,\"title\":\"Queued game\",\"slug\":null}]";
+            hub.Answers["planning"] = "{\"revision\":1,\"value\":{\"version\":1," + queue + "}}";
+            Assert.Contains(Rows(await LoadAsync(hub, "home")), r => r.Title == "Queued game");
+            hub.Answers["planning"] = "{\"revision\":1,\"value\":{\"version\":1,\"hidden\":[\"continue\"]," + queue + "}}";
+            Assert.DoesNotContain(Rows(await LoadAsync(hub, "home")), r => r.Title == "Queued game");
+        }
+
         private static IEnumerable<object> Panels(HubContent content) =>
             content.Blocks.OfType<HubPanels>().SelectMany(p => p.Items);
 
@@ -1105,7 +1126,12 @@ namespace GsPlugin.Tests {
             form.Fields[0].Choice = "beaten";
             form.Fields[1].Choice = string.Empty;
             await form.Submit.Run(CancellationToken.None);
-            Assert.Equal(("PATCH game/8/state", """{"completionStatus":"beaten","userRating":null,"backlogPriority":0}"""), hub.Requests[^1]);
+            Assert.Equal(("PATCH game/8/state", """{"userRating":null,"backlogPriority":0,"completionStatus":"beaten"}"""), hub.Requests[^1]);
+
+            // A rating alone leaves the status out, or it would count as set by hand.
+            form.Fields[1].Choice = "9";
+            await form.Submit.Run(CancellationToken.None);
+            Assert.Equal(("PATCH game/8/state", """{"userRating":9,"backlogPriority":0}"""), hub.Requests[^1]);
 
             var deals = game.Lists.Single(r => r.Title == nameof(Loc.hub_deals)).Rows;
             Assert.Equal([1, 0], deals.Select(d => d.Actions!.Count));
