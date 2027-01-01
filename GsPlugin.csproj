@@ -219,6 +219,7 @@
     <Compile Include="View\GsPluginSettingsViewModel.cs" />
     <Compile Include="View\GsConverters.cs" />
     <Compile Include="View\GsDashboardSurface.cs" />
+    <Compile Include="View\GsAdultImages.cs" />
     <Compile Include="View\GsHubAccountPages.cs" />
     <Compile Include="View\GsHubAccountsPage.cs" />
     <Compile Include="View\GsHubAchievementsPage.cs" />
@@ -234,7 +235,10 @@
     <Compile Include="View\GsHubLayout.cs" />
     <Compile Include="View\GsHubLibraryPage.cs" />
     <Compile Include="View\GsHubListPages.cs" />
+    <Compile Include="View\GsHubScope.cs" />
+    <Compile Include="View\GsHubChatFile.cs" />
     <Compile Include="View\GsHubListsPage.cs" />
+    <Compile Include="View\GsHubMetrics.cs" />
     <Compile Include="View\GsHubPages.cs" />
     <Compile Include="View\GsHubPlanning.cs" />
     <Compile Include="View\GsHubShell.cs" />
@@ -247,6 +251,9 @@
     <Compile Include="View\GsHubUniverse.cs" />
     <Compile Include="View\GsHubUniverseView.cs" />
     <Compile Include="View\GsHubWrappedPage.cs" />
+    <Compile Include="View\GsHubFullscreen.cs" />
+    <Compile Include="View\GsHubPicture.cs" />
+    <Compile Include="View\GsHubWrappedShare.cs" />
     <Compile Include="View\GsDashboardHost.cs" />
     <Compile Include="View\GsLocalCovers.cs" />
     <Compile Include="View\GsLocalGames.cs" />

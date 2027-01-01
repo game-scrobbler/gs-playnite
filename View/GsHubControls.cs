@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -95,7 +96,10 @@ namespace GsPlugin.View {
         }
     }
 
-    /// <summary>Shows the Markdown that AI texts use. Links are shown as text only.</summary>
+    /// <summary>
+    /// Shows the Markdown that AI texts use. Only links to the website itself can be selected: a
+    /// text from an AI can hold any address, so others show where they lead and stay text.
+    /// </summary>
     internal sealed partial class HubMarkdownView : StackPanel {
         public static readonly DependencyProperty TextProperty = DependencyProperty.Register(
             nameof(Text), typeof(string), typeof(HubMarkdownView), new PropertyMetadata(null, (view, _) => ((HubMarkdownView)view).Build()));
@@ -106,7 +110,16 @@ namespace GsPlugin.View {
         }
 
         /// <summary>The text of all blocks, for tests.</summary>
-        internal string Shown => string.Join("\n", Blocks(this).Select(t => string.Concat(t.Inlines.OfType<Run>().Select(r => r.Text))));
+        internal string Shown => string.Join("\n", Blocks(this).Select(t => TextOf(t.Inlines)));
+
+        /// <summary>The links of all blocks, for tests.</summary>
+        internal IEnumerable<Hyperlink> Links => Blocks(this).SelectMany(t => LinksOf(t.Inlines));
+
+        private static string TextOf(InlineCollection inlines) =>
+            string.Concat(inlines.Select(i => i is Run run ? run.Text : i is Span span ? TextOf(span.Inlines) : string.Empty));
+
+        private static IEnumerable<Hyperlink> LinksOf(InlineCollection inlines) =>
+            inlines.OfType<Span>().SelectMany(s => s is Hyperlink link ? new[] { link } : LinksOf(s.Inlines));
 
         private static IEnumerable<TextBlock> Blocks(Panel panel) => panel.Children.Cast<UIElement>()
             .SelectMany(c => c is Panel inner ? Blocks(inner) : c is TextBlock text ? [text] : Enumerable.Empty<TextBlock>());
@@ -231,27 +244,69 @@ namespace GsPlugin.View {
         private static TextBlock Block(string text, double size, bool isBold) {
             var block = HubBuild.Text(string.Empty, size, isBold: isBold);
             block.LineHeight = size * 1.55;
+            Append(block.Inlines, text);
+            return block;
+        }
+
+        private static void Append(InlineCollection inlines, string text) {
             var last = 0;
-            text = Link.Replace(text, "$1");
-            foreach (Match match in Span.Matches(text)) {
-                block.Inlines.Add(new Run(text[last..match.Index]));
+            foreach (Match match in Token.Matches(text)) {
+                inlines.Add(new Run(text[last..match.Index]));
                 last = match.Index + match.Length;
-                var run = new Run(match.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value);
-                if (match.Groups[1].Success) {
-                    run.FontWeight = FontWeights.SemiBold;
+                if (match.Groups["label"] is { Success: true } label) {
+                    var isImage = match.Value[0] == '!';
+                    AppendLink(inlines, label.Value, isImage ? string.Empty : match.Groups["url"].Value);
                 }
-                else if (match.Groups[2].Success) {
-                    run.FontStyle = FontStyles.Italic;
+                else if (match.Groups["bold"] is { Success: true } bold) {
+                    var span = new Span { FontWeight = FontWeights.SemiBold };
+                    Append(span.Inlines, bold.Value);
+                    inlines.Add(span);
+                }
+                else if (match.Groups["thin"] is { Success: true } thin) {
+                    var span = new Span { FontStyle = FontStyles.Italic };
+                    Append(span.Inlines, thin.Value);
+                    inlines.Add(span);
                 }
                 else {
-                    run.FontFamily = new FontFamily("Consolas");
+                    inlines.Add(new Run(match.Groups["code"].Value) { FontFamily = new FontFamily("Consolas") });
                 }
-
-                block.Inlines.Add(run);
             }
 
-            block.Inlines.Add(new Run(text[last..]));
-            return block;
+            inlines.Add(new Run(text[last..]));
+        }
+
+        private static void AppendLink(InlineCollection inlines, string label, string url) {
+            if (GsHubShell.OwnPage(url) is not { } page || GsHubShell.Browse(label, page) is not { } open) {
+                Append(inlines, label);
+                if (url.Length > 0 && url != label) {
+                    inlines.Add(new Run(label.Length == 0 ? url : $" ({url})"));
+                }
+
+                return;
+            }
+
+            var link = new Hyperlink { ToolTip = page };
+            link.SetResourceReference(TextElement.ForegroundProperty, "GlyphBrush");
+            if (label.Length == 0) {
+                link.Inlines.Add(new Run(page));
+            }
+            else {
+                Append(link.Inlines, label);
+            }
+
+            link.Click += async (_, e) => {
+                e.Handled = true;
+                try {
+                    if (await open.Run(CancellationToken.None) is { } error) {
+                        MessageBox.Show(error, GsLocalization.Get("LOCGsPluginErrorDialogTitle", "Error"), MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+                catch (Exception ex) {
+                    // Nothing awaits this, so it would end Playnite.
+                    GsLogger.Error("Opening a link from the dashboard failed", ex);
+                }
+            };
+            inlines.Add(link);
         }
 
         /// <summary>Declared before the patterns, because static fields start in this order.</summary>
@@ -263,9 +318,7 @@ namespace GsPlugin.View {
 
         private static readonly Regex RuleLine = new(@"^([-*_])\s*(\1\s*){2,}$", RegexOptions.Compiled, _patternTimeout);
 
-        private static readonly Regex Span = new(@"\*\*(.+?)\*\*|(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])|`([^`]+)`", RegexOptions.Compiled, _patternTimeout);
-
-        private static readonly Regex Link = new(@"!?\[([^\]]*)\]\([^)]*\)", RegexOptions.Compiled, _patternTimeout);
+        private static readonly Regex Token = new(@"!?\[(?<label>[^\]]*)\]\(\s*<?(?<url>[^)\s>]*)[^)]*\)|\*\*(?<bold>.+?)\*\*|(?<![\w*])\*(?<thin>[^*\s][^*]*?)\*(?![\w*])|`(?<code>[^`]+)`", RegexOptions.Compiled, _patternTimeout);
     }
 
     /// <summary>Shows a <see cref="HubTable"/>.</summary>

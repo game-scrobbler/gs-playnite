@@ -2,8 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -26,6 +27,9 @@ namespace GsPlugin.View {
         string? OwnerImage,
         string? Date) : IHubCovers {
         public IEnumerable<HubRow> Covers => Notes.Select(n => n.Picture).OfType<HubRow>();
+
+        /// <summary>Finds the covers that others may see, by the note's id. Without it an image of the board shows none.</summary>
+        public Func<CancellationToken, Task<Dictionary<string, string>>>? FindShareable { get; init; }
     }
 
     /// <summary>The report as a sheet of paper in a folder.</summary>
@@ -43,7 +47,6 @@ namespace GsPlugin.View {
         public static readonly Brush Folder = Solid("#C4A46C");
         public static readonly Brush FolderEdge = Solid("#A8884E");
         public static readonly Brush Sheet = Solid("#F5F0E8");
-        public static readonly FontFamily Handwriting = new("Segoe Print, Comic Sans MS");
         public static readonly FontFamily Typewriter = new("Courier New");
 
         public static Brush Note(string color) => color switch {
@@ -64,14 +67,63 @@ namespace GsPlugin.View {
             return brush;
         }
 
-        public static TextBlock Write(string text, double size, Brush? brush = null, FontFamily? font = null, bool isBold = false) => new() {
-            Text = text,
-            FontSize = size,
-            Foreground = brush ?? Ink,
-            FontFamily = font ?? Handwriting,
-            FontWeight = isBold ? FontWeights.Bold : FontWeights.Normal,
-            TextWrapping = TextWrapping.Wrap
-        };
+        /// <summary>In handwriting, unless a font is given.</summary>
+        public static TextBlock Write(string text, double size, Brush? brush = null, FontFamily? font = null, bool isBold = false) {
+            var block = new TextBlock {
+                Text = text,
+                FontSize = size,
+                Foreground = brush ?? Ink,
+                FontWeight = isBold ? FontWeights.Bold : FontWeights.Normal,
+                TextWrapping = TextWrapping.Wrap
+            };
+            if (font != null) {
+                block.FontFamily = font;
+            }
+            else {
+                block.SetResourceReference(TextBlock.FontFamilyProperty, HubHandwriting.Key);
+            }
+
+            return block;
+        }
+    }
+
+    /// <summary>The font of the dossier, one of those that come with Windows.</summary>
+    internal static class HubHandwriting {
+        public const string Key = "HubHandwriting";
+
+        // Office brings the last one.
+        private static readonly string[] Names = ["Segoe Print", "Ink Free", "Segoe Script", "Comic Sans MS", "Bradley Hand ITC"];
+        private static readonly Lazy<IReadOnlyList<string>> Installed = new(() => {
+            var all = new HashSet<string>(Fonts.SystemFontFamilies.Select(f => f.Source), StringComparer.OrdinalIgnoreCase);
+            return Names.Where(n => all.Contains(n)).ToList();
+        });
+
+        private static string _chosen = Names[0];
+
+        /// <summary>Lets the texts within an element use the font.</summary>
+        public static void Apply(FrameworkElement element) => element.Resources[Key] = new FontFamily($"{_chosen}, Comic Sans MS");
+
+        /// <summary>A choice of fonts, or null without any to choose from.</summary>
+        public static ComboBox? Choice(FrameworkElement element) {
+            if (Installed.Value.Count < 2) {
+                return null;
+            }
+
+            var choice = new ComboBox { MinWidth = 150, MinHeight = 32, Margin = new Thickness(0, 0, 8, 0), ToolTip = Loc.hub_board_font(), VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(choice, Loc.hub_board_font());
+            foreach (var name in Installed.Value) {
+                choice.Items.Add(new ComboBoxItem { Content = name, FontFamily = new FontFamily(name), Tag = name });
+            }
+
+            choice.SelectedIndex = Math.Max(0, Installed.Value.ToList().IndexOf(_chosen));
+            choice.SelectionChanged += (_, _) => {
+                if (choice.SelectedItem is ComboBoxItem { Tag: string name }) {
+                    _chosen = name;
+                    Apply(element);
+                }
+            };
+            return choice;
+        }
     }
 
     /// <summary>Shows a <see cref="HubBoard"/>. The user can enlarge, move and magnify its notes, and save it as a picture.</summary>
@@ -86,7 +138,9 @@ namespace GsPlugin.View {
         private const double LensZoom = 2;
 
         private readonly Dictionary<string, (FrameworkElement element, Point at)> _notes = [];
+        private readonly List<(string id, Border frame)> _photos = [];
         private readonly List<(Line shadow, Line yarn, Ellipse pin, string from, string to)> _yarn = [];
+        internal FrameworkElement Board => _board;
         private readonly Canvas _board = new() { Width = BoardWidth, Height = BoardHeight, ClipToBounds = true };
         private readonly Grid _stage = new() { Width = BoardWidth, Height = BoardHeight };
         private readonly Grid _enlarged = new() { Visibility = Visibility.Collapsed };
@@ -102,6 +156,7 @@ namespace GsPlugin.View {
             Visibility = Visibility.Collapsed
         };
 
+        private readonly GsHubFullscreen _fullscreen;
         private bool _magnifies;
         private FrameworkElement? _moved;
         private Point _pressed;
@@ -120,14 +175,34 @@ namespace GsPlugin.View {
             magnifier.Click += (_, _) => _magnifies = magnifier.IsChecked == true;
             bar.Children.Add(magnifier);
             bar.Children.Add(Button(Loc.hub_board_tidy(), Tidy));
-            bar.Children.Add(Button(Loc.hub_board_save(), Save));
+            HubHandwriting.Apply(_stage);
+            if (HubHandwriting.Choice(_stage) is { } fonts) {
+                bar.Children.Add(fonts);
+            }
+
+            _fullscreen = new GsHubFullscreen(this, () => {
+                var wasEnlarged = IsEnlarged;
+                Close();
+                return wasEnlarged;
+            });
+            bar.Children.Add(Button(Loc.hub_board_save(), () => _fullscreen.Request(GsHubShell.SaveImage(Loc.hub_board_save(), DrawAsync, "game-scrobbler-dossier.png"))));
+            bar.Children.Add(Button(Loc.hub_copy_image(), () => _fullscreen.Request(GsHubShell.CopyImage(ct => HubImage.ReadAsync(DrawAsync, ct), Loc.hub_error_image()))));
+            bar.Children.Add(Button(Loc.hub_dossier_caption(), () => _fullscreen.Request(GsHubShell.Copy(Loc.hub_dossier_caption_text(GsHubShell.Site)))));
+            var expand = Button(Loc.hub_fullscreen(), _fullscreen.Open);
+            bar.Children.Add(expand);
             var help = HubBuild.Text(Loc.hub_board_help(), 12, true);
             help.VerticalAlignment = VerticalAlignment.Center;
             bar.Children.Add(help);
 
-            var content = new StackPanel();
+            var fitted = new Viewbox { Child = _stage, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
+            _fullscreen.Changed += () => {
+                expand.Visibility = _fullscreen.IsOpen ? Visibility.Collapsed : Visibility.Visible;
+                fitted.StretchDirection = _fullscreen.IsOpen ? StretchDirection.Both : StretchDirection.DownOnly;
+            };
+            var content = new DockPanel();
+            DockPanel.SetDock(bar, Dock.Top);
             content.Children.Add(bar);
-            content.Children.Add(new Viewbox { Child = _stage, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly });
+            content.Children.Add(fitted);
             Content = content;
         }
 
@@ -136,6 +211,7 @@ namespace GsPlugin.View {
             set => SetValue(DataProperty, value);
         }
 
+        internal GsHubFullscreen Fullscreen => _fullscreen;
         internal bool IsEnlarged => _enlarged.Visibility == Visibility.Visible;
         internal IReadOnlyDictionary<string, (FrameworkElement element, Point at)> Notes => _notes;
 
@@ -149,6 +225,7 @@ namespace GsPlugin.View {
         private void Build() {
             _board.Children.Clear();
             _notes.Clear();
+            _photos.Clear();
             _yarn.Clear();
             if (Data is not { } data) {
                 return;
@@ -392,9 +469,11 @@ namespace GsPlugin.View {
             return sheet;
         }
 
-        private static Grid Photo(HubBoardNote note) {
+        private Grid Photo(HubBoardNote note) {
             var content = new StackPanel();
-            content.Children.Add(Picture(note, 112, 150));
+            var picture = Picture(note, 112, 150);
+            _photos.Add((note.Id, picture));
+            content.Children.Add(picture);
             var title = HubPaint.Write(note.Picture!.Title, 11.5, isBold: true);
             title.TextAlignment = TextAlignment.Center;
             title.MaxHeight = 34;
@@ -418,12 +497,17 @@ namespace GsPlugin.View {
             return sheet;
         }
 
-        /// <summary>The cover, or that there is none. It arrives a moment later.</summary>
-        private static Border Picture(HubBoardNote note, double width, double height) {
-            var frame = new Border { Width = width, Height = height, Background = HubPaint.PaleInk };
+        private static TextBlock Missing() {
             var missing = HubPaint.Write(Loc.hub_board_missing(), 11, HubPaint.Solid("#D6D3D1"), HubPaint.Typewriter, true);
             missing.TextAlignment = TextAlignment.Center;
             missing.VerticalAlignment = VerticalAlignment.Center;
+            return missing;
+        }
+
+        /// <summary>The cover, or that there is none. It arrives a moment later.</summary>
+        private static Border Picture(HubBoardNote note, double width, double height) {
+            var frame = new Border { Width = width, Height = height, Background = HubPaint.PaleInk };
+            var missing = Missing();
             void Show() {
                 if (note.Picture!.Image is { } image) {
                     frame.Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
@@ -519,23 +603,34 @@ namespace GsPlugin.View {
             _lens.Visibility = Visibility.Visible;
         }
 
-        internal byte[] ToPng() {
-            const double Scale = 1.5;
-            var visual = new DrawingVisual();
-            using (var context = visual.RenderOpen()) {
-                context.DrawRectangle(new VisualBrush(_board), null, new Rect(0, 0, BoardWidth, BoardHeight));
-            }
+        internal async Task<BitmapSource> DrawAsync(CancellationToken cancellationToken) {
+            var shareable = Data?.FindShareable is { } find ? await find(cancellationToken) : new Dictionary<string, string>();
 
-            var picture = new RenderTargetBitmap((int)(BoardWidth * Scale), (int)(BoardHeight * Scale), 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
-            picture.Render(visual);
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(picture));
-            using var file = new MemoryStream();
-            encoder.Save(file);
-            return file.ToArray();
+            // Not the photos on screen, which can be covers from Playnite that nobody checked.
+            var rows = shareable.ToDictionary(s => s.Key, s => new HubRow(s.Key, ImageUrl: s.Value, IsGame: true) { IsForOthers = true });
+            await HubImage.WaitForAsync(rows.Values, cancellationToken);
+            return Draw(rows.Where(r => r.Value.Image != null).ToDictionary(r => r.Key, r => r.Value.Image!));
         }
 
-        private void Save() => HubRequestArgs.Raise(this, GsHubShell.SaveBytes(Loc.hub_board_save(), ToPng, "game-scrobbler-dossier.png"));
+        /// <summary>Shows only these covers while it draws, so the board on screen does not change.</summary>
+        internal BitmapSource Draw(Dictionary<string, ImageSource> covers) {
+            var shown = _photos.Select(p => (p.frame, background: p.frame.Background, child: p.frame.Child)).ToList();
+            try {
+                foreach (var (id, frame) in _photos) {
+                    var cover = covers.TryGetValue(id, out var found) ? found : null;
+                    frame.Background = cover == null ? HubPaint.PaleInk : new ImageBrush(cover) { Stretch = Stretch.UniformToFill };
+                    frame.Child = cover == null ? Missing() : null;
+                }
+
+                return HubImage.Draw(_board, 1.5);
+            }
+            finally {
+                foreach (var (frame, background, child) in shown) {
+                    frame.Background = background;
+                    frame.Child = child;
+                }
+            }
+        }
     }
 
     /// <summary>Shows a <see cref="HubPaper"/>.</summary>
@@ -543,12 +638,48 @@ namespace GsPlugin.View {
         public static readonly DependencyProperty DataProperty = DependencyProperty.Register(
             nameof(Data), typeof(HubPaper), typeof(HubPaperView), new PropertyMetadata(null, (o, _) => ((HubPaperView)o).Build()));
 
+        private readonly StackPanel _paper = new() { MaxWidth = 940, HorizontalAlignment = HorizontalAlignment.Left };
+        private readonly GsHubFullscreen _fullscreen;
+
+        public HubPaperView() {
+            HubHandwriting.Apply(_paper);
+            _fullscreen = new GsHubFullscreen(this, () => false);
+            var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+            if (HubHandwriting.Choice(_paper) is { } fonts) {
+                bar.Children.Add(fonts);
+            }
+
+            var expand = new Button { Content = Loc.hub_fullscreen() };
+            expand.SetResourceReference(StyleProperty, "ActionButton");
+            expand.Click += (_, _) => _fullscreen.Open();
+            bar.Children.Add(expand);
+            var frame = new Border { Child = _paper };
+
+            // Only there, because on the page it would take the mouse wheel.
+            var scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            _fullscreen.Changed += () => {
+                expand.Visibility = _fullscreen.IsOpen ? Visibility.Collapsed : Visibility.Visible;
+                frame.Child = null;
+                scroller.Content = _fullscreen.IsOpen ? _paper : null;
+                frame.Child = _fullscreen.IsOpen ? scroller : _paper;
+                _paper.HorizontalAlignment = _fullscreen.IsOpen ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            };
+            var content = new DockPanel();
+            DockPanel.SetDock(bar, Dock.Top);
+            content.Children.Add(bar);
+            content.Children.Add(frame);
+            Content = content;
+        }
+
+        internal GsHubFullscreen Fullscreen => _fullscreen;
+
         public HubPaper? Data {
             get => (HubPaper?)GetValue(DataProperty);
             set => SetValue(DataProperty, value);
         }
 
         private void Build() {
+            _paper.Children.Clear();
             if (Data == null) {
                 return;
             }
@@ -565,24 +696,20 @@ namespace GsPlugin.View {
                 Padding = new Thickness(56, 34, 44, 34),
                 Child = new HubMarkdownView { Text = Data.Text, Resources = Ink() }
             };
-            TextElement(sheet);
+            sheet.SetResourceReference(System.Windows.Documents.TextElement.FontFamilyProperty, HubHandwriting.Key);
             var margin = new Border { Width = 1, Background = HubPaint.Solid("#4DDC5050"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(42, 0, 0, 0) };
             var page = new Grid { Margin = new Thickness(16) };
             page.Children.Add(sheet);
             page.Children.Add(margin);
-            var content = new StackPanel { MaxWidth = 940, HorizontalAlignment = HorizontalAlignment.Left };
-            content.Children.Add(tab);
-            content.Children.Add(new Border {
+            _paper.Children.Add(tab);
+            _paper.Children.Add(new Border {
                 Background = HubPaint.Folder,
                 BorderBrush = HubPaint.FolderEdge,
                 BorderThickness = new Thickness(2),
                 CornerRadius = new CornerRadius(0, 8, 8, 8),
                 Child = page
             });
-            Content = content;
         }
-
-        private static void TextElement(DependencyObject element) => System.Windows.Documents.TextElement.SetFontFamily(element, HubPaint.Handwriting);
 
         /// <summary>Paper stays light in a dark theme, so its text must be dark.</summary>
         private static ResourceDictionary Ink() => new() {
