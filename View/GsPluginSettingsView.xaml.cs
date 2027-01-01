@@ -94,11 +94,9 @@ namespace GsPlugin.View {
         private void UpdateInstallTokenStatus() {
             if (GsPluginSettingsViewModel.IsInstallTokenActive) {
                 InstallTokenStatusTextBlock.Text = GsLocalization.Get("LOCGsPluginTokenStatusActive", "\u2713 Token: Active");
-                InstallTokenStatusTextBlock.Foreground = new SolidColorBrush(Color.FromRgb(0x4C, 0xAF, 0x50));
             }
             else {
                 InstallTokenStatusTextBlock.Text = GsLocalization.Get("LOCGsPluginTokenStatusPending", "\u26A0 Token: Pending registration");
-                InstallTokenStatusTextBlock.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xA5, 0x00));
             }
         }
 
@@ -228,17 +226,17 @@ namespace GsPlugin.View {
 
             if (GsDataManager.IsOptedOut) {
                 ConnectionStatusTextBlock.Text = GsLocalization.Get("LOCGsPluginConnectionStatusOptedOut", "Opted Out");
-                ConnectionStatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
+                ConnectionStatusBorder.BorderBrush = new SolidColorBrush(Colors.Gray);
             }
             else if (GsDataManager.PendingRestartAfterOptIn) {
                 ConnectionStatusTextBlock.Text = GsLocalization.Get(
                     "LOCGsPluginOptedOutRestartTitle",
                     "Restart Playnite to continue");
-                ConnectionStatusTextBlock.Foreground = new SolidColorBrush(Colors.Gray);
+                ConnectionStatusBorder.BorderBrush = new SolidColorBrush(Colors.Gray);
             }
             else {
                 ConnectionStatusTextBlock.Text = GsPluginSettingsViewModel.ConnectionStatus;
-                ConnectionStatusTextBlock.Foreground = GsPluginSettingsViewModel.IsLinked
+                ConnectionStatusBorder.BorderBrush = GsPluginSettingsViewModel.IsLinked
                     ? new SolidColorBrush(Colors.Green)
                     : new SolidColorBrush(Colors.Red);
             }

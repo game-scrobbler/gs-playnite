@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,13 +19,14 @@ namespace GsPlugin.View {
             var nextTask = TryGetAsync(hub, Url("hub/play-next", ("limit", "6"), ("source", source)), ct);
             var sessionsTask = TryGetAsync(hub, Url("hub/sessions", ("limit", "8"), ("source", source)), ct);
             var recentTask = TryGetAsync(hub, Url("library", ("sort", "last_played"), ("sortDir", "desc"), ("filter", "all"), ("platform", source), ("limit", Text(ShelfSize)), ("offset", "0")), ct);
-            var playingTask = TryGetAsync(hub, "hub/now-playing", ct);
+            var playingTask = hub.SendAsync(HttpMethod.Get, "hub/now-playing", null, ct);
             var queueTask = PlanningAsync(hub, QueueSection, ct);
             var layoutTask = PlanningAsync(hub, HomeSection, ct);
             var sourceTask = SourceFilterAsync(hub, query, "source", ct);
             var goalsTask = PlanningAsync(hub, GoalsSection, ct);
             await Task.WhenAll(goalsTask, statsTask, nextTask, sessionsTask, recentTask, playingTask, queueTask, layoutTask, sourceTask);
 
+            NoteNowPlaying(playingTask.Result);
             var stats = statsTask.Result;
             var summary = stats.At("summary");
             var measure = Measure(query, stats);
@@ -45,13 +47,13 @@ namespace GsPlugin.View {
                 }
             }
 
-            Add(null, NowPlaying(query, playingTask.Result));
+            Add(null, NowPlaying(query, playingTask.Result.IsSuccess ? playingTask.Result.Body : default));
             Add(null, isEmpty ? new HubText(Loc.hub_library_none_title(), Loc.hub_library_none())
                 : hasPlaytime ? Persona(stats)
                 : new HubText(null, Loc.hub_home_no_playtime()));
-            Add(null, new HubTiles(HomeTiles(stats, today).ToList()));
+            Add(null, new HubTiles(Explain(query, source, AllTime, HomeTiles(stats, today))));
             Add(null, Unidentified(query, stats));
-            Add(null, new HubButtons([Tonight(query), CustomizeHome(query)]));
+            Add(null, new HubButtons(GsHubShell.Actions(Tonight(query), CustomizeHome(query), isEmpty ? null : ShareProfile(query, stats))));
             Add("continue", new HubRows(Loc.hub_home_continue(), recentTask.Result.Items("games")
                 .Where(g => g.Date("lastPlayedAt") != null)
                 .Select(g => new HubRow(
@@ -88,7 +90,7 @@ namespace GsPlugin.View {
                 item.Str("game.title") ?? string.Empty,
                 detail,
                 label,
-                ImageUrl: item.Str("game.coverUrl"),
+                ImageUrl: GsAdultImages.Shows || !item.Flag("game.isAdult") ? item.Str("game.coverUrl") : null,
                 Open: OpenGame(query, item.Str("game.gameId"), item.Str("game.title")),
                 IsGame: true);
 
@@ -121,6 +123,50 @@ namespace GsPlugin.View {
                 _ => (Loc.hub_persona_gamer(), Loc.hub_persona_gamer_text())
             };
             return new HubText(name, text) { IsHeadline = true, Note = DailyInsight(stats) };
+        }
+
+        /// <summary>Opens the profile as an image, next to the link to the public page.</summary>
+        private static HubAction ShareProfile(HubQuery query, JsonElement stats) =>
+            Go(query, Loc.hub_profile_share(), Loc.hub_profile_share_title(), async (hub, _, ct) => {
+                var content = new HubContent { Blocks = { ProfileCard(stats) } };
+                var status = await TryGetAsync(hub, "/api/accounts/profile-status", ct);
+                if (status.Flag("is_public_profile") && status.Str("public_profile_token") is { Length: > 0 } token) {
+                    var link = $"{GsHubShell.Site}/p/{Uri.EscapeDataString(token)}";
+                    content.Blocks.Add(new HubText(null, Loc.hub_profile_link_shows()));
+                    content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Copy(link, Loc.hub_share_copy()), GsHubShell.Browse(Loc.hub_share_open(), link))));
+                }
+                else if (status.ValueKind == JsonValueKind.Object) {
+                    content.Blocks.Add(new HubText(Loc.hub_profile_link_off(), Loc.hub_profile_link_shows()));
+                    content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Settings(Loc.hub_profile_turn_on(), "profile"))));
+                }
+
+                return content;
+            });
+
+        private static HubProfileCard ProfileCard(JsonElement stats) {
+            var summary = stats.At("summary");
+            var persona = Persona(stats);
+
+            // Others will see it, whatever the user chose to see. A game without an entry is unknown, not harmless.
+            string? CoverForOthers(string? gameId) => gameId != null
+                && stats.At("imageAssets").At(gameId) is { ValueKind: JsonValueKind.Object } assets
+                && !assets.EnumerateObject().Any(a => a.Value.Flag("isAdult"))
+                    ? Cover(stats, gameId)
+                    : null;
+            return new HubProfileCard(persona.Title ?? string.Empty, persona.Text, [
+                new(Loc.native_dashboard_total_playtime(), HubFormat.Duration(summary.Num("totalPlaytime"))),
+                new(Loc.native_dashboard_games(), HubFormat.Number(summary.Num("totalGames"))),
+                new(Loc.native_dashboard_achievements(), HubFormat.Number(summary.Num("totalAchievementsUnlocked"))),
+                new(Loc.native_dashboard_streak(), HubFormat.Number(summary.Num("currentStreak")))
+            ], stats.Items("playtime").Where(g => g.Num("playtime") > 0).OrderByDescending(g => g.Num("playtime")).Take(3).Select(g => {
+                var id = g.Str("gameId");
+                var cover = CoverForOthers(id);
+                return new HubRow(
+                    g.Str("gameTitle") ?? string.Empty,
+                    Value: HubFormat.Duration(g.Num("playtime")),
+                    ImageUrl: cover,
+                    IsGame: cover != null) { IsForOthers = true, GameId = long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null };
+            }).ToList());
         }
 
         /// <summary>Another fact every day.</summary>
@@ -266,10 +312,11 @@ namespace GsPlugin.View {
             game.Str("gameTitle") ?? string.Empty,
             string.Join("\n", game.Items("reasons").Where(r => r.ValueKind == JsonValueKind.String).Select(r => Reason(r.GetString()!, game.Num("playtimeHours") is > 0)).OfType<string>()),
             null,
-            game.Str("coverUrl"),
+            GsAdultImages.Shows ? game.Str("coverUrl") : null,
             Actions: GsHubShell.Actions(QueueGame(hub, game.Str("gameId"), game.Str("gameTitle"), game.Str("slug"))),
             Open: OpenGame(query, game.Str("gameId"), game.Str("gameTitle")),
             IsGame: true) {
+            FallbackCover = GsAdultImages.Shows ? null : game.Str("coverUrl"),
             Badges = new (string glyph, string? text, string tip)[] {
                 ("\uE823", game.Num("mainStoryHours") is > 0 and var story ? HubFormat.Hours(story) : null, Loc.hub_game_main_story()),
                 ("\uE916", game.Num("sessionMinutes") is > 0 and var minutes ? HubFormat.Duration(minutes * 60) : null, Loc.hub_stats_average_session()),

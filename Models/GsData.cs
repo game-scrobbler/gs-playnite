@@ -137,6 +137,13 @@ namespace GsPlugin.Models {
 
         /// <summary>Show the native WPF dashboard instead of the web hub. Local only, never sent.</summary>
         public bool UseNativeDashboard { get; set; } = true;
+
+        /// <summary>How the native library shows several copies of a game. Null merges them. Local only, never sent.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string LibraryStoreDisplay { get; set; } = null;
+
+        /// <summary>One entry per copy in the native library. Local only, never sent.</summary>
+        public bool LibraryCardPerStore { get; set; } = false;
         public bool SyncAchievements { get; set; } = true;
         public List<string> AllowedPlugins { get; set; } = new List<string>();
         public DateTime? AllowedPluginsLastFetched { get; set; }

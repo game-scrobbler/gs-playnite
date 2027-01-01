@@ -56,9 +56,10 @@ namespace GsPlugin.View {
             var body = (await GetAsync(hub, Url("hub/graph", ("source", source)), ct)).At("graphData");
             var universe = GsHubUniverse.Read(body, group,
                 (id, title) => OpenGame(query, id, title),
-                members => Go(query, members.Name, members.Name, (_, _, _) => Task.FromResult(new HubContent {
-                    Blocks = { new HubRows(null, members.Games.Select(g => g.Row).ToList(), Loc.hub_empty(), HubLayout.Covers) }
-                })));
+                members => Go(query, members.Name, members.Name, (_, detail, _) => Task.FromResult(GroupPage(detail, members.Name, members.Games, source))));
+            universe = universe with {
+                Groups = universe.Groups.Select(g => g with { Actions = ScopeActions(query, g.Name, GameIds(g.Games.Select(m => m.Id)), source) }).ToList()
+            };
             var content = new HubContent {
                 Filters = {
                     new HubFilter("group", Loc.hub_universe_group(), group, [
