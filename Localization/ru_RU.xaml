@@ -75,7 +75,7 @@
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Отправлять данные об использовании</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Сохранить</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Отключить отправку отчетов об ошибках (Sentry)</sys:String>
-    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Отключить аналитику (PostHog)</sys:String>
+    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Отключить аналитику</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Отключить отслеживание игровой активности (скробблинг)</sys:String>
     <sys:String x:Key="LOCGsPluginScrobblingDisabledWarning">Вы не сможете пользоваться функциями, которые полагаются на данные игровых сессий.</sys:String>
 

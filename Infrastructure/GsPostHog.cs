@@ -18,7 +18,12 @@ namespace GsPlugin.Infrastructure {
         private static GsTelemetryConsent _consent;
         private static GsTelemetryHttpClientFactory _httpClientFactory;
 
+        /// <summary>Raised when the usage data choice was saved, for what else follows it.</summary>
+        internal static event Action PreferencesApplied;
+
         public static void ApplyPreferences() {
+            // First, because stopping the client can take a moment.
+            PreferencesApplied?.Invoke();
             if (GsTelemetryConsent.HasConsent("no-posthog")) Initialize();
             else Shutdown();
         }

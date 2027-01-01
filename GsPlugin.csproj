@@ -185,6 +185,7 @@
     <Compile Include="Api\CanonicalDateTimeConverter.cs" />
     <Compile Include="Api\Dtos.cs" />
     <Compile Include="Api\GsApiClient.cs" />
+    <Compile Include="Api\GsApiClient.FeatureUse.cs" />
     <Compile Include="Api\GsHubClient.cs" />
     <Compile Include="Api\IGsApiClient.cs" />
     <Compile Include="Api\GsCircuitBreaker.cs" />
@@ -198,6 +199,7 @@
     <Compile Include="Services\GsAchievementChangeMonitor.cs" />
     <Compile Include="Services\GsLibrarySyncCoordinator.cs" />
     <Compile Include="Services\GsScrobblingService.cs" />
+    <Compile Include="Services\GsFeatureUseRecorder.cs" />
     <Compile Include="Services\GsHashUtils.cs" />
     <Compile Include="Services\GsAllowedPlugins.cs" />
     <Compile Include="Services\SyncLibraryResult.cs" />
@@ -261,6 +263,9 @@
       <DependentUpon>GsNativeDashboardView.xaml</DependentUpon>
     </Compile>
     <Compile Include="View\GsNativeDashboardView.Chat.cs">
+      <DependentUpon>GsNativeDashboardView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="View\GsNativeDashboardView.FeatureUse.cs">
       <DependentUpon>GsNativeDashboardView.xaml</DependentUpon>
     </Compile>
     <Compile Include="View\GsNativeDashboardView.Generation.cs">

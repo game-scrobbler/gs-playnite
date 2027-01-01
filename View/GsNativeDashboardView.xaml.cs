@@ -113,6 +113,7 @@ namespace GsPlugin.View {
             StopGenerations();
             CloseWebTab();
             StopShell();
+            StopFeatureUse();
         }
 
         /// <summary>For content that leaves the screen.</summary>
@@ -139,6 +140,7 @@ namespace GsPlugin.View {
             var web = ShowsWeb;
             var chat = ShowsChat;
             var key = KeyOf(page.Id, query);
+            ReportFeature();
 
             var hasSearch = !web && !chat && (query.IsDetail ? query.HasSearch : page.HasSearch);
             if (_shown != query || !hasSearch) {

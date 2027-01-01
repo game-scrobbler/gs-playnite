@@ -257,7 +257,7 @@ Settings allow you to:
 
 - disable scrobbling entirely
 - disable error reporting (crash reports and diagnostics)
-- disable usage analytics (plugin usage events)
+- disable usage analytics (plugin usage events, which go to PostHog, and how often and for how long you use each page of the native dashboard, which goes to GameScrobbler)
 - disable achievement syncing
 - **delete all your data** from GameScrobbler servers (permanently removes server-side data and disables the plugin)
 - opt back in at any time after deletion

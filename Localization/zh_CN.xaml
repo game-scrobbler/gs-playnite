@@ -75,7 +75,7 @@
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">发送使用数据</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">保存</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">禁用错误报告 (Sentry)</sys:String>
-    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">禁用分析 (PostHog)</sys:String>
+    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">禁用分析</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">禁用游戏活动追踪 (Scrobbling)</sys:String>
     <sys:String x:Key="LOCGsPluginScrobblingDisabledWarning">依赖会话数据的功能将不可用</sys:String>
 

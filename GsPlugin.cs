@@ -687,7 +687,7 @@ namespace GsPlugin {
                         SyncLibraryNow,
                         OpenSettings,
                         new GsLocalCovers(() => PlayniteApi.Database.Games, PlayniteApi.Database.GetFullFilePath).Find,
-                        new GsLocalGames(new GsPlaynite(PlayniteApi), GetGameIdsAsync));
+                        new GsLocalGames(new GsPlaynite(PlayniteApi), GetGameIdsAsync)).CountUse(_apiClient);
                 default:
                     return new MySidebarView(_apiClient, WebViewUserDataFolder, OpenSettings);
             }

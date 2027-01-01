@@ -75,7 +75,7 @@
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">उपयोग डेटा भेजें</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">सहेजें</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">त्रुटि रिपोर्टिंग अक्षम करें (Sentry)</sys:String>
-    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">एनालिटिक्स अक्षम करें (PostHog)</sys:String>
+    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">एनालिटिक्स अक्षम करें</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">गेम एक्टिविटी ट्रैकिंग अक्षम करें (Scrobbling)</sys:String>
     <sys:String x:Key="LOCGsPluginScrobblingDisabledWarning">सत्र डेटा पर निर्भर सुविधाएँ उपलब्ध नहीं होंगी</sys:String>
 

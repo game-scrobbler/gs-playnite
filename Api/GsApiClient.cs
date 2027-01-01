@@ -16,7 +16,7 @@ using Playnite.SDK;
 using Sentry;
 
 namespace GsPlugin.Api {
-    public class GsApiClient : IGsApiClient {
+    public partial class GsApiClient : IGsApiClient {
         private static readonly ILogger _logger = LogManager.GetLogger();
 
         private static readonly string _apiBaseUrl = "https://api.gamescrobbler.com";

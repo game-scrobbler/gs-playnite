@@ -75,7 +75,7 @@ Would you like to retry?</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Send usage data</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Save</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Disable error reporting (Sentry)</sys:String>
-    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Disable analytics (PostHog)</sys:String>
+    <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Disable analytics</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Disable game activity tracking (Scrobbling)</sys:String>
     <sys:String x:Key="LOCGsPluginScrobblingDisabledWarning">You will not be able to benefit from features that rely on session data</sys:String>
 
