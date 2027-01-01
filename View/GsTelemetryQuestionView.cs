@@ -26,7 +26,7 @@ namespace GsPlugin.View {
                 Text = GsLocalization.Get("LOCGsPluginTelemetryQuestion",
                     "May this plugin send us error reports and usage data?\n\n"
                     + "Error reports tell us what went wrong. Usage data tells us which features and "
-                    + "screens you use and for how long, and when a game session starts and ends. Both "
+                    + "screens you use, how often and for how long, and when a game session starts and ends. Both "
                     + "include the ID of this installation and, if you linked your account, your account ID.\n\n"
                     + "The plugin works the same if you say no. You can change this at any time in the "
                     + "plugin settings, under Privacy Controls."),

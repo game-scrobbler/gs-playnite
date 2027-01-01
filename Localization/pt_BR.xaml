@@ -70,7 +70,7 @@ Deseja tentar novamente?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Controles de Privacidade</sys:String>
-    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Este plugin pode nos enviar relatórios de erros e dados de uso?&#x0a;&#x0a;Os relatórios de erros nos mostram o que deu errado. Os dados de uso nos mostram quais recursos e telas você usa e por quanto tempo, e quando uma sessão de jogo começa e termina. Ambos incluem o ID desta instalação e, se você vinculou sua conta, o ID da sua conta.&#x0a;&#x0a;O plugin funciona da mesma forma se você recusar. Você pode mudar isso a qualquer momento nas configurações do plugin, em Controles de Privacidade.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Este plugin pode nos enviar relatórios de erros e dados de uso?&#x0a;&#x0a;Os relatórios de erros nos mostram o que deu errado. Os dados de uso nos mostram quais recursos e telas você usa, com que frequência e por quanto tempo, e quando uma sessão de jogo começa e termina. Ambos incluem o ID desta instalação e, se você vinculou sua conta, o ID da sua conta.&#x0a;&#x0a;O plugin funciona da mesma forma se você recusar. Você pode mudar isso a qualquer momento nas configurações do plugin, em Controles de Privacidade.</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Enviar relatórios de erros</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Enviar dados de uso</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Salvar</sys:String>

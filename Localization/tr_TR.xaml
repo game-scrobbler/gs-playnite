@@ -71,7 +71,7 @@ Yeniden denemek ister misin?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Gizlilik ayarları</sys:String>
-    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Bu eklenti bize hata raporları ve kullanım verileri gönderebilir mi?&#x0a;&#x0a;Hata raporları bize neyin yanlış gittiğini gösterir. Kullanım verileri bize hangi özellikleri ve ekranları ne kadar süre kullandığını ve bir oyun oturumunun ne zaman başlayıp bittiğini gösterir. Her ikisi de bu kurulumun kimliğini ve hesabını bağladıysan hesap kimliğini içerir.&#x0a;&#x0a;Hayır dersen de eklenti aynı şekilde çalışır. Bunu istediğin zaman eklenti ayarlarında, Gizlilik ayarları altında değiştirebilirsin.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Bu eklenti bize hata raporları ve kullanım verileri gönderebilir mi?&#x0a;&#x0a;Hata raporları bize neyin yanlış gittiğini gösterir. Kullanım verileri bize hangi özellikleri ve ekranları ne sıklıkla ve ne kadar süre kullandığını ve bir oyun oturumunun ne zaman başlayıp bittiğini gösterir. Her ikisi de bu kurulumun kimliğini ve hesabını bağladıysan hesap kimliğini içerir.&#x0a;&#x0a;Hayır dersen de eklenti aynı şekilde çalışır. Bunu istediğin zaman eklenti ayarlarında, Gizlilik ayarları altında değiştirebilirsin.</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Hata raporları gönder</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Kullanım verileri gönder</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Kaydet</sys:String>

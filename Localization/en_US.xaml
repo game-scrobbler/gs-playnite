@@ -70,7 +70,7 @@ Would you like to retry?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Privacy Controls</sys:String>
-    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">May this plugin send us error reports and usage data?&#x0a;&#x0a;Error reports tell us what went wrong. Usage data tells us which features and screens you use and for how long, and when a game session starts and ends. Both include the ID of this installation and, if you linked your account, your account ID.&#x0a;&#x0a;The plugin works the same if you say no. You can change this at any time in the plugin settings, under Privacy Controls.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">May this plugin send us error reports and usage data?&#x0a;&#x0a;Error reports tell us what went wrong. Usage data tells us which features and screens you use, how often and for how long, and when a game session starts and ends. Both include the ID of this installation and, if you linked your account, your account ID.&#x0a;&#x0a;The plugin works the same if you say no. You can change this at any time in the plugin settings, under Privacy Controls.</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Send error reports</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Send usage data</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Save</sys:String>

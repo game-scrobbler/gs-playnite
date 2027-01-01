@@ -71,7 +71,7 @@ Czy chcesz spróbować ponownie?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Ustawienia prywatności</sys:String>
-    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Czy ta wtyczka może wysyłać nam raporty o błędach i dane o użytkowaniu?&#x0a;&#x0a;Raporty o błędach mówią nam, co poszło nie tak. Dane o użytkowaniu mówią nam, z których funkcji i ekranów korzystasz i jak długo oraz kiedy zaczyna się i kończy sesja gry. Jedne i drugie zawierają identyfikator tej instalacji oraz, jeśli Twoje konto jest połączone, identyfikator konta.&#x0a;&#x0a;Wtyczka działa tak samo, jeśli odmówisz. Możesz to zmienić w dowolnej chwili w ustawieniach wtyczki, w sekcji Ustawienia prywatności.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Czy ta wtyczka może wysyłać nam raporty o błędach i dane o użytkowaniu?&#x0a;&#x0a;Raporty o błędach mówią nam, co poszło nie tak. Dane o użytkowaniu mówią nam, z których funkcji i ekranów korzystasz, jak często i jak długo, oraz kiedy zaczyna się i kończy sesja gry. Jedne i drugie zawierają identyfikator tej instalacji oraz, jeśli Twoje konto jest połączone, identyfikator konta.&#x0a;&#x0a;Wtyczka działa tak samo, jeśli odmówisz. Możesz to zmienić w dowolnej chwili w ustawieniach wtyczki, w sekcji Ustawienia prywatności.</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Wysyłaj raporty o błędach</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Wysyłaj dane o użytkowaniu</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Zapisz</sys:String>

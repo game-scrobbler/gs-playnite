@@ -70,7 +70,7 @@
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">隐私控制</sys:String>
-    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">是否允许此插件向我们发送错误报告和使用数据？&#x0a;&#x0a;错误报告告诉我们哪里出了问题。使用数据告诉我们您使用了哪些功能和界面、使用了多长时间，以及游戏会话何时开始和结束。两者都包含此安装的 ID；如果您已关联账户，还包含您的账户 ID。&#x0a;&#x0a;如果您拒绝，插件的功能不受影响。您可以随时在插件设置的“隐私控制”中更改此选项。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">是否允许此插件向我们发送错误报告和使用数据？&#x0a;&#x0a;错误报告告诉我们哪里出了问题。使用数据告诉我们您使用了哪些功能和界面、使用的频率和时长，以及游戏会话何时开始和结束。两者都包含此安装的 ID；如果您已关联账户，还包含您的账户 ID。&#x0a;&#x0a;如果您拒绝，插件的功能不受影响。您可以随时在插件设置的“隐私控制”中更改此选项。</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryErrorReports">发送错误报告</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">发送使用数据</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">保存</sys:String>

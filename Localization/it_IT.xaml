@@ -71,7 +71,7 @@ Vuoi riprovare?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Controlli della privacy</sys:String>
-    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Questo plugin può inviarci segnalazioni di errori e dati di utilizzo?&#x0a;&#x0a;Le segnalazioni di errori ci dicono cosa è andato storto. I dati di utilizzo ci dicono quali funzioni e schermate usi e per quanto tempo, e quando inizia e finisce una sessione di gioco. Entrambi includono l'ID di questa installazione e, se hai collegato il tuo account, l'ID del tuo account.&#x0a;&#x0a;Il plugin funziona allo stesso modo se rifiuti. Puoi cambiare la scelta in qualsiasi momento nelle impostazioni del plugin, in Controlli della privacy.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion" xml:space="preserve">Questo plugin può inviarci segnalazioni di errori e dati di utilizzo?&#x0a;&#x0a;Le segnalazioni di errori ci dicono cosa è andato storto. I dati di utilizzo ci dicono quali funzioni e schermate usi, con quale frequenza e per quanto tempo, e quando inizia e finisce una sessione di gioco. Entrambi includono l'ID di questa installazione e, se hai collegato il tuo account, l'ID del tuo account.&#x0a;&#x0a;Il plugin funziona allo stesso modo se rifiuti. Puoi cambiare la scelta in qualsiasi momento nelle impostazioni del plugin, in Controlli della privacy.</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Invia segnalazioni di errori</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetryUsageData">Invia dati di utilizzo</sys:String>
     <sys:String x:Key="LOCGsPluginTelemetrySave">Salva</sys:String>
