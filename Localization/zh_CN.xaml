@@ -70,6 +70,23 @@
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">隐私控制</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">愿意帮助我们改进插件吗？</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">是否允许此插件向我们发送错误报告和使用数据？</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">是否允许此插件向我们发送错误报告？</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">是否允许此插件向我们发送使用数据？</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">我们仅将其用于修复问题和改进 GameScrobbler。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">错误报告告诉我们哪里出了问题。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">使用数据告诉我们您使用了哪些功能和界面、使用的频率和时长、游戏会话何时开始和结束、游戏来自哪个商店，以及您有多少款游戏。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">我们还会收到此安装的 ID；如果您已关联账户，还会收到您的账户 ID。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">如果您拒绝，插件的功能不受影响。您可以随时在插件设置的“隐私控制”中更改此选项。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">隐私政策</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">全部允许</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">允许</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">不，谢谢</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">选择</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorReports">发送错误报告</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryUsageData">发送使用数据</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetrySave">保存</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">禁用错误报告 (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">禁用分析 (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">禁用游戏活动追踪 (Scrobbling)</sys:String>

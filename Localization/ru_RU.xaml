@@ -70,6 +70,23 @@
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Управление конфиденциальностью</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">Поможете нам улучшить плагин?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">Может ли этот плагин отправлять нам отчеты об ошибках и данные об использовании?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">Может ли этот плагин отправлять нам отчеты об ошибках?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">Может ли этот плагин отправлять нам данные об использовании?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">Мы используем это только для исправления проблем и улучшения GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">Отчеты об ошибках показывают нам, что пошло не так.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">Данные об использовании показывают, какие функции и экраны вы используете, как часто и как долго, когда начинается и заканчивается игровая сессия, из какого магазина игра и сколько у вас игр.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">Мы также получаем идентификатор этой установки и, если вы привязали аккаунт, идентификатор вашего аккаунта.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">Если вы откажетесь, плагин будет работать так же. Это можно изменить в любое время в настройках плагина, в разделе «Управление конфиденциальностью».</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">Политика конфиденциальности</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">Разрешить оба</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">Разрешить</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">Нет, спасибо</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">Выбрать</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Отправлять отчеты об ошибках</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryUsageData">Отправлять данные об использовании</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetrySave">Сохранить</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Отключить отправку отчетов об ошибках (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Отключить аналитику (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Отключить отслеживание игровой активности (скробблинг)</sys:String>

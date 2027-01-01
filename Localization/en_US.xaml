@@ -70,6 +70,23 @@ Would you like to retry?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Privacy Controls</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">Help us improve the plugin?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">May this plugin send us error reports and usage data?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">May this plugin send us error reports?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">May this plugin send us usage data?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">We use this only to fix problems and improve GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">Error reports tell us what went wrong.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">Usage data tells us which features and screens you use, how often and for how long, when a game session starts and ends, which store the game is from, and how many games you have.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">We also receive the ID of this installation and, if you linked your account, your account ID.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">The plugin works the same if you say no. You can change this at any time in the plugin settings, under Privacy Controls.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">Privacy Policy</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">Allow both</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">Allow</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">No thanks</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">Choose</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Send error reports</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryUsageData">Send usage data</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetrySave">Save</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Disable error reporting (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Disable analytics (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Disable game activity tracking (Scrobbling)</sys:String>

@@ -71,6 +71,23 @@ Wil je het opnieuw proberen?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Privacy-instellingen</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">Help je ons de plug-in te verbeteren?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">Mag deze plug-in ons foutrapporten en gebruiksgegevens sturen?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">Mag deze plug-in ons foutrapporten sturen?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">Mag deze plug-in ons gebruiksgegevens sturen?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">We gebruiken dit alleen om problemen op te lossen en GameScrobbler te verbeteren.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">Foutrapporten vertellen ons wat er misging.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">Gebruiksgegevens vertellen ons welke functies en schermen je gebruikt, hoe vaak en hoelang, wanneer een gamesessie begint en eindigt, uit welke winkel de game komt en hoeveel games je hebt.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">We ontvangen ook de ID van deze installatie en, als je je account hebt gekoppeld, je account-ID.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">De plug-in werkt hetzelfde als je nee zegt. Je kunt dit op elk moment wijzigen in de instellingen van de plug-in, onder Privacy-instellingen.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">Privacybeleid</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">Beide toestaan</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">Toestaan</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">Nee, bedankt</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">Kiezen</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Foutrapporten versturen</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryUsageData">Gebruiksgegevens versturen</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetrySave">Opslaan</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Foutrapportage uitschakelen (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Gebruiksanalyse uitschakelen (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Bijhouden van gameactiviteit uitschakelen (scrobbling)</sys:String>
