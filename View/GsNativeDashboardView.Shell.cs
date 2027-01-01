@@ -31,6 +31,9 @@ namespace GsPlugin.View {
         /// <summary>How often the choice changed, and up to which change the page on screen follows it.</summary>
         private int _adultImageChanges;
         private int _shownAdultImageChanges;
+
+        /// <summary>The same for the page that is being loaded. Null while there is none.</summary>
+        private int? _loadingAdultImageChanges;
         private CancellationTokenSource? _status;
         private CancellationTokenSource? _find;
         private Task<IReadOnlyList<HubFind>>? _lists;
@@ -262,9 +265,14 @@ namespace GsPlugin.View {
             }
         }
 
-        /// <summary>Loads the page again when it still follows the previous choice. Later, if the user is busy with it.</summary>
+        /// <summary>
+        /// Loads the page again when it still follows the previous choice. Later, if the user is busy with it.
+        /// A load that already follows the new one is left to finish, however long it takes.
+        /// </summary>
         internal Task ShowAdultImagesChoiceAsync() =>
-            _adultImageChanges != _shownAdultImageChanges && !IsDisposed && IsIdle ? ShowPageAsync() : Task.CompletedTask;
+            _adultImageChanges != _shownAdultImageChanges && _adultImageChanges != _loadingAdultImageChanges && !IsDisposed && IsIdle
+                ? ShowPageAsync()
+                : Task.CompletedTask;
 
         /// <summary>Records that the user has seen this tab, which clears its dot on every device.</summary>
         private Task RecordVisitAsync() => RecordVisitAsync(Page);
