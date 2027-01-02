@@ -28,7 +28,8 @@ namespace GsPlugin.Services {
             _dataPath = dataPathOverride;
         }
 
-        public override string ProviderName => "SuccessStory";
+        internal const string Name = "SuccessStory";
+        public override string ProviderName => Name;
 
         protected override bool HasLocalData => _dataPath != null && Directory.Exists(_dataPath);
 

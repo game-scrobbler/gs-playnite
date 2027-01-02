@@ -138,9 +138,11 @@ namespace GsPlugin.Tests {
             var result = await CreateImporter().ImportAsync(new[] { _game, untracked });
 
             Assert.Equal(1, result.Sent);
-            Assert.Equal(3, result.SkippedSessions);
+            var text = GsPluginSettingsViewModel.DescribeImport(result);
+            Assert.Contains("games you added yourself: 1.", text);
+            Assert.Contains("no longer in Playnite: 2.", text);
             Assert.Equal(3, result.Malformed);
-            Assert.Contains("cannot be right: 3.", GsPluginSettingsViewModel.DescribeImport(result));
+            Assert.Contains("cannot be right: 3.", text);
             Assert.Equal(1, result.UnreadableFiles);
         }
 
@@ -205,7 +207,8 @@ namespace GsPlugin.Tests {
 
             var result = await CreateImporter().ImportAsync(new[] { _game });
 
-            Assert.Equal(0, result.SkippedSessions);
+            Assert.Empty(result.SkippedGames);
+            Assert.Equal("", GsPluginSettingsViewModel.ListSkippedGames(result));
             var text = GsPluginSettingsViewModel.DescribeImport(result);
             Assert.StartsWith("Sessions sent: 2.", text);
             Assert.Contains("Already imported before: 2.", text);
@@ -230,13 +233,11 @@ namespace GsPlugin.Tests {
                 Total = 10,
                 Sent = 4,
                 HandEntered = 1,
-                SkippedSessions = 2,
                 UnreadableFiles = 3
             });
 
             Assert.StartsWith("The import stopped. Sessions sent: 4 of 10.", text);
             Assert.Contains("typed in by hand are not shown: 1.", text);
-            Assert.Contains("not supported: 2.", text);
             Assert.Contains("could not be read: 3.", text);
         }
 
@@ -279,6 +280,40 @@ namespace GsPlugin.Tests {
                 "Sessions sent: 1. The ones you did not have yet will appear on your dashboard soon."
             }, messages);
             Assert.False(vm.Settings.IsImporting);
+        }
+
+        [Fact]
+        public async Task ImportButton_ListsTheSkippedGames_UntilTheNextRun() {
+            var rom = new Game("Zelda") { Id = Guid.NewGuid(), PluginId = Guid.Empty };
+            var disc = new Game("") { Id = Guid.NewGuid(), PluginId = Guid.Empty };
+            WriteFile(_game.Id, Items(Recorded));
+            WriteFile(rom.Id, Items(Recorded, Recorded));
+            // No name in Playnite: the one GameActivity stored is shown.
+            WriteFile(disc.Id, "{\"Name\":\"Age of Empires\",\"Items\":[" + Recorded + "]}");
+            // Removed from Playnite: the name is the one GameActivity stored, if it did.
+            WriteFile(Guid.NewGuid(), Items(Recorded));
+            WriteFile(Guid.NewGuid(), "{\"Name\":null,\"Items\":[" + Recorded + "]}");
+            WriteFile(Guid.NewGuid(), "{\"Name\":\"Never played\",\"Items\":[]}");
+            var vm = CreateViewModel();
+
+            await vm.ImportGameActivity(new[] { _game, rom, disc });
+
+            Assert.Equal(new[] {
+                "Sessions skipped because the game's library is not supported, for example emulated games or games you added yourself: 3.",
+                "- Age of Empires (1)",
+                "- Zelda (2)",
+                "",
+                "Sessions skipped because the game is no longer in Playnite: 2.",
+                "- Game without a name (1)",
+                "- Portal 2 (1)"
+            }, vm.Settings.ImportSkippedGames.Split(new[] { Environment.NewLine }, StringSplitOptions.None));
+            Assert.DoesNotContain("Zelda", Assert.Single(_server.Bodies));
+
+            // The next run clears the list even when it fails before it reads anything.
+            GsDataManager.Data.InstallToken = null;
+            await vm.ImportGameActivity(new[] { _game });
+            Assert.Equal("", vm.Settings.ImportSkippedGames);
+            Assert.Single(_server.Bodies);
         }
 
         [Fact]

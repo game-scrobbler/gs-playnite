@@ -185,6 +185,34 @@ namespace GsPlugin.Tests {
             }
         }
 
+        /// <summary>
+        /// The addon is named, but a game whose achievements only changed addon is not sent again:
+        /// otherwise a plugin update would send every library once more.
+        /// </summary>
+        [Fact]
+        public async Task AchievementSync_NamesTheAddon_WithoutCountingItAsAChange() {
+            using (TempPluginDir.CreateWithDataManagerAndHashIndex()) {
+                var game = Game();
+                AchievementReadResult Read(string provider, params string[] names) => AchievementReadResult.Available(
+                    names.Select(name => new AchievementItem { Name = name }).ToList(), provider);
+                var api = new FakeApi();
+                var provider = new Provider { Result = Read("SuccessStory", "A") };
+                var service = Service(api, provider);
+
+                Assert.Equal(SyncLibraryResult.Success, await service.SyncAchievementsFullAsync(new[] { game }));
+                Assert.Equal("successstory", Assert.Single(api.AchievementChunkItems).origin_tool);
+
+                provider.Result = Read("Playnite Achievements", "A");
+                Assert.Equal(SyncLibraryResult.Skipped, await service.SyncAchievementsDiffAsync(new[] { game }));
+
+                provider.Result = Read("Playnite Achievements", "A", "B");
+                Assert.Equal(SyncLibraryResult.Success, await service.SyncAchievementsDiffAsync(new[] { game }));
+                Assert.Equal("playniteachievements", Assert.Single(api.AchievementDiff.changed).origin_tool);
+
+                Assert.Null(Read("Another addon").OriginTool);
+            }
+        }
+
         [Fact]
         public async Task ConfirmedEmptyAchievementRead_ClearsOnlyAfterCompletedServerJob() {
             using (var temp = TempPluginDir.CreateWithDataManagerAndHashIndex()) {

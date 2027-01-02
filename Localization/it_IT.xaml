@@ -71,6 +71,23 @@ Vuoi riprovare?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Controlli della privacy</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">Ci aiuti a migliorare il plugin?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">Questo plugin può inviarci segnalazioni di errori e dati di utilizzo?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">Questo plugin può inviarci segnalazioni di errori?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">Questo plugin può inviarci dati di utilizzo?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">Li usiamo solo per risolvere problemi e migliorare GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">Le segnalazioni di errori ci dicono cosa è andato storto.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">I dati di utilizzo ci dicono quali funzioni e schermate usi, con quale frequenza e per quanto tempo, quando inizia e finisce una sessione di gioco, da quale negozio proviene il gioco e quanti giochi hai.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">Riceviamo anche l'ID di questa installazione e, se hai collegato il tuo account, l'ID del tuo account.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">Il plugin funziona allo stesso modo se rifiuti. Puoi cambiare la scelta in qualsiasi momento nelle impostazioni del plugin, in Controlli della privacy.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">Informativa sulla privacy</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">Consenti entrambi</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">Consenti</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">No, grazie</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">Scegli</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Invia segnalazioni di errori</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryUsageData">Invia dati di utilizzo</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetrySave">Salva</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Disattiva la segnalazione degli errori (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Disattiva le statistiche di utilizzo (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Disattiva il monitoraggio dell'attività di gioco (scrobbling)</sys:String>
@@ -114,7 +131,10 @@ Vuoi riprovare?</sys:String>
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Già importate in precedenza: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">Escluse, perché l'orario o la durata non possono essere corretti: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Le sessioni inserite a mano non vengono mostrate: {0}.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Saltate, perché il gioco non è più in Playnite o la sua libreria non è supportata: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">Sessioni saltate perché la libreria del gioco non è supportata, ad esempio giochi emulati o aggiunti da te: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">Sessioni saltate perché il gioco non è più in Playnite: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">Giochi saltati (numero di sessioni)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">Gioco senza nome</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">File che non è stato possibile leggere: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">Impossibile raggiungere GameScrobbler. Controlla la connessione a Internet e riprova.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Rimuovere tutte le sessioni importate da GameActivity? Le sessioni registrate da Game Scrobbler restano. Puoi importarle di nuovo in seguito.</sys:String>

@@ -686,6 +686,66 @@ namespace GsPlugin.Tests {
         });
 
         [Fact]
+        public void AdultImages_ChangedElsewhere_LetASlowPageFinish() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers[GsAdultImages.PreferencesUrl] = """{"showAdultImages":true}""";
+            var view = NativeView(hub);
+            await view.OnActivatedAsync();
+            var started = new List<bool>();
+            var content = new TaskCompletionSource<HubContent>();
+            view.Query.Open("Page", (_, _, _) => {
+                started.Add(GsAdultImages.Shows);
+                return content.Task;
+            });
+
+            // A load that began with the previous choice is replaced.
+            var preferences = new TaskCompletionSource<HubResponse>();
+            hub.Override = path => path == GsAdultImages.PreferencesUrl ? preferences.Task : null;
+            var opening = view.OnActivatedAsync();
+            preferences.SetResult(await Answer(200, "{}"));
+            await DrainAsync();
+            Assert.Equal([true, false], started);
+
+            // The one that follows the new choice is not, or a page slower than the timer would never be shown.
+            Assert.True(view.ShowAdultImagesChoiceAsync().IsCompleted);
+            Assert.Equal(2, started.Count);
+            var page = new HubContent();
+            content.SetResult(page);
+            await opening;
+            await DrainAsync();
+            Assert.Same(page, view.DataContext);
+            await view.ShowAdultImagesChoiceAsync();
+            Assert.Equal(2, started.Count);
+        });
+
+        [Fact]
+        public void AdultImages_AfterAFailedReload_AreTriedAgain() => RunOnSta(async () => {
+            using var temp = TempPluginDir.CreateWithDataManager();
+            var hub = Hub();
+            hub.Answers[GsAdultImages.PreferencesUrl] = """{"showAdultImages":true}""";
+            var view = NativeView(hub);
+            await view.OnActivatedAsync();
+            var started = 0;
+            view.Query.Open("Page", (_, _, _) => {
+                started++;
+                return GsAdultImages.Shows || started > 3 ? Task.FromResult(new HubContent()) : Task.FromException<HubContent>(new HubException("No answer"));
+            });
+            await view.ShowPageAsync();
+            var preferences = new TaskCompletionSource<HubResponse>();
+            hub.Override = path => path == GsAdultImages.PreferencesUrl ? preferences.Task : null;
+            var opening = view.OnActivatedAsync();
+            preferences.SetResult(await Answer(200, "{}"));
+            await opening;
+            Assert.Equal(3, started);
+
+            // What is on screen still follows the previous choice.
+            await view.ShowAdultImagesChoiceAsync();
+            await view.ShowAdultImagesChoiceAsync();
+            Assert.Equal(4, started);
+        });
+
+        [Fact]
         public void LocalCovers_AreCorrected_OnceTheIdsAreKnown() => RunOnSta(async () => {
             using var temp = TempPluginDir.CreateWithDataManager();
             var answer = new TaskCompletionSource<GameIdsRes?>();

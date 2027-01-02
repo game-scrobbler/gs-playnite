@@ -71,6 +71,23 @@ Inténtalo de nuevo más tarde.</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Controles de privacidad</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">¿Nos ayudas a mejorar el plugin?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">¿Puede este plugin enviarnos informes de errores y datos de uso?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">¿Puede este plugin enviarnos informes de errores?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">¿Puede este plugin enviarnos datos de uso?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">Solo lo usamos para solucionar problemas y mejorar GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">Los informes de errores nos indican qué ha fallado.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">Los datos de uso nos indican qué funciones y pantallas utilizas, con qué frecuencia y durante cuánto tiempo, cuándo empieza y termina una sesión de juego, de qué tienda es el juego y cuántos juegos tienes.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">También recibimos el ID de esta instalación y, si has vinculado tu cuenta, el ID de tu cuenta.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">El plugin funciona igual si dices que no. Puedes cambiarlo en cualquier momento en los ajustes del plugin, en Controles de privacidad.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">Política de privacidad</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">Permitir ambos</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">Permitir</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">No, gracias</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">Elegir</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Enviar informes de errores</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryUsageData">Enviar datos de uso</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetrySave">Guardar</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Desactivar los informes de errores (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Desactivar los análisis (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Desactivar el seguimiento de la actividad de juego (scrobbling)</sys:String>
@@ -114,7 +131,10 @@ Inténtalo de nuevo más tarde.</sys:String>
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Ya importadas antes: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">Omitidas porque la hora o la duración no pueden ser correctas: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Las sesiones introducidas a mano no se muestran: {0}.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Omitidas porque el juego ya no está en Playnite o su biblioteca no es compatible: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">Sesiones omitidas porque la biblioteca del juego no es compatible, por ejemplo juegos emulados o añadidos por ti: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">Sesiones omitidas porque el juego ya no está en Playnite: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">Juegos omitidos (número de sesiones)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">Juego sin nombre</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Archivos que no se pudieron leer: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">No se pudo conectar con GameScrobbler. Comprueba tu conexión a internet e inténtalo de nuevo.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">¿Eliminar todas las sesiones que importaste de GameActivity? Las sesiones registradas por Game Scrobbler se conservan. Puedes volver a importar más adelante.</sys:String>

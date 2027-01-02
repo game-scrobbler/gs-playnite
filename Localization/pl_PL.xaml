@@ -71,6 +71,23 @@ Czy chcesz spróbować ponownie?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Ustawienia prywatności</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">Pomożesz nam ulepszyć wtyczkę?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">Czy ta wtyczka może wysyłać nam raporty o błędach i dane o użytkowaniu?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">Czy ta wtyczka może wysyłać nam raporty o błędach?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">Czy ta wtyczka może wysyłać nam dane o użytkowaniu?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">Używamy tego tylko do usuwania problemów i ulepszania GameScrobbler.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">Raporty o błędach mówią nam, co poszło nie tak.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">Dane o użytkowaniu mówią nam, z których funkcji i ekranów korzystasz, jak często i jak długo, kiedy zaczyna się i kończy sesja gry, z którego sklepu pochodzi gra oraz ile masz gier.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">Otrzymujemy też identyfikator tej instalacji oraz, jeśli Twoje konto jest połączone, identyfikator konta.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">Wtyczka działa tak samo, jeśli odmówisz. Możesz to zmienić w dowolnej chwili w ustawieniach wtyczki, w sekcji Ustawienia prywatności.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">Polityka prywatności</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">Zezwól na oba</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">Zezwól</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">Nie, dziękuję</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">Wybierz</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Wysyłaj raporty o błędach</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryUsageData">Wysyłaj dane o użytkowaniu</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetrySave">Zapisz</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Wyłącz raportowanie błędów (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Wyłącz analitykę (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Wyłącz śledzenie aktywności w grach (scrobbling)</sys:String>
@@ -114,7 +131,10 @@ Czy chcesz spróbować ponownie?</sys:String>
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Zaimportowane już wcześniej: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">Pominięte, ponieważ czas lub długość nie mogą być prawidłowe: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Sesje wpisane ręcznie nie są pokazywane: {0}.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Pominięte, ponieważ gry nie ma już w Playnite lub jej biblioteka nie jest obsługiwana: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">Sesje pominięte, ponieważ biblioteka gry nie jest obsługiwana, na przykład gry emulowane lub dodane ręcznie: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">Sesje pominięte, ponieważ gry nie ma już w Playnite: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">Pominięte gry (liczba sesji)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">Gra bez nazwy</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Pliki, których nie udało się odczytać: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">Nie udało się połączyć z GameScrobbler. Sprawdź połączenie z internetem i spróbuj ponownie.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">Usunąć wszystkie sesje zaimportowane z GameActivity? Sesje zapisane przez Game Scrobbler zostaną. Możesz później zaimportować je ponownie.</sys:String>

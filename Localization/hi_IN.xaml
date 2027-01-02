@@ -70,6 +70,23 @@
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">गोपनीयता नियंत्रण</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">प्लगइन को बेहतर बनाने में हमारी मदद करेंगे?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">क्या यह प्लगइन हमें त्रुटि रिपोर्ट और उपयोग डेटा भेज सकता है?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">क्या यह प्लगइन हमें त्रुटि रिपोर्ट भेज सकता है?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">क्या यह प्लगइन हमें उपयोग डेटा भेज सकता है?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">हम इसका उपयोग केवल समस्याएँ ठीक करने और GameScrobbler को बेहतर बनाने के लिए करते हैं।</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">त्रुटि रिपोर्ट हमें बताती हैं कि क्या गलत हुआ।</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">उपयोग डेटा हमें बताता है कि आप कौन सी सुविधाएँ और स्क्रीन कितनी बार और कितनी देर तक उपयोग करते हैं, कोई गेम सत्र कब शुरू और समाप्त होता है, गेम किस स्टोर का है और आपके पास कितने गेम हैं।</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">हमें इस इंस्टॉलेशन की ID और, यदि आपने अपना खाता लिंक किया है, तो आपके खाते की ID भी मिलती है।</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">मना करने पर भी प्लगइन उसी तरह काम करता है। आप इसे कभी भी प्लगइन सेटिंग्स में गोपनीयता नियंत्रण के अंतर्गत बदल सकते हैं।</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">गोपनीयता नीति</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">दोनों की अनुमति दें</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">अनुमति दें</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">नहीं, धन्यवाद</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">चुनें</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorReports">त्रुटि रिपोर्ट भेजें</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryUsageData">उपयोग डेटा भेजें</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetrySave">सहेजें</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">त्रुटि रिपोर्टिंग अक्षम करें (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">एनालिटिक्स अक्षम करें (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">गेम एक्टिविटी ट्रैकिंग अक्षम करें (Scrobbling)</sys:String>
@@ -113,7 +130,10 @@
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">पहले से आयातित: {0}।</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">छोड़े गए, क्योंकि समय या अवधि सही नहीं हो सकती: {0}।</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">हाथ से दर्ज किए गए सत्र नहीं दिखाए जाते: {0}।</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">छोड़े गए, क्योंकि गेम अब Playnite में नहीं है या उसकी लाइब्रेरी समर्थित नहीं है: {0}।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">छोड़े गए सत्र, क्योंकि गेम की लाइब्रेरी समर्थित नहीं है, जैसे एमुलेटेड गेम या आपके खुद जोड़े गए गेम: {0}।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">छोड़े गए सत्र, क्योंकि गेम अब Playnite में नहीं है: {0}।</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">छोड़े गए गेम (सत्रों की संख्या)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">बिना नाम का गेम</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">जो फ़ाइलें पढ़ी नहीं जा सकीं: {0}।</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">GameScrobbler तक पहुँचा नहीं जा सका। अपना इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">GameActivity से आयात किए गए सभी सत्र हटाएँ? Game Scrobbler के रिकॉर्ड किए गए सत्र बने रहेंगे। आप बाद में फिर से आयात कर सकते हैं।</sys:String>

@@ -302,17 +302,27 @@ namespace GsPlugin {
         /// </summary>
         public override async void OnApplicationStarted(OnApplicationStartedEventArgs args) {
             if (_dataUnavailable || GsDataManager.IsTrackingPaused) { base.OnApplicationStarted(args); return; }
-            var sw = System.Diagnostics.Stopwatch.StartNew();
 
             // Detect first run before any async work: no prior sync and no token yet.
             bool isFirstRun = GsDataManager.Data.LastSyncAt == null
                 && string.IsNullOrEmpty(GsDataManager.Data.InstallToken);
             try {
-                GsPostHog.Capture("plugin_started", new Dictionary<string, object> {
-                    { "version", GsSentry.GetPluginVersion() },
-                    { "linked", !string.IsNullOrEmpty(GsDataManager.DataOrNull?.LinkedUserId) },
-                    { "first_run", isFirstRun }
-                });
+                // Sends nothing while the telemetry question is unanswered.
+                GsPostHog.CapturePluginStarted(isFirstRun);
+
+                // Not awaited, and queued until the application is idle: neither our own sync nor
+                // other extensions' startup handlers may wait for the answer.
+                _ = Application.Current.Dispatcher.InvokeAsync(
+                    () => GsTelemetryQuestion.Ask(
+                        () => GsTelemetryQuestion.ShowWindow(
+                            PlayniteApi.Dialogs,
+                            _settings.OfferedTelemetry,
+                            PlayniteApi.ApplicationInfo.Mode == ApplicationMode.Fullscreen),
+                        () => _disposed || _settings.IsEditing,
+                        _settings.SaveTelemetryChoice,
+                        isFirstRun),
+                    System.Windows.Threading.DispatcherPriority.ApplicationIdle)
+                    .Task.LogFaults("Telemetry question failed");
 
                 if (isFirstRun) {
                     PlayniteApi.Notifications.Add(new NotificationMessage(
@@ -419,9 +429,7 @@ namespace GsPlugin {
                     _ = SyncAchievementsWithDiffAsync().LogFaults("Startup achievement sync failed");
                 }
 
-                sw.Stop();
                 GsPostHog.Capture("startup_completed", new Dictionary<string, object> {
-                    { "elapsed_ms", sw.ElapsedMilliseconds },
                     { "sync_result", startupSyncResult.ToString() }
                 });
             }
@@ -437,6 +445,12 @@ namespace GsPlugin {
 
                 base.OnApplicationStarted(args);
             }
+        }
+
+        /// <summary>Called for each controller button in Fullscreen mode.</summary>
+        public override void OnControllerButtonStateChanged(OnControllerButtonStateChangedArgs args) {
+            GsTelemetryQuestion.OnControllerButton(
+                args.Button, args.State, PlayniteApi.ApplicationSettings.Fullscreen.SwapConfirmCancelButtons);
         }
 
         /// <summary>

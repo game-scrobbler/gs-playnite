@@ -71,6 +71,23 @@ Yeniden denemek ister misin?</sys:String>
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">Gizlilik ayarları</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">Eklentiyi geliştirmemize yardım eder misin?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">Bu eklenti bize hata raporları ve kullanım verileri gönderebilir mi?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">Bu eklenti bize hata raporları gönderebilir mi?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">Bu eklenti bize kullanım verileri gönderebilir mi?</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">Bunu yalnızca sorunları gidermek ve GameScrobbler'ı geliştirmek için kullanırız.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">Hata raporları bize neyin yanlış gittiğini gösterir.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">Kullanım verileri bize hangi özellikleri ve ekranları ne sıklıkla ve ne kadar süre kullandığını, bir oyun oturumunun ne zaman başlayıp bittiğini, oyunun hangi mağazadan olduğunu ve kaç oyunun olduğunu gösterir.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">Ayrıca bu kurulumun kimliğini ve hesabını bağladıysan hesap kimliğini alırız.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">Hayır dersen de eklenti aynı şekilde çalışır. Bunu istediğin zaman eklenti ayarlarında, Gizlilik ayarları altında değiştirebilirsin.</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">Gizlilik Politikası</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">İkisine de izin ver</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">İzin ver</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">Hayır, teşekkürler</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">Seç</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorReports">Hata raporları gönder</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryUsageData">Kullanım verileri gönder</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetrySave">Kaydet</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">Hata bildirimini kapat (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">Analizleri kapat (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">Oyun etkinliği takibini kapat (scrobbling)</sys:String>
@@ -114,7 +131,10 @@ Yeniden denemek ister misin?</sys:String>
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">Daha önce içe aktarılmış: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">Zamanı veya süresi doğru olamayacağı için atlananlar: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">Elle girilen oturumlar gösterilmez: {0}.</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">Oyun artık Playnite'ta olmadığı veya kütüphanesi desteklenmediği için atlananlar: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">Oyunun kütüphanesi desteklenmediği için atlanan oturumlar (örneğin emülatör oyunları veya kendi eklediğiniz oyunlar): {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">Oyun artık Playnite'ta olmadığı için atlanan oturumlar: {0}.</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">Atlanan oyunlar (oturum sayısı)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">Adsız oyun</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">Okunamayan dosyalar: {0}.</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">GameScrobbler'a ulaşılamadı. İnternet bağlantını kontrol edip yeniden dene.</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">GameActivity'den içe aktardığın tüm oturumlar kaldırılsın mı? Game Scrobbler'ın kaydettiği oturumlar kalır. Daha sonra yeniden içe aktarabilirsin.</sys:String>

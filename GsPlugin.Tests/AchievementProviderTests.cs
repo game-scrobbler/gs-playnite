@@ -333,6 +333,7 @@ namespace GsPlugin.Tests {
 
             var (achievements, source) = agg.GetAchievementsWithSource(GameA);
             Assert.Equal("Playnite Achievements", source);
+            Assert.Equal("playniteachievements", agg.ReadAchievements(GameA).OriginTool);
             Assert.Equal(12, achievements.Count(a => a.IsUnlocked));
 
             var counts = agg.GetCounts(GameA);
@@ -359,6 +360,7 @@ namespace GsPlugin.Tests {
 
             var (achievements, source) = agg.GetAchievementsWithSource(GameA);
             Assert.Equal("SuccessStory", source);
+            Assert.Equal("successstory", agg.ReadAchievements(GameA).OriginTool);
             Assert.Equal(5, achievements.Count);
         }
 

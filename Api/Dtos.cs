@@ -306,6 +306,11 @@ namespace GsPlugin.Api {
         public string plugin_id { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string source_name { get; set; }
+
+        // The addon that supplied the achievements (AchievementReadResult.OriginTool). Not part
+        // of any hash or fingerprint, so knowing it never makes a game count as changed.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string origin_tool { get; set; }
         public List<AchievementItemDto> achievements { get; set; }
     }
 

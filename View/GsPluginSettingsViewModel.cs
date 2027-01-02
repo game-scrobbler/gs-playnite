@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
@@ -162,6 +163,7 @@ namespace GsPlugin.Models {
         /// Loads and validates existing settings from storage.
         /// </summary>
         private void LoadExistingSettings(GsPluginSettings savedSettings) {
+            OfferedTelemetry = ResolveUndecidedTelemetry(savedSettings);
             Settings = savedSettings;
             ApplySettingsToData(savedSettings);
 
@@ -183,8 +185,13 @@ namespace GsPlugin.Models {
         /// </summary>
         private void CreateDefaultSettings() {
             Settings = new GsPluginSettings {
-                Theme = AvailableThemes[0]
+                Theme = AvailableThemes[0],
+
+                // Playnite lost the settings, but our own data still holds an earlier "off".
+                DisableSentry = GsDataManager.Data.Flags.Contains("no-sentry"),
+                DisablePostHog = GsDataManager.Data.Flags.Contains("no-posthog")
             };
+            OfferedTelemetry = ResolveUndecidedTelemetry(Settings);
 
             // Log creation for debugging
             GsSentry.AddBreadcrumb(
@@ -211,6 +218,7 @@ namespace GsPlugin.Models {
         /// </summary>
         public void CancelEdit() {
             Settings = _editingClone;
+            _editingClone = null;
             Settings.IsImporting = _importRun != null;
             Settings.IsDeleting = _isDeletionRunning;
             GsLogger.ShowDebugInfoBox($"Edit Cancelled - Reverted to:\nTheme: {Settings.Theme}", "Debug - Edit Cancelled");
@@ -223,12 +231,9 @@ namespace GsPlugin.Models {
             var normalizedLabel = NormalizeDeviceLabel(Settings.DeviceLabel);
             Settings.DeviceLabel = normalizedLabel ?? "";
 
-            // Save settings to Playnite storage
-            _plugin.SavePluginSettings(Settings);
-
-            // Update global data manager
             var dashboardChanged = GsDataManager.Data.UseNativeDashboard != Settings.UseNativeDashboard;
-            ApplySettingsToData(Settings);
+            SavePage(Settings, OfferedTelemetry, s => _plugin.SavePluginSettings(s));
+            _editingClone = null;
             if (dashboardChanged) {
                 View.GsDashboardSurface.NotifyPreferenceChanged();
             }
@@ -241,11 +246,92 @@ namespace GsPlugin.Models {
             GsLogger.ShowDebugInfoBox($"Settings saved:\nTheme: {Settings.Theme}\nNew Dashboard: {Settings.NewDashboardExperience}\nFlags: {string.Join(", ", GsDataManager.Data.Flags)}", "Debug - Settings Saved");
         }
 
-        internal static void ApplySettingsToData(GsPluginSettings settings) {
+        /// <summary>
+        /// Stores the settings page. For a user who has not answered the telemetry question,
+        /// turning a telemetry switch on is an answer. Saving anything else is not: the
+        /// question still comes, and the earlier choices stay stored as they were.
+        /// </summary>
+        internal static void SavePage(
+            GsPluginSettings settings,
+            GsTelemetryAnswer offered,
+            Action<GsPluginSettings> persist
+        ) {
+            var isUndecided = !GsDataManager.Data.TelemetryChoiceMade;
+            var isAnswer = isUndecided && (!settings.DisableSentry || !settings.DisablePostHog);
+            if (isUndecided && !isAnswer) {
+                settings.DisableSentry = !offered.ErrorReports;
+                settings.DisablePostHog = !offered.UsageData;
+                persist(settings);
+                settings.DisableSentry = true;
+                settings.DisablePostHog = true;
+            }
+            else {
+                persist(settings);
+            }
+
+            ApplySettingsToData(settings, isAnswer);
+        }
+
+        /// <summary>
+        /// Until the user answered the telemetry question, both switches show what really
+        /// happens: nothing is sent. Someone who had already disabled both has answered.
+        /// </summary>
+        /// <returns>The choices to ask about. One that was disabled before stays off.</returns>
+        internal static GsTelemetryAnswer ResolveUndecidedTelemetry(GsPluginSettings settings) {
+            if (GsDataManager.Data.TelemetryChoiceMade) {
+                return default;
+            }
+
+            if (settings.DisableSentry && settings.DisablePostHog) {
+                GsDataManager.MutateAndSave(d => d.TelemetryChoiceMade = true);
+                return default;
+            }
+
+            var offered = new GsTelemetryAnswer(!settings.DisableSentry, !settings.DisablePostHog);
+            settings.DisableSentry = true;
+            settings.DisablePostHog = true;
+            return offered;
+        }
+
+        /// <summary>
+        /// True while the settings page is open. The telemetry question waits for a later start
+        /// then, because storing its answer would also store the unsaved edits.
+        /// </summary>
+        internal bool IsEditing => _editingClone != null;
+
+        /// <summary>The choices the telemetry question still has to ask about.</summary>
+        internal GsTelemetryAnswer OfferedTelemetry { get; private set; }
+
+        /// <summary>
+        /// Stores the user's answer to the telemetry question and starts or stops the SDKs.
+        /// </summary>
+        internal void SaveTelemetryChoice(GsTelemetryAnswer allowed) =>
+            SaveTelemetryChoice(Settings, allowed, s => _plugin.SavePluginSettings(s));
+
+        internal static void SaveTelemetryChoice(
+            GsPluginSettings settings,
+            GsTelemetryAnswer allowed,
+            Action<GsPluginSettings> persist
+        ) {
+            settings.DisableSentry = !allowed.ErrorReports;
+            settings.DisablePostHog = !allowed.UsageData;
+            persist(settings);
+            ApplySettingsToData(settings, isTelemetryChoice: true);
+
+            GsSentry.ApplyPreferences();
+            GsPostHog.ApplyPreferences();
+        }
+
+        internal static void ApplySettingsToData(GsPluginSettings settings, bool isTelemetryChoice = false) {
             var normalizedLabel = NormalizeDeviceLabel(settings.DeviceLabel);
             GsDataManager.MutateAndSave(d => {
                 d.Theme = settings.Theme;
                 d.UpdateFlags(settings.DisableSentry, settings.DisableScrobbling, settings.DisablePostHog);
+                if (isTelemetryChoice) {
+                    d.TelemetryChoiceMade = true;
+                    d.TelemetryTextVersion = GsTelemetryQuestion.TextVersion;
+                }
+
                 d.NewDashboardExperience = settings.NewDashboardExperience;
                 d.UseNativeDashboard = settings.UseNativeDashboard;
                 d.SyncAchievements = settings.SyncAchievements;
@@ -510,6 +596,7 @@ namespace GsPlugin.Models {
                     "LOCGsPluginImportProgressFormat", "Sessions sent: {0} of {1}...", sent, total),
                 () => _isDeletionRunning);
             Settings.ImportStatusMessage = DescribeImport(result);
+            Settings.ImportSkippedGames = ListSkippedGames(result);
         });
 
         /// <summary>Takes back every session this install imported from GameActivity.</summary>
@@ -535,6 +622,7 @@ namespace GsPlugin.Models {
             var run = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _importRun = run;
             Settings.IsImporting = true;
+            Settings.ImportSkippedGames = "";
             try {
                 if (string.IsNullOrEmpty(GsDataManager.DataOrNull?.InstallToken)) {
                     await _plugin.EnsureInstallTokenReadyAsync();
@@ -597,10 +685,8 @@ namespace GsPlugin.Models {
                     "Sessions typed in by hand are not shown: {0}.", result.HandEntered));
             }
 
-            if (result.SkippedSessions > 0) {
-                parts.Add(GsLocalization.Format("LOCGsPluginImportSkippedFormat",
-                    "Skipped, because the game is no longer in Playnite or its library is not supported: {0}.",
-                    result.SkippedSessions));
+            foreach (var group in result.SkippedGames.GroupBy(game => game.InPlaynite).OrderByDescending(g => g.Key)) {
+                parts.Add(DescribeSkipped(group.Key, group.Sum(game => game.Sessions)));
             }
 
             if (result.UnreadableFiles > 0) {
@@ -609,6 +695,28 @@ namespace GsPlugin.Models {
             }
 
             return string.Join(" ", parts);
+        }
+
+        private static string DescribeSkipped(bool inPlaynite, int sessions) => inPlaynite
+            ? GsLocalization.Format("LOCGsPluginImportSkippedLibraryFormat",
+                "Sessions skipped because the game's library is not supported, for example emulated games or games you added yourself: {0}.",
+                sessions)
+            : GsLocalization.Format("LOCGsPluginImportSkippedRemovedFormat",
+                "Sessions skipped because the game is no longer in Playnite: {0}.", sessions);
+
+        /// <summary>The skipped games by reason, each with its number of sessions.</summary>
+        internal static string ListSkippedGames(GameActivityImportResult result) {
+            var unnamed = GsLocalization.Get("LOCGsPluginImportSkippedUnnamed", "Game without a name");
+            var groups = result.SkippedGames
+                .GroupBy(game => game.InPlaynite)
+                .OrderByDescending(group => group.Key)
+                .Select(group => string.Join(Environment.NewLine,
+                    new[] { DescribeSkipped(group.Key, group.Sum(game => game.Sessions)) }.Concat(group
+                        .Select(game => (name: string.IsNullOrWhiteSpace(game.Name) ? unnamed : game.Name, game.Sessions))
+                        .OrderBy(game => game.name, StringComparer.CurrentCultureIgnoreCase)
+                        .Select(game => $"- {game.name} ({game.Sessions})"))));
+
+            return string.Join(Environment.NewLine + Environment.NewLine, groups);
         }
 
         #endregion

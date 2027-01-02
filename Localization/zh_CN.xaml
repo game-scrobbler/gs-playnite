@@ -70,6 +70,23 @@
 
     <!-- ── Section 6: Privacy Controls ── -->
     <sys:String x:Key="LOCGsPluginPrivacySectionTitle">隐私控制</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryTitle">愿意帮助我们改进插件吗？</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestion">是否允许此插件向我们发送错误报告和使用数据？</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionErrorReports">是否允许此插件向我们发送错误报告？</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryQuestionUsageData">是否允许此插件向我们发送使用数据？</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPurpose">我们仅将其用于修复问题和改进 GameScrobbler。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutErrorReports">错误报告告诉我们哪里出了问题。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAboutUsageData">使用数据告诉我们您使用了哪些功能和界面、使用的频率和时长、游戏会话何时开始和结束、游戏来自哪个商店，以及您有多少款游戏。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryIds">我们还会收到此安装的 ID；如果您已关联账户，还会收到您的账户 ID。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryFreeChoice">如果您拒绝，插件的功能不受影响。您可以随时在插件设置的“隐私控制”中更改此选项。</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryPrivacyPolicy">隐私政策</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllowBoth">全部允许</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryAllow">允许</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryRefuse">不，谢谢</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryChoose">选择</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryErrorReports">发送错误报告</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetryUsageData">发送使用数据</sys:String>
+    <sys:String x:Key="LOCGsPluginTelemetrySave">保存</sys:String>
     <sys:String x:Key="LOCGsPluginDisableSentryLabel">禁用错误报告 (Sentry)</sys:String>
     <sys:String x:Key="LOCGsPluginDisablePostHogLabel">禁用分析 (PostHog)</sys:String>
     <sys:String x:Key="LOCGsPluginDisableScrobblingLabel">禁用游戏活动追踪 (Scrobbling)</sys:String>
@@ -113,7 +130,10 @@
     <sys:String x:Key="LOCGsPluginImportAlreadyFormat">之前已导入：{0}。</sys:String>
     <sys:String x:Key="LOCGsPluginImportRejectedFormat">因时间或时长不可能正确而略过：{0}。</sys:String>
     <sys:String x:Key="LOCGsPluginImportHandEnteredFormat">手动输入的时段不会显示:{0}。</sys:String>
-    <sys:String x:Key="LOCGsPluginImportSkippedFormat">已跳过,因为游戏已不在 Playnite 中或其游戏库不受支持:{0}。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedLibraryFormat">因游戏库不受支持而跳过的时段(例如模拟器游戏或您自行添加的游戏):{0}。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedRemovedFormat">因游戏已不在 Playnite 中而跳过的时段:{0}。</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedList">已跳过的游戏(时段数)</sys:String>
+    <sys:String x:Key="LOCGsPluginImportSkippedUnnamed">未命名的游戏</sys:String>
     <sys:String x:Key="LOCGsPluginImportUnreadableFormat">无法读取的文件:{0}。</sys:String>
     <sys:String x:Key="LOCGsPluginImportNoToken">无法连接到 GameScrobbler。请检查您的网络连接后重试。</sys:String>
     <sys:String x:Key="LOCGsPluginImportRemoveConfirmBody">要删除从 GameActivity 导入的所有时段吗?Game Scrobbler 记录的时段会保留。您以后可以再次导入。</sys:String>
