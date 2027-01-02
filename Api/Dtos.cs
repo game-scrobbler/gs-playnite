@@ -32,7 +32,7 @@ namespace GsPlugin.Api {
     /// <summary>
     /// v3 JSend envelope. Implements <see cref="IStatusCarryingResponse"/> so a 4xx
     /// body with <c>status=fail</c> (OPTED_OUT, TOKEN_INVALID, …) is returned to the
-    /// caller instead of collapsing to a null envelope and the GS-PLAYNITE-PT warning.
+    /// caller instead of collapsing to a null envelope.
     /// </summary>
     public class ApiResponse<T> : IStatusCarryingResponse {
         public string status { get; set; }
@@ -61,8 +61,7 @@ namespace GsPlugin.Api {
     }
 
     /// <summary>
-    /// A response whose <c>status</c> the server always sets, including on a rejection it wants
-    /// the client to act on. Lets the HTTP layer tell a recognized business outcome apart from an
+    /// A response with a <c>status</c>, also when the request was rejected. Lets the HTTP layer tell a recognized business outcome apart from an
     /// arbitrary error body that merely happens to be JSON: System.Text.Json fills an unmatched
     /// shape with defaults rather than throwing, so "deserialized without error" is not on its own
     /// evidence that the payload was ever meant for this type.
@@ -83,22 +82,20 @@ namespace GsPlugin.Api {
         public string lastSyncAt { get; set; }
 
         /// <summary>
-        /// Set by the client, never by the server: the circuit breaker refused the request before
-        /// it was sent, so the server cannot have admitted it.
+        /// Set by the client: the circuit breaker refused the request before it was sent.
         /// </summary>
         [JsonIgnore]
         internal bool NotSent { get; set; }
     }
 
     /// <summary>
-    /// Response from GET /api/playnite/queue/status/{queueId}. Polled after a
-    /// "queued" response so the client can wait for terminal worker state
-    /// (completed/failed) instead of treating queue admission as completion.
+    /// The state of a sync that was answered with "queued". Polled until the job
+    /// has completed or failed.
     /// </summary>
     public class QueueStatusRes {
         /// <summary>
-        /// The <see cref="code"/> on a 404 that confirms the job does not exist. Any other 404, such
-        /// as one from a server that cannot tell a missing job from a failed lookup, proves nothing.
+        /// The <see cref="code"/> on a 404 that confirms the job does not exist. Any other 404
+        /// proves nothing.
         /// </summary>
         internal const string JobNotFoundCode = "QUEUE_JOB_NOT_FOUND";
 
@@ -294,7 +291,7 @@ namespace GsPlugin.Api {
 
         // Not part of any hash recipe, but the providers disagree on DateTimeKind: SuccessStory's
         // ISO strings yield Utc, while a bare timestamp from the Playnite Achievements SQLite cache
-        // yields Unspecified. Without the converter the same field reaches the server as "...Z",
+        // yields Unspecified. Without the converter the same field is sent as "...Z",
         // "...+02:00" or an ambiguous "..." depending on which addon supplied it. Normalize so an
         // unlock time means one thing.
         [JsonConverter(typeof(CanonicalDateTimeConverter))]
@@ -377,7 +374,6 @@ namespace GsPlugin.Api {
         public string external_game_id { get; set; }
         public string started_at { get; set; }
         public long duration_sec { get; set; }
-        public bool hand_entered { get; set; }
     }
 
     public class SessionImportReq {
@@ -391,6 +387,7 @@ namespace GsPlugin.Api {
         public int updated { get; set; }
         public int unchanged { get; set; }
         public int rejected { get; set; }
+        public int hand_entered { get; set; }
 
         /// <summary>Set locally from HTTP 429.</summary>
         public bool rateLimited { get; set; }
@@ -442,9 +439,7 @@ namespace GsPlugin.Api {
 
         /// <summary>
         /// HTTP status the verify call came back with, filled in by <c>GsApiClient.VerifyToken</c>.
-        /// The verify endpoint answers some rejections with a status and a human message but no
-        /// <see cref="errorCode"/>, so the status is the only reliable way to tell an expected
-        /// outcome from a fault. Never sent by the server, so it stays out of serialization.
+        /// Tells an expected outcome from a fault when there is no <see cref="errorCode"/>.
         /// </summary>
         [JsonIgnore]
         public int statusCode { get; set; }
@@ -472,17 +467,15 @@ namespace GsPlugin.Api {
         public bool rateLimited { get; set; }
 
         /// <summary>
-        /// Server resolved the install as already opted out (HTTP 403). The data is
-        /// already gone — the client should sync its local opt-out state rather than
-        /// treat this as a retryable failure.
+        /// The install is already opted out (HTTP 403). The client should sync its local
+        /// opt-out state rather than treat this as a retryable failure.
         /// </summary>
         [JsonIgnore]
         public bool alreadyOptedOut { get; set; }
 
         /// <summary>
-        /// Server rejected the install token (HTTP 401). The stored token does not
-        /// resolve to an install, so retrying with the same token cannot succeed —
-        /// the user needs to reconnect rather than keep hitting the same wall.
+        /// The install token was rejected (HTTP 401). Retrying with the same token cannot
+        /// succeed, so the user needs to reconnect.
         /// </summary>
         [JsonIgnore]
         public bool authFailed { get; set; }
@@ -520,7 +513,6 @@ namespace GsPlugin.Api {
 
     /// <summary>
     /// Per-game data for one game in this install's synced library.
-    /// Mirrors GET /api/playnite/v2/game-data.
     /// </summary>
     public class GameDataDto {
         public string playnite_id { get; set; }
@@ -538,9 +530,8 @@ namespace GsPlugin.Api {
     }
 
     /// <summary>
-    /// Response for GET /api/playnite/v2/game-data.
-    /// <c>game</c> is null when the server has no synced record for the game,
-    /// in which case <c>reason</c> explains why (e.g. "not_synced").
+    /// <c>game</c> is null when there is nothing to show for the game,
+    /// in which case <c>reason</c> says why (e.g. "not_synced").
     /// </summary>
     public class GameDataRes {
         public bool success { get; set; }
@@ -548,7 +539,7 @@ namespace GsPlugin.Api {
         public string reason { get; set; }
     }
 
-    /// <summary>Response for GET /api/playnite/v2/game-ids. Games the server does not know are left out.</summary>
+    /// <summary>The website's IDs of the local games. Unknown games are left out.</summary>
     public class GameIdsRes {
         public bool success { get; set; }
         public List<GameIdDto> games { get; set; }

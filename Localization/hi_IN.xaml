@@ -520,13 +520,6 @@
     <sys:String x:Key="LOCGsPluginHubChatNone">कोई सहेजी गई बातचीत नहीं है।</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatDeleteConfirm">बातचीत "{0}" हटाएँ? इसे पूर्ववत नहीं किया जा सकता।</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentTitle">AI सुविधाओं के लिए एक बार की सहमति</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentShared">हम AI के साथ क्या साझा करते हैं:</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedLibrary">गेम के नाम, खेलने का समय, शैलियाँ और लाइब्रेरी का अन्य मेटाडेटा</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedAchievements">अचीवमेंट डेटा (यदि उपलब्ध हो)</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedName">आपका प्रदर्शित नाम, लेकिन आपका ईमेल पता या खाता ID नहीं</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentPrivacy">आपका परिणाम बनाने के लिए आपका गेमिंग डेटा Vercel के AI गेटवे के ज़रिए OpenAI को भेजा जाता है। हम परिणाम और चैट अपने सर्वर पर तब तक रखते हैं जब तक वे बदले या हटाए नहीं जाते। हम आपका डेटा कभी नहीं बेचते और AI मॉडल को प्रशिक्षित करने के लिए उसका उपयोग नहीं करते। आप अपनी सेटिंग में किसी भी समय सहमति वापस ले सकते हैं। इससे मौजूदा AI डेटा नहीं हटता। चैट में आप सहेजी गई चैट हमेशा के लिए हटा सकते हैं। अपना सारा AI डेटा हमेशा के लिए हटाने के लिए अपनी सेटिंग में "मेरा डेटा हटाएँ" का उपयोग करें; इससे आपका खाता और गेमिंग डेटा भी हट जाता है।</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentScope">यह एक बार की सहमति है। सभी AI सुविधाएँ अनलॉक हो जाएँगी।</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentAgree">मैं सहमत हूँ, AI सुविधाएँ अनलॉक करें</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentGiven">आप नीचे दी गई AI शर्तों से सहमत हैं।</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentNotGiven">आपने नीचे दी गई AI शर्तों पर सहमति नहीं दी है, इसलिए AI सुविधाएँ लॉक हैं।</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentWithdraw">सहमति वापस लें</sys:String>
@@ -628,7 +621,6 @@
     <sys:String x:Key="LOCGsPluginHubDataWishlistHint">यह रिकॉर्ड रखता है कि गेम आपकी इच्छा-सूची में कब जोड़े और कब हटाए गए।</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExport">निर्यात करें</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExportHint">अपने Game Scrobbler डेटा की कॉपी JSON फ़ाइल के रूप में सहेजें।</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataExportSave">मेरा डेटा सहेजें</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDeleteHint">अपना डेटा हटाने के लिए प्लगइन सेटिंग में मेरा डेटा हटाएँ का उपयोग करें।</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMeasure">इसके अनुसार गिनें</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMonth">महीना</sys:String>
@@ -875,8 +867,6 @@
     <sys:String x:Key="LOCGsPluginHubRateLong">यह बहुत लंबा है</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateOther">कोई और कारण</sys:String>
     <sys:String x:Key="LOCGsPluginHubRatePlayed">मैं इसे पहले ही खेल चुका हूँ</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSkip">कल तक छिपाएँ</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSnooze">अभी नहीं, 30 दिन बाद फिर पूछें</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateStyle">मेरी शैली का नहीं</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUndo">पूर्ववत करें</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUntil">{0} तक छिपा है</sys:String>
@@ -891,7 +881,6 @@
     <sys:String x:Key="LOCGsPluginHubStandingDays">{0} में खेले गए दिन</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingHours">{0} में खेले गए घंटे</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingPeer">{0} में आपका समय</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStandingPlayers">{0} खिलाड़ियों से तुलना</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingSessionGame">सबसे लंबा सत्र, {0} में</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTitle">दूसरों से आपकी तुलना</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTop">शीर्ष {0}</sys:String>
@@ -1134,7 +1123,6 @@
     <sys:String x:Key="LOCGsPluginHubDataKeptConfirm">{0} से सिंक किया गया सब कुछ हटाएँ? इसे पूर्ववत नहीं किया जा सकता।</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAll">सभी प्लेटफ़ॉर्म डिस्कनेक्ट करें</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAllHint">हर प्लेटफ़ॉर्म का सिंक रोकता है। आपका सहेजा गया डेटा और मुख्य खाता बने रहते हैं।</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataDisconnectAllConfirm">मुख्य खाते को छोड़कर सभी प्लेटफ़ॉर्म डिस्कनेक्ट करें?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDelete">अपना डेटा हटाएँ</sys:String>
     <sys:String x:Key="LOCGsPluginHubAccountLayoutHome">चुनें कि होम क्या दिखाए</sys:String>
     <sys:String x:Key="LOCGsPluginHubFindText">किसी पेज, सूची या गेम पर जाएँ</sys:String>
@@ -1340,14 +1328,6 @@
     <sys:String x:Key="LOCGsPluginHubPlayingCopyHtml">HTML कॉपी करें</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyBbcode">फ़ोरम के लिए BBCode कॉपी करें</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyJson">JSON लिंक कॉपी करें</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUsed">पिछली बार उपयोग: {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUnused">अभी तक उपयोग नहीं किया गया</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsStay">जुड़ा रहे: हाँ</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsLeave">जुड़ा रहे: नहीं</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsVerified">सत्यापित</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsNone">किसी ऐप को आपके खाते की पहुँच नहीं है।</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsFailed">ऐप लोड नहीं हो सके।</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsEnd">आप वेबसाइट पर किसी ऐप की पहुँच समाप्त कर सकते हैं, जिससे वह तुरंत रुक जाता है। उसने आपके खाते में जो पहले लिखा है, वह बना रहता है।</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricHidden">जिन गेम को आपने छिपाया है, वे नहीं गिने जाते।</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricAllTime">यह संख्या हमेशा अब तक के पूरे समय की है, चाहे कोई भी अवधि चुनी गई हो।</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricInPeriod">केवल वही गिना जाता है जो चुनी गई अवधि में हुआ।</sys:String>

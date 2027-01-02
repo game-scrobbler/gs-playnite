@@ -223,7 +223,6 @@ namespace GsPlugin.View {
         /// <summary>
         /// Fetches a fresh dashboard token and navigates the WebView2 to the hub.
         /// Only theme is passed as a URL param (cosmetic, needed for instant rendering).
-        /// All other context is sent server-side via the POST /v2/dashboard-token body.
         /// </summary>
         private System.Threading.Tasks.Task NavigateToDashboard(bool isRefresh = false) {
             return _navigationController.NavigateAsync(

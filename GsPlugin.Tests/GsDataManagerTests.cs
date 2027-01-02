@@ -499,6 +499,36 @@ namespace GsPlugin.Tests {
         }
 
         [Fact]
+        public void OptInToken_IsKeptThroughRepeatedOptOut_UntilOptIn() {
+            using (var temp = TempPluginDir.CreateWithDataManager("old-token")) {
+                GsDataManager.PerformOptOut();
+                GsDataManager.PerformOptOut();
+                GsDataManager.Initialize(temp.Path, null);
+                Assert.Null(GsDataManager.Data.InstallToken);
+                Assert.Equal("old-token", GsDataManager.Data.OptInToken);
+
+                using (new FileStream(Path.Combine(temp.Path, "gs_data.json"), FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                    Assert.False(GsDataManager.PerformOptIn());
+                }
+
+                Assert.Equal("old-token", GsDataManager.Data.OptInToken);
+                Assert.True(GsDataManager.PerformOptIn());
+                Assert.Null(GsDataManager.Data.OptInToken);
+            }
+        }
+
+        [Fact]
+        public void RotateInstallId_ForgetsTheOptInToken() {
+            using (TempPluginDir.CreateWithDataManager("old-token")) {
+                GsDataManager.PerformOptOut();
+
+                GsDataManager.RotateInstallId();
+
+                Assert.Null(GsDataManager.Data.OptInToken);
+            }
+        }
+
+        [Fact]
         public void PerformOptOut_ClearsInstallToken() {
             using (var temp = TempPluginDir.CreateWithDataManager()) {
                 GsDataManager.Data.InstallToken = "token-to-clear";

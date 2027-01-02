@@ -521,13 +521,6 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatNone">Kayıtlı sohbet yok.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatDeleteConfirm">"{0}" sohbeti silinsin mi? Bu işlem geri alınamaz.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentTitle">Yapay zekâ özellikleri için tek seferlik onay</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentShared">Yapay zeka ile ne paylaşıyoruz:</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedLibrary">Oyun adları, oynama süresi, türler ve diğer kütüphane meta verileri</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedAchievements">Başarım verileri (varsa)</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedName">Görünen adın, ancak e-posta adresin veya hesap kimliklerin değil</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentPrivacy">Sonucunu oluşturmak için oyun verilerin Vercel'in yapay zekâ ağ geçidi üzerinden OpenAI'a gönderilir. Sonuçları ve sohbetleri, değiştirilene veya silinene kadar sunucularımızda saklarız. Verilerini asla satmayız ve yapay zekâ modellerini eğitmek için kullanmayız. Onayını istediğin zaman ayarlarından geri çekebilirsin. Bu, mevcut yapay zekâ verilerini silmez. Sohbet bölümünde kayıtlı sohbetleri kalıcı olarak silebilirsin. Tüm yapay zekâ verilerini kalıcı olarak silmek için ayarlarındaki "Verilerimi sil" seçeneğini kullan; bu, hesabını ve oyun verilerini de siler.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentScope">Bu tek seferlik bir onaydır. Tüm AI özellikleri açılacaktır.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentAgree">Kabul ediyorum, yapay zekâ özelliklerini aç</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentGiven">Aşağıdaki yapay zekâ koşullarını kabul ettin.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentNotGiven">Aşağıdaki yapay zekâ koşullarını kabul etmedin, bu yüzden yapay zekâ özellikleri kilitli.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentWithdraw">Onayı geri çek</sys:String>
@@ -629,7 +622,6 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataWishlistHint">Oyunların istek listene ne zaman eklendiğini ve listeden ne zaman çıkarıldığını kaydeder.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExport">Dışa aktar</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExportHint">Game Scrobbler verilerinin bir kopyasını JSON dosyası olarak kaydet.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataExportSave">Verilerimi kaydet</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDeleteHint">Verilerini silmek için eklenti ayarlarındaki Verilerimi sil seçeneğini kullan.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMeasure">Sayım ölçütü</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMonth">Ay</sys:String>
@@ -876,8 +868,6 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateLong">Çok uzun</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateOther">Başka bir neden</sys:String>
     <sys:String x:Key="LOCGsPluginHubRatePlayed">Zaten oynadım</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSkip">Yarına kadar gizle</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSnooze">Şimdi değil, 30 gün sonra tekrar sor</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateStyle">Tarzım değil</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUndo">Geri al</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUntil">{0} tarihine kadar gizli</sys:String>
@@ -892,7 +882,6 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingDays">{0} yılında oynanan günler</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingHours">{0} yılında oynanan saatler</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingPeer">{0} içindeki süren</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStandingPlayers">{0} oyuncuyla karşılaştırıldı</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingSessionGame">En uzun oturum, {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTitle">Diğerlerine göre durumun</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTop">En üst {0}</sys:String>
@@ -1135,7 +1124,6 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataKeptConfirm">{0} üzerinden eşitlenen her şey silinsin mi? Bu işlem geri alınamaz.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAll">Tüm platformların bağlantısını kes</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAllHint">Tüm platformların eşitlemesini durdurur. Kayıtlı verilerin ve ana hesabın kalır.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataDisconnectAllConfirm">Ana hesabın dışındaki tüm platformların bağlantısı kesilsin mi?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDelete">Verilerini sil</sys:String>
     <sys:String x:Key="LOCGsPluginHubAccountLayoutHome">Ana sayfanın ne göstereceğini seç</sys:String>
     <sys:String x:Key="LOCGsPluginHubFindText">Bir sayfaya, listeye veya oyuna git</sys:String>
@@ -1341,14 +1329,6 @@ Başka bir hesaba geçmek istiyor musunuz?</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyHtml">HTML kopyala</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyBbcode">Forumlar için BBCode kopyala</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyJson">JSON bağlantısını kopyala</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUsed">Son kullanım: {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUnused">Henüz kullanılmadı</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsStay">Bağlı kal: evet</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsLeave">Bağlı kal: hayır</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsVerified">Doğrulanmış</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsNone">Hiçbir uygulamanın hesabına erişimi yok.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsFailed">Uygulamalar yüklenemedi.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsEnd">Bir uygulamanın erişimini web sitesinde sonlandırabilirsin; uygulama hemen durur. Hesabına daha önce yazdığı her şey kalır.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricHidden">Gizlediğin oyunlar sayılmaz.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricAllTime">Bu değer, hangi dönem seçilirse seçilsin her zaman tüm zamanlar içindir.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricInPeriod">Yalnızca seçilen dönemde olanlar sayılır.</sys:String>

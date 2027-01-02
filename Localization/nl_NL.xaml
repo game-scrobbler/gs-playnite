@@ -521,13 +521,6 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatNone">Er zijn geen opgeslagen gesprekken.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatDeleteConfirm">Het gesprek "{0}" verwijderen? Dit kan niet ongedaan worden gemaakt.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentTitle">Eenmalige toestemming voor de AI-functies</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentShared">Wat we delen met de AI:</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedLibrary">Gamenamen, speeltijd, genres en andere bibliotheekmetadata</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedAchievements">Prestatiegegevens (indien beschikbaar)</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedName">Je weergavenaam, maar niet je e-mailadres of account-ID's</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentPrivacy">Je gaminggegevens worden via de AI-gateway van Vercel naar OpenAI gestuurd om je resultaat te maken. We bewaren resultaten en chats op onze servers totdat ze worden vervangen of verwijderd. We verkopen je gegevens nooit en gebruiken ze niet om AI-modellen te trainen. Je kunt je toestemming op elk moment intrekken in je instellingen. Bestaande AI-gegevens worden daarmee niet verwijderd. In Chat kun je opgeslagen chats definitief verwijderen. Om al je AI-gegevens definitief te verwijderen, gebruik je "Mijn gegevens verwijderen" in je instellingen; daarmee worden ook je account en gaminggegevens verwijderd.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentScope">Dit is een eenmalige toestemming. Alle AI-functies worden ontgrendeld.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentAgree">Ik ga akkoord, ontgrendel de AI-functies</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentGiven">Je bent akkoord gegaan met de AI-voorwaarden hieronder.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentNotGiven">Je bent niet akkoord gegaan met de AI-voorwaarden hieronder, dus de AI-functies zijn vergrendeld.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentWithdraw">Toestemming intrekken</sys:String>
@@ -629,7 +622,6 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataWishlistHint">Houdt bij wanneer games aan je verlanglijst zijn toegevoegd en eruit zijn verwijderd.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExport">Exporteren</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExportHint">Sla een kopie van je Game Scrobbler-gegevens op als JSON-bestand.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataExportSave">Mijn gegevens opslaan</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDeleteHint">Gebruik Mijn gegevens verwijderen in de instellingen van de plug-in om je gegevens te verwijderen.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMeasure">Tellen op</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMonth">Maand</sys:String>
@@ -876,8 +868,6 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateLong">Hij is te lang</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateOther">Een andere reden</sys:String>
     <sys:String x:Key="LOCGsPluginHubRatePlayed">Al gespeeld</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSkip">Verbergen tot morgen</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSnooze">Niet nu, vraag het over 30 dagen opnieuw</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateStyle">Niet mijn stijl</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUndo">Ongedaan maken</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUntil">Verborgen tot {0}</sys:String>
@@ -892,7 +882,6 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingDays">Dagen gespeeld in {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingHours">Uren gespeeld in {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingPeer">Je tijd in {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStandingPlayers">Vergeleken met {0} spelers</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingSessionGame">Langste sessie, in {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTitle">Hoe je je verhoudt</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTop">Top {0}</sys:String>
@@ -1135,7 +1124,6 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataKeptConfirm">Alles verwijderen wat van {0} is gesynchroniseerd? Dit kan niet ongedaan worden gemaakt.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAll">Alle platforms loskoppelen</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAllHint">Stopt de synchronisatie van alle platforms. Je opgeslagen gegevens en je hoofdaccount blijven.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataDisconnectAllConfirm">Alle platforms behalve je hoofdaccount loskoppelen?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDelete">Je gegevens verwijderen</sys:String>
     <sys:String x:Key="LOCGsPluginHubAccountLayoutHome">Kiezen wat Start toont</sys:String>
     <sys:String x:Key="LOCGsPluginHubFindText">Ga naar een pagina, lijst of game</sys:String>
@@ -1341,14 +1329,6 @@ Wil je overschakelen naar een ander account?</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyHtml">HTML kopiëren</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyBbcode">BBCode voor forums kopiëren</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyJson">JSON-link kopiëren</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUsed">Laatst gebruikt: {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUnused">Nog niet gebruikt</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsStay">Verbonden blijven: ja</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsLeave">Verbonden blijven: nee</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsVerified">Geverifieerd</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsNone">Geen enkele app heeft toegang tot je account.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsFailed">De apps konden niet worden geladen.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsEnd">Je kunt de toegang van een app op de website beëindigen; die stopt dan meteen. Wat de app al in je account heeft geschreven, blijft staan.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricHidden">Games die je hebt verborgen, tellen niet mee.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricAllTime">Dit getal geldt altijd voor alle tijd, welke periode je ook kiest.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricInPeriod">Alleen wat in de gekozen periode gebeurde, telt mee.</sys:String>

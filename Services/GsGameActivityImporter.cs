@@ -23,7 +23,7 @@ namespace GsPlugin.Services {
     internal sealed class GsGameActivityImporter {
         internal const string ToolName = "gameactivity";
 
-        /// <summary>Most sessions the server accepts in one request.</summary>
+        /// <summary>Most sessions in one request.</summary>
         internal const int MaxSessionsPerRequest = 1000;
 
         private const string GameActivityId = "afbb1a0d-04a1-4d0c-9afa-c6e42ca855b4";
@@ -31,12 +31,13 @@ namespace GsPlugin.Services {
         private readonly string _dataPath;
         private readonly IGsApiClient _apiClient;
 
-        // Sessions the server took during an import that did not finish, so the next one goes on
-        // from there and does not spend the request limit on them again.
+        // Sessions sent during an import that did not finish, so the next one goes on
+        // from there instead of sending them again.
         private readonly HashSet<string> _accepted = new HashSet<string>();
         private string _acceptedForToken;
         private int _acceptedRejected;
         private int _acceptedKnown;
+        private int _acceptedHandEntered;
 
         /// <param name="dataPath">Folder with the per-game files, see <see cref="ResolveDataPath"/>.</param>
         /// <param name="apiClient">The API client the sessions are sent with.</param>
@@ -88,6 +89,7 @@ namespace GsPlugin.Services {
             result.Sent = result.Total - sessions.Count;
             result.Rejected = _acceptedRejected;
             result.AlreadyImported = _acceptedKnown;
+            result.HandEntered = _acceptedHandEntered;
 
             var batchId = Guid.NewGuid().ToString();
             for (int offset = 0; offset < sessions.Count; offset += MaxSessionsPerRequest) {
@@ -110,9 +112,11 @@ namespace GsPlugin.Services {
                 result.Sent += chunk.Count;
                 result.Rejected += res.rejected;
                 result.AlreadyImported += res.unchanged + res.updated;
+                result.HandEntered += res.hand_entered;
                 _accepted.UnionWith(chunk.Select(KeyOf));
                 _acceptedRejected = result.Rejected;
                 _acceptedKnown = result.AlreadyImported;
+                _acceptedHandEntered = result.HandEntered;
                 onProgress?.Invoke(result.Sent, result.Total);
             }
 
@@ -131,13 +135,14 @@ namespace GsPlugin.Services {
             _accepted.Clear();
             _acceptedRejected = 0;
             _acceptedKnown = 0;
+            _acceptedHandEntered = 0;
         }
 
         private static string KeyOf(SessionImportItem session) =>
             session.library_item_id + "|" + session.started_at + "|" + session.duration_sec;
 
         /// <summary>
-        /// Playnite's game id to the store ids the server matches on. Games from a library
+        /// Playnite's game id to the store ids that are sent. Games from a library
         /// GameScrobbler does not track are left out. <paramref name="names"/> gets every game.
         /// </summary>
         private static Dictionary<Guid, SessionImportItem> IndexLibrary(
@@ -189,18 +194,12 @@ namespace GsPlugin.Services {
                     }
 
                     foreach (var session in recorded) {
-                        bool handEntered = IsHandEntered(session.start);
-                        if (handEntered) {
-                            result.HandEntered++;
-                        }
-
                         sessions.Add(new SessionImportItem {
                             library_item_id = game.library_item_id,
                             plugin_id = game.plugin_id,
                             external_game_id = game.external_game_id,
                             started_at = session.start.ToString("o", CultureInfo.InvariantCulture),
-                            duration_sec = session.seconds,
-                            hand_entered = handEntered
+                            duration_sec = session.seconds
                         });
                     }
                 }
@@ -267,13 +266,6 @@ namespace GsPlugin.Services {
             value.Kind == DateTimeKind.Unspecified
                 ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
                 : value.ToUniversalTime();
-
-        /// <summary>
-        /// GameActivity lets the user type a session in. Its form gives whole seconds, while a
-        /// recorded start is the clock's value with its fraction, and the file has no other sign of
-        /// it. GameScrobbler shows recorded play only, so the server keeps these apart.
-        /// </summary>
-        internal static bool IsHandEntered(DateTime start) => start.Ticks % TimeSpan.TicksPerSecond == 0;
     }
 
     /// <summary>What an import did, for the message in settings.</summary>
@@ -284,7 +276,7 @@ namespace GsPlugin.Services {
         /// <summary>Sessions the server accepted a request for. Below Total, the import stopped early.</summary>
         public int Sent { get; set; }
 
-        /// <summary>Of Total, typed in by the user.</summary>
+        /// <summary>Of Sent, typed in by the user and not shown.</summary>
         public int HandEntered { get; set; }
 
         /// <summary>Games that left Playnite or come from a library that is not tracked.</summary>

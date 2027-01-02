@@ -5,7 +5,6 @@ using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using GsPlugin.Api;
@@ -18,12 +17,13 @@ namespace GsPlugin.View {
     /// </summary>
     internal static partial class GsHubPages {
         private const string FeedbackSection = "recommendation-feedback";
-        private const int MaxFeedback = 200;
+        private const string Liked = "interested";
+        private const string Disliked = "not_for_me";
 
         /// <summary>The language for written texts. They do not exist in Russian and Hindi.</summary>
         internal static string Locale() => Loc.Language is var code && code is "ru" or "hi" ? "en" : code;
 
-        /// <summary>An empty platform is left out, because the server reads it as one.</summary>
+        /// <summary>An empty platform is left out.</summary>
         private static Dictionary<string, object> AiBody(string source, params (string key, object value)[] values) {
             var body = new Dictionary<string, object> { ["locale"] = Locale() };
             if (source.Length > 0) {
@@ -38,14 +38,14 @@ namespace GsPlugin.View {
         }
 
         /// <summary>
-        /// Starts an AI generation. The server answers when it is done, or after 45 seconds with
-        /// the time it started; the result then has to be polled for.
+        /// Starts an AI generation. The answer is the result, or the time it started when it takes
+        /// longer; the result then has to be polled for.
         /// </summary>
         /// <param name="source">The platform the page was loaded for, which the user may have changed since.</param>
         /// <param name="replaces">Makes a new result even if there is one. Otherwise that one is returned.</param>
         /// <param name="isAutomatic">
-        /// Started by opening the page, which must not lead to the consent page. The server is told,
-        /// and may start nothing and leave it to a click (needsClick). The page then shows its button.
+        /// Started by opening the page, which must not lead to the consent page. The answer can leave
+        /// it to a click (needsClick). The page then shows its button.
         /// </param>
         private static HubAction Generate(
             IGsHubClient hub,
@@ -111,11 +111,11 @@ namespace GsPlugin.View {
             && (response.Body.ValueKind == JsonValueKind.Null || response.Body.At("data").ValueKind == JsonValueKind.Null);
 
         /// <summary>
-        /// Whether there is playtime to generate from. The server refuses without it, so the page
-        /// explains that instead of offering a button that fails. True when it is not known.
+        /// Whether there is playtime to generate from. Without it, the page explains that instead of
+        /// offering a button that fails. True when it is not known.
         /// </summary>
         private static async Task<bool> HasPlaytimeAsync(IGsHubClient hub, string source, CancellationToken ct) =>
-            (await TryGetAsync(hub, Url("hub/stats", ("period", "all_time"), ("source", source)), ct)).Num("summary.totalPlaytime") is not 0;
+            (await TryGetAsync(hub, Url("home/stats", ("period", "all_time"), ("source", source)), ct)).Num("summary.totalPlaytime") is not 0;
 
         /// <summary>The time a new result can be made, or null when that is now.</summary>
         private static string? NextGeneration(JsonElement result) =>
@@ -131,11 +131,10 @@ namespace GsPlugin.View {
         private static async Task<HubContent> LoadDossierAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var source = query.Get("source");
             var view = query.Get("view", "board");
-            string Latest(string? startedAt) => Url("hub/dossier/latest", ("locale", Locale()), ("source", source), ("generationStartedAt", startedAt));
+            string Latest(string? startedAt) => Url("ai/dossier", ("locale", Locale()), ("source", source), ("generationStartedAt", startedAt));
             var dossierTask = hub.SendAsync(HttpMethod.Get, Latest(null), null, ct);
-            var profileTask = TryGetAsync(hub, "/api/auth/get-session", ct);
             var filterTask = SourceFilterAsync(hub, query, "source", ct);
-            await Task.WhenAll(dossierTask, profileTask, filterTask);
+            await Task.WhenAll(dossierTask, filterTask);
 
             var dossier = Data(Require(dossierTask.Result));
             var text = (dossier.Str("dossier") ?? string.Empty).Replace("\\n", "\n").Trim();
@@ -146,12 +145,12 @@ namespace GsPlugin.View {
                 return new HubContent { Filters = { filterTask.Result }, Blocks = { NoPlaytime("\uE8A5") } };
             }
 
-            HubAction Run(bool isAutomatic) => Generate(hub, query, source, "hub/dossier/generate", (startedAt, token) =>
+            HubAction Run(bool isAutomatic) => Generate(hub, query, source, "ai/dossier/generate", (startedAt, token) =>
                 hub.SendAsync(HttpMethod.Get, Latest(startedAt), null, token), text.Length > 0, !isNew, isAutomatic);
             var generate = Run(false);
 
             // Unlike the other two, this page can be read without consent.
-            var startsItself = isNew && wait == null && (await TryGetAsync(hub, GsHubClient.AiConsentPath, ct)).Flag("hasConsent");
+            var startsItself = isNew && wait == null && (await TryGetAsync(hub, ConsentUrl, ct)).Flag("hasConsent");
             var content = new HubContent {
                 Filters = { filterTask.Result },
                 FirstRun = startsItself ? Run(true) : null
@@ -175,8 +174,8 @@ namespace GsPlugin.View {
                 ? new HubBoard(
                     notes,
                     dossier.Items("boardData.connections").Select(c => (c.Str("from") ?? string.Empty, c.Str("to") ?? string.Empty)).ToList(),
-                    profileTask.Result.Str("user.name") ?? Loc.hub_universe_you(),
-                    profileTask.Result.Str("user.image"),
+                    hub.Profile?.Name ?? Loc.hub_universe_you(),
+                    hub.Profile?.Image,
                     HubFormat.Date(made)) { FindShareable = token => ShareableNotesAsync(hub, dossier.At("boardData"), token) }
                 : new HubPaper(Loc.hub_dossier_report(), text));
             content.Blocks.Add(new HubText(null, string.Join("\n", new[] { Made(made), wait, Loc.hub_dossier_scope() }.OfType<string>())));
@@ -208,7 +207,7 @@ namespace GsPlugin.View {
         }
 
         private static async Task<HubContent> LoadRoastAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            const string RoastUrl = "hub/ai-roast-v2";
+            const string RoastUrl = "ai/roast";
             var source = query.Get("source");
             var view = query.Get("view", "list");
             var responseTask = hub.SendAsync(HttpMethod.Post, RoastUrl, AiBody(source, ("cacheOnly", true)), ct);
@@ -263,22 +262,20 @@ namespace GsPlugin.View {
         }
 
         private static async Task<HubContent> LoadRecommendationsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            const string AiUrl = "hub/ai-recommendations";
+            const string AiUrl = "ai/recommendations";
             var source = query.Get("source");
-            var nextTask = GetAsync(hub, Url("hub/play-next", ("limit", "20"), ("mood", query.Get("mood")), ("availableMinutes", query.Get("minutes")), ("source", source)), ct);
+            var nextTask = GetAsync(hub, Url("picks", ("limit", "20"), ("mood", query.Get("mood")), ("availableMinutes", query.Get("minutes")), ("source", source)), ct);
             var aiTask = hub.SendAsync(HttpMethod.Post, AiUrl, AiBody(source, ("cacheOnly", true)), ct);
-            var ratingsTask = PlanningAsync(hub, FeedbackSection, ct);
+            var ratingsTask = TryGetAsync(hub, PlanningUrl(FeedbackSection), ct);
             var filterTask = SourceFilterAsync(hub, query, "source", ct);
             await Task.WhenAll(nextTask, aiTask, ratingsTask, filterTask);
 
             var ai = aiTask.Result;
             var data = ai.Body.At("data");
-            var ratings = ActiveRatings(ratingsTask.Result);
-            var picks = data.Items("recommendations").ToList();
-            var visible = picks
-                .Where(p => ratings.GetValueOrDefault(p.Str("igdb_id") ?? string.Empty).Str("action") is null or "interested")
-                .OrderByDescending(p => ratings.ContainsKey(p.Str("igdb_id") ?? string.Empty))
-                .ToList();
+            var ratings = ratingsTask.Result;
+            var entries = ratings.Items("value.entries").ToList();
+            var liked = entries.Where(e => e.Str("action") == Liked).Select(e => e.Str("igdbId")).ToHashSet();
+            var picks = data.Items("recommendations").OrderByDescending(p => liked.Contains(p.Str("igdb_id"))).ToList();
             var wait = NextGeneration(data);
             var isNew = HasNothingYet(ai);
             var hasPlaytime = !(isNew || ai.Error == ConsentRequired) || await HasPlaytimeAsync(hub, source, ct);
@@ -293,11 +290,11 @@ namespace GsPlugin.View {
                         : ai.IsSuccess ? Loc.hub_picks_about() : DescribeFailure(ai)),
                     new HubButtons(GsHubShell.Actions(
                         wait == null && hasPlaytime ? Run(false) : null,
-                        ratings.Count > 0 ? Go(query, Loc.hub_ratings(), Loc.hub_ratings(), LoadRatingsAsync) : null)),
-                    new HubRows(null, visible.Select(r => AiPickRow(hub, query, data, r, ratings)).ToList(), string.Empty, HubLayout.Cards)
+                        entries.Count > 0 ? Go(query, Loc.hub_ratings(), Loc.hub_ratings(), LoadRatingsAsync) : null)),
+                    new HubRows(null, picks.Select(r => AiPickRow(hub, query, data, r, ratings, liked.Contains(r.Str("igdb_id")))).ToList(), string.Empty, HubLayout.Cards)
                 }
             };
-            if (picks.Count > 0 && visible.Count == 0) {
+            if (picks.Count == 0 && data.ValueKind == JsonValueKind.Object && entries.Count > liked.Count) {
                 content.Blocks.Add(new HubText(null, Loc.hub_ratings_hide_all()));
             }
 
@@ -309,11 +306,10 @@ namespace GsPlugin.View {
             return content.WithoutEmptyBlocks();
         }
 
-        private static HubRow AiPickRow(IGsHubClient hub, HubQuery query, JsonElement data, JsonElement pick, IReadOnlyDictionary<string, JsonElement> ratings) {
+        private static HubRow AiPickRow(IGsHubClient hub, HubQuery query, JsonElement data, JsonElement pick, JsonElement ratings, bool isLiked) {
             var title = pick.Str("title") ?? string.Empty;
-            var igdbId = pick.Str("igdb_id") ?? string.Empty;
             var gameId = pick.Str("game_db_id");
-            var isLiked = ratings.ContainsKey(igdbId);
+            var isKnown = long.TryParse(pick.Str("igdb_id"), NumberStyles.None, CultureInfo.InvariantCulture, out var igdbId);
             var cover = Cover(data, gameId);
             var isHidden = cover == null && gameId != null && data.At("imageAssets").At(gameId) is { ValueKind: JsonValueKind.Object } assets && assets.EnumerateObject().Any(a => a.Value.Flag("isAdult"));
             var related = pick.Items("related_games").Select(g => g.Str("title")).Where(t => !string.IsNullOrEmpty(t)).Take(3).ToList();
@@ -328,10 +324,10 @@ namespace GsPlugin.View {
                 cover ?? (GsAdultImages.Shows ? guess : null),
                 GsHubShell.Actions(
                     long.TryParse(gameId, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
-                        ? Change(hub, Loc.hub_action_wishlist(), HttpMethod.Post, "hub/lists/wishlist/items", new { gameIds = new[] { id } })
+                        ? Change(hub, Loc.hub_action_wishlist(), HttpMethod.Post, "lists/wishlist/items", new { gameIds = new[] { id } })
                         : null,
-                    long.TryParse(igdbId, NumberStyles.None, CultureInfo.InvariantCulture, out _) && !isLiked ? Rate(hub, igdbId, title, "interested", null, Loc.hub_rate_interested()) : null,
-                    long.TryParse(igdbId, NumberStyles.None, CultureInfo.InvariantCulture, out _) ? RateDown(query, igdbId, title) : null,
+                    isKnown && !isLiked && Offers(ratings, Liked) ? Rate(hub, igdbId, title, Liked, null, Loc.hub_rate_interested()) : null,
+                    isKnown && Offers(ratings, Disliked) ? RateDown(query, igdbId, title) : null,
                     StoreLink(pick)),
                 OpenGame(query, gameId, title),
                 IsGame: true) {
@@ -386,77 +382,47 @@ namespace GsPlugin.View {
                 ? GsHubShell.Browse("Steam", $"https://store.steampowered.com/app/{app:0}")
                 : pick.Str("slug") is { Length: > 0 } slug ? GsHubShell.Browse(Loc.hub_open_website(), $"{GsHubShell.Site}/games/{Uri.EscapeDataString(slug)}") : null;
 
-        private static Dictionary<string, JsonElement> ActiveRatings(JsonElement ratings) => ratings.Items("entries")
-            .Where(e => e.Str("igdbId") != null && (e.Str("until") == null || e.Date("until") > DateTimeOffset.Now))
-            .GroupBy(e => e.Str("igdbId")!)
-            .ToDictionary(g => g.Key, g => g.Last());
+        /// <summary>Whether a game can be rated like this. Both ways when it is not said.</summary>
+        private static bool Offers(JsonElement ratings, string action) =>
+            ratings.At("allowedActions").ValueKind != JsonValueKind.Array || ratings.Items("allowedActions").Any(a => a.ToString() == action);
 
-        private static HubAction Rate(IGsHubClient hub, string igdbId, string title, string action, string? reason, string label, Action? then = null) =>
-            Plan(hub, label, FeedbackSection, value => {
-                var entries = List(value, "entries");
-                if (IndexOf(entries, "igdbId", igdbId) is >= 0 and var index) {
-                    entries.RemoveAt(index);
-                }
-
-                // At the limit the oldest one makes room.
-                while (entries.Count >= MaxFeedback) {
-                    entries.RemoveAt(0);
-                }
-
-                var now = DateTime.UtcNow;
-                var entry = new JsonObject {
-                    ["igdbId"] = long.Parse(igdbId, CultureInfo.InvariantCulture),
-                    ["title"] = title.Length > 200 ? title[..200] : title,
-                    ["action"] = action,
-                    ["createdAt"] = Iso(now),
-                    ["until"] = action switch { "skip" => Iso(now.AddDays(1)), "snooze" => Iso(now.AddDays(30)), _ => null }
-                };
+        private static HubAction Rate(IGsHubClient hub, long igdbId, string title, string action, string? reason, string label, Action? then = null) =>
+            Edit(hub, label, () => {
+                var body = new Dictionary<string, object> { ["type"] = "feedback.set", ["game"] = new { igdbId, title }, ["action"] = action };
                 if (reason != null) {
-                    entry["reason"] = reason;
+                    body["reason"] = reason;
                 }
 
-                entries.Add(entry);
-                return null;
+                return body;
             }, then: then);
 
-        private static string Iso(DateTime time) => time.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
-
-        private static HubAction RateDown(HubQuery query, string igdbId, string title) =>
+        private static HubAction RateDown(HubQuery query, long igdbId, string title) =>
             Go(query, Loc.hub_rate_down(), title, (hub, detail, _) => {
-                HubRow Choice(string label, string action, string? reason) => new(label, Actions: [Rate(hub, igdbId, title, action, reason, Loc.hub_rate_choose(), detail.Close)]);
+                HubRow Choice(string label, string reason) => new(label, Actions: [Rate(hub, igdbId, title, Disliked, reason, Loc.hub_rate_choose(), detail.Close)]);
                 return Task.FromResult(new HubContent {
                     Blocks = {
                         new HubRows(Loc.hub_rate_down_title(), [
-                            Choice(Loc.hub_rate_skip(), "skip", null),
-                            Choice(Loc.hub_rate_snooze(), "snooze", "not_now"),
-                            Choice(Loc.hub_rate_long(), "not_for_me", "too_long"),
-                            Choice(Loc.hub_rate_style(), "not_for_me", "wrong_style"),
-                            Choice(Loc.hub_rate_played(), "not_for_me", "already_played"),
-                            Choice(Loc.hub_rate_other(), "not_for_me", "other")
+                            Choice(Loc.hub_rate_long(), "too_long"),
+                            Choice(Loc.hub_rate_style(), "wrong_style"),
+                            Choice(Loc.hub_rate_played(), "already_played"),
+                            Choice(Loc.hub_rate_other(), "other")
                         ], string.Empty)
                     }
                 });
             });
 
         private static async Task<HubContent> LoadRatingsAsync(IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            var ratings = ActiveRatings(await PlanningAsync(hub, FeedbackSection, ct));
+            var ratings = await PlanningAsync(hub, FeedbackSection, ct);
             return new HubContent {
                 Blocks = {
-                    new HubRows(null, ratings.Values.Reverse().Select(e => new HubRow(
+                    new HubRows(null, ratings.Items("entries").Reverse().Select(e => new HubRow(
                         e.Str("title") ?? string.Empty,
                         Join(e.Str("action") switch {
-                            "interested" => Loc.hub_rate_interested(),
+                            Liked => Loc.hub_rate_interested(),
                             "skip" or "snooze" => Loc.hub_rate_until(HubFormat.Date(e.Date("until"))),
                             _ => Loc.hub_rate_down()
                         }, HubFormat.Date(e.Date("createdAt"))),
-                        Actions: [Plan(hub, Loc.hub_rate_undo(), FeedbackSection, value => {
-                            var entries = List(value, "entries");
-                            if (IndexOf(entries, "igdbId", e.Str("igdbId")!) is >= 0 and var index) {
-                                entries.RemoveAt(index);
-                            }
-
-                            return null;
-                        })],
+                        Actions: e.Num("igdbId") is > 0 and var id ? [Edit(hub, Loc.hub_rate_undo(), () => new { type = "feedback.remove", igdbId = (long)id })] : null,
                         IsGame: true)).ToList(), Loc.hub_empty())
                 }
             };

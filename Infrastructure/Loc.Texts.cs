@@ -248,13 +248,6 @@ namespace GsPlugin.Infrastructure {
         public static string hub_chat_none() => Text("HubChatNone");
         public static string hub_chat_delete_confirm(object title) => Text("HubChatDeleteConfirm", title);
         public static string hub_consent_title() => Text("HubConsentTitle");
-        public static string hub_consent_shared() => Text("HubConsentShared");
-        public static string hub_consent_shared_library() => Text("HubConsentSharedLibrary");
-        public static string hub_consent_shared_achievements() => Text("HubConsentSharedAchievements");
-        public static string hub_consent_shared_name() => Text("HubConsentSharedName");
-        public static string hub_consent_privacy() => Text("HubConsentPrivacy");
-        public static string hub_consent_scope() => Text("HubConsentScope");
-        public static string hub_consent_agree() => Text("HubConsentAgree");
         public static string hub_consent_given() => Text("HubConsentGiven");
         public static string hub_consent_not_given() => Text("HubConsentNotGiven");
         public static string hub_consent_withdraw() => Text("HubConsentWithdraw");
@@ -387,7 +380,6 @@ namespace GsPlugin.Infrastructure {
         public static string hub_data_wishlist_hint() => Text("HubDataWishlistHint");
         public static string hub_data_export() => Text("HubDataExport");
         public static string hub_data_export_hint() => Text("HubDataExportHint");
-        public static string hub_data_export_save() => Text("HubDataExportSave");
         public static string hub_data_delete_hint() => Text("HubDataDeleteHint");
         public static string hub_filter_measure() => Text("HubFilterMeasure");
         public static string hub_filter_month() => Text("HubFilterMonth");
@@ -650,8 +642,6 @@ namespace GsPlugin.Infrastructure {
         public static string hub_rate_long() => Text("HubRateLong");
         public static string hub_rate_other() => Text("HubRateOther");
         public static string hub_rate_played() => Text("HubRatePlayed");
-        public static string hub_rate_skip() => Text("HubRateSkip");
-        public static string hub_rate_snooze() => Text("HubRateSnooze");
         public static string hub_rate_style() => Text("HubRateStyle");
         public static string hub_rate_undo() => Text("HubRateUndo");
         public static string hub_rate_until(object date) => Text("HubRateUntil", date);
@@ -666,7 +656,6 @@ namespace GsPlugin.Infrastructure {
         public static string hub_standing_days(object year) => Text("HubStandingDays", year);
         public static string hub_standing_hours(object year) => Text("HubStandingHours", year);
         public static string hub_standing_peer(object game) => Text("HubStandingPeer", game);
-        public static string hub_standing_players(object count) => Text("HubStandingPlayers", count);
         public static string hub_standing_session_game(object game) => Text("HubStandingSessionGame", game);
         public static string hub_standing_title() => Text("HubStandingTitle");
         public static string hub_standing_top(object percent) => Text("HubStandingTop", percent);
@@ -956,14 +945,6 @@ namespace GsPlugin.Infrastructure {
         public static string hub_playing_copy_html() => Text("HubPlayingCopyHtml");
         public static string hub_playing_copy_bbcode() => Text("HubPlayingCopyBbcode");
         public static string hub_playing_copy_json() => Text("HubPlayingCopyJson");
-        public static string hub_account_apps_used(object time) => Text("HubAccountAppsUsed", time);
-        public static string hub_account_apps_unused() => Text("HubAccountAppsUnused");
-        public static string hub_account_apps_stay() => Text("HubAccountAppsStay");
-        public static string hub_account_apps_leave() => Text("HubAccountAppsLeave");
-        public static string hub_account_apps_verified() => Text("HubAccountAppsVerified");
-        public static string hub_account_apps_none() => Text("HubAccountAppsNone");
-        public static string hub_account_apps_failed() => Text("HubAccountAppsFailed");
-        public static string hub_account_apps_end() => Text("HubAccountAppsEnd");
         public static string hub_profile_identity() => Text("HubProfileIdentity");
         public static string hub_profile_name_source() => Text("HubProfileNameSource");
         public static string hub_profile_picture_source() => Text("HubProfilePictureSource");
@@ -978,7 +959,6 @@ namespace GsPlugin.Infrastructure {
         public static string hub_data_kept_confirm(object name) => Text("HubDataKeptConfirm", name);
         public static string hub_data_disconnect_all() => Text("HubDataDisconnectAll");
         public static string hub_data_disconnect_all_hint() => Text("HubDataDisconnectAllHint");
-        public static string hub_data_disconnect_all_confirm() => Text("HubDataDisconnectAllConfirm");
         public static string hub_data_delete() => Text("HubDataDelete");
         public static string hub_account_layout_home() => Text("HubAccountLayoutHome");
         public static string hub_find_page() => Text("HubFindPage");

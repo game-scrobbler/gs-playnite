@@ -520,13 +520,6 @@
     <sys:String x:Key="LOCGsPluginHubChatNone">没有已保存的对话。</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatDeleteConfirm">删除对话“{0}”？此操作无法撤销。</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentTitle">AI 功能的一次性同意</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentShared">我们与 AI 共享的内容：</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedLibrary">游戏名称、游戏时长、类型及其他游戏库元数据</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedAchievements">成就数据（如有）</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedName">你的显示名称，但不包括电子邮件地址或账户 ID</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentPrivacy">你的游戏数据会通过 Vercel 的 AI 网关发送给 OpenAI，以生成你的结果。结果和聊天会保存在我们的服务器上，直到被替换或删除。我们绝不出售你的数据，也不会将其用于训练 AI 模型。你可以随时在设置中撤回同意，这不会删除已有的 AI 数据。在“聊天”中，你可以永久删除已保存的聊天。要永久删除你的所有 AI 数据，请使用设置中的“删除我的数据”；这也会删除你的账户和游戏数据。</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentScope">这是一次性授权，所有 AI 功能将被解锁。</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentAgree">我同意，解锁 AI 功能</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentGiven">你已同意以下 AI 条款。</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentNotGiven">你尚未同意以下 AI 条款，因此 AI 功能处于锁定状态。</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentWithdraw">撤回同意</sys:String>
@@ -628,7 +621,6 @@
     <sys:String x:Key="LOCGsPluginHubDataWishlistHint">记录游戏何时添加到你的愿望单以及何时移除。</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExport">导出</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExportHint">将你的 Game Scrobbler 数据副本保存为 JSON 文件。</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataExportSave">保存我的数据</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDeleteHint">要删除你的数据，请使用插件设置中的“删除我的数据”。</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMeasure">统计方式</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMonth">月份</sys:String>
@@ -875,8 +867,6 @@
     <sys:String x:Key="LOCGsPluginHubRateLong">太长了</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateOther">其他原因</sys:String>
     <sys:String x:Key="LOCGsPluginHubRatePlayed">我已经玩过</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSkip">隐藏到明天</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSnooze">现在不要，30 天后再问</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateStyle">不是我的风格</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUndo">撤销</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUntil">隐藏至 {0}</sys:String>
@@ -891,7 +881,6 @@
     <sys:String x:Key="LOCGsPluginHubStandingDays">{0} 年游玩天数</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingHours">{0} 年游玩小时数</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingPeer">你在 {0} 中的时长</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStandingPlayers">与 {0} 名玩家相比</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingSessionGame">最长会话，在 {0} 中</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTitle">你的对比情况</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTop">前 {0}</sys:String>
@@ -1134,7 +1123,6 @@
     <sys:String x:Key="LOCGsPluginHubDataKeptConfirm">删除从 {0} 同步的所有内容？此操作无法撤销。</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAll">断开所有平台</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAllHint">停止所有平台的同步。你存储的数据和主账户会保留。</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataDisconnectAllConfirm">断开主账户以外的所有平台？</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDelete">删除你的数据</sys:String>
     <sys:String x:Key="LOCGsPluginHubAccountLayoutHome">选择首页显示的内容</sys:String>
     <sys:String x:Key="LOCGsPluginHubFindText">前往页面、列表或游戏</sys:String>
@@ -1340,14 +1328,6 @@
     <sys:String x:Key="LOCGsPluginHubPlayingCopyHtml">复制 HTML</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyBbcode">复制论坛用 BBCode</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyJson">复制 JSON 链接</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUsed">上次使用：{0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUnused">尚未使用</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsStay">保持连接：是</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsLeave">保持连接：否</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsVerified">已验证</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsNone">没有应用可以访问你的账户。</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsFailed">无法加载应用。</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsEnd">你可以在网站上结束应用的访问权限，该应用会立即停止。它已写入你账户的内容会保留。</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricHidden">你隐藏的游戏不计入。</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricAllTime">无论选择哪个时间段，此数字始终为全部时间的数据。</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricInPeriod">只计入所选时间段内发生的内容。</sys:String>

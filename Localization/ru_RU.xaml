@@ -520,13 +520,6 @@
     <sys:String x:Key="LOCGsPluginHubChatNone">Нет сохранённых разговоров.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatDeleteConfirm">Удалить разговор «{0}»? Это действие необратимо.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentTitle">Однократное согласие на функции ИИ</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentShared">Чем мы делимся с ИИ:</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedLibrary">Названия игр, время в игре, жанры и другие метаданные библиотеки</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedAchievements">Данные о достижениях (если есть)</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedName">Ваше отображаемое имя, но не адрес электронной почты и не ID учётных записей</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentPrivacy">Ваши игровые данные отправляются в OpenAI через ИИ-шлюз Vercel, чтобы создать результат. Мы храним результаты и чаты на своих серверах, пока они не будут заменены или удалены. Мы никогда не продаём ваши данные и не используем их для обучения моделей ИИ. Вы можете отозвать согласие в любое время в настройках. Это не удаляет существующие данные ИИ. В чате можно навсегда удалить сохранённые чаты. Чтобы навсегда удалить все ваши данные ИИ, используйте «Удалить мои данные» в настройках; при этом также удаляются ваша учётная запись и игровые данные.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentScope">Это однократное согласие. Все функции ИИ будут разблокированы.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentAgree">Согласиться и разблокировать функции ИИ</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentGiven">Вы согласились с условиями ИИ, приведёнными ниже.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentNotGiven">Вы не согласились с условиями ИИ, приведёнными ниже, поэтому функции ИИ заблокированы.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentWithdraw">Отозвать согласие</sys:String>
@@ -628,7 +621,6 @@
     <sys:String x:Key="LOCGsPluginHubDataWishlistHint">Записывает, когда игры добавлялись в список желаемого и удалялись из него.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExport">Экспорт</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExportHint">Сохраните копию своих данных Game Scrobbler в файл JSON.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataExportSave">Сохранить мои данные</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDeleteHint">Чтобы удалить свои данные, используйте «Удалить мои данные» в настройках плагина.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMeasure">Считать по</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMonth">Месяц</sys:String>
@@ -875,8 +867,6 @@
     <sys:String x:Key="LOCGsPluginHubRateLong">Слишком длинная</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateOther">Другая причина</sys:String>
     <sys:String x:Key="LOCGsPluginHubRatePlayed">Уже играли в неё</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSkip">Скрыть до завтра</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSnooze">Не сейчас, спросить снова через 30 дней</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateStyle">Не мой стиль</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUndo">Отменить</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUntil">Скрыто до {0}</sys:String>
@@ -891,7 +881,6 @@
     <sys:String x:Key="LOCGsPluginHubStandingDays">Дней с игрой в {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingHours">Часов в игре в {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingPeer">Ваше время в {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStandingPlayers">Для сравнения взято игроков: {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingSessionGame">Самая длинная сессия, {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTitle">Вы на фоне других</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTop">Топ {0}</sys:String>
@@ -1134,7 +1123,6 @@
     <sys:String x:Key="LOCGsPluginHubDataKeptConfirm">Удалить всё, что синхронизировано из {0}? Это действие необратимо.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAll">Отключить все платформы</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAllHint">Останавливает синхронизацию всех платформ. Сохранённые данные и основной аккаунт остаются.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataDisconnectAllConfirm">Отключить все платформы, кроме основного аккаунта?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDelete">Удалить ваши данные</sys:String>
     <sys:String x:Key="LOCGsPluginHubAccountLayoutHome">Выбрать, что показывает главная</sys:String>
     <sys:String x:Key="LOCGsPluginHubFindText">Перейти к странице, списку или игре</sys:String>
@@ -1340,14 +1328,6 @@
     <sys:String x:Key="LOCGsPluginHubPlayingCopyHtml">Копировать HTML</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyBbcode">Копировать BBCode для форумов</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyJson">Копировать ссылку на JSON</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUsed">Последнее использование: {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUnused">Ещё не использовалось</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsStay">Оставаться на связи: да</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsLeave">Оставаться на связи: нет</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsVerified">Проверено</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsNone">Ни у одного приложения нет доступа к вашей учётной записи.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsFailed">Не удалось загрузить приложения.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsEnd">Доступ приложения можно прекратить на сайте, и оно сразу перестанет работать. Всё, что оно уже записало в вашу учётную запись, останется.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricHidden">Скрытые вами игры не учитываются.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricAllTime">Этот показатель всегда за всё время, какой бы период ни был выбран.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricInPeriod">Учитывается только то, что было в выбранном периоде.</sys:String>

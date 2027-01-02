@@ -59,8 +59,8 @@ namespace GsPlugin.Services {
 
             // Read as text and parse the string overload. JsonDocument.Parse(byte[]) /
             // Parse(ReadOnlyMemory<byte>) is missing from older System.Text.Json builds
-            // that another Playnite extension may already have loaded into this AppDomain
-            // (GS-PLAYNITE-PE). Parse(string) has existed since 4.6.0.
+            // that another Playnite extension may already have loaded into this AppDomain.
+            // Parse(string) has existed since 4.6.0.
             string json;
             using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
                        FileShare.ReadWrite | FileShare.Delete))

@@ -520,13 +520,6 @@ Voulez-vous passer à un autre compte ?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatNone">Il n'y a aucune conversation enregistrée.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatDeleteConfirm">Supprimer la conversation « {0} » ? Cette action est irréversible.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentTitle">Accord unique pour les fonctionnalités d'IA</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentShared">Ce que nous partageons avec l'IA:</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedLibrary">Noms de jeux, temps de jeu, genres et autres métadonnées de bibliothèque</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedAchievements">Données de succès (si disponibles)</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedName">Votre nom d'affichage, mais pas votre adresse e-mail ni vos identifiants de compte</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentPrivacy">Vos données de jeu sont envoyées à OpenAI via la passerelle d'IA de Vercel pour générer votre résultat. Nous conservons les résultats et les conversations sur nos serveurs jusqu'à leur remplacement ou leur suppression. Nous ne vendons jamais vos données et nous ne les utilisons pas pour entraîner des modèles d'IA. Vous pouvez retirer votre accord à tout moment dans vos paramètres. Cela ne supprime pas les données d'IA existantes. Dans le Chat, vous pouvez supprimer définitivement les conversations enregistrées. Pour supprimer définitivement toutes vos données d'IA, utilisez « Supprimer mes données » dans vos paramètres ; cela supprime aussi votre compte et vos données de jeu.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentScope">Il s'agit d'un consentement unique. Toutes les fonctionnalités IA seront déverrouillées.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentAgree">J'accepte, débloquer les fonctionnalités d'IA</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentGiven">Vous avez accepté les conditions d'IA ci-dessous.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentNotGiven">Vous n'avez pas accepté les conditions d'IA ci-dessous, les fonctionnalités d'IA sont donc verrouillées.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentWithdraw">Retirer mon accord</sys:String>
@@ -628,7 +621,6 @@ Voulez-vous passer à un autre compte ?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataWishlistHint">Garde une trace des dates d'ajout et de retrait des jeux de votre liste de souhaits.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExport">Exporter</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExportHint">Enregistrez une copie de vos données Game Scrobbler au format JSON.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataExportSave">Enregistrer mes données</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDeleteHint">Pour supprimer vos données, utilisez Supprimer mes données dans les paramètres du plugin.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMeasure">Compter par</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMonth">Mois</sys:String>
@@ -875,8 +867,6 @@ Voulez-vous passer à un autre compte ?</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateLong">Il est trop long</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateOther">Une autre raison</sys:String>
     <sys:String x:Key="LOCGsPluginHubRatePlayed">J'y ai déjà joué</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSkip">Masquer jusqu'à demain</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSnooze">Pas maintenant, redemander dans 30 jours</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateStyle">Pas mon style</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUndo">Annuler</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUntil">Masqué jusqu'au {0}</sys:String>
@@ -891,7 +881,6 @@ Voulez-vous passer à un autre compte ?</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingDays">Jours joués en {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingHours">Heures jouées en {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingPeer">Votre temps sur {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStandingPlayers">Comparé à {0} joueurs</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingSessionGame">Plus longue session, sur {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTitle">Votre comparaison</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTop">Top {0}</sys:String>
@@ -1134,7 +1123,6 @@ Voulez-vous passer à un autre compte ?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataKeptConfirm">Supprimer tout ce qui a été synchronisé depuis {0} ? Cette action est irréversible.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAll">Déconnecter toutes les plateformes</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAllHint">Arrête la synchronisation de toutes les plateformes. Vos données stockées et votre compte principal restent.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataDisconnectAllConfirm">Déconnecter toutes les plateformes sauf votre compte principal ?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDelete">Supprimer vos données</sys:String>
     <sys:String x:Key="LOCGsPluginHubAccountLayoutHome">Choisir le contenu de l'accueil</sys:String>
     <sys:String x:Key="LOCGsPluginHubFindText">Aller à une page, une liste ou un jeu</sys:String>
@@ -1340,14 +1328,6 @@ Voulez-vous passer à un autre compte ?</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyHtml">Copier le HTML</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyBbcode">Copier le BBCode pour les forums</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyJson">Copier le lien JSON</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUsed">Dernière utilisation : {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUnused">Pas encore utilisée</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsStay">Rester connecté : oui</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsLeave">Rester connecté : non</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsVerified">Vérifiée</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsNone">Aucune application n'a accès à votre compte.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsFailed">Impossible de charger les applications.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsEnd">Vous pouvez mettre fin à l'accès d'une application sur le site web, ce qui l'arrête immédiatement. Tout ce qu'elle a déjà écrit dans votre compte reste en place.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricHidden">Les jeux que vous avez masqués ne sont pas comptés.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricAllTime">Ce chiffre porte toujours sur toute la durée, quelle que soit la période sélectionnée.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricInPeriod">Seul compte ce qui s'est passé pendant la période sélectionnée.</sys:String>

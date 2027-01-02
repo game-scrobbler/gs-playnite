@@ -90,7 +90,7 @@ namespace GsPlugin.View {
         private static HubChatScope ScopeOf(string title, IReadOnlyList<long> ids, string source, string? from = null, string? to = null) =>
             new(title, Loc.hub_scope_prompt(title), ids, source.Length == 0 ? null : source, from, to);
 
-        /// <summary>None for more games than the server takes at once.</summary>
+        /// <summary>None for more games than can be sent at once.</summary>
         private static IReadOnlyList<HubAction> ScopeActions(HubQuery query, string title, IReadOnlyList<long> ids, string source, string? from = null, string? to = null) {
             if (ids.Count == 0 || ids.Count > MaxPicked) {
                 return [];
@@ -125,7 +125,7 @@ namespace GsPlugin.View {
         private static IEnumerable<HubRows> TopPlayedScope(HubQuery query, JsonElement stats) =>
             ScopeBlocks(query, Loc.hub_scope_top_played(), GameIds(stats.Items("playtime").Where(g => g.Num("playtime") > 0).Select(g => g.Str("gameId"))), query.Get("source"), DaysAgo(query.Get("period", "all_time")));
 
-        /// <summary>The games of a month, in which the server's end is no longer included.</summary>
+        /// <summary>The games of a month, whose end is not included.</summary>
         private static IEnumerable<HubRows> MonthScope(HubQuery query, JsonElement recap, string month) =>
             ScopeBlocks(query, Loc.hub_scope_month(month), GameIds(recap.Items("current.topGames").Select(g => g.Str("gameId"))), query.Get("source"), recap.Str("from"), recap.Str("to"));
 
@@ -156,7 +156,7 @@ namespace GsPlugin.View {
         /// <summary>The games of a genre or another group that is known only by its name.</summary>
         /// <param name="kind">One of the kinds of <see cref="GsHubUniverse"/>.</param>
         private static HubAction OpenGroup(HubQuery query, string kind, string name, string source, string? from) => Go(query, name, name, async (hub, detail, ct) => {
-            var graph = (await GetAsync(hub, Url("hub/graph", ("source", source)), ct)).At("graphData");
+            var graph = (await GetAsync(hub, Url("home/graph", ("source", source)), ct)).At("graphData");
             var group = GsHubUniverse.Read(graph, kind, (id, title) => OpenGame(detail, id, title), g => Go(detail, g.Name, g.Name, (_, _, _) => Task.FromResult(new HubContent())))
                 .Groups.FirstOrDefault(g => string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase));
             return GroupPage(detail, name, group?.Games ?? [], source, from);

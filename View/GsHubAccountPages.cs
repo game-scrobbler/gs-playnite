@@ -71,11 +71,11 @@ namespace GsPlugin.View {
         }
 
         private static async Task AddPublicPageAsync(HubContent content, IGsHubClient hub, CancellationToken ct) {
-            var emailTask = TryGetAsync(hub, "/api/accounts/email", ct);
-            var profileTask = TryGetAsync(hub, "/api/accounts/profile-status", ct);
+            var emailTask = TryGetAsync(hub, "profile/email", ct);
+            var profileTask = TryGetAsync(hub, "profile/public-access", ct);
             await AddIdentityAsync(content, hub, ct);
-            const string HandleUrl = "hub/handle";
-            const string SectionsUrl = "hub/public-profile-sections";
+            const string HandleUrl = "profile/handle";
+            const string SectionsUrl = "profile/sections";
             var stateTask = GetAsync(hub, HandleUrl, ct);
             var sectionsTask = TryGetAsync(hub, SectionsUrl, ct);
             await Task.WhenAll(stateTask, sectionsTask, emailTask, profileTask);
@@ -192,7 +192,7 @@ namespace GsPlugin.View {
             new(label, detail, OnOff(isOn), Actions: [Change(hub, isOn ? Loc.hub_turn_off() : Loc.hub_turn_on(), HttpMethod.Put, url, body(!isOn))]);
 
         private static async Task AddNowPlayingSharingAsync(HubContent content, IGsHubClient hub, HubQuery query, CancellationToken ct) {
-            const string SharingUrl = "hub/now-playing/sharing";
+            const string SharingUrl = "profile/now-playing";
             var response = await hub.SendAsync(HttpMethod.Get, SharingUrl, null, ct);
             NoteNowPlaying(response);
             var state = Require(response);
@@ -231,48 +231,27 @@ namespace GsPlugin.View {
         }
 
         private static async Task AddAiAsync(HubContent content, IGsHubClient hub, CancellationToken ct) {
-            var appsTask = hub.SendAsync(HttpMethod.Get, "/api/developer/grants", null, ct);
-            var hasConsent = (await GetAsync(hub, GsHubClient.AiConsentPath, ct)).Flag("hasConsent");
-            content.Blocks.Add(new HubText(null, hasConsent ? Loc.hub_consent_given() : Loc.hub_consent_not_given()));
-            content.Blocks.Add(ConsentText());
-            content.Blocks.Add(ConsentButton(hub, hasConsent));
-            AddApps(content, await appsTask);
+            content.Blocks.AddRange(ConsentBlocks(hub, await ConsentAsync(hub, ct)));
+            content.Blocks.Add(new HubText(Loc.hub_account_apps(), Loc.hub_account_apps_hint()));
             content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Settings(Loc.hub_open_website(), "authorized-apps"))));
         }
 
-        private static void AddApps(HubContent content, HubResponse response) {
-            if (!response.IsSuccess || response.Body.At("grants").ValueKind != JsonValueKind.Array) {
-                content.Blocks.Add(new HubText(Loc.hub_account_apps(), response.Status is 401 or 403 or 404 ? Loc.hub_account_apps_hint() : $"{Loc.hub_account_apps_failed()} {Loc.hub_account_apps_hint()}"));
-                return;
-            }
-
-            content.Blocks.Add(new HubRows(Loc.hub_account_apps(), response.Body.Items("grants").Select(app => new HubRow(
-                app.Str("appName") ?? app.Str("clientId") ?? string.Empty,
-                string.Join("\n", new[] {
-                    Join(
-                        app.Date("lastUsedAt") is { } used ? Loc.hub_account_apps_used(HubFormat.Ago(used)) : Loc.hub_account_apps_unused(),
-                        app.Flag("stayConnected") ? Loc.hub_account_apps_stay() : Loc.hub_account_apps_leave()),
-                    string.Join(", ", app.Items("scopes").Where(s => s.ValueKind == JsonValueKind.String).Select(s => s.GetString()))
-                }.Where(t => t.Length > 0)),
-                app.Flag("verified") ? Loc.hub_account_apps_verified() : null) { Mark = new HubMark("\uE71D", 1) }).ToList(), Loc.hub_account_apps_none()));
-            content.Blocks.Add(new HubText(null, Loc.hub_account_apps_end()));
-        }
-
         private static async Task AddDataAsync(HubContent content, IGsHubClient hub, CancellationToken ct) {
-            const string SteamUrl = "hub/steam-wishlist-history";
-            const string GogUrl = "hub/gog-wishlist-history";
+            const string SteamUrl = "wishlist-history/steam";
+            const string GogUrl = "wishlist-history/gog";
             var steamTask = hub.SendAsync(HttpMethod.Get, SteamUrl, null, ct);
             var gogTask = hub.SendAsync(HttpMethod.Get, GogUrl, null, ct);
             await Task.WhenAll(steamTask, gogTask);
             AddRows(content, Loc.hub_data_wishlist(), new[] { (name: "Steam", url: SteamUrl, account: "hasSteamAccount", response: steamTask.Result), (name: "GOG", url: GogUrl, account: "hasGogAccount", response: gogTask.Result) }
                 .Where(s => s.response.IsSuccess && s.response.Body.At(s.account).ValueKind != JsonValueKind.False)
                 .Select(s => Switch(hub, s.name, s.response.Body.Flag("enabled"), s.url, on => new { enabled = on }, Loc.hub_data_wishlist_hint())));
-            content.Blocks.Add(new HubText(Loc.hub_data_export(), Loc.hub_data_export_hint()));
-            content.Blocks.Add(new HubButtons([
-                GsHubShell.Save(hub, Loc.hub_data_export_save(), () => "/api/accounts/export", "game-scrobbler-data.json")
-            ]));
             await AddKeptDataAsync(content, hub, ct);
+
+            // These are done on the website.
+            content.Blocks.Add(new HubText(Loc.hub_data_export(), Loc.hub_data_export_hint()));
+            content.Blocks.Add(new HubText(Loc.hub_data_disconnect_all(), Loc.hub_data_disconnect_all_hint()));
             content.Blocks.Add(new HubText(Loc.hub_data_delete(), Loc.hub_data_delete_hint()));
+            content.Blocks.Add(new HubButtons(GsHubShell.Actions(GsHubShell.Settings(Loc.hub_open_website(), "data"))));
         }
     }
 }

@@ -13,9 +13,8 @@ using GsPlugin.Models;
 namespace GsPlugin.View {
     /// <summary>The connected platforms and how each one is doing.</summary>
     internal static partial class GsHubPages {
-        private const string AccountsUrl = "/api/accounts/connected";
+        private const string AccountsUrl = "accounts";
         private const string PlayniteProvider = "playnite";
-        private const int StaleDays = 7;
         private static readonly string[] AccountPrivacy = ["public", "friends_only", "private"];
 
         /// <summary>In the order to show them: what needs the user comes first.</summary>
@@ -29,42 +28,28 @@ namespace GsPlugin.View {
             Retired
         }
 
-        internal static AccountHealth HealthOf(JsonElement account) {
-            var status = account.Str("integration.sync_status");
-            var error = account.Str("integration.last_error") ?? string.Empty;
-            var isPlaynite = account.Str("providerId") == PlayniteProvider;
-            if (isPlaynite && status == "inactive") {
-                return AccountHealth.Retired;
-            }
-
-            var isSignedOut = new[] { "token refresh failed", "invalid_grant", "expired_token", "unauthorized" }.Any(e => error.Contains(e, StringComparison.OrdinalIgnoreCase));
-            if (account.Flag("integration.requires_reauth") || (status == "error" && isSignedOut)) {
-                return AccountHealth.Reconnect;
-            }
-
-            return status switch {
-                "error" => AccountHealth.Error,
-                "paused" => AccountHealth.Paused,
-                _ => account.Date("integration.last_synced_at") switch {
-                    null => AccountHealth.Connected,
-                    { } synced when DateTimeOffset.Now - synced > TimeSpan.FromDays(StaleDays) => AccountHealth.Stale,
-                    _ => AccountHealth.Synced
-                }
-            };
-        }
+        internal static AccountHealth HealthOf(JsonElement account) => account.Str("integration.health") switch {
+            "reconnect" => AccountHealth.Reconnect,
+            "error" => AccountHealth.Error,
+            "stale" => AccountHealth.Stale,
+            "paused" => AccountHealth.Paused,
+            "synced" => AccountHealth.Synced,
+            "retired" => AccountHealth.Retired,
+            _ => AccountHealth.Connected
+        };
 
         private static string AccountName(JsonElement account) =>
             new[] { account.Str("label"), account.Str("integration.display_name"), account.Str("integration.display_user_name"), account.Str("name") }.FirstOrDefault(n => !string.IsNullOrEmpty(n))
             ?? HubFormat.Platform(account.Str("providerId"));
 
-        private static string AccountUrl(JsonElement account) => $"/api/accounts/{Uri.EscapeDataString(account.Str("id")!)}";
+        private static string AccountUrl(JsonElement account) => $"{AccountsUrl}/{Uri.EscapeDataString(account.Str("id")!)}";
 
         private static bool CanSync(JsonElement account, AccountHealth health) =>
             account.Str("providerId") != PlayniteProvider && health is not (AccountHealth.Reconnect or AccountHealth.Paused or AccountHealth.Retired);
 
         private static async Task AddAccountsAsync(HubContent content, IGsHubClient hub, HubQuery query, CancellationToken ct) {
             var accountsTask = GetAsync(hub, AccountsUrl, ct);
-            var missingTask = TryGetAsync(hub, "/api/accounts/missing-platforms", ct);
+            var missingTask = TryGetAsync(hub, "accounts/available", ct);
             await Task.WhenAll(accountsTask, missingTask);
             var accounts = accountsTask.Result.Items("connectedAccounts")
                 .Where(a => a.Str("id") != null)
@@ -210,26 +195,22 @@ namespace GsPlugin.View {
             return Task.FromResult(content);
         });
 
-        /// <summary>What stays after an account was disconnected, and leaving altogether.</summary>
+        /// <summary>What stays after an account was disconnected.</summary>
         private static async Task AddKeptDataAsync(HubContent content, IGsHubClient hub, CancellationToken ct) {
-            var kept = await TryGetAsync(hub, "/api/accounts/disconnected", ct);
+            var kept = await TryGetAsync(hub, "accounts/disconnected", ct);
             AddRows(content, Loc.hub_data_kept(), kept.Items("accounts").Where(a => a.Str("integrationId") != null).Select(a => {
                 var platform = HubFormat.Platform(a.Str("providerId"));
                 var name = a.Str("displayName") is { Length: > 0 } text ? text : platform;
                 return new HubRow(name, Join(platform, Loc.hub_data_kept_hint()), Actions: [
-                    Change(hub, Loc.hub_delete(), HttpMethod.Delete, $"/api/accounts/{Uri.EscapeDataString(a.Str("integrationId")!)}?deleteData=true", confirm: Loc.hub_data_kept_confirm(name))
+                    Change(hub, Loc.hub_delete(), HttpMethod.Delete, $"{AccountsUrl}/{Uri.EscapeDataString(a.Str("integrationId")!)}?deleteData=true", confirm: Loc.hub_data_kept_confirm(name))
                 ]) { Icon = GsPlatformIcons.Find(a.Str("providerId")) };
             }));
-            content.Blocks.Add(new HubText(Loc.hub_data_disconnect_all(), Loc.hub_data_disconnect_all_hint()));
-            content.Blocks.Add(new HubButtons([
-                Change(hub, Loc.hub_data_disconnect_all(), HttpMethod.Delete, "/api/accounts/disconnect-all", confirm: Loc.hub_data_disconnect_all_confirm())
-            ]));
         }
 
         /// <summary>Where the user's name and picture come from.</summary>
         private static async Task AddIdentityAsync(HubContent content, IGsHubClient hub, CancellationToken ct) {
             var accountsTask = TryGetAsync(hub, AccountsUrl, ct);
-            var sourcesTask = TryGetAsync(hub, "/api/accounts/identity-sources", ct);
+            var sourcesTask = TryGetAsync(hub, "profile/identity-sources", ct);
             await Task.WhenAll(accountsTask, sourcesTask);
             var options = accountsTask.Result.Items("connectedAccounts")
                 .Where(a => a.Str("providerId") != null)
@@ -269,7 +250,7 @@ namespace GsPlugin.View {
                     return Loc.hub_nothing_saved();
                 }
 
-                var response = await hub.SendAsync(HttpMethod.Put, "/api/accounts/identity", body, token);
+                var response = await hub.SendAsync(HttpMethod.Put, "profile/identity", body, token);
                 return response.IsSuccess ? null : DescribeRefusal(response);
             })));
         }

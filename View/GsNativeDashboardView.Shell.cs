@@ -53,12 +53,19 @@ namespace GsPlugin.View {
         /// While there is other news on that tab, the dot stays until they open it.
         /// </summary>
         private sealed class ListWatch(GsNativeDashboardView view, IGsHubClient hub) : IGsHubClient {
+            public event EventHandler? AccountChanged {
+                add => hub.AccountChanged += value;
+                remove => hub.AccountChanged -= value;
+            }
+
+            public HubProfile? Profile => hub.Profile;
+
             public async Task<HubResponse> SendAsync(HttpMethod method, string path, object? body = null, CancellationToken cancellationToken = default) {
-                var isChange = method == HttpMethod.Post && path.StartsWith(GsHubPages.ListsUrl, StringComparison.Ordinal) && !path.EndsWith("/preview", StringComparison.Ordinal);
+                var isPreview = method == HttpMethod.Post && GsHubPages.IsImportPreview(path);
+                var isChange = method == HttpMethod.Post && !isPreview && GsHubPages.IsAboutLists(path);
 
                 // Until the last own change is recorded as seen, the news can be that change.
                 var hadNews = isChange && view._listChanges == view._seenListChanges && HubNews.Has(view._activity, ListsTab);
-                var isPreview = method == HttpMethod.Post && GsHubPages.IsImportPreview(path);
                 if (isPreview) {
                     view._lastPreviewId = null;
                 }
@@ -107,11 +114,13 @@ namespace GsPlugin.View {
             _findDelay.Tick += (_, _) => Observe(FindGamesAsync());
             PreviewKeyDown += Shell_PreviewKeyDown;
             GsAccountLinkingService.LinkingStatusChanged += Account_Changed;
+            _hub.AccountChanged += Account_Changed;
             GsDataManager.DiagnosticsStateChanged += Data_Changed;
         }
 
         private void StopShell() {
             GsAccountLinkingService.LinkingStatusChanged -= Account_Changed;
+            _hub.AccountChanged -= Account_Changed;
             GsDataManager.DiagnosticsStateChanged -= Data_Changed;
             _statusTimer.Stop();
             _findDelay.Stop();
@@ -126,6 +135,7 @@ namespace GsPlugin.View {
             }
 
             _queries.Clear();
+            GsAdultImages.Forget();
             StopGenerations();
             ToggleFind(false);
             _lists = null;
@@ -153,7 +163,7 @@ namespace GsPlugin.View {
         }
 
         internal async Task RefreshPinsAsync() {
-            var response = await _hub.SendAsync(HttpMethod.Get, $"{GsHubClient.PlanningPath}?section={GsHubPages.NavigationSection}", null, CancellationToken.None);
+            var response = await _hub.SendAsync(HttpMethod.Get, GsHubPages.PlanningUrl(GsHubPages.NavigationSection), null, CancellationToken.None);
             if (!response.IsSuccess || IsDisposed) {
                 return;
             }

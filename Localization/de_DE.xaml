@@ -520,13 +520,6 @@ Möchten Sie zu einem anderen Konto wechseln?</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatNone">Es gibt keine gespeicherten Gespräche.</sys:String>
     <sys:String x:Key="LOCGsPluginHubChatDeleteConfirm">Das Gespräch "{0}" löschen? Das kann nicht rückgängig gemacht werden.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentTitle">Einmalige Zustimmung für die KI-Funktionen</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentShared">Was wir mit der KI teilen:</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedLibrary">Spielnamen, Spielzeit, Genres und andere Bibliotheksmetadaten</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedAchievements">Erfolgsdaten (falls verfügbar)</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentSharedName">Dein Anzeigename, aber nicht deine E-Mail-Adresse oder Konto-IDs</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentPrivacy">Deine Gaming-Daten werden über das KI-Gateway von Vercel an OpenAI gesendet, um dein Ergebnis zu erstellen. Wir speichern Ergebnisse und Chats auf unseren Servern, bis sie ersetzt oder gelöscht werden. Wir verkaufen deine Daten niemals und verwenden sie nicht zum Trainieren von KI-Modellen. Du kannst deine Zustimmung jederzeit in deinen Einstellungen widerrufen. Bereits vorhandene KI-Daten werden dadurch nicht gelöscht. Im Chat kannst du gespeicherte Chats dauerhaft löschen. Um alle deine KI-Daten dauerhaft zu löschen, verwende "Meine Daten löschen" in deinen Einstellungen; dadurch werden auch dein Konto und deine Gaming-Daten gelöscht.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentScope">Dies ist eine einmalige Zustimmung. Alle KI-Funktionen werden freigeschaltet.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubConsentAgree">Ich stimme zu, KI-Funktionen freischalten</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentGiven">Du hast den KI-Bedingungen unten zugestimmt.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentNotGiven">Du hast den KI-Bedingungen unten nicht zugestimmt, daher sind die KI-Funktionen gesperrt.</sys:String>
     <sys:String x:Key="LOCGsPluginHubConsentWithdraw">Zustimmung widerrufen</sys:String>
@@ -628,7 +621,6 @@ Möchten Sie zu einem anderen Konto wechseln?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataWishlistHint">Hält fest, wann Spiele zu deiner Wunschliste hinzugefügt und daraus entfernt wurden.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExport">Exportieren</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataExportHint">Speichere eine Kopie deiner Game Scrobbler Daten als JSON-Datei.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataExportSave">Meine Daten speichern</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDeleteHint">Um deine Daten zu löschen, verwende Meine Daten löschen in den Plugin-Einstellungen.</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMeasure">Zählen nach</sys:String>
     <sys:String x:Key="LOCGsPluginHubFilterMonth">Monat</sys:String>
@@ -875,8 +867,6 @@ Möchten Sie zu einem anderen Konto wechseln?</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateLong">Es ist zu lang</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateOther">Anderer Grund</sys:String>
     <sys:String x:Key="LOCGsPluginHubRatePlayed">Schon gespielt</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSkip">Bis morgen ausblenden</sys:String>
-    <sys:String x:Key="LOCGsPluginHubRateSnooze">Nicht jetzt, in 30 Tagen erneut fragen</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateStyle">Nicht mein Stil</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUndo">Rückgängig</sys:String>
     <sys:String x:Key="LOCGsPluginHubRateUntil">Ausgeblendet bis {0}</sys:String>
@@ -891,7 +881,6 @@ Möchten Sie zu einem anderen Konto wechseln?</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingDays">Gespielte Tage in {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingHours">Gespielte Stunden in {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingPeer">Deine Zeit in {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubStandingPlayers">Verglichen mit {0} Spielern</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingSessionGame">Längste Sitzung, in {0}</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTitle">Dein Vergleich</sys:String>
     <sys:String x:Key="LOCGsPluginHubStandingTop">Top {0}</sys:String>
@@ -1134,7 +1123,6 @@ Möchten Sie zu einem anderen Konto wechseln?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataKeptConfirm">Alles löschen, was von {0} synchronisiert wurde? Das kann nicht rückgängig gemacht werden.</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAll">Alle Plattformen trennen</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDisconnectAllHint">Beendet die Synchronisierung aller Plattformen. Deine gespeicherten Daten und dein Hauptkonto bleiben.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubDataDisconnectAllConfirm">Alle Plattformen außer deinem Hauptkonto trennen?</sys:String>
     <sys:String x:Key="LOCGsPluginHubDataDelete">Deine Daten löschen</sys:String>
     <sys:String x:Key="LOCGsPluginHubAccountLayoutHome">Wähle, was die Startseite zeigt</sys:String>
     <sys:String x:Key="LOCGsPluginHubFindText">Gehe zu einer Seite, einer Liste oder einem Spiel</sys:String>
@@ -1340,14 +1328,6 @@ Möchten Sie zu einem anderen Konto wechseln?</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyHtml">HTML kopieren</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyBbcode">BBCode für Foren kopieren</sys:String>
     <sys:String x:Key="LOCGsPluginHubPlayingCopyJson">JSON-Link kopieren</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUsed">Zuletzt genutzt: {0}</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsUnused">Noch nicht genutzt</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsStay">Verbunden bleiben: ja</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsLeave">Verbunden bleiben: nein</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsVerified">Verifiziert</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsNone">Keine Apps haben Zugriff auf dein Konto.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsFailed">Die Apps konnten nicht geladen werden.</sys:String>
-    <sys:String x:Key="LOCGsPluginHubAccountAppsEnd">Den Zugriff einer App kannst du auf der Website beenden. Sie stoppt dann sofort. Was sie bereits in dein Konto geschrieben hat, bleibt erhalten.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricHidden">Spiele, die du ausgeblendet hast, zählen nicht.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricAllTime">Dieser Wert gilt immer für die gesamte Zeit, egal welcher Zeitraum ausgewählt ist.</sys:String>
     <sys:String x:Key="LOCGsPluginHubMetricInPeriod">Es zählt nur, was im ausgewählten Zeitraum war.</sys:String>

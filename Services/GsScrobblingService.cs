@@ -55,10 +55,9 @@ namespace GsPlugin.Services {
             new ConcurrentDictionary<string, RunningGame>();
 
         /// <summary>
-        /// Aborts a *full* achievement sync only. A full sync replaces the server-side baseline
-        /// wholesale, so a snapshot missing a game it simply could not read would delete that
-        /// game's achievements. The diff path has no such constraint and skips the unreadable
-        /// game instead of failing the whole library. See SyncAchievementsDiffAsync.
+        /// Aborts a *full* achievement sync only, because a full snapshot must not miss a game
+        /// that simply could not be read. The diff path skips the unreadable game instead of
+        /// failing the whole library. See SyncAchievementsDiffAsync.
         /// </summary>
         private sealed class AchievementReadUnavailableException : Exception {
             public AchievementReadUnavailableException(string providerName, Guid gameId)
@@ -87,8 +86,7 @@ namespace GsPlugin.Services {
         }
 
         /// <summary>
-        /// The scrobble timestamp format. Local time (not UTC) on purpose: the server
-        /// stores the offset carried by "K" and reports sessions in the player's own clock.
+        /// The scrobble timestamp format. Local time with its offset ("K"), not UTC, on purpose.
         /// </summary>
         private const string ScrobbleTimestampFormat = "yyyy-MM-ddTHH:mm:ssK";
 
@@ -97,7 +95,7 @@ namespace GsPlugin.Services {
         /// <see cref="CultureInfo.InvariantCulture"/>. In a custom format string "-" and ":" are the
         /// culture's date/time separator specifiers and "yyyy" renders through the culture's calendar,
         /// so under th-TH (ThaiBuddhist) the year would serialize as 2569 and under fi-FI the time as
-        /// "14.47.53" - values the server cannot parse. Call sites must go through this helper rather
+        /// "14.47.53". Call sites must go through this helper rather
         /// than formatting inline, so a new one cannot silently reintroduce the bug.
         /// </summary>
         internal static string FormatScrobbleTimestamp(DateTime at) =>
@@ -124,10 +122,9 @@ namespace GsPlugin.Services {
         /// <summary>
         /// Builds the session-finish payload for a Playnite game. Shared by the live send and the
         /// queued-retry copy. Pass a null <paramref name="sessionId"/> for the queued-start pairing
-        /// path, where no server session exists yet.
+        /// path, where there is no session id yet.
         /// <paramref name="startedAt"/> is the start event's own timestamp string, passed through
-        /// unchanged: the server matches it as an exact instant, so re-formatting a
-        /// <see cref="DateTime"/> here would break that match. Null when unknown.
+        /// unchanged, so that both events carry the same text. Null when unknown.
         /// </summary>
         private static ScrobbleFinishReq BuildFinishReq(Playnite.SDK.Models.Game g, string sessionId, string startedAt, DateTime at) {
             return new ScrobbleFinishReq {
@@ -333,8 +330,8 @@ namespace GsPlugin.Services {
                 if (!IsCurrentIdentity(installId, generation)) return;
                 if (GsDataManager.HasEarlierPendingScrobble(pending)) return;
 
-                // Nothing here identifies which session to close: no server session id, and no
-                // start instant to match one on. Only the queued replay can resolve it, once
+                // Nothing here identifies which session to close: no session id and no start
+                // instant. Only the queued replay can resolve it, once
                 // the start ahead of it in the queue succeeds. A finish that knows when its
                 // session began needs no such help: it describes the session on its own.
                 if (string.IsNullOrEmpty(pending.FinishData.session_id)
@@ -383,10 +380,8 @@ namespace GsPlugin.Services {
                             game_id = entry.Key,
                             session_id = entry.Value,
 
-                            // This payload names no game, so without the start instant a
-                            // session_id the server has since closed leaves it nothing exact
-                            // to match on. Null only for sessions started before the plugin
-                            // began recording it.
+                            // Null only for sessions started before the plugin began
+                            // recording it.
                             started_at = GsDataManager.ResolveSessionStart(entry.Key),
                             metadata = new { reason = "application_stopped" },
                             finished_at = FormatScrobbleTimestamp(at)
@@ -577,9 +572,7 @@ namespace GsPlugin.Services {
         ///
         /// A null response and a server rejection are different outages with different fixes, and
         /// interpolating <c>response?.status</c> collapsed both into the same empty <c>status=</c>.
-        /// That is what a user reporting a days-long sync outage was able to send us in
-        /// gs-playnite#89: three identical "commit failed: status=" lines that could not say whether
-        /// the server had answered at all. A null response means the API client already logged the
+        /// See gs-playnite#89. A null response means the API client already logged the
         /// HTTP status and body it saw, so point the reader at that line instead of printing nothing;
         /// a response that arrived carries the server's own status/error/reason/message, so print
         /// whichever of them the server actually set.
@@ -611,8 +604,7 @@ namespace GsPlugin.Services {
         /// <summary>
         /// Generic v4 begin→chunk→commit upload driver shared by the library and achievement
         /// paths. On a begin/chunk failure, a rejected/failed commit, or a thrown exception it
-        /// aborts the server-side session so a retry can start fresh rather than being refused
-        /// until the abandoned session's TTL lapses. Never updates any local baseline itself —
+        /// aborts the upload so a retry can start fresh. Never updates any local baseline itself:
         /// the caller commits baselines only after a "queued" response.
         /// </summary>
         private static async Task<(AsyncQueuedResponse Response, PendingSyncJob Intent)> UploadFullChunkedAsync<TItem>(
@@ -664,14 +656,8 @@ namespace GsPlugin.Services {
 
                 var commit = await commitAsync(syncId, chunkCount);
                 if (commit == null || !commit.success) {
-                    // A commit that never resolved (null transport failure) or that the server
-                    // rejected leaves the session open; abort so the next attempt can begin anew.
-                    //
-                    // force-full-sync is a business outcome, not a failure: the server answers a
-                    // snapshot-hash mismatch with success=false and a reason the caller acts on.
-                    // Collapsing it to null here would keep the caller's recovery branch unreachable
-                    // even though the body now survives the HTTP layer, so propagate it. The session
-                    // is still aborted either way -- nothing was committed.
+                    // Abort so the next attempt can begin anew. force-full-sync is an outcome the
+                    // caller acts on, so it is passed on instead of null.
                     var isForceFullSync = commit != null && commit.status == "force-full-sync";
                     if (isForceFullSync) {
                         _logger.Warn($"{label} v4 commit rejected: force-full-sync (reason: {commit.reason})");
@@ -852,7 +838,7 @@ namespace GsPlugin.Services {
             return TryReplacePendingSyncJob(isLibrary, installId, generation, current, PendingSyncJob.CreateDeferred());
         }
 
-        /// <summary>The server already holds the live state, so a deferred upload has nothing left to send.</summary>
+        /// <summary>The live state was already sent, so a deferred upload has nothing left to send.</summary>
         private static void ReleaseDeferredSyncUpload(bool isLibrary, string installId, int generation) {
             var current = GetPendingSyncJob(GsDataManager.Data, isLibrary);
             if (current?.Deferred == true) {
@@ -897,7 +883,7 @@ namespace GsPlugin.Services {
             }
 
             // A shutdown between admission and the baseline writes can leave the submitted
-            // fingerprints unavailable. A full upload repairs both local and server state.
+            // fingerprints unavailable. A full upload repairs that.
             var retryFull = state != SyncJobState.Ready || !pending.BaselineSaved;
             var replacement = retryFull ? new PendingSyncJob(null, false, null) : null;
             if (!TryReplacePendingSyncJob(isLibrary, installId, generation, pending, replacement)) return SyncJobState.Error;
@@ -909,8 +895,7 @@ namespace GsPlugin.Services {
         /// Handles the "global hash is unchanged since the last sync" branch shared by every sync
         /// path. Normally that means there is nothing to send. If the local per-item index has
         /// drifted out of step with the live item count, the index is rewritten from live data
-        /// instead: a self-heal that uploads nothing, since the server-side baseline is already
-        /// correct (that is what the matching global hash proves).
+        /// instead, without uploading anything.
         /// </summary>
         /// <param name="label">Sync path name used to prefix log lines.</param>
         /// <param name="indexCount">Entry count currently held in the local hash index.</param>
@@ -1409,18 +1394,11 @@ namespace GsPlugin.Services {
 
                 // Nothing to upload is a local outcome, not a request. Without this an install
                 // whose games have no recorded achievements (a new install, or a library with
-                // none that track any) opened a v4 session with expected_total_items = 0 and
-                // committed zero chunks on every sync. If the server declines an empty full sync,
-                // no baseline is ever written, the hash shortcut below never engages, and the call
-                // repeats forever. Fenced through the identity check, which is what the earlier
-                // unfenced version of this branch was missing.
+                // none that track any) sent an empty upload on every sync.
                 //
                 // Restricted to an install that has never synced achievements. "Empty" is also what
-                // a library reports after its last tracked game is removed, and taking the local
-                // shortcut there would record a baseline the server never agreed to: it would keep
-                // serving the achievements it already holds while every later run repeated this
-                // same local-only branch. With a prior baseline the empty snapshot has to go up and
-                // be acknowledged, which the normal path below does.
+                // a library reports after its last tracked game is removed. With a prior baseline
+                // the empty snapshot has to be sent, which the normal path below does.
                 var hasPriorBaseline = GsSyncHashIndex.HasAchievementsBaseline
                     || !string.IsNullOrEmpty(GsDataManager.Data.LastAchievementHash);
                 if (!retryFull && games.Count == 0 && !hasPriorBaseline) {
@@ -1527,7 +1505,7 @@ namespace GsPlugin.Services {
         }
 
         /// <summary>
-        /// Computes achievement diff against snapshot and sends to v2/achievements/sync-diff.
+        /// Computes achievement diff against snapshot and sends it.
         /// Falls back to full sync if the server requests it.
         /// </summary>
         public async Task<SyncLibraryResult> SyncAchievementsDiffAsync(
@@ -1600,9 +1578,7 @@ namespace GsPlugin.Services {
                         // Record it and carry on rather than throwing out of the loop, which used
                         // to discard every read already done. Marking the game current keeps it out
                         // of the cleared set below, so nothing here can delete achievements the
-                        // plugin merely failed to read. The count is checked after the scan: a diff
-                        // that omits a game the server still holds cannot be uploaded, because its
-                        // result hash would not describe the server's snapshot.
+                        // plugin merely failed to read. The count is checked after the scan.
                         var read = AchievementReadResult.Read(_achievementHelper, g.Id);
                         if (!read.IsAvailable) {
                             unavailableCount++;
@@ -1692,15 +1668,10 @@ namespace GsPlugin.Services {
 
                 if (!IsCurrentIdentity(installId, generation)) return SyncLibraryResult.Error;
 
-                // Skipping the unreadable game keeps its achievements on the server, but the
-                // result hash is computed from the games we could read, so it describes a snapshot
-                // the server does not have. The server stores that value as its next baseline, and
-                // the following diff then fails snapshot-hash validation and forces a full sync.
-                // Defer the whole diff instead: both baselines stay put and the next run, once the
-                // file is readable again, sends a diff whose hash matches what the server holds.
+                // The result hash is computed from the games we could read, so it would not
+                // describe the whole library. Defer the diff until the file is readable again.
                 if (unreadableCount > 0) {
-                    _logger.Warn($"Achievement diff deferred: {unreadableCount} game(s) unreadable, " +
-                        "so the result hash would not describe the server's snapshot.");
+                    _logger.Warn($"Achievement diff deferred: {unreadableCount} game(s) unreadable.");
 
                     // An unreadable game can hold changes even when the readable entries match.
                     DeferSyncUpload(isLibrary: false, installId, generation);
@@ -1806,9 +1777,8 @@ namespace GsPlugin.Services {
         }
 
         /// <summary>
-        /// Releases the upload intent when the server confirms no admission. A cooldown leaves the
-        /// changes deferred. An existing repair stays scheduled and observes the server's cooldown
-        /// before trying again.
+        /// Releases the upload intent when the upload was not accepted. A cooldown leaves the
+        /// changes deferred. An existing repair stays scheduled and waits for the cooldown.
         /// </summary>
         private static SyncLibraryResult FinishUnadmittedUpload(AsyncQueuedResponse response, string installId,
             int generation, PendingSyncJob intent, bool isLibrary, bool retryFull = false, bool isDiffSync = false) {

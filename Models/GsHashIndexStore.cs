@@ -238,8 +238,8 @@ namespace GsPlugin.Models {
 
         /// <summary>
         /// Drops this half's baseline in memory and on disk, so the next sync of this half is a
-        /// full upload. For a server that accepted a change this half's file could not record:
-        /// any baseline left loadable would be behind the server and could hide that change from
+        /// full upload. For an accepted change this half's file could not record:
+        /// any baseline left loadable would be outdated and could hide that change from
         /// later diffs and unchanged-hash checks. Returns true when no file is left on disk.
         /// </summary>
         public bool Invalidate() {

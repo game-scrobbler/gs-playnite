@@ -13,7 +13,7 @@ using GsPlugin.Infrastructure;
 namespace GsPlugin.View {
     /// <summary>Everything that edits or fills a list.</summary>
     internal static partial class GsHubPages {
-        internal const string ListsUrl = "hub/lists";
+        internal const string ListsUrl = "lists";
 
         private static string ListUrl(string slug) => $"{ListsUrl}/{Uri.EscapeDataString(slug)}";
 
@@ -73,7 +73,7 @@ namespace GsPlugin.View {
                 return new HubContent { Blocks = { new HubText(null, Loc.hub_lists_search_hint()) } };
             }
 
-            var found = await GetAsync(hub, Url("/api/games/search", ("q", search.Search), ("limit", "20")), ct);
+            var found = await GetAsync(hub, Url("games/search", ("q", search.Search), ("limit", "20")), ct);
             return new HubContent {
                 Blocks = {
                     new HubRows(null, found.Items("suggestions").Select(g => new HubRow(

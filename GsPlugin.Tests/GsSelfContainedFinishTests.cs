@@ -8,11 +8,9 @@ namespace GsPlugin.Tests {
     /// <summary>
     /// Covers the finish event carrying its own <c>started_at</c>.
     ///
-    /// The point of the field is that a finish no longer depends on its start having
-    /// been accepted: the server matches on (install, started_at, game), and failing
-    /// that reconstructs the whole session from the finish alone. These tests pin the
-    /// client half of that: where the start instant is recorded, how it reaches a
-    /// queued finish, and the queue rule it relaxes.
+    /// With it, a finish no longer depends on its start having been accepted. These tests
+    /// pin where the start instant is recorded, how it reaches a queued finish, and the
+    /// queue rule it relaxes.
     /// </summary>
     [Collection("StaticManagerTests")]
     public class GsSelfContainedFinishTests {
@@ -153,8 +151,7 @@ namespace GsPlugin.Tests {
 
                 Assert.True(GsDataManager.DropPendingScrobble(start));
 
-                // Neither a session id nor a start instant: replaying it could only
-                // close whichever session the server guessed at.
+                // Neither a session id nor a start instant, so it says nothing on its own.
                 Assert.DoesNotContain(pairedFinish, GsDataManager.Data.PendingScrobbles);
                 Assert.Equal(2, GsDataManager.Data.DroppedScrobbleCount);
             }
@@ -204,8 +201,7 @@ namespace GsPlugin.Tests {
 
             var json = System.Text.Json.JsonSerializer.Serialize(req);
 
-            // WhenWritingNull: an older queued finish must not start sending a null
-            // field the server would have to special-case.
+            // WhenWritingNull: an older queued finish must not start sending a null field.
             Assert.DoesNotContain("started_at", json);
         }
 
@@ -221,8 +217,7 @@ namespace GsPlugin.Tests {
             var json = System.Text.Json.JsonSerializer.Serialize(req);
             var sent = System.Text.Json.JsonSerializer.Deserialize<ScrobbleFinishReq>(json);
 
-            // The server matches this as an exact instant, so the offset the start
-            // sent has to survive the round trip unaltered. Compared after decoding
+            // The start's text has to survive the round trip unaltered. Compared after decoding
             // because System.Text.Json escapes the plus sign on the wire.
             Assert.Equal(StartedAt, sent.started_at);
         }
